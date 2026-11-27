@@ -1,0 +1,47 @@
+{
+  "display": {
+    "icon": {
+      "id": "terminalmod:terminal_block"
+    },
+    "title": {
+      "translate": "advancements.terminalmod.root.title"
+    },
+    "description": {
+      "translate": "advancements.terminalmod.root.description"
+    },
+    "background": "terminalmod:block/terminal_block_bottom",
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "has_terminal_block": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "terminalmod:terminal_block"
+          }
+        ]
+      }
+    },
+    "has_terminal": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#terminalmod:terminals"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_terminal_block",
+      "has_terminal"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

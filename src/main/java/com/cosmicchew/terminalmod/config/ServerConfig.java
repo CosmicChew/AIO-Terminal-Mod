@@ -1,0 +1,440 @@
+package com.cosmicchew.terminalmod.config;
+
+import net.neoforged.neoforge.common.ModConfigSpec;
+
+public class ServerConfig {
+    public static final ModConfigSpec SPEC;
+
+    // [power]
+    private static final ModConfigSpec.BooleanValue REQUIRE_POWER;
+    private static final ModConfigSpec.IntValue TERMINAL_BASE_IDLE_DRAIN;
+    private static final ModConfigSpec.IntValue TERMINAL_OPERATION_COST;
+    private static final ModConfigSpec.IntValue TERMINAL_MAX_ENERGY;
+    private static final ModConfigSpec.IntValue HANDHELD_MAX_ENERGY;
+    private static final ModConfigSpec.IntValue HANDHELD_ACTION_COST;
+    private static final ModConfigSpec.DoubleValue AE2_CONVERSION_RATIO;
+    private static final ModConfigSpec.BooleanValue WIRELESS_CHARGING_ENABLED;
+    private static final ModConfigSpec.IntValue WIRELESS_CHARGE_RATE_FE_PER_TICK;
+    private static final ModConfigSpec.IntValue ENERGY_CELL_CAPACITY;
+    private static final ModConfigSpec.IntValue ENERGY_CELL_TRANSFER_RATE;
+    private static final ModConfigSpec.DoubleValue MAGNET_CARD_RADIUS;
+    private static final ModConfigSpec.DoubleValue BLOCK_MAGNET_RADIUS;
+
+    // [generators]
+    private static final ModConfigSpec.IntValue SOLID_GENERATOR_FE_PER_TICK;
+    private static final ModConfigSpec.IntValue SOLID_GENERATOR_MAX_ENERGY;
+    private static final ModConfigSpec.IntValue FLUID_GENERATOR_LAVA_FE_PER_TICK;
+    private static final ModConfigSpec.IntValue FLUID_GENERATOR_XP_FE_PER_TICK;
+    private static final ModConfigSpec.IntValue FLUID_GENERATOR_MILK_FE_PER_TICK;
+    private static final ModConfigSpec.IntValue GENERATOR_CHARGE_SLOT_RATE;
+    private static final ModConfigSpec.DoubleValue GENERATOR_SPEED_MULTIPLIER;
+    private static final ModConfigSpec.DoubleValue GENERATOR_EFFICIENCY_MULTIPLIER;
+
+    // [logistics]
+    private static final ModConfigSpec.IntValue ITEM_PIPE_TRANSFER_RATE;
+    private static final ModConfigSpec.IntValue FLUID_PIPE_TRANSFER_RATE;
+    private static final ModConfigSpec.IntValue POWER_CABLE_TRANSFER_RATE;
+    private static final ModConfigSpec.IntValue CABLE_TICK_INTERVAL;
+    private static final ModConfigSpec.IntValue MAX_CABLE_NETWORK_SIZE;
+    private static final ModConfigSpec.IntValue ITEM_PIPE_STACK_UPGRADE_BONUS;
+    private static final ModConfigSpec.IntValue FLUID_PIPE_STACK_UPGRADE_BONUS;
+
+    // [tanks_and_storage]
+    private static final ModConfigSpec.IntValue TANK_CAPACITY_PER_BLOCK;
+    private static final ModConfigSpec.IntValue TANK_MAX_WIDTH;
+    private static final ModConfigSpec.IntValue TANK_MAX_HEIGHT;
+    private static final ModConfigSpec.BooleanValue ALLOW_CROSS_DIMENSIONAL_HANDHELD;
+    private static final ModConfigSpec.IntValue MAX_WIRELESS_RANGE;
+
+    // [pump]
+    private static final ModConfigSpec.IntValue PUMP_TICK_INTERVAL;
+    private static final ModConfigSpec.IntValue PUMP_SCAN_RADIUS;
+    private static final ModConfigSpec.IntValue PUMP_FE_COST_PER_BLOCK;
+
+    static {
+        ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
+
+        // [power]
+        builder.comment("Power configuration for Terminal blocks and Handheld items").push("power");
+        REQUIRE_POWER = builder
+                .comment("Whether the Terminal Block and Handheld Terminal require energy to operate")
+                .define("requirePower", true);
+        TERMINAL_BASE_IDLE_DRAIN = builder
+                .comment("Base idle energy drain of the Terminal Block in FE/t")
+                .defineInRange("terminalBaseIdleDrain", 4, 0, 10000);
+        TERMINAL_OPERATION_COST = builder
+                .comment("Energy consumed per item/fluid insert, extract, craft, or workstation operation in FE")
+                .defineInRange("terminalOperationCost", 15, 0, 100000);
+        TERMINAL_MAX_ENERGY = builder
+                .comment("Maximum internal FE storage capacity of the Terminal Block")
+                .defineInRange("terminalMaxEnergy", 100000, 1000, 100000000);
+        HANDHELD_MAX_ENERGY = builder
+                .comment("Maximum internal FE storage capacity of the Handheld Terminal")
+                .defineInRange("handheldMaxEnergy", 50000, 1000, 100000000);
+        HANDHELD_ACTION_COST = builder
+                .comment("Energy consumed per action performed with the Handheld Terminal in FE")
+                .defineInRange("handheldActionCost", 20, 0, 100000);
+        AE2_CONVERSION_RATIO = builder
+                .comment("Energy conversion ratio: 1 AE = X FE when drawing power from AE2 networks")
+                .defineInRange("ae2ConversionRatio", 2.0, 0.1, 100.0);
+        WIRELESS_CHARGING_ENABLED = builder
+                .comment("Whether linked wireless cards can wirelessly charge inventory and Curios items")
+                .define("wirelessChargingEnabled", true);
+        WIRELESS_CHARGE_RATE_FE_PER_TICK = builder
+                .comment("Maximum wireless energy charging rate in FE/t per linked player")
+                .defineInRange("wirelessChargeRateFePerTick", 250, 10, 50000);
+        ENERGY_CELL_CAPACITY = builder
+                .comment("Maximum FE storage capacity of the Energy Cell block")
+                .defineInRange("energyCellCapacity", 1000000, 10000, 100000000);
+        ENERGY_CELL_TRANSFER_RATE = builder
+                .comment("Maximum FE/t input and output rate for the Energy Cell block")
+                .defineInRange("energyCellTransferRate", 5000, 100, 1000000);
+        MAGNET_CARD_RADIUS = builder
+                .comment("Radius in blocks for the Handheld Terminal Magnet Card vacuum effect")
+                .defineInRange("magnetCardRadius", 9.0, 1.0, 64.0);
+        BLOCK_MAGNET_RADIUS = builder
+                .comment("Radius in blocks for the Terminal Block Magnet Card vacuum effect")
+                .defineInRange("blockMagnetRadius", 9.0, 1.0, 64.0);
+        builder.pop();
+
+        // [generators]
+        builder.comment("Power generator outputs and capacities").push("generators");
+        SOLID_GENERATOR_FE_PER_TICK = builder
+                .comment("FE generated per tick by the Solid-Fuel Generator")
+                .defineInRange("solidGeneratorFePerTick", 60, 1, 100000);
+        SOLID_GENERATOR_MAX_ENERGY = builder
+                .comment("Maximum internal FE storage capacity of the Solid-Fuel Generator")
+                .defineInRange("solidGeneratorMaxEnergy", 100000, 1000, 100000000);
+        FLUID_GENERATOR_LAVA_FE_PER_TICK = builder
+                .comment("FE generated per tick by the Fluid Generator when burning Lava")
+                .defineInRange("fluidGeneratorLavaFePerTick", 100, 1, 100000);
+        FLUID_GENERATOR_XP_FE_PER_TICK = builder
+                .comment("FE generated per tick by the Fluid Generator when burning Experience / XP fluid")
+                .defineInRange("fluidGeneratorXpFePerTick", 250, 1, 100000);
+        FLUID_GENERATOR_MILK_FE_PER_TICK = builder
+                .comment("FE generated per tick by the Fluid Generator when burning Milk")
+                .defineInRange("fluidGeneratorMilkFePerTick", 40, 1, 100000);
+        GENERATOR_CHARGE_SLOT_RATE = builder
+                .comment("Maximum FE/t transferred to items placed in generator charge slots")
+                .defineInRange("generatorChargeSlotRate", 1000, 10, 1000000);
+        GENERATOR_SPEED_MULTIPLIER = builder
+                .comment("Output multiplier bonus per Speed Upgrade card in generators")
+                .defineInRange("generatorSpeedMultiplier", 1.0, 0.1, 10.0);
+        GENERATOR_EFFICIENCY_MULTIPLIER = builder
+                .comment("Fuel burn duration multiplier bonus per Efficiency Upgrade card in generators")
+                .defineInRange("generatorEfficiencyMultiplier", 0.5, 0.1, 10.0);
+        builder.pop();
+
+        // [logistics]
+        builder.comment("Logistics pipes and power cable transfer rates").push("logistics");
+        ITEM_PIPE_TRANSFER_RATE = builder
+                .comment("Maximum items transferred per pipe operation")
+                .defineInRange("itemPipeTransferRate", 64, 1, 512);
+        FLUID_PIPE_TRANSFER_RATE = builder
+                .comment("Maximum fluid transferred per pipe operation in mB")
+                .defineInRange("fluidPipeTransferRate", 20000, 100, 10000000);
+        POWER_CABLE_TRANSFER_RATE = builder
+                .comment("Maximum power transferred per cable operation in FE/t")
+                .defineInRange("powerCableTransferRate", 2000, 100, 10000000);
+        CABLE_TICK_INTERVAL = builder
+                .comment("Tick interval for logistics pipes and cables (lower = more frequent transfers)")
+                .defineInRange("cableTickInterval", 5, 1, 100);
+        MAX_CABLE_NETWORK_SIZE = builder
+                .comment("Maximum number of connected pipe/cable blocks allowed in a single network")
+                .defineInRange("maxCableNetworkSize", 128, 16, 2048);
+        ITEM_PIPE_STACK_UPGRADE_BONUS = builder
+                .comment("Additional items moved per operation per Stack Upgrade installed")
+                .defineInRange("itemPipeStackUpgradeBonus", 16, 1, 64);
+        FLUID_PIPE_STACK_UPGRADE_BONUS = builder
+                .comment("Additional mB moved per operation per Stack Upgrade installed")
+                .defineInRange("fluidPipeStackUpgradeBonus", 5000, 100, 100000);
+        builder.pop();
+
+        // [tanks_and_storage]
+        builder.comment("Fluid tank multiblock bounds, storage capacities, and wireless range").push("tanks_and_storage");
+        TANK_CAPACITY_PER_BLOCK = builder
+                .comment("Capacity in mB provided by each Fluid Tank block in a multiblock")
+                .defineInRange("tankCapacityPerBlock", 20000, 1000, 10000000);
+        TANK_MAX_WIDTH = builder
+                .comment("Maximum width and depth in blocks for the Fluid Tank multiblock")
+                .defineInRange("tankMaxWidth", 3, 1, 16);
+        TANK_MAX_HEIGHT = builder
+                .comment("Maximum height in blocks for the Fluid Tank multiblock")
+                .defineInRange("tankMaxHeight", 32, 1, 128);
+        ALLOW_CROSS_DIMENSIONAL_HANDHELD = builder
+                .comment("Allow Handheld Terminal and wireless charging across different dimensions")
+                .define("allowCrossDimensionalHandheld", true);
+        MAX_WIRELESS_RANGE = builder
+                .comment("Maximum wireless distance in blocks (-1 for unlimited within same dimension)")
+                .defineInRange("maxWirelessRange", -1, -1, 100000);
+        builder.pop();
+
+        // [pump]
+        builder.comment("Fluid Pump configuration").push("pump");
+        PUMP_TICK_INTERVAL = builder
+                .comment("Tick interval for the Fluid Pump (20 ticks = 1 second)")
+                .defineInRange("pumpTickInterval", 20, 1, 200);
+        PUMP_SCAN_RADIUS = builder
+                .comment("Scan radius in blocks for the Fluid Pump to detect and pump Water/Lava source blocks")
+                .defineInRange("pumpScanRadius", 3, 1, 16);
+        PUMP_FE_COST_PER_BLOCK = builder
+                .comment("Optional FE energy cost consumed per pumped fluid source block (0 for free pumping)")
+                .defineInRange("pumpFeCostPerBlock", 0, 0, 100000);
+        builder.pop();
+
+        SPEC = builder.build();
+    }
+
+    // Safe getters with pre-load fallbacks
+    public static boolean isRequirePower() {
+        try {
+            if (SPEC.isLoaded()) return REQUIRE_POWER.get();
+        } catch (Exception ignored) {}
+        return true;
+    }
+
+    public static int getTerminalBaseIdleDrain() {
+        try {
+            if (SPEC.isLoaded()) return TERMINAL_BASE_IDLE_DRAIN.get();
+        } catch (Exception ignored) {}
+        return 4;
+    }
+
+    public static int getTerminalOperationCost() {
+        try {
+            if (SPEC.isLoaded()) return TERMINAL_OPERATION_COST.get();
+        } catch (Exception ignored) {}
+        return 15;
+    }
+
+    public static int getTerminalMaxEnergy() {
+        try {
+            if (SPEC.isLoaded()) return TERMINAL_MAX_ENERGY.get();
+        } catch (Exception ignored) {}
+        return 100000;
+    }
+
+    public static int getHandheldMaxEnergy() {
+        try {
+            if (SPEC.isLoaded()) return HANDHELD_MAX_ENERGY.get();
+        } catch (Exception ignored) {}
+        return 50000;
+    }
+
+    public static int getHandheldActionCost() {
+        try {
+            if (SPEC.isLoaded()) return HANDHELD_ACTION_COST.get();
+        } catch (Exception ignored) {}
+        return 20;
+    }
+
+    public static double getAe2ConversionRatio() {
+        try {
+            if (SPEC.isLoaded()) return AE2_CONVERSION_RATIO.get();
+        } catch (Exception ignored) {}
+        return 2.0;
+    }
+
+    public static boolean isWirelessChargingEnabled() {
+        try {
+            if (SPEC.isLoaded()) return WIRELESS_CHARGING_ENABLED.get();
+        } catch (Exception ignored) {}
+        return true;
+    }
+
+    public static int getWirelessChargeRateFePerTick() {
+        try {
+            if (SPEC.isLoaded()) return WIRELESS_CHARGE_RATE_FE_PER_TICK.get();
+        } catch (Exception ignored) {}
+        return 250;
+    }
+
+    public static int getSolidGeneratorFePerTick() {
+        try {
+            if (SPEC.isLoaded()) return SOLID_GENERATOR_FE_PER_TICK.get();
+        } catch (Exception ignored) {}
+        return 60;
+    }
+
+    public static int getSolidGeneratorMaxEnergy() {
+        try {
+            if (SPEC.isLoaded()) return SOLID_GENERATOR_MAX_ENERGY.get();
+        } catch (Exception ignored) {}
+        return 100000;
+    }
+
+    public static int getFluidGeneratorLavaFePerTick() {
+        try {
+            if (SPEC.isLoaded()) return FLUID_GENERATOR_LAVA_FE_PER_TICK.get();
+        } catch (Exception ignored) {}
+        return 100;
+    }
+
+    public static int getFluidGeneratorXpFePerTick() {
+        try {
+            if (SPEC.isLoaded()) return FLUID_GENERATOR_XP_FE_PER_TICK.get();
+        } catch (Exception ignored) {}
+        return 250;
+    }
+
+    public static int getFluidGeneratorMilkFePerTick() {
+        try {
+            if (SPEC.isLoaded()) return FLUID_GENERATOR_MILK_FE_PER_TICK.get();
+        } catch (Exception ignored) {}
+        return 40;
+    }
+
+    public static int getGeneratorChargeSlotRate() {
+        try {
+            if (SPEC.isLoaded()) return GENERATOR_CHARGE_SLOT_RATE.get();
+        } catch (Exception ignored) {}
+        return 1000;
+    }
+
+    public static int getItemPipeTransferRate() {
+        try {
+            if (SPEC.isLoaded()) return ITEM_PIPE_TRANSFER_RATE.get();
+        } catch (Exception ignored) {}
+        return 64;
+    }
+
+    public static int getFluidPipeTransferRate() {
+        try {
+            if (SPEC.isLoaded()) return FLUID_PIPE_TRANSFER_RATE.get();
+        } catch (Exception ignored) {}
+        return 20000;
+    }
+
+    public static int getPowerCableTransferRate() {
+        try {
+            if (SPEC.isLoaded()) return POWER_CABLE_TRANSFER_RATE.get();
+        } catch (Exception ignored) {}
+        return 2000;
+    }
+
+    public static int getCableTickInterval() {
+        try {
+            if (SPEC.isLoaded()) return CABLE_TICK_INTERVAL.get();
+        } catch (Exception ignored) {}
+        return 5;
+    }
+
+    public static int getMaxCableNetworkSize() {
+        try {
+            if (SPEC.isLoaded()) return MAX_CABLE_NETWORK_SIZE.get();
+        } catch (Exception ignored) {}
+        return 128;
+    }
+
+    public static int getTankCapacityPerBlock() {
+        try {
+            if (SPEC.isLoaded()) return TANK_CAPACITY_PER_BLOCK.get();
+        } catch (Exception ignored) {}
+        return 20000;
+    }
+
+    public static int getTankMaxWidth() {
+        try {
+            if (SPEC.isLoaded()) return TANK_MAX_WIDTH.get();
+        } catch (Exception ignored) {}
+        return 3;
+    }
+
+    public static int getTankMaxHeight() {
+        try {
+            if (SPEC.isLoaded()) return TANK_MAX_HEIGHT.get();
+        } catch (Exception ignored) {}
+        return 32;
+    }
+
+    public static boolean isAllowCrossDimensionalHandheld() {
+        try {
+            if (SPEC.isLoaded()) return ALLOW_CROSS_DIMENSIONAL_HANDHELD.get();
+        } catch (Exception ignored) {}
+        return true;
+    }
+
+    public static int getMaxWirelessRange() {
+        try {
+            if (SPEC.isLoaded()) return MAX_WIRELESS_RANGE.get();
+        } catch (Exception ignored) {}
+        return -1;
+    }
+
+    public static int getEnergyCellCapacity() {
+        try {
+            if (SPEC.isLoaded()) return ENERGY_CELL_CAPACITY.get();
+        } catch (Exception ignored) {}
+        return 1000000;
+    }
+
+    public static int getEnergyCellTransferRate() {
+        try {
+            if (SPEC.isLoaded()) return ENERGY_CELL_TRANSFER_RATE.get();
+        } catch (Exception ignored) {}
+        return 5000;
+    }
+
+    public static double getMagnetCardRadius() {
+        try {
+            if (SPEC.isLoaded()) return MAGNET_CARD_RADIUS.get();
+        } catch (Exception ignored) {}
+        return 9.0;
+    }
+
+    public static double getBlockMagnetRadius() {
+        try {
+            if (SPEC.isLoaded()) return BLOCK_MAGNET_RADIUS.get();
+        } catch (Exception ignored) {}
+        return 9.0;
+    }
+
+    public static double getGeneratorSpeedMultiplier() {
+        try {
+            if (SPEC.isLoaded()) return GENERATOR_SPEED_MULTIPLIER.get();
+        } catch (Exception ignored) {}
+        return 1.0;
+    }
+
+    public static double getGeneratorEfficiencyMultiplier() {
+        try {
+            if (SPEC.isLoaded()) return GENERATOR_EFFICIENCY_MULTIPLIER.get();
+        } catch (Exception ignored) {}
+        return 0.5;
+    }
+
+    public static int getItemPipeStackUpgradeBonus() {
+        try {
+            if (SPEC.isLoaded()) return ITEM_PIPE_STACK_UPGRADE_BONUS.get();
+        } catch (Exception ignored) {}
+        return 16;
+    }
+
+    public static int getFluidPipeStackUpgradeBonus() {
+        try {
+            if (SPEC.isLoaded()) return FLUID_PIPE_STACK_UPGRADE_BONUS.get();
+        } catch (Exception ignored) {}
+        return 5000;
+    }
+
+    public static int getPumpTickInterval() {
+        try {
+            if (SPEC.isLoaded()) return PUMP_TICK_INTERVAL.get();
+        } catch (Exception ignored) {}
+        return 20;
+    }
+
+    public static int getPumpScanRadius() {
+        try {
+            if (SPEC.isLoaded()) return PUMP_SCAN_RADIUS.get();
+        } catch (Exception ignored) {}
+        return 3;
+    }
+
+    public static int getPumpFeCostPerBlock() {
+        try {
+            if (SPEC.isLoaded()) return PUMP_FE_COST_PER_BLOCK.get();
+        } catch (Exception ignored) {}
+        return 0;
+    }
+}

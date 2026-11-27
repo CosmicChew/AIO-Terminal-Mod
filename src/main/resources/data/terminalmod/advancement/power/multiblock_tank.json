@@ -1,0 +1,47 @@
+{
+  "parent": "terminalmod:power/craft_generator",
+  "display": {
+    "icon": {
+      "id": "terminalmod:fluid_tank"
+    },
+    "title": {
+      "translate": "advancements.terminalmod.multiblock_tank.title"
+    },
+    "description": {
+      "translate": "advancements.terminalmod.multiblock_tank.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_tank": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "terminalmod:fluid_tank"
+          }
+        ]
+      }
+    },
+    "has_valve": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "terminalmod:tank_valve"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_tank",
+      "has_valve"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

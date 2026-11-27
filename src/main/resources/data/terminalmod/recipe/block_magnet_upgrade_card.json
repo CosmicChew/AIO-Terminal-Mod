@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "minecraft:iron_block",
+    "R": "minecraft:redstone",
+    "M": "terminalmod:magnet_upgrade_card",
+    "C": "terminalmod:modular_card"
+  },
+  "pattern": [
+    " B ",
+    "RMR",
+    " C "
+  ],
+  "result": {
+    "id": "terminalmod:block_magnet_upgrade_card"
+  }
+}

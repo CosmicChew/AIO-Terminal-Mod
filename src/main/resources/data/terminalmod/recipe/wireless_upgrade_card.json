@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": "minecraft:redstone",
+    "C": "minecraft:comparator",
+    "L": "minecraft:lodestone",
+    "P": "minecraft:paper",
+    "E": "minecraft:leather"
+  },
+  "pattern": [
+    "RCR",
+    "PLP",
+    "EEE"
+  ],
+  "result": {
+    "id": "terminalmod:wireless_upgrade_card"
+  }
+}

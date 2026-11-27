@@ -1,0 +1,122 @@
+package com.cosmicchew.terminalmod.storage.network;
+
+import com.cosmicchew.terminalmod.block.entity.ItemPipeBlockEntity;
+import com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.wrapper.InvWrapper;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import org.jetbrains.annotations.Nullable;
+
+public class AttachedStorageBus {
+    private final BlockPos pipePos;
+    private final BlockPos targetPos;
+    private final Direction targetSide;
+    private final @Nullable IItemConduit conduit;
+    private long lastHash = 0;
+    private boolean valid = true;
+
+    public AttachedStorageBus(BlockPos pipePos, BlockPos targetPos, Direction targetSide, @Nullable IItemConduit conduit) {
+        this.pipePos = pipePos;
+        this.targetPos = targetPos;
+        this.targetSide = targetSide;
+        this.conduit = conduit;
+    }
+
+    public BlockPos getPipePos() {
+        return pipePos;
+    }
+
+    public BlockPos getTargetPos() {
+        return targetPos;
+    }
+
+    public Direction getTargetSide() {
+        return targetSide;
+    }
+
+    public @Nullable IItemConduit getConduit() {
+        return conduit;
+    }
+
+    public @Nullable ItemPipeBlockEntity getPipeBe() {
+        return conduit instanceof ItemPipeBlockEntity p ? p : null;
+    }
+
+    public boolean isValid() {
+        return valid;
+    }
+
+    public void setValid(boolean valid) {
+        this.valid = valid;
+    }
+
+    @Nullable
+    public IItemHandler getHandler(Level level) {
+        if (level == null || !level.isLoaded(targetPos)) {
+            return null;
+        }
+        BlockEntity be = level.getBlockEntity(targetPos);
+        if (be instanceof TerminalBlockEntity || be instanceof IItemConduit) {
+            // Safety: Skip self-referencing grid inventories and conduit nodes
+            return null;
+        }
+
+        ResourceHandler<ItemResource> resHandler = level.getCapability(Capabilities.Item.BLOCK, targetPos, targetSide);
+        if (resHandler != null) {
+            return IItemHandler.of(resHandler);
+        }
+        if (be instanceof Container container) {
+            return new InvWrapper(container);
+        }
+        return null;
+    }
+
+    public boolean shouldTransfer(ItemStack stack) {
+        if (conduit != null) {
+            return conduit.shouldTransferItem(stack);
+        }
+        return true;
+    }
+
+    public boolean checkAndUpdateHash(Level level) {
+        IItemHandler handler = getHandler(level);
+        if (handler == null) {
+            if (valid) {
+                valid = false;
+                return true;
+            }
+            return false;
+        }
+        valid = true;
+        long currentHash = computeHash(handler);
+        if (currentHash != lastHash) {
+            lastHash = currentHash;
+            return true;
+        }
+        return false;
+    }
+
+    public static long computeHash(IItemHandler handler) {
+        if (handler == null) return 0;
+        long hash = 1;
+        int slots = handler.getSlots();
+        hash = 31 * hash + slots;
+        for (int i = 0; i < slots; i++) {
+            ItemStack stack = handler.getStackInSlot(i);
+            if (!stack.isEmpty()) {
+                hash = 31 * hash + i;
+                hash = 31 * hash + ItemStack.hashItemAndComponents(stack);
+                hash = 31 * hash + stack.getCount();
+            }
+        }
+        return hash;
+    }
+}

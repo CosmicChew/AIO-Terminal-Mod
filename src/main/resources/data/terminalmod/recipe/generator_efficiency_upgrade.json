@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": "minecraft:emerald",
+    "D": "minecraft:diamond",
+    "M": "terminalmod:modular_card",
+    "G": "minecraft:gold_ingot"
+  },
+  "pattern": [
+    " E ",
+    "DMD",
+    " G "
+  ],
+  "result": {
+    "id": "terminalmod:generator_efficiency_upgrade"
+  }
+}

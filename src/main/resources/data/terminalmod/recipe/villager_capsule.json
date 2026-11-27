@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "minecraft:glass",
+    "E": "minecraft:emerald",
+    "I": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    " I ",
+    "GEG",
+    " I "
+  ],
+  "result": {
+    "id": "terminalmod:villager_capsule"
+  }
+}

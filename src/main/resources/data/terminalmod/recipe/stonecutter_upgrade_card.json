@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "B": "minecraft:stonecutter",
+    "P": "minecraft:paper"
+  },
+  "pattern": [
+    " I ",
+    "RBR",
+    " P "
+  ],
+  "result": {
+    "id": "terminalmod:stonecutter_upgrade_card"
+  }
+}

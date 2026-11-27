@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "terminalmod:item/magnet_upgrade_card"
+  }
+}

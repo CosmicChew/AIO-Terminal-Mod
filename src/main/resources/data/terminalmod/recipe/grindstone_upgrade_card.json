@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "G": "minecraft:grindstone",
+    "S": "minecraft:stone"
+  },
+  "pattern": [
+    " I ",
+    "RGR",
+    " S "
+  ],
+  "result": {
+    "id": "terminalmod:grindstone_upgrade_card"
+  }
+}

@@ -1,0 +1,148 @@
+package com.cosmicchew.terminalmod.init;
+
+import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.block.TerminalBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.material.MapColor;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+public class ModBlocks {
+    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(TerminalMod.MODID);
+
+    public static final String[] COLOR_NAMES = new String[]{
+            "white", "orange", "magenta", "light_blue",
+            "yellow", "lime", "pink", "gray",
+            "light_gray", "cyan", "purple", "blue",
+            "brown", "green", "red", "black"
+    };
+
+    public static final DeferredBlock<TerminalBlock> TERMINAL_BLOCK = BLOCKS.registerBlock(
+            "terminal_block",
+            TerminalBlock::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(33.33F, 1200.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .noOcclusion()
+    );
+
+    public static final Map<String, DeferredBlock<TerminalBlock>> COLORED_TERMINAL_BLOCKS = new LinkedHashMap<>();
+
+    static {
+        for (String color : COLOR_NAMES) {
+            COLORED_TERMINAL_BLOCKS.put(color, BLOCKS.registerBlock(
+                    color + "_terminal_block",
+                    TerminalBlock::new,
+                    p -> p.mapColor(MapColor.METAL)
+                            .strength(33.33F, 1200.0F)
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.NETHERITE_BLOCK)
+                            .noOcclusion()
+            ));
+        }
+    }
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.FluidTankBlock> FLUID_TANK = BLOCKS.registerBlock(
+            "fluid_tank",
+            com.cosmicchew.terminalmod.block.FluidTankBlock::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(3.0F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.GLASS)
+                    .noOcclusion()
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.FluidPipeBlock> FLUID_PIPE = BLOCKS.registerBlock(
+            "fluid_pipe",
+            com.cosmicchew.terminalmod.block.FluidPipeBlock::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(2.0F, 4.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.COPPER)
+                    .noOcclusion()
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.ItemPipeBlock> ITEM_PIPE = BLOCKS.registerBlock(
+            "item_pipe",
+            com.cosmicchew.terminalmod.block.ItemPipeBlock::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(2.0F, 4.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .noOcclusion()
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.SolidGeneratorBlock> TERMINAL_GENERATOR = BLOCKS.registerBlock(
+            "terminal_generator",
+            com.cosmicchew.terminalmod.block.SolidGeneratorBlock::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(3.5F, 12.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .lightLevel(state -> state.getValue(com.cosmicchew.terminalmod.block.SolidGeneratorBlock.LIT) ? 13 : 0)
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.FluidGeneratorBlock> FLUID_GENERATOR = BLOCKS.registerBlock(
+            "fluid_generator",
+            com.cosmicchew.terminalmod.block.FluidGeneratorBlock::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(3.5F, 12.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .noOcclusion()
+                    .lightLevel(state -> state.getValue(com.cosmicchew.terminalmod.block.FluidGeneratorBlock.LIT) ? 13 : 0)
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.PowerCableBlock> POWER_CABLE = BLOCKS.registerBlock(
+            "power_cable",
+            com.cosmicchew.terminalmod.block.PowerCableBlock::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(2.0F, 4.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .noOcclusion()
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.UniversalCableBlock> UNIVERSAL_CABLE = BLOCKS.registerBlock(
+            "universal_cable",
+            com.cosmicchew.terminalmod.block.UniversalCableBlock::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(2.5F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .noOcclusion()
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.EnergyCellBlock> ENERGY_CELL = BLOCKS.registerBlock(
+            "energy_cell",
+            com.cosmicchew.terminalmod.block.EnergyCellBlock::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(3.5F, 12.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .noOcclusion()
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.CreativeEnergyCellBlock> CREATIVE_ENERGY_CELL = BLOCKS.registerBlock(
+            "creative_energy_cell",
+            com.cosmicchew.terminalmod.block.CreativeEnergyCellBlock::new,
+            p -> p.mapColor(MapColor.COLOR_PURPLE)
+                    .strength(-1.0F, 3600000.8F)
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .noOcclusion()
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.TankValveBlock> TANK_VALVE = BLOCKS.registerBlock(
+            "tank_valve",
+            com.cosmicchew.terminalmod.block.TankValveBlock::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(3.0F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .noOcclusion()
+    );
+}

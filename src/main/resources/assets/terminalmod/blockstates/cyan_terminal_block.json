@@ -1,0 +1,19 @@
+﻿{
+  "variants": {
+    "facing=north": {
+      "model": "terminalmod:block/cyan_terminal_block"
+    },
+    "facing=east": {
+      "model": "terminalmod:block/cyan_terminal_block",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "terminalmod:block/cyan_terminal_block",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "terminalmod:block/cyan_terminal_block",
+      "y": 270
+    }
+  }
+}

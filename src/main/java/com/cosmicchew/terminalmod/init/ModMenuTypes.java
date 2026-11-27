@@ -1,0 +1,57 @@
+package com.cosmicchew.terminalmod.init;
+
+import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.menu.TerminalMenu;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.inventory.MenuType;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+public class ModMenuTypes {
+    public static final DeferredRegister<MenuType<?>> MENUS =
+            DeferredRegister.create(Registries.MENU, TerminalMod.MODID);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<TerminalMenu>> TERMINAL_MENU =
+            MENUS.register("terminal_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
+                CompoundTag data = extraData.readNbt();
+                return new TerminalMenu(containerId, playerInv, data != null ? data : new CompoundTag());
+            }));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.ItemPipeMenu>> ITEM_PIPE_MENU =
+            MENUS.register("item_pipe_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
+                CompoundTag data = extraData.readNbt();
+                return new com.cosmicchew.terminalmod.menu.ItemPipeMenu(containerId, playerInv, data != null ? data : new CompoundTag());
+            }));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.FluidPipeMenu>> FLUID_PIPE_MENU =
+            MENUS.register("fluid_pipe_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
+                CompoundTag data = extraData.readNbt();
+                return new com.cosmicchew.terminalmod.menu.FluidPipeMenu(containerId, playerInv, data != null ? data : new CompoundTag());
+            }));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.SolidGeneratorMenu>> SOLID_GENERATOR_MENU =
+            MENUS.register("solid_generator_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
+                CompoundTag data = extraData.readNbt();
+                return new com.cosmicchew.terminalmod.menu.SolidGeneratorMenu(containerId, playerInv, data != null ? data : new CompoundTag());
+            }));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.FluidGeneratorMenu>> FLUID_GENERATOR_MENU =
+            MENUS.register("fluid_generator_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
+                CompoundTag data = extraData.readNbt();
+                return new com.cosmicchew.terminalmod.menu.FluidGeneratorMenu(containerId, playerInv, data != null ? data : new CompoundTag());
+            }));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.UniversalCableMenu>> UNIVERSAL_CABLE_MENU =
+            MENUS.register("universal_cable_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
+                CompoundTag data = extraData.readNbt();
+                return new com.cosmicchew.terminalmod.menu.UniversalCableMenu(containerId, playerInv, data != null ? data : new CompoundTag());
+            }));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.EnergyCellMenu>> ENERGY_CELL_MENU =
+            MENUS.register("energy_cell_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
+                CompoundTag data = extraData.readNbt();
+                return new com.cosmicchew.terminalmod.menu.EnergyCellMenu(containerId, playerInv, data != null ? data : new CompoundTag());
+            }));
+}

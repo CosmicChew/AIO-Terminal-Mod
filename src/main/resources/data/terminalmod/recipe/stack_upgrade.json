@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:chest",
+    "M": "terminalmod:modular_card",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    " I ",
+    "RMR",
+    " C "
+  ],
+  "result": {
+    "id": "terminalmod:stack_upgrade"
+  }
+}

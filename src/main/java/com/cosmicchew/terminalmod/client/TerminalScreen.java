@@ -1,0 +1,4305 @@
+package com.cosmicchew.terminalmod.client;
+
+import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity;
+import com.cosmicchew.terminalmod.init.ModItems;
+import com.cosmicchew.terminalmod.item.FarmType;
+import com.cosmicchew.terminalmod.item.UpgradeType;
+import com.cosmicchew.terminalmod.item.VillagerCapsuleItem;
+import com.cosmicchew.terminalmod.menu.LeftPanel;
+import com.cosmicchew.terminalmod.menu.ModuleType;
+import com.cosmicchew.terminalmod.menu.TerminalHeight;
+import com.cosmicchew.terminalmod.menu.TerminalMenu;
+import com.cosmicchew.terminalmod.network.*;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.EnchantmentNames;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.world.item.Item;
+
+public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
+    private static final Identifier CONTAINER_TEXTURE =
+            Identifier.fromNamespaceAndPath("terminalmod", "textures/gui/container/terminal_gui.png");
+
+    private static final Identifier FURNACE_TEXTURE =
+            Identifier.withDefaultNamespace("textures/gui/container/furnace.png");
+    private static final Identifier BREWING_TEXTURE =
+            Identifier.withDefaultNamespace("textures/gui/container/brewing_stand.png");
+    private static final Identifier ANVIL_TEXTURE =
+            Identifier.withDefaultNamespace("textures/gui/container/anvil.png");
+    private static final Identifier STONECUTTER_TEXTURE =
+            Identifier.withDefaultNamespace("textures/gui/container/stonecutter.png");
+    private static final Identifier ENCHANTING_TEXTURE =
+            Identifier.withDefaultNamespace("textures/gui/container/enchanting_table.png");
+
+    private static final Identifier LIT_PROGRESS_SPRITE =
+            Identifier.withDefaultNamespace("container/furnace/lit_progress");
+    private static final Identifier BURN_PROGRESS_SPRITE =
+            Identifier.withDefaultNamespace("container/furnace/burn_progress");
+    private static final Identifier BUBBLES_SPRITE =
+            Identifier.withDefaultNamespace("container/brewing_stand/bubbles");
+    private static final Identifier BREW_PROGRESS_SPRITE =
+            Identifier.withDefaultNamespace("container/brewing_stand/brew_progress");
+    private static final Identifier FUEL_LENGTH_SPRITE =
+            Identifier.withDefaultNamespace("container/brewing_stand/fuel_length");
+
+    private static final Identifier SCROLLER_SPRITE =
+            Identifier.withDefaultNamespace("container/creative_inventory/scroller");
+    private static final Identifier SCROLLER_DISABLED_SPRITE =
+            Identifier.withDefaultNamespace("container/creative_inventory/scroller_disabled");
+
+    private static final Identifier TEXT_FIELD_SPRITE =
+            Identifier.withDefaultNamespace("container/anvil/text_field");
+    private static final Identifier TEXT_FIELD_DISABLED_SPRITE =
+            Identifier.withDefaultNamespace("container/anvil/text_field_disabled");
+
+    private static final Identifier ENCHANTMENT_SLOT_SPRITE =
+            Identifier.withDefaultNamespace("container/enchanting_table/enchantment_slot");
+    private static final Identifier ENCHANTMENT_SLOT_HIGHLIGHTED_SPRITE =
+            Identifier.withDefaultNamespace("container/enchanting_table/enchantment_slot_highlighted");
+    private static final Identifier ENCHANTMENT_SLOT_DISABLED_SPRITE =
+            Identifier.withDefaultNamespace("container/enchanting_table/enchantment_slot_disabled");
+
+    private static final Identifier LEVEL_1_SPRITE = Identifier.withDefaultNamespace("container/enchanting_table/level_1");
+    private static final Identifier LEVEL_2_SPRITE = Identifier.withDefaultNamespace("container/enchanting_table/level_2");
+    private static final Identifier LEVEL_3_SPRITE = Identifier.withDefaultNamespace("container/enchanting_table/level_3");
+    private static final Identifier LEVEL_1_DISABLED_SPRITE = Identifier.withDefaultNamespace("container/enchanting_table/level_1_disabled");
+    private static final Identifier LEVEL_2_DISABLED_SPRITE = Identifier.withDefaultNamespace("container/enchanting_table/level_2_disabled");
+    private static final Identifier LEVEL_3_DISABLED_SPRITE = Identifier.withDefaultNamespace("container/enchanting_table/level_3_disabled");
+
+    private static final Identifier STONECUTTER_RECIPE_SPRITE =
+            Identifier.withDefaultNamespace("container/stonecutter/recipe");
+    private static final Identifier STONECUTTER_RECIPE_HIGHLIGHTED_SPRITE =
+            Identifier.withDefaultNamespace("container/stonecutter/recipe_highlighted");
+    private static final Identifier STONECUTTER_RECIPE_SELECTED_SPRITE =
+            Identifier.withDefaultNamespace("container/stonecutter/recipe_selected");
+    private static final Identifier STONECUTTER_SCROLLER_SPRITE =
+            Identifier.withDefaultNamespace("container/stonecutter/scroller");
+    private static final Identifier STONECUTTER_SCROLLER_DISABLED_SPRITE =
+            Identifier.withDefaultNamespace("container/stonecutter/scroller_disabled");
+
+    private static final ItemStack[] MODULE_ICONS = new ItemStack[]{
+            new ItemStack(Items.FURNACE),
+            new ItemStack(Items.BREWING_STAND),
+            new ItemStack(Items.ANVIL),
+            new ItemStack(Items.STONECUTTER),
+            new ItemStack(Items.ENCHANTING_TABLE),
+            new ItemStack(Items.CRAFTER),
+            new ItemStack(Items.CARTOGRAPHY_TABLE),
+            new ItemStack(Items.GRINDSTONE)
+    };
+    private static final int[] BUBBLE_LENGTHS = new int[]{29, 24, 20, 16, 11, 6, 0};
+
+    public enum SortMode {
+        NAME_ASC("A-Z", "Sort: Name (A-Z)"),
+        NAME_DESC("Z-A", "Sort: Name (Z-A)"),
+        AMOUNT_DESC("9-1", "Sort: Amount (Highest first)"),
+        AMOUNT_ASC("1-9", "Sort: Amount (Lowest first)");
+
+        private final String label;
+        private final String tooltip;
+
+        SortMode(String label, String tooltip) {
+            this.label = label;
+            this.tooltip = tooltip;
+        }
+
+        public String getLabel() { return label; }
+        public String getTooltip() { return tooltip; }
+
+        public SortMode next() {
+            SortMode[] all = values();
+            return all[(ordinal() + 1) % all.length];
+        }
+    }
+
+    public enum ViewFilter {
+        ALL("All Items & Fluids", "*"),
+        ITEMS("Items Only", "⛏"),
+        FLUIDS("Fluids Only", "💧");
+
+        private final String tooltip;
+        private final String icon;
+
+        ViewFilter(String tooltip, String icon) {
+            this.tooltip = tooltip;
+            this.icon = icon;
+        }
+
+        public String getTooltip() { return tooltip; }
+        public String getIcon() { return icon; }
+
+        public ViewFilter next() {
+            ViewFilter[] all = values();
+            return all[(ordinal() + 1) % all.length];
+        }
+    }
+
+    public enum JeiSyncMode {
+        OFF("OFF", 0xFF7F8C8D),
+        ONE_WAY("1-W", 0xFF00E5FF),
+        BI_DIRECTIONAL("2-W", 0xFF2ECC71);
+
+        private final String label;
+        private final int color;
+
+        JeiSyncMode(String label, int color) {
+            this.label = label;
+            this.color = color;
+        }
+
+        public String getLabel() { return label; }
+        public int getColor() { return color; }
+
+        public JeiSyncMode next() {
+            JeiSyncMode[] vals = values();
+            return vals[(ordinal() + 1) % vals.length];
+        }
+    }
+
+    private static JeiSyncMode jeiSyncMode = JeiSyncMode.OFF;
+
+    private EditBox searchBox;
+    private EditBox anvilNameBox;
+    private SortMode currentSort = SortMode.AMOUNT_DESC;
+    private ViewFilter currentFilter = ViewFilter.ALL;
+    private final List<TerminalMenu.StoredEntry> filteredEntries = new ArrayList<>();
+    private int lastRevision = -1;
+
+    private float scrollOffs = 0.0F;
+    private boolean scrolling = false;
+
+    // Stonecutter state
+    private float stonecutterScrollOffs = 0.0F;
+    private boolean stonecutterScrolling = false;
+    private int stonecutterStartIndex = 0;
+
+    // Autocrafting selection state
+    private ItemStack selectedAutocraftTarget = ItemStack.EMPTY;
+    private int autocraftCount = 1;
+    private int autocraftScrollRow = 0;
+    private int autocraftTotalIngredients = 0;
+
+    // Trading Hall scroll state
+    private int tradingHallScrollRow = 0;
+    private int tradingHallDashboardScrollRow = 0;
+
+    // Right panel dashboard tab & farm modules selector state
+    public enum RightDashboardTab {
+        WORKSTATIONS("Workstations"),
+        FARM_MODULES("Farm Modules");
+
+        private final String title;
+        RightDashboardTab(String title) { this.title = title; }
+        public String getTitle() { return title; }
+    }
+    private RightDashboardTab rightDashboardTab = RightDashboardTab.WORKSTATIONS;
+    private int farmModulesScrollRow = 0;
+    private int agricultureListScrollRow = 0;
+    private boolean isDraggingFarmScrollbar = false;
+
+    public record DefaultStallInfo(String professionName, Item defaultStationItem, boolean isPiglin) {}
+
+    public static final DefaultStallInfo[] DEFAULT_STALL_INFOS = new DefaultStallInfo[] {
+            new DefaultStallInfo("Armorer", Items.BLAST_FURNACE, false),
+            new DefaultStallInfo("Butcher", Items.SMOKER, false),
+            new DefaultStallInfo("Cartographer", Items.CARTOGRAPHY_TABLE, false),
+            new DefaultStallInfo("Cleric", Items.BREWING_STAND, false),
+            new DefaultStallInfo("Farmer", Items.COMPOSTER, false),
+            new DefaultStallInfo("Fisherman", Items.BARREL, false),
+            new DefaultStallInfo("Fletcher", Items.FLETCHING_TABLE, false),
+            new DefaultStallInfo("Leatherworker", Items.CAULDRON, false),
+            new DefaultStallInfo("Librarian", Items.LECTERN, false),
+            new DefaultStallInfo("Mason", Items.STONECUTTER, false),
+            new DefaultStallInfo("Shepherd", Items.LOOM, false),
+            new DefaultStallInfo("Toolsmith", Items.SMITHING_TABLE, false),
+            new DefaultStallInfo("Weaponsmith", Items.GRINDSTONE, false),
+            new DefaultStallInfo("Piglin Barter", Items.GOLD_BLOCK, true)
+    };
+
+    public static final int CHASSIS_WIDTH = 180;
+    public static final int SIDE_TAB_WIDTH = 22;
+    public static final int SIDE_PANEL_WIDTH = 220;
+
+    public int getLeftPanelX() {
+        return this.leftPos - SIDE_TAB_WIDTH - SIDE_PANEL_WIDTH;
+    }
+
+    public int getRightPanelX() {
+        return this.leftPos + CHASSIS_WIDTH + SIDE_TAB_WIDTH;
+    }
+
+    public TerminalScreen(TerminalMenu menu, Inventory playerInventory, Component title) {
+        super(menu, playerInventory, title, CHASSIS_WIDTH, menu.getTerminalHeight().getScreenHeight());
+        this.titleLabelX = 1000;
+        this.inventoryLabelX = 1000;
+    }
+
+    private int getOffsetY() {
+        return (this.menu.getTerminalHeight().getRows() - 4) * 18;
+    }
+
+    private int getCurrentScreenHeight() {
+        return this.menu.getTerminalHeight().getScreenHeight();
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        this.topPos = (this.height - getCurrentScreenHeight()) / 2;
+        this.leftPos = (this.width - this.imageWidth) / 2;
+        if (this.menu.getActiveRightFarmType() != null) {
+            this.rightDashboardTab = RightDashboardTab.FARM_MODULES;
+        } else {
+            this.rightDashboardTab = RightDashboardTab.WORKSTATIONS;
+        }
+        this.menu.updateSlotPositions();
+
+        // Search Bar (x: 48, y: 7, w: 65, h: 11) styled with crisp white text matching the dark tech theme
+        this.searchBox = new EditBox(this.font, this.leftPos + 48, this.topPos + 7, 65, 11, Component.empty());
+        this.searchBox.setBordered(false);
+        this.searchBox.setTextColor(0xFFFFFFFF);
+        this.searchBox.setTextColorUneditable(0xFF7F8C8D);
+        this.searchBox.setTextShadow(false);
+        this.searchBox.setResponder(text -> {
+            updateFilteredEntries();
+            if (jeiSyncMode != JeiSyncMode.OFF) {
+                com.cosmicchew.terminalmod.compat.jei.TerminalJeiPlugin.setJeiFilterText(text);
+            }
+        });
+        this.searchBox.setFocused(true);
+        this.addRenderableWidget(this.searchBox);
+
+        // Anvil Name Bar inside Anvil module
+        this.anvilNameBox = new EditBox(this.font, getRightPanelX() + 63, this.topPos + 44, 103, 12, Component.translatable("container.repair"));
+        this.anvilNameBox.setCanLoseFocus(true);
+        this.anvilNameBox.setTextColor(0xFFFFFFFF);
+        this.anvilNameBox.setTextColorUneditable(0xFF777777);
+        this.anvilNameBox.setBordered(false);
+        this.anvilNameBox.setTextShadow(false);
+        this.anvilNameBox.setMaxLength(50);
+        this.anvilNameBox.setResponder(this::onAnvilNameChanged);
+        this.anvilNameBox.setValue(this.menu.getAnvilCustomName());
+        this.anvilNameBox.setVisible(this.menu.getActiveModule() == ModuleType.ANVIL);
+        this.addRenderableWidget(this.anvilNameBox);
+
+        updateFilteredEntries();
+        this.lastRevision = this.menu.getRevision();
+    }
+
+    private void onAnvilNameChanged(String name) {
+        ClientPacketDistributor.sendToServer(new TerminalAnvilNamePayload(this.menu.containerId, name));
+    }
+
+    public void onSyncReceived() {
+        this.topPos = (this.height - getCurrentScreenHeight()) / 2;
+        this.leftPos = (this.width - this.imageWidth) / 2;
+        if (this.menu.getActiveRightFarmType() != null) {
+            this.rightDashboardTab = RightDashboardTab.FARM_MODULES;
+        }
+        this.menu.updateSlotPositions();
+        if (this.searchBox != null) {
+            this.searchBox.setX(this.leftPos + 48);
+            this.searchBox.setY(this.topPos + 7);
+        }
+        if (this.anvilNameBox != null) {
+            this.anvilNameBox.setX(getRightPanelX() + 63);
+            this.anvilNameBox.setY(this.topPos + 44);
+        }
+        updateFilteredEntries();
+        this.lastRevision = this.menu.getRevision();
+        this.selectedAutocraftTarget = this.menu.getSelectedAutocraftTarget();
+    }
+
+    @Override
+    public void containerTick() {
+        super.containerTick();
+
+        if (jeiSyncMode == JeiSyncMode.BI_DIRECTIONAL && this.searchBox != null && !this.searchBox.isFocused()) {
+            String jeiText = com.cosmicchew.terminalmod.compat.jei.TerminalJeiPlugin.getJeiFilterText();
+            if (!jeiText.equals(this.searchBox.getValue())) {
+                this.searchBox.setValue(jeiText);
+            }
+        }
+
+        if (this.menu.getRevision() != this.lastRevision) {
+            updateFilteredEntries();
+            this.lastRevision = this.menu.getRevision();
+            this.selectedAutocraftTarget = this.menu.getSelectedAutocraftTarget();
+        }
+
+        boolean isAnvil = (this.menu.getActiveModule() == ModuleType.ANVIL);
+        if (this.anvilNameBox != null) {
+            this.anvilNameBox.setVisible(isAnvil);
+            this.anvilNameBox.setEditable(isAnvil);
+            ItemStack left = this.menu.getAnvilContainer().getItem(0);
+            if (left.isEmpty()) {
+                if (!this.anvilNameBox.getValue().isEmpty()) {
+                    this.anvilNameBox.setValue("");
+                }
+            } else if (this.anvilNameBox.getValue().isEmpty() && !this.anvilNameBox.isFocused()) {
+                String custom = this.menu.getAnvilCustomName();
+                this.anvilNameBox.setValue(!custom.isEmpty() ? custom : left.getHoverName().getString());
+            }
+        }
+    }
+
+    private void updateFilteredEntries() {
+        filteredEntries.clear();
+        if (!this.menu.hasPower()) {
+            return;
+        }
+        String query = (searchBox != null ? searchBox.getValue() : "").trim().toLowerCase();
+
+        for (TerminalMenu.StoredEntry entry : this.menu.getActiveEntries()) {
+            if (entry == null || entry.count <= 0) continue;
+
+            if (currentFilter == ViewFilter.ITEMS && entry.isFluid) continue;
+            if (currentFilter == ViewFilter.FLUIDS && !entry.isFluid) continue;
+
+            if (query.isEmpty()) {
+                filteredEntries.add(entry);
+                continue;
+            }
+
+            // Tag search
+            if (query.startsWith("#")) {
+                String tagQuery = query.substring(1);
+                if (!entry.isFluid && !entry.itemPrototype.isEmpty()) {
+                    boolean tagMatch = entry.itemPrototype.typeHolder().tags()
+                            .anyMatch(t -> t.location().toString().toLowerCase().contains(tagQuery)
+                                    || t.location().getPath().toLowerCase().contains(tagQuery));
+                    if (tagMatch) {
+                        filteredEntries.add(entry);
+                        continue;
+                    }
+                }
+            }
+
+            // ID search
+            if (entry.isFluid) {
+                if (entry.fluidId.toLowerCase().contains(query)) {
+                    filteredEntries.add(entry);
+                    continue;
+                }
+            } else {
+                String id = BuiltInRegistries.ITEM.getKey(entry.itemPrototype.getItem()).toString().toLowerCase();
+                if (id.contains(query)) {
+                    filteredEntries.add(entry);
+                    continue;
+                }
+            }
+
+            // Display Name search
+            String name = entry.isFluid ? entry.fluidId : entry.itemPrototype.getHoverName().getString();
+            if (name.toLowerCase().contains(query)) {
+                filteredEntries.add(entry);
+            }
+        }
+
+        // Apply Sorting
+        switch (currentSort) {
+            case NAME_ASC -> filteredEntries.sort(Comparator.comparing(e -> e.isFluid ? e.fluidId : e.itemPrototype.getHoverName().getString(), String.CASE_INSENSITIVE_ORDER));
+            case NAME_DESC -> filteredEntries.sort((a, b) -> {
+                String nameA = a.isFluid ? a.fluidId : a.itemPrototype.getHoverName().getString();
+                String nameB = b.isFluid ? b.fluidId : b.itemPrototype.getHoverName().getString();
+                return String.CASE_INSENSITIVE_ORDER.compare(nameB, nameA);
+            });
+            case AMOUNT_DESC -> filteredEntries.sort((a, b) -> Long.compare(b.count, a.count));
+            case AMOUNT_ASC -> filteredEntries.sort(Comparator.comparingLong(a -> a.count));
+        }
+
+        int maxScroll = getMaxFilteredScrollRows();
+        if (this.menu.getScrollRow() > maxScroll) {
+            this.menu.setScrollRow(maxScroll);
+        }
+    }
+
+    private int getMaxFilteredScrollRows() {
+        int total = Math.max(filteredEntries.size(), this.menu.getTotalStorageCapacity());
+        int totalRows = (total + TerminalMenu.COLUMNS - 1) / TerminalMenu.COLUMNS;
+        return Math.max(0, totalRows - this.menu.getVisibleRows());
+    }
+
+    private boolean canScroll() {
+        return getMaxFilteredScrollRows() > 0;
+    }
+
+    private void updateScrollRow(int targetRow) {
+        if (targetRow != this.menu.getScrollRow()) {
+            this.menu.setScrollRow(targetRow);
+            ClientPacketDistributor.sendToServer(new TerminalScrollPayload(this.menu.containerId, targetRow));
+        }
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        // Trading Hall scroll
+        if (this.menu.getActiveLeftPanel() == LeftPanel.TRADING_HALL) {
+            int panelX = getLeftPanelX();
+            if (mouseX >= panelX && mouseX < panelX + SIDE_PANEL_WIDTH) {
+                if (this.menu.getActiveTradingStallIndex() == -1) {
+                    this.tradingHallDashboardScrollRow = Mth.clamp(this.tradingHallDashboardScrollRow - (int) Math.signum(scrollY), 0, 3);
+                    return true;
+                } else if (this.menu.getActiveTradingStallIndex() < 13) {
+                    int totalOffers = this.menu.getSyncedTradeOffers().size();
+                    int scrollableRows = Math.max(0, totalOffers - 4);
+                    if (scrollableRows > 0) {
+                        this.tradingHallScrollRow = Mth.clamp(this.tradingHallScrollRow - (int) Math.signum(scrollY), 0, scrollableRows);
+                        return true;
+                    }
+                }
+            }
+        }
+        // Stonecutter scroll
+        if (this.menu.getActiveModule() == ModuleType.STONECUTTER) {
+            int panelX = getRightPanelX();
+            if (mouseX >= panelX && mouseX < panelX + SIDE_PANEL_WIDTH) {
+                int total = this.menu.getStonecutterRecipeResults().size();
+                int scrollableRows = Math.max(0, (total + 4 - 1) / 4 - 3);
+                if (scrollableRows > 0) {
+                    this.stonecutterScrollOffs = Mth.clamp(this.stonecutterScrollOffs - (float) (scrollY / scrollableRows), 0.0F, 1.0F);
+                    this.stonecutterStartIndex = Math.round(this.stonecutterScrollOffs * scrollableRows) * 4;
+                    return true;
+                }
+            }
+        }
+
+        // Autocrafting scroll
+        if (this.menu.getActiveModule() == ModuleType.AUTOCRAFTING) {
+            int panelX = getRightPanelX();
+            int panelY = this.topPos;
+            if (mouseX >= panelX + 10 && mouseX < panelX + 210 && mouseY >= panelY + 92 && mouseY < panelY + 206) {
+                int scrollableRows = Math.max(0, this.autocraftTotalIngredients - 4);
+                if (scrollableRows > 0) {
+                    this.autocraftScrollRow = Mth.clamp(this.autocraftScrollRow - (int) Math.signum(scrollY), 0, scrollableRows);
+                    return true;
+                }
+            }
+        }
+
+        // Agriculture sockets list scroll (Modular Agriculture panel)
+        if (this.menu.getActiveLeftPanel() == LeftPanel.FARM && this.menu.hasModularHarvestCard()) {
+            int panelX = getLeftPanelX();
+            if (mouseX >= panelX && mouseX < panelX + SIDE_PANEL_WIDTH) {
+                int half = (FarmType.values().length + 1) / 2;
+                int infoY = this.topPos + 130;
+                int infoH = Math.max(82, getCurrentScreenHeight() - 136);
+                int maxVisibleRows = Math.max(1, (infoH - 18) / 9);
+                int scrollableRows = Math.max(0, half - maxVisibleRows);
+                if (scrollableRows > 0) {
+                    this.agricultureListScrollRow = Mth.clamp(this.agricultureListScrollRow - (int) Math.signum(scrollY), 0, scrollableRows);
+                    return true;
+                }
+            }
+        }
+
+        // Farm Modules scroll
+        if (this.menu.isWorkstationPanelOpen() && this.menu.getActiveModule() == ModuleType.NONE && this.menu.getActiveRightFarmType() == null && this.rightDashboardTab == RightDashboardTab.FARM_MODULES) {
+            int panelX = getRightPanelX();
+            if (mouseX >= panelX && mouseX < panelX + SIDE_PANEL_WIDTH) {
+                int totalStations = FarmType.values().length;
+                int totalRows = (totalStations + 1) / 2;
+                int scrollableRows = Math.max(0, totalRows - 4);
+                if (scrollableRows > 0) {
+                    this.farmModulesScrollRow = Mth.clamp(this.farmModulesScrollRow - (int) Math.signum(scrollY), 0, scrollableRows);
+                    return true;
+                }
+            }
+        }
+
+        if (this.canScroll()) {
+            int maxScroll = getMaxFilteredScrollRows();
+            this.scrollOffs = Mth.clamp(this.scrollOffs - (float) (scrollY / maxScroll), 0.0F, 1.0F);
+            int targetRow = Math.round(this.scrollOffs * maxScroll);
+            updateScrollRow(targetRow);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        // 0. JEI Sync Mode Button Click (external left rail: -20, 86, w: 18, h: 14)
+        if (event.button() == 0 && insideJeiSyncButton(event.x(), event.y())) {
+            jeiSyncMode = jeiSyncMode.next();
+            if (jeiSyncMode != JeiSyncMode.OFF && this.searchBox != null) {
+                com.cosmicchew.terminalmod.compat.jei.TerminalJeiPlugin.setJeiFilterText(this.searchBox.getValue());
+            }
+            return true;
+        }
+
+        // Search Bar Click Handling: Focus on Left-Click, Clear on Right-Click
+        if (insideRect(event.x(), event.y(), this.leftPos + 46, this.topPos + 4, 69, 14)) {
+            if (event.button() == 1) {
+                if (this.searchBox != null) {
+                    this.searchBox.setValue("");
+                    this.searchBox.setFocused(true);
+                }
+                return true;
+            } else if (event.button() == 0) {
+                if (this.searchBox != null) {
+                    this.searchBox.setFocused(true);
+                }
+            }
+        }
+
+        // Left Panel Radio Button & Trading Hall Socket Clicks
+        if (insideUpgradesRadioButton(event.x(), event.y())) {
+            if (hasShiftDown() || event.button() == 1) {
+                if (this.menu.hasModularCard()) {
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalExtractChipPayload(this.menu.containerId, 0));
+                    return true;
+                }
+            } else if (event.button() == 0) {
+                if (this.menu.hasModularCard() && this.menu.getCarried().isEmpty()) {
+                    LeftPanel next = (this.menu.getActiveLeftPanel() == LeftPanel.UPGRADES) ? LeftPanel.NONE : LeftPanel.UPGRADES;
+                    this.menu.setActiveLeftPanel(next);
+                    ClientPacketDistributor.sendToServer(new TerminalToggleLeftPanelPayload(this.menu.containerId, next.ordinal()));
+                    return true;
+                }
+            }
+        }
+
+        if (insideTradingHallSocket(event.x(), event.y())) {
+            if (hasShiftDown() || event.button() == 1) {
+                if (this.menu.hasTradingHallChip()) {
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalExtractChipPayload(this.menu.containerId, 1));
+                    return true;
+                }
+            } else if (event.button() == 0) {
+                if (this.menu.hasTradingHallChip() && this.menu.getCarried().isEmpty()) {
+                    LeftPanel next = (this.menu.getActiveLeftPanel() == LeftPanel.TRADING_HALL) ? LeftPanel.NONE : LeftPanel.TRADING_HALL;
+                    this.menu.setActiveLeftPanel(next);
+                    ClientPacketDistributor.sendToServer(new TerminalToggleLeftPanelPayload(this.menu.containerId, next.ordinal()));
+                    return true;
+                }
+            }
+        }
+
+        if (insideFarmSocket(event.x(), event.y())) {
+            if (hasShiftDown() || event.button() == 1) {
+                if (this.menu.hasFarmChip()) {
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalExtractChipPayload(this.menu.containerId, 2));
+                    return true;
+                }
+            } else if (event.button() == 0) {
+                if (this.menu.hasFarmChip() && this.menu.getCarried().isEmpty()) {
+                    LeftPanel next = (this.menu.getActiveLeftPanel() == LeftPanel.FARM) ? LeftPanel.NONE : LeftPanel.FARM;
+                    this.menu.setActiveLeftPanel(next);
+                    ClientPacketDistributor.sendToServer(new TerminalToggleLeftPanelPayload(this.menu.containerId, next.ordinal()));
+                    if (next == LeftPanel.FARM) {
+                        this.rightDashboardTab = RightDashboardTab.FARM_MODULES;
+                        if (!this.menu.isWorkstationPanelOpen()) {
+                            this.menu.toggleWorkstationPanel();
+                            ClientPacketDistributor.sendToServer(new TerminalModulePayload(this.menu.containerId, -1));
+                        }
+                    }
+                    return true;
+                } else if (!this.menu.hasFarmChip() && this.menu.getCarried().isEmpty()) {
+                    this.rightDashboardTab = RightDashboardTab.FARM_MODULES;
+                    if (!this.menu.isWorkstationPanelOpen()) {
+                        this.menu.toggleWorkstationPanel();
+                        ClientPacketDistributor.sendToServer(new TerminalModulePayload(this.menu.containerId, -1));
+                    }
+                    return true;
+                }
+            }
+        }
+
+        // Left Panel Interactive Elements (Buttons inside expanded Left Panel)
+        if (this.menu.getActiveLeftPanel() == LeftPanel.UPGRADES && event.button() == 0) {
+            int panelX = getLeftPanelX();
+            int panelY = this.topPos;
+            if (insideRect(event.x(), event.y(), panelX + 73, panelY + 22, 74, 14)) {
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalExtractChipPayload(this.menu.containerId, 0));
+                return true;
+            }
+            boolean isBlock = this.menu.isBlock();
+            boolean hasMagnet = isBlock ? this.menu.hasUpgrade(UpgradeType.BLOCK_MAGNET) : this.menu.hasUpgrade(UpgradeType.MAGNET);
+            if (hasMagnet && insideRect(event.x(), event.y(), panelX + 10, panelY + 104, 200, 18)) {
+                int nextMode;
+                if (isBlock) {
+                    nextMode = (this.menu.getBlockMagnetMode() + 1) % 2;
+                } else {
+                    nextMode = (this.menu.getHandheldMagnetMode() + 1) % 3;
+                }
+                this.menu.setMagnetMode(nextMode);
+                ClientPacketDistributor.sendToServer(new TerminalMagnetTogglePayload(this.menu.containerId, nextMode));
+                return true;
+            }
+        }
+
+        // Eject Chip button in Modular Upgrades Panel
+        if (this.menu.getActiveLeftPanel() == LeftPanel.UPGRADES && this.menu.hasModularCard() && event.button() == 0) {
+            int panelX = getLeftPanelX();
+            int panelY = this.topPos;
+            int ejX = panelX + 73;
+            int ejY = panelY + 22;
+            if (insideRect(event.x(), event.y(), ejX, ejY, 74, 14)) {
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalExtractChipPayload(this.menu.containerId, 0));
+                return true;
+            }
+        }
+
+        // Eject Chip button in Trading Hall Dashboard
+        if (this.menu.getActiveLeftPanel() == LeftPanel.TRADING_HALL && this.menu.getActiveTradingStallIndex() < 0 && event.button() == 0) {
+            int panelX = getLeftPanelX();
+            int panelY = this.topPos;
+            if (insideRect(event.x(), event.y(), panelX + 154, panelY + 6, 56, 14)) {
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalExtractChipPayload(this.menu.containerId, 1));
+                return true;
+            }
+        }
+
+        // Eject Chip button in Modular Agriculture Panel
+        if (this.menu.getActiveLeftPanel() == LeftPanel.FARM && this.menu.hasModularHarvestCard() && event.button() == 0) {
+            int panelX = getLeftPanelX();
+            int panelY = this.topPos;
+            int ejX = panelX + 73;
+            int ejY = panelY + 22;
+            if (insideRect(event.x(), event.y(), ejX, ejY, 74, 14)) {
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalExtractChipPayload(this.menu.containerId, 2));
+                return true;
+            }
+
+            int infoY = panelY + 130;
+            int infoH = Math.max(82, getCurrentScreenHeight() - (infoY - panelY) - 6);
+            int maxVisibleRows = Math.max(1, (infoH - 18) / 9);
+            FarmType[] stations = FarmType.values();
+            int half = (stations.length + 1) / 2;
+
+            // Scrollbar click
+            if (insideRect(event.x(), event.y(), panelX + 200, infoY + 16, 6, maxVisibleRows * 9)) {
+                int maxScroll = Math.max(0, half - maxVisibleRows);
+                if (maxScroll > 0) {
+                    float pct = Mth.clamp(((float) event.y() - (infoY + 16)) / (float) (maxVisibleRows * 9), 0.0f, 1.0f);
+                    this.agricultureListScrollRow = Math.round(pct * maxScroll);
+                    return true;
+                }
+            }
+
+            // Station row click in Active Farm Modules list
+            if (event.y() >= infoY + 16 && event.y() < infoY + 16 + maxVisibleRows * 9) {
+                int clickedRow = ((int) event.y() - (infoY + 16)) / 9;
+                int rowIdx = this.agricultureListScrollRow + clickedRow;
+                if (rowIdx < half) {
+                    // Left column
+                    if (event.x() >= panelX + 18 && event.x() < panelX + 110) {
+                        FarmType st = stations[rowIdx];
+                        tryInsertFarmChip(st);
+                        return true;
+                    }
+                    // Right column
+                    int rightIdx = half + rowIdx;
+                    if (rightIdx < stations.length && event.x() >= panelX + 110 && event.x() < panelX + 202) {
+                        FarmType st = stations[rightIdx];
+                        tryInsertFarmChip(st);
+                        return true;
+                    }
+                }
+            }
+        }
+
+        if (this.menu.getActiveLeftPanel() == LeftPanel.TRADING_HALL && event.button() == 0) {
+            int panelX = getLeftPanelX();
+            int panelY = this.topPos;
+            int activeStall = this.menu.getActiveTradingStallIndex();
+
+            if (activeStall == -1) {
+                // Dashboard View: Click stall card to open that stall (14 Stalls: 4 rows visible)
+                for (int r = 0; r < 4; r++) {
+                    int curRow = this.tradingHallDashboardScrollRow + r;
+                    for (int c = 0; c < 2; c++) {
+                        int stallIdx = curRow * 2 + c;
+                        if (stallIdx < 14) {
+                            int cardX = panelX + 10 + c * 98;
+                            int cardY = panelY + 38 + r * 46;
+                            if (insideRect(event.x(), event.y(), cardX, cardY, 94, 42)) {
+                                this.menu.setActiveTradingStallIndex(stallIdx);
+                                this.tradingHallScrollRow = 0;
+                                ClientPacketDistributor.sendToServer(new TerminalSelectStallPayload(this.menu.containerId, stallIdx));
+                                return true;
+                            }
+                        }
+                    }
+                }
+                // Scrollbar click on Dashboard (panelX + 208, panelY + 38, 8, 180)
+                if (insideRect(event.x(), event.y(), panelX + 208, panelY + 38, 8, 180)) {
+                    float relY = (float) (event.y() - (panelY + 38)) / 180.0F;
+                    this.tradingHallDashboardScrollRow = Mth.clamp(Math.round(relY * 3.0F), 0, 3);
+                    return true;
+                }
+            } else if (activeStall == 13) {
+                // Piglin Barter Stall (#14) View
+                // Back button [ ◀ Stalls ]
+                if (insideRect(event.x(), event.y(), panelX + 8, panelY + 6, 64, 14)) {
+                    this.menu.setActiveTradingStallIndex(-1);
+                    this.tradingHallScrollRow = 0;
+                    ClientPacketDistributor.sendToServer(new TerminalSelectStallPayload(this.menu.containerId, -1));
+                    return true;
+                }
+
+                // Eject button (panelX + 82, panelY + 44, 56, 14)
+                if (insideRect(event.x(), event.y(), panelX + 82, panelY + 44, 56, 14)) {
+                    if (!this.menu.getVillagerPodContainer().getItem(13 * 2).isEmpty()) {
+                        ClientPacketDistributor.sendToServer(new TerminalExtractVillagerPayload(this.menu.containerId));
+                        return true;
+                    }
+                }
+
+                // Barter 1x Button: panelX + 10, panelY + 126, 200, 22
+                if (insideRect(event.x(), event.y(), panelX + 10, panelY + 126, 200, 22)) {
+                    ItemStack gold = new ItemStack(Items.GOLD_INGOT);
+                    long totalGold = this.menu.countStoredItems(gold) + this.menu.countPlayerInvItems(gold);
+                    boolean hasPiglin = TerminalMenu.isCapsuleAllowedInStall(this.menu.getVillagerPodContainer().getItem(13 * 2), 13) || "Piglin Barterer".equals(this.menu.getSyncedVillagerProfession());
+                    boolean linked = this.menu.isSyncedVillagerStationLinked() || TerminalMenu.isWorkstationAllowedInStall(this.menu.getVillagerPodContainer().getItem(13 * 2 + 1), 13);
+                    if (hasPiglin && linked && totalGold >= 1) {
+                        ClientPacketDistributor.sendToServer(new TerminalPiglinBarterPayload(this.menu.containerId, 1));
+                    }
+                    return true;
+                }
+
+                // Barter 10x Button: panelX + 10, panelY + 154, 200, 22
+                if (insideRect(event.x(), event.y(), panelX + 10, panelY + 154, 200, 22)) {
+                    ItemStack gold = new ItemStack(Items.GOLD_INGOT);
+                    long totalGold = this.menu.countStoredItems(gold) + this.menu.countPlayerInvItems(gold);
+                    boolean hasPiglin = TerminalMenu.isCapsuleAllowedInStall(this.menu.getVillagerPodContainer().getItem(13 * 2), 13) || "Piglin Barterer".equals(this.menu.getSyncedVillagerProfession());
+                    boolean linked = this.menu.isSyncedVillagerStationLinked() || TerminalMenu.isWorkstationAllowedInStall(this.menu.getVillagerPodContainer().getItem(13 * 2 + 1), 13);
+                    if (hasPiglin && linked && totalGold >= 1) {
+                        int tradeAmount = (int) Math.min(10, totalGold);
+                        ClientPacketDistributor.sendToServer(new TerminalPiglinBarterPayload(this.menu.containerId, tradeAmount));
+                    }
+                    return true;
+                }
+            } else {
+                // Villager Stall View (Stalls 0..12)
+                // Modular Back Button [ ◀ Stalls ]
+                if (insideRect(event.x(), event.y(), panelX + 8, panelY + 6, 64, 14)) {
+                    this.menu.setActiveTradingStallIndex(-1);
+                    this.tradingHallScrollRow = 0;
+                    ClientPacketDistributor.sendToServer(new TerminalSelectStallPayload(this.menu.containerId, -1));
+                    return true;
+                }
+
+                // Eject button (panelX + 82, panelY + 44, 56, 14)
+                if (insideRect(event.x(), event.y(), panelX + 82, panelY + 44, 56, 14)) {
+                    if (!this.menu.getVillagerPodContainer().getItem(activeStall * 2).isEmpty()) {
+                        ClientPacketDistributor.sendToServer(new TerminalExtractVillagerPayload(this.menu.containerId));
+                        return true;
+                    }
+                }
+
+                // Scrollbar click: panelX + 208, panelY + 94, 8, 124
+                if (insideRect(event.x(), event.y(), panelX + 208, panelY + 94, 8, 124)) {
+                    int totalOffers = this.menu.getSyncedTradeOffers().size();
+                    int scrollable = Math.max(0, totalOffers - 4);
+                    if (scrollable > 0) {
+                        float relY = (float) (event.y() - (panelY + 94)) / 124.0F;
+                        this.tradingHallScrollRow = Mth.clamp(Math.round(relY * scrollable), 0, scrollable);
+                        return true;
+                    }
+                }
+
+                // Trade buttons in offers list
+                var offers = this.menu.getSyncedTradeOffers();
+                int totalOffers = offers.size();
+                int start = this.tradingHallScrollRow;
+                int count = Math.min(4, totalOffers - start);
+                for (int i = 0; i < count; i++) {
+                    int offerIndex = start + i;
+                    int cardY = panelY + 94 + i * 31;
+                    int tradeBtnX = panelX + 148;
+                    int tradeBtnY = cardY + 5;
+                    if (insideRect(event.x(), event.y(), tradeBtnX, tradeBtnY, 52, 20)) {
+                        var offer = offers.get(offerIndex);
+                        if (!offer.outOfStock() && this.menu.canAffordTrade(offer)) {
+                            ClientPacketDistributor.sendToServer(new TerminalTradePayload(this.menu.containerId, offerIndex));
+                        }
+                        return true;
+                    }
+                }
+            }
+        }
+
+        // 1. Sort Button Click (x: 196, y: 3, w: 28, h: 16)
+        if (event.button() == 0 && insideSortButton(event.x(), event.y())) {
+            this.currentSort = this.currentSort.next();
+            updateFilteredEntries();
+            return true;
+        }
+
+        // 1.2 Clear Crafting Grid Button Click
+        if (event.button() == 0 && insideClearGridButton(event.x(), event.y())) {
+            ClientPacketDistributor.sendToServer(new TerminalClearGridPayload(this.menu.containerId));
+            return true;
+        }
+
+        // 1.3 View Filter Button Click
+        if (event.button() == 0 && insideFilterButton(event.x(), event.y())) {
+            this.currentFilter = this.currentFilter.next();
+            updateFilteredEntries();
+            return true;
+        }
+
+        // 1.4 Magnet Pickup Toggle Button Click
+        boolean hasMag = this.menu.isBlock() ? this.menu.hasUpgrade(UpgradeType.BLOCK_MAGNET) : this.menu.hasUpgrade(UpgradeType.MAGNET);
+        if (event.button() == 0 && hasMag && insideMagnetButton(event.x(), event.y())) {
+            int nextMode;
+            if (this.menu.isBlock()) {
+                nextMode = (this.menu.getBlockMagnetMode() + 1) % 2;
+            } else {
+                nextMode = (this.menu.getHandheldMagnetMode() + 1) % 3;
+            }
+            this.menu.setMagnetMode(nextMode);
+            ClientPacketDistributor.sendToServer(new TerminalMagnetTogglePayload(this.menu.containerId, nextMode));
+            return true;
+        }
+
+        // 1.5 Craft Multiplier Rolling Button Click
+        if (event.button() == 0 && insideCraftMultiplierButton(event.x(), event.y())) {
+            int nextMult = this.menu.getNextCraftMultiplier();
+            this.menu.setCraftMultiplier(nextMult);
+            ClientPacketDistributor.sendToServer(new TerminalCraftMultiplierPayload(this.menu.containerId, nextMult));
+            return true;
+        }
+
+        // 2. Right Rail: Workstations Radio Button & Height Toggle Button
+        if (event.button() == 0 && insideWorkstationsRadioButton(event.x(), event.y())) {
+            if (this.menu.isWorkstationPanelOpen() && (this.menu.getActiveRightFarmType() != null || this.rightDashboardTab == RightDashboardTab.FARM_MODULES)) {
+                this.rightDashboardTab = RightDashboardTab.WORKSTATIONS;
+                this.menu.selectModule(ModuleType.NONE);
+                ClientPacketDistributor.sendToServer(new TerminalModulePayload(this.menu.containerId, 0));
+            } else {
+                this.rightDashboardTab = RightDashboardTab.WORKSTATIONS;
+                this.menu.toggleWorkstationPanel();
+                ClientPacketDistributor.sendToServer(new TerminalModulePayload(this.menu.containerId, -1));
+            }
+            return true;
+        }
+
+        if (event.button() == 0 && insideHeightButton(event.x(), event.y())) {
+            TerminalHeight next = this.menu.getTerminalHeight().next();
+            ClientPacketDistributor.sendToServer(new TerminalHeightPayload(this.menu.containerId, next.ordinal()));
+            return true;
+        }
+
+        // 2.0 Return to Farm Modules Dashboard Button [ ◀ Farm Modules ] (when inside active right-panel farm module)
+        if (this.menu.isWorkstationPanelOpen() && this.menu.getActiveRightFarmType() != null && event.button() == 0) {
+            int panelX = getRightPanelX();
+            int panelY = this.topPos;
+            if (insideRect(event.x(), event.y(), panelX + 8, panelY + 22, 84, 13)) {
+                this.menu.openRightFarmStation(null);
+                this.rightDashboardTab = RightDashboardTab.FARM_MODULES;
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSelectFarmPayload(this.menu.containerId, -1));
+                return true;
+            }
+        }
+
+        // 2.1 Return to Dashboard Button [ ◀ Modules ] (when workstation panel is open and inside an active module)
+        if (this.menu.isWorkstationPanelOpen() && this.menu.getActiveModule() != ModuleType.NONE && event.button() == 0) {
+            int panelX = getRightPanelX();
+            int panelY = this.topPos;
+            if (insideRect(event.x(), event.y(), panelX + 8, panelY + 22, 60, 13)) {
+                this.menu.selectModule(ModuleType.NONE);
+                this.rightDashboardTab = RightDashboardTab.WORKSTATIONS;
+                ClientPacketDistributor.sendToServer(new TerminalModulePayload(this.menu.containerId, 0));
+                return true;
+            }
+        }
+
+        // 2.2 Workstations / Farm Modules Dashboard Selection (when workstation panel is open on dashboard)
+        if (this.menu.isWorkstationPanelOpen() && this.menu.getActiveModule() == ModuleType.NONE && this.menu.getActiveRightFarmType() == null && event.button() == 0) {
+            int panelX = getRightPanelX();
+            int panelY = this.topPos;
+
+            // Header Tab Switching: [ Workstations ] vs [ Farm Modules ]
+            if (insideRect(event.x(), event.y(), panelX + 10, panelY + 6, 98, 16)) {
+                this.rightDashboardTab = RightDashboardTab.WORKSTATIONS;
+                return true;
+            }
+            if (insideRect(event.x(), event.y(), panelX + 112, panelY + 6, 98, 16)) {
+                this.rightDashboardTab = RightDashboardTab.FARM_MODULES;
+                return true;
+            }
+
+            if (this.rightDashboardTab == RightDashboardTab.WORKSTATIONS) {
+                ModuleType[] modules = {
+                        ModuleType.SMELTER, ModuleType.BREWING,
+                        ModuleType.ANVIL, ModuleType.STONECUTTER,
+                        ModuleType.ENCHANTING, ModuleType.AUTOCRAFTING,
+                        ModuleType.CARTOGRAPHY, ModuleType.GRINDSTONE,
+                        ModuleType.SMITHING
+                };
+                for (int i = 0; i < modules.length; i++) {
+                    int col = i % 2;
+                    int row = i / 2;
+                    int cardX = panelX + 10 + col * 102;
+                    int cardY = panelY + 40 + row * 40;
+                    if (insideRect(event.x(), event.y(), cardX, cardY, 98, 37)) {
+                        ModuleType mod = modules[i];
+                        if (this.menu.hasUpgrade(mod.getRequiredUpgrade())) {
+                            this.menu.selectModule(mod);
+                            ClientPacketDistributor.sendToServer(new TerminalModulePayload(this.menu.containerId, mod.ordinal()));
+                            return true;
+                        }
+                    }
+                }
+            } else if (this.rightDashboardTab == RightDashboardTab.FARM_MODULES) {
+                // Scrollbar click
+                if (insideRect(event.x(), event.y(), panelX + 209, panelY + 40, 5, 168)) {
+                    this.isDraggingFarmScrollbar = true;
+                    int totalStations = FarmType.values().length;
+                    int maxScroll = Math.max(1, (totalStations + 1) / 2 - 4);
+                    int thumbH = Math.max(20, (int) (168 * (4.0f / ((totalStations + 1) / 2.0f))));
+                    float pct = Mth.clamp(((float) event.y() - (panelY + 40) - (thumbH / 2.0F)) / (168 - thumbH), 0.0F, 1.0F);
+                    this.farmModulesScrollRow = Math.round(pct * maxScroll);
+                    return true;
+                }
+
+                // Farm Module Cards click
+                int startRow = this.farmModulesScrollRow;
+                FarmType[] allStations = FarmType.values();
+                for (int r = 0; r < 4; r++) {
+                    int rowIdx = startRow + r;
+                    for (int c = 0; c < 2; c++) {
+                        int stationIdx = rowIdx * 2 + c;
+                        if (stationIdx >= allStations.length) break;
+
+                        int cardX = panelX + 10 + c * 98;
+                        int cardY = panelY + 40 + r * 42;
+                        if (insideRect(event.x(), event.y(), cardX, cardY, 95, 38)) {
+                            FarmType ft = allStations[stationIdx];
+                            tryInsertFarmChip(ft);
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Anvil Name Box Direct Click
+        if (this.menu.getActiveModule() == ModuleType.ANVIL && this.anvilNameBox != null && this.anvilNameBox.isVisible()) {
+            if (event.x() >= this.anvilNameBox.getX() && event.x() < this.anvilNameBox.getX() + this.anvilNameBox.getWidth()
+                    && event.y() >= this.anvilNameBox.getY() && event.y() < this.anvilNameBox.getY() + this.anvilNameBox.getHeight()) {
+                this.anvilNameBox.setFocused(true);
+                this.setFocused(this.anvilNameBox);
+                return this.anvilNameBox.mouseClicked(event, doubleClick);
+            }
+        }
+
+        // 4. Stonecutter Recipe Click & Scroll
+        if (this.menu.getActiveModule() == ModuleType.STONECUTTER && event.button() == 0) {
+            int recipeIdx = getHoveredStonecutterRecipe(event.x(), event.y());
+            if (recipeIdx >= 0) {
+                ClientPacketDistributor.sendToServer(new TerminalStonecutterSelectPayload(this.menu.containerId, recipeIdx));
+                return true;
+            }
+            if (insideStonecutterScrollbar(event.x(), event.y())) {
+                int total = this.menu.getStonecutterRecipeResults().size();
+                int scrollableRows = Math.max(0, (total + 4 - 1) / 4 - 3);
+                this.stonecutterScrolling = scrollableRows > 0;
+                if (this.stonecutterScrolling) {
+                    int trackY = this.topPos + 37;
+                    int trackH = 54 - 15;
+                    this.stonecutterScrollOffs = Mth.clamp(((float) event.y() - trackY - 7.5F) / (float) trackH, 0.0F, 1.0F);
+                    this.stonecutterStartIndex = Math.round(this.stonecutterScrollOffs * scrollableRows) * 4;
+                }
+                return true;
+            }
+        }
+
+        // 4. Enchanting Offer Click
+        if (this.menu.getActiveModule() == ModuleType.ENCHANTING && event.button() == 0) {
+            int offerIdx = getHoveredEnchantmentOffer(event.x(), event.y());
+            if (offerIdx >= 0) {
+                ClientPacketDistributor.sendToServer(new TerminalEnchantPayload(this.menu.containerId, offerIdx));
+                return true;
+            }
+        }
+
+        // 5. Autocrafting Side Panel Actions
+        if (this.menu.getActiveModule() == ModuleType.AUTOCRAFTING && event.button() == 0) {
+            int panelX = getRightPanelX();
+            if (event.x() >= panelX && event.x() < panelX + 220) {
+                // Target slot click (panelX + 98, topPos + 28, 20x20)
+                if (insideRect(event.x(), event.y(), panelX + 97, this.topPos + 27, 22, 22)) {
+                    ItemStack carried = this.menu.getCarried();
+                    ItemStack currentTarget = this.menu.getSelectedAutocraftTarget();
+                    if (currentTarget.isEmpty()) currentTarget = this.selectedAutocraftTarget;
+
+                    if (!carried.isEmpty()) {
+                        this.selectedAutocraftTarget = carried.copyWithCount(1);
+                        this.autocraftCount = 1;
+                        this.autocraftScrollRow = 0;
+                        ClientPacketDistributor.sendToServer(new TerminalAutocraftSelectPayload(this.menu.containerId, this.selectedAutocraftTarget));
+                        return true;
+                    } else if (!currentTarget.isEmpty()) {
+                        this.selectedAutocraftTarget = ItemStack.EMPTY;
+                        this.autocraftCount = 1;
+                        this.autocraftScrollRow = 0;
+                        ClientPacketDistributor.sendToServer(new TerminalAutocraftSelectPayload(this.menu.containerId, ItemStack.EMPTY));
+                        return true;
+                    } else {
+                        ItemStack gridRes = this.menu.getCraftingResult();
+                        if (!gridRes.isEmpty()) {
+                            this.selectedAutocraftTarget = gridRes.copyWithCount(1);
+                            this.autocraftCount = 1;
+                            this.autocraftScrollRow = 0;
+                            ClientPacketDistributor.sendToServer(new TerminalAutocraftSelectPayload(this.menu.containerId, this.selectedAutocraftTarget));
+                            return true;
+                        }
+                    }
+                }
+
+                // "Set From 3x3 Grid" Button Click (panelX + 20, topPos + 54, 180, 14)
+                if (insideRect(event.x(), event.y(), panelX + 20, this.topPos + 54, 180, 14)) {
+                    ItemStack gridRes = this.menu.getCraftingResult();
+                    if (!gridRes.isEmpty()) {
+                        this.selectedAutocraftTarget = gridRes.copyWithCount(1);
+                        this.autocraftCount = 1;
+                        this.autocraftScrollRow = 0;
+                        ClientPacketDistributor.sendToServer(new TerminalAutocraftSelectPayload(this.menu.containerId, this.selectedAutocraftTarget));
+                        return true;
+                    }
+                }
+
+                // Scrollbar click/drag on Required Ingredients (panelX + 196 to panelX + 206, topPos + 110 to topPos + 178)
+                if (event.x() >= panelX + 194 && event.x() <= panelX + 208 && event.y() >= this.topPos + 110 && event.y() <= this.topPos + 178) {
+                    int scrollableRows = Math.max(0, this.autocraftTotalIngredients - 4);
+                    if (scrollableRows > 0) {
+                        float relY = (float) (event.y() - (this.topPos + 110)) / 68.0F;
+                        this.autocraftScrollRow = Mth.clamp(Math.round(relY * scrollableRows), 0, scrollableRows);
+                        return true;
+                    }
+                }
+
+                int btnY = this.topPos + 72;
+                // Count +/- buttons
+                if (insideRect(event.x(), event.y(), panelX + 14, btnY, 20, 14)) {
+                    autocraftCount = Math.max(1, autocraftCount - 64);
+                    this.menu.setAutocraftCount(autocraftCount);
+                    ClientPacketDistributor.sendToServer(new TerminalAutocraftCountPayload(this.menu.containerId, autocraftCount));
+                    return true;
+                } else if (insideRect(event.x(), event.y(), panelX + 38, btnY, 18, 14)) {
+                    autocraftCount = Math.max(1, autocraftCount - 10);
+                    this.menu.setAutocraftCount(autocraftCount);
+                    ClientPacketDistributor.sendToServer(new TerminalAutocraftCountPayload(this.menu.containerId, autocraftCount));
+                    return true;
+                } else if (insideRect(event.x(), event.y(), panelX + 60, btnY, 16, 14)) {
+                    autocraftCount = Math.max(1, autocraftCount - 1);
+                    this.menu.setAutocraftCount(autocraftCount);
+                    ClientPacketDistributor.sendToServer(new TerminalAutocraftCountPayload(this.menu.containerId, autocraftCount));
+                    return true;
+                } else if (insideRect(event.x(), event.y(), panelX + 144, btnY, 16, 14)) {
+                    autocraftCount = Math.min(10000, autocraftCount + 1);
+                    this.menu.setAutocraftCount(autocraftCount);
+                    ClientPacketDistributor.sendToServer(new TerminalAutocraftCountPayload(this.menu.containerId, autocraftCount));
+                    return true;
+                } else if (insideRect(event.x(), event.y(), panelX + 164, btnY, 18, 14)) {
+                    autocraftCount = Math.min(10000, autocraftCount + 10);
+                    this.menu.setAutocraftCount(autocraftCount);
+                    ClientPacketDistributor.sendToServer(new TerminalAutocraftCountPayload(this.menu.containerId, autocraftCount));
+                    return true;
+                } else if (insideRect(event.x(), event.y(), panelX + 186, btnY, 20, 14)) {
+                    autocraftCount = Math.min(10000, autocraftCount + 64);
+                    this.menu.setAutocraftCount(autocraftCount);
+                    ClientPacketDistributor.sendToServer(new TerminalAutocraftCountPayload(this.menu.containerId, autocraftCount));
+                    return true;
+                }
+
+                // Dedicated Craft Button (panelX + 10, topPos + 214, 200x24)
+                if (insideRect(event.x(), event.y(), panelX + 10, this.topPos + 214, 200, 24)) {
+                    ItemStack target = this.menu.getSelectedAutocraftTarget();
+                    if (target.isEmpty()) target = this.selectedAutocraftTarget;
+                    if (!target.isEmpty()) {
+                        var check = this.menu.checkAutocraftMaterials(target, autocraftCount);
+                        if (check.canCraft()) {
+                            ClientPacketDistributor.sendToServer(new TerminalAutocraftPayload(this.menu.containerId, target, autocraftCount));
+                            this.autocraftCount = 1;
+                            this.menu.setAutocraftCount(1);
+                            ClientPacketDistributor.sendToServer(new TerminalAutocraftCountPayload(this.menu.containerId, 1));
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6. Scrollbar Click
+        if (event.button() == 0 && insideScrollbar(event.x(), event.y())) {
+            this.scrolling = this.canScroll();
+            if (this.scrolling) {
+                int trackY = this.topPos + 22;
+                int trackH = (this.menu.getVisibleRows() * 18) - 15;
+                this.scrollOffs = Mth.clamp(((float) event.y() - trackY - 7.5F) / (float) trackH, 0.0F, 1.0F);
+                int maxScroll = getMaxFilteredScrollRows();
+                int targetRow = Math.round(this.scrollOffs * maxScroll);
+                updateScrollRow(targetRow);
+            }
+            return true;
+        }
+
+        // 7. Storage Grid Viewport Slot Click (x: 24, y: 22, w: 162, h: 90)
+        if (insideViewport(event.x(), event.y())) {
+            if (!this.menu.hasInsertedDrive() || !this.menu.hasPower()) {
+                return true;
+            }
+
+            int clickType = hasShiftDown() ? 1 : 0;
+            ItemStack carried = this.menu.getCarried();
+
+            int col = (int) (event.x() - (this.leftPos + 5)) / 18;
+            int row = (int) (event.y() - (this.topPos + 22)) / 18;
+
+            int targetServerIndex = -1;
+            if (col >= 0 && col < TerminalMenu.COLUMNS && row >= 0 && row < this.menu.getVisibleRows()) {
+                int displayIndex = this.menu.getScrollRow() * TerminalMenu.COLUMNS + (row * TerminalMenu.COLUMNS + col);
+                if (displayIndex < filteredEntries.size()) {
+                    TerminalMenu.StoredEntry entry = filteredEntries.get(displayIndex);
+                    targetServerIndex = this.menu.getActiveEntries().indexOf(entry);
+                } else if (displayIndex < this.menu.getTotalStorageCapacity()) {
+                    targetServerIndex = this.menu.getActiveEntries().size();
+                }
+            }
+
+            // Quick deposit or interact anywhere in viewport if cursor is holding items
+            if (!carried.isEmpty()) {
+                ClientPacketDistributor.sendToServer(
+                        new TerminalSlotClickPayload(this.menu.containerId, targetServerIndex, event.button(), clickType)
+                );
+                return true;
+            }
+
+            if (col >= 0 && col < TerminalMenu.COLUMNS && row >= 0 && row < this.menu.getVisibleRows()) {
+                int displayIndex = this.menu.getScrollRow() * TerminalMenu.COLUMNS + (row * TerminalMenu.COLUMNS + col);
+
+                if (displayIndex < filteredEntries.size()) {
+                    TerminalMenu.StoredEntry entry = filteredEntries.get(displayIndex);
+
+                    // If module is autocrafting, select item for autocrafting and sync with server
+                    if (this.menu.getActiveModule() == ModuleType.AUTOCRAFTING && !entry.isFluid) {
+                        this.selectedAutocraftTarget = entry.itemPrototype.copy();
+                        this.autocraftCount = 1;
+                        this.autocraftScrollRow = 0;
+                        ClientPacketDistributor.sendToServer(new TerminalAutocraftSelectPayload(this.menu.containerId, this.selectedAutocraftTarget));
+                        return true;
+                    }
+
+                    int serverIndex = this.menu.getActiveEntries().indexOf(entry);
+                    if (serverIndex >= 0) {
+                        ClientPacketDistributor.sendToServer(
+                                new TerminalSlotClickPayload(this.menu.containerId, serverIndex, event.button(), clickType)
+                        );
+                        return true;
+                    }
+                } else if (displayIndex < this.menu.getTotalStorageCapacity()) {
+                    int serverIndex = this.menu.getActiveEntries().size();
+                    ClientPacketDistributor.sendToServer(
+                            new TerminalSlotClickPayload(this.menu.containerId, serverIndex, event.button(), clickType)
+                    );
+                    return true;
+                }
+            }
+            return true;
+        }
+
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop) {
+        boolean inLeftTabs = mouseX >= guiLeft - SIDE_TAB_WIDTH && mouseX < guiLeft
+                && mouseY >= guiTop + 18 && mouseY < guiTop + 106;
+        boolean inRightTabs = mouseX >= guiLeft + CHASSIS_WIDTH && mouseX < guiLeft + CHASSIS_WIDTH + SIDE_TAB_WIDTH
+                && mouseY >= guiTop + 18 && mouseY < guiTop + 68;
+        boolean inLeftPanel = this.menu.getActiveLeftPanel() != LeftPanel.NONE
+                && mouseX >= getLeftPanelX() && mouseX < getLeftPanelX() + SIDE_PANEL_WIDTH
+                && mouseY >= guiTop && mouseY < guiTop + getCurrentScreenHeight();
+        boolean inRightPanel = this.menu.isWorkstationPanelOpen()
+                && mouseX >= getRightPanelX() && mouseX < getRightPanelX() + SIDE_PANEL_WIDTH
+                && mouseY >= guiTop && mouseY < guiTop + getCurrentScreenHeight();
+        if (inLeftTabs || inRightTabs || inLeftPanel || inRightPanel) {
+            return false;
+        }
+        return super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (event.button() == 0) {
+            this.scrolling = false;
+            this.stonecutterScrolling = false;
+            this.isDraggingFarmScrollbar = false;
+        }
+        return super.mouseReleased(event);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (this.isDraggingFarmScrollbar) {
+            int trackY = this.topPos + 40;
+            int totalStations = FarmType.values().length;
+            int maxScroll = Math.max(1, (totalStations + 1) / 2 - 4);
+            int thumbH = Math.max(20, (int) (168 * (4.0f / ((totalStations + 1) / 2.0f))));
+            int trackH = 168 - thumbH;
+            float pct = Mth.clamp(((float) event.y() - trackY - (thumbH / 2.0F)) / (float) trackH, 0.0F, 1.0F);
+            this.farmModulesScrollRow = Math.round(pct * maxScroll);
+            return true;
+        }
+        if (this.stonecutterScrolling) {
+            int total = this.menu.getStonecutterRecipeResults().size();
+            int scrollableRows = Math.max(0, (total + 4 - 1) / 4 - 3);
+            if (scrollableRows > 0) {
+                int trackY = this.topPos + 37;
+                int trackH = 54 - 15;
+                this.stonecutterScrollOffs = Mth.clamp(((float) event.y() - trackY - 7.5F) / (float) trackH, 0.0F, 1.0F);
+                this.stonecutterStartIndex = Math.round(this.stonecutterScrollOffs * scrollableRows) * 4;
+                return true;
+            }
+        }
+
+        if (this.scrolling && this.canScroll()) {
+            int trackY = this.topPos + 22;
+            int trackH = (this.menu.getVisibleRows() * 18) - 15;
+            this.scrollOffs = Mth.clamp(((float) event.y() - trackY - 7.5F) / (float) trackH, 0.0F, 1.0F);
+            int maxScroll = getMaxFilteredScrollRows();
+            int targetRow = Math.round(this.scrollOffs * maxScroll);
+            updateScrollRow(targetRow);
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    private boolean insideJeiSyncButton(double mouseX, double mouseY) {
+        return insideRect(mouseX, mouseY, this.leftPos - 20, this.topPos + 107, 18, 14);
+    }
+
+    private boolean insideScrollbar(double mouseX, double mouseY) {
+        int x = this.leftPos + 168;
+        int y = this.topPos + 22;
+        int h = this.menu.getVisibleRows() * 18;
+        return mouseX >= x && mouseX < x + 8 && mouseY >= y && mouseY < y + h;
+    }
+
+    private boolean insideViewport(double mouseX, double mouseY) {
+        int x = this.leftPos + 5;
+        int y = this.topPos + 22;
+        int h = this.menu.getVisibleRows() * 18;
+        return mouseX >= x && mouseX < x + (TerminalMenu.COLUMNS * 18) && mouseY >= y && mouseY < y + h;
+    }
+
+    private boolean insideSortButton(double mouseX, double mouseY) {
+        int x = this.leftPos - 20;
+        int y = this.topPos + 88;
+        return mouseX >= x && mouseX < x + 18 && mouseY >= y && mouseY < y + 16;
+    }
+
+    private boolean insideClearGridButton(double mouseX, double mouseY) {
+        int x = this.leftPos + 57;
+        int y = this.topPos + 109 + getOffsetY();
+        return mouseX >= x && mouseX < x + 12 && mouseY >= y && mouseY < y + 11;
+    }
+
+    private boolean insideFilterButton(double mouseX, double mouseY) {
+        int x = this.leftPos + 57;
+        int y = this.topPos + 122 + getOffsetY();
+        return mouseX >= x && mouseX < x + 12 && mouseY >= y && mouseY < y + 11;
+    }
+
+    private boolean insideHelpButton(double mouseX, double mouseY) {
+        int x = this.leftPos + 57;
+        int y = this.topPos + 135 + getOffsetY();
+        return mouseX >= x && mouseX < x + 12 && mouseY >= y && mouseY < y + 11;
+    }
+
+    private boolean insideMagnetButton(double mouseX, double mouseY) {
+        int x = this.leftPos + 57;
+        int y = this.topPos + 148 + getOffsetY();
+        return mouseX >= x && mouseX < x + 12 && mouseY >= y && mouseY < y + 11;
+    }
+
+    private boolean insideCraftMultiplierButton(double mouseX, double mouseY) {
+        int x = this.leftPos + 143;
+        int y = this.topPos + 144 + getOffsetY();
+        return mouseX >= x && mouseX < x + 28 && mouseY >= y && mouseY < y + 13;
+    }
+
+    private boolean insideRect(double mouseX, double mouseY, int x, int y, int w, int h) {
+        return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+    }
+
+    private int getHoveredStonecutterRecipe(double mouseX, double mouseY) {
+        int panelX = getRightPanelX();
+        int panelY = this.topPos;
+        List<ItemStack> recipes = this.menu.getStonecutterRecipeResults();
+        for (int i = 0; i < 12; i++) {
+            int col = i % 4;
+            int row = i / 4;
+            int slotX = panelX + 46 + col * 16;
+            int slotY = panelY + 39 + row * 18;
+            int actualIdx = stonecutterStartIndex + i;
+            if (actualIdx < recipes.size()) {
+                if (mouseX >= slotX && mouseX < slotX + 16 && mouseY >= slotY && mouseY < slotY + 18) {
+                    return actualIdx;
+                }
+            }
+        }
+        return -1;
+    }
+
+    private boolean insideStonecutterScrollbar(double mouseX, double mouseY) {
+        int panelX = getRightPanelX();
+        int panelY = this.topPos;
+        return mouseX >= panelX + 112 && mouseX < panelX + 124 && mouseY >= panelY + 37 && mouseY < panelY + 91;
+    }
+
+    private int getHoveredEnchantmentOffer(double mouseX, double mouseY) {
+        int panelX = getRightPanelX();
+        int panelY = this.topPos;
+        for (int i = 0; i < 3; i++) {
+            int slotX = panelX + 58;
+            int slotY = panelY + 42 + i * 19;
+            if (mouseX >= slotX && mouseX < slotX + 108 && mouseY >= slotY && mouseY < slotY + 19) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private boolean hasShiftDown() {
+        var window = Minecraft.getInstance().getWindow();
+        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SHIFT)
+                || com.mojang.blaze3d.platform.InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SHIFT);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (this.searchBox != null && this.searchBox.isFocused()) {
+            if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+                this.searchBox.setFocused(false);
+                return true;
+            }
+            if (this.searchBox.keyPressed(event)) {
+                return true;
+            }
+            // Give search bar exclusive priority so typing 'e' or other inventory keys never closes the GUI!
+            return true;
+        }
+
+        if (this.anvilNameBox != null && this.anvilNameBox.isVisible() && this.anvilNameBox.isFocused()) {
+            if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+                this.anvilNameBox.setFocused(false);
+                return true;
+            }
+            if (this.anvilNameBox.keyPressed(event)) {
+                return true;
+            }
+            return true;
+        }
+
+        if (KeyBindings.OPEN_TERMINAL_KEY.matches(event)) {
+            this.onClose();
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    protected boolean checkHotbarKeyPressed(KeyEvent event) {
+        if (this.searchBox != null && this.searchBox.isFocused()) {
+            return false;
+        }
+        if (this.anvilNameBox != null && this.anvilNameBox.isFocused()) {
+            return false;
+        }
+        return super.checkHotbarKeyPressed(event);
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        if (this.searchBox != null && this.searchBox.isFocused() && this.searchBox.charTyped(event)) {
+            return true;
+        }
+        if (this.anvilNameBox != null && this.anvilNameBox.isVisible() && this.anvilNameBox.isFocused() && this.anvilNameBox.charTyped(event)) {
+            return true;
+        }
+        return super.charTyped(event);
+    }
+
+    private void drawBoxOutline(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color) {
+        graphics.fill(x, y, x + w, y + 1, color);
+        graphics.fill(x, y + h - 1, x + w, y + h, color);
+        graphics.fill(x, y + 1, x + 1, y + h - 1, color);
+        graphics.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
+    }
+
+    private void drawMicrochipIcon(GuiGraphicsExtractor graphics, int x, int y, boolean selected) {
+        int bodyColor = selected ? 0xFF0D1217 : 0xFF141C24;
+        int pinColor = selected ? 0xFF00E5FF : 0xFFD4AC0D;
+        int dieColor = selected ? 0xFF00B4D8 : 0xFF5D6D7E;
+        // Pins (top & bottom)
+        graphics.fill(x + 2, y, x + 4, y + 2, pinColor);
+        graphics.fill(x + 5, y, x + 7, y + 2, pinColor);
+        graphics.fill(x + 8, y, x + 10, y + 2, pinColor);
+        graphics.fill(x + 2, y + 10, x + 4, y + 12, pinColor);
+        graphics.fill(x + 5, y + 10, x + 7, y + 12, pinColor);
+        graphics.fill(x + 8, y + 10, x + 10, y + 12, pinColor);
+        // Body
+        graphics.fill(x + 1, y + 2, x + 11, y + 10, bodyColor);
+        // Silicon Die Center
+        graphics.fill(x + 3, y + 4, x + 9, y + 8, dieColor);
+        // Chip notch
+        graphics.fill(x + 2, y + 3, x + 3, y + 4, 0xFFFFFFFF);
+    }
+
+    private boolean insideUpgradesRadioButton(double mouseX, double mouseY) {
+        int ubx = this.leftPos - 20;
+        int uby = this.topPos + 21;
+        return mouseX >= ubx && mouseX < ubx + 18 && mouseY >= uby && mouseY < uby + 18;
+    }
+
+    private boolean insideTradingHallSocket(double mouseX, double mouseY) {
+        int tsx = this.leftPos - 20;
+        int tsy = this.topPos + 43;
+        return mouseX >= tsx && mouseX < tsx + 18 && mouseY >= tsy && mouseY < tsy + 18;
+    }
+
+    private boolean insideFarmSocket(double mouseX, double mouseY) {
+        int fsx = this.leftPos - 20;
+        int fsy = this.topPos + 65;
+        return mouseX >= fsx && mouseX < fsx + 18 && mouseY >= fsy && mouseY < fsy + 18;
+    }
+
+    public boolean insideWorkstationsRadioButton(double mouseX, double mouseY) {
+        int wbx = this.leftPos + CHASSIS_WIDTH + 2;
+        int wby = this.topPos + 22;
+        return mouseX >= wbx && mouseX < wbx + 18 && mouseY >= wby && mouseY < wby + 18;
+    }
+
+    public boolean insideHeightButton(double mouseX, double mouseY) {
+        int hbx = this.leftPos + CHASSIS_WIDTH + 2;
+        int hby = this.topPos + 44;
+        return mouseX >= hbx && mouseX < hbx + 18 && mouseY >= hby && mouseY < hby + 18;
+    }
+
+    private static String capitalize(String str) {
+        if (str == null || str.isEmpty()) return "";
+        return str.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + str.substring(1).toLowerCase(java.util.Locale.ROOT);
+    }
+
+    // Clean Tech Slot Styling (Dark Recessed Tech Slots for Maximum Legibility)
+    private void drawTechSlot(GuiGraphicsExtractor graphics, int x, int y) {
+        graphics.fill(x - 1, y - 1, x + 17, y + 17, 0xFF252C34);
+        graphics.fill(x, y, x + 16, y + 16, 0xFF1E242C);
+        graphics.fill(x, y, x + 16, y + 1, 0xFF14181E);
+        graphics.fill(x, y, x + 1, y + 16, 0xFF14181E);
+        graphics.fill(x + 1, y + 15, x + 16, y + 16, 0xFF2C3540);
+        graphics.fill(x + 15, y + 1, x + 16, y + 16, 0xFF2C3540);
+    }
+
+    private void drawResultSlot(GuiGraphicsExtractor graphics, int x, int y) {
+        graphics.fill(x - 2, y - 2, x + 18, y + 18, 0xFF14181E);
+        graphics.fill(x - 1, y - 1, x + 17, y + 17, 0xFFD4AC0D);
+        graphics.fill(x, y, x + 16, y + 16, 0xFF1E242C);
+        graphics.fill(x, y, x + 16, y + 1, 0xFF9A7D0A);
+        graphics.fill(x, y, x + 1, y + 16, 0xFF9A7D0A);
+        graphics.fill(x + 1, y + 15, x + 16, y + 16, 0xFFFDFEFE);
+        graphics.fill(x + 15, y + 1, x + 16, y + 16, 0xFFFDFEFE);
+    }
+
+    // Main Terminal Metallic Chassis Frame (Cohesive Gunmetal Tech Grey Theme)
+    private void drawMainChassis(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
+        int offsetY = getOffsetY();
+
+        // Outer dark tech bezel
+        graphics.fill(x + 2, y, x + w - 2, y + h, 0xFF161B22);
+        graphics.fill(x, y + 2, x + w, y + h - 2, 0xFF161B22);
+
+        // Metallic outer border
+        graphics.fill(x + 3, y + 1, x + w - 3, y + h - 1, 0xFF3A4450);
+        graphics.fill(x + 1, y + 3, x + w - 1, y + h - 3, 0xFF3A4450);
+
+        // Highlight bevel (top & left)
+        graphics.fill(x + 2, y + 2, x + w - 2, y + 3, 0xFF687482);
+        graphics.fill(x + 2, y + 2, x + 3, y + h - 2, 0xFF687482);
+
+        // Shadow bevel (bottom & right)
+        graphics.fill(x + 2, y + h - 3, x + w - 2, y + h - 2, 0xFF252C34);
+        graphics.fill(x + w - 3, y + 2, x + w - 2, y + h - 2, 0xFF252C34);
+
+        // Main metallic grey body fill
+        graphics.fill(x + 3, y + 3, x + w - 3, y + h - 3, 0xFF4A5562);
+
+        // Section groove separators
+        graphics.fill(x + 5, y + 19, x + w - 5, y + 20, 0xFF3A4450);
+        graphics.fill(x + 5, y + 20, x + w - 5, y + 21, 0xFF5A6674);
+
+        graphics.fill(x + 5, y + 96 + offsetY, x + w - 5, y + 97 + offsetY, 0xFF3A4450);
+        graphics.fill(x + 5, y + 97 + offsetY, x + w - 5, y + 98 + offsetY, 0xFF5A6674);
+
+        graphics.fill(x + 5, y + 164 + offsetY, x + w - 5, y + 165 + offsetY, 0xFF3A4450);
+        graphics.fill(x + 5, y + 165 + offsetY, x + w - 5, y + 166 + offsetY, 0xFF5A6674);
+
+        // External Left Tab Strip casing (Upgrades, Trading Hall, Farm, Sort, JEI Sync: y + 20 to y + 126)
+        graphics.fill(x - SIDE_TAB_WIDTH, y + 20, x + 1, y + 126, 0xFF161B22);
+        graphics.fill(x - SIDE_TAB_WIDTH + 1, y + 21, x + 1, y + 125, 0xFF3A4450);
+        graphics.fill(x - SIDE_TAB_WIDTH + 2, y + 22, x + 1, y + 124, 0xFF4A5562);
+
+        // External Right Tab Strip casing (Workstations Button & Height button: y + 20 to y + 66)
+        graphics.fill(x + w - 1, y + 20, x + w + SIDE_TAB_WIDTH, y + 66, 0xFF161B22);
+        graphics.fill(x + w - 1, y + 21, x + w + SIDE_TAB_WIDTH - 1, y + 65, 0xFF3A4450);
+        graphics.fill(x + w - 1, y + 22, x + w + SIDE_TAB_WIDTH - 2, y + 64, 0xFF4A5562);
+    }
+
+    // Clean Side Panel Chassis (192px wide, matches terminal height dynamically)
+    private void drawSidePanelChassis(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
+        h = getCurrentScreenHeight();
+
+        // Outer dark tech bezel
+        graphics.fill(x + 2, y, x + w - 2, y + h, 0xFF161B22);
+        graphics.fill(x, y + 2, x + w, y + h - 2, 0xFF161B22);
+
+        // Metallic outer border
+        graphics.fill(x + 3, y + 1, x + w - 3, y + h - 1, 0xFF3A4450);
+        graphics.fill(x + 1, y + 3, x + w - 1, y + h - 3, 0xFF3A4450);
+
+        // Highlight bevel (top & left)
+        graphics.fill(x + 2, y + 2, x + w - 2, y + 3, 0xFF687482);
+        graphics.fill(x + 2, y + 2, x + 3, y + h - 2, 0xFF687482);
+
+        // Shadow bevel (bottom & right)
+        graphics.fill(x + 2, y + h - 3, x + w - 2, y + h - 2, 0xFF252C34);
+        graphics.fill(x + w - 3, y + 2, x + w - 2, y + h - 2, 0xFF252C34);
+
+        // Main metallic grey body fill
+        graphics.fill(x + 3, y + 3, x + w - 3, y + h - 3, 0xFF4A5562);
+
+        // Clean Header Plate within the side panel bounds
+        graphics.fill(x + 8, y + 5, x + w - 8, y + 22, 0xFF353E4A);
+        graphics.fill(x + 8, y + 21, x + w - 8, y + 22, 0xFF222830);
+        graphics.fill(x + 8, y + 5, x + 9, y + 22, 0xFF5A6674);
+    }
+
+    // Flat text rendering helpers (standard crisp font without blurry drop-shadows)
+    private void drawFlatText(GuiGraphicsExtractor graphics, String text, int x, int y, int color) {
+        graphics.text(this.font, text, x, y, color, false);
+    }
+
+    private void drawFlatText(GuiGraphicsExtractor graphics, Component text, int x, int y, int color) {
+        graphics.text(this.font, text, x, y, color, false);
+    }
+
+    private void drawFlatCenteredText(GuiGraphicsExtractor graphics, String text, int x, int y, int color) {
+        int w = this.font.width(text);
+        graphics.text(this.font, text, x - w / 2, y, color, false);
+    }
+
+    private void drawFlatCenteredText(GuiGraphicsExtractor graphics, Component text, int x, int y, int color) {
+        int w = this.font.width(text);
+        graphics.text(this.font, text, x - w / 2, y, color, false);
+    }
+
+    private void drawFlatWordWrap(GuiGraphicsExtractor graphics, FormattedText text, int x, int y, int width, int color) {
+        graphics.textWithWordWrap(this.font, text, x, y, width, color, false);
+    }
+
+    private void drawBlockTerminalDisplay(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
+        graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF0D1217);
+
+        for (int row = y + 3; row < y + h - 2; row += 4) {
+            graphics.fill(x + 2, row, x + w - 2, row + 1, 0xFF141C24);
+        }
+
+        drawFlatCenteredText(graphics, "SERVER", x + w / 2, y + 4, 0xFF5D6D7E);
+        drawFlatCenteredText(graphics, "ONLINE", x + w / 2, y + 13, 0xFF2ECC71);
+
+        boolean isLinked = this.menu.isWirelessLinked();
+        boolean blink = (System.currentTimeMillis() / 500) % 2 == 0;
+        int ledColor = isLinked ? 0xFF00FF00 : (blink ? 0xFF00FF00 : 0xFF004400);
+        graphics.fill(x + 4, y + 25, x + 8, y + 29, ledColor);
+        drawFlatText(graphics, "LINK", x + 11, y + 24, isLinked ? 0xFF00FF00 : (blink ? 0xFF00FF00 : 0xFF007700));
+
+        boolean hasItemDrive = this.menu.hasItemDrive();
+        boolean hasFluidDrive = this.menu.hasFluidDrive();
+        graphics.fill(x + 4, y + 34, x + 8, y + 38, hasItemDrive ? 0xFF00D2D3 : 0xFF333333);
+        drawFlatText(graphics, "ITEM", x + 11, y + 33, hasItemDrive ? 0xFFFFFFFF : 0xFF555555);
+
+        graphics.fill(x + 4, y + 43, x + 8, y + 47, hasFluidDrive ? 0xFF3498DB : 0xFF333333);
+        drawFlatText(graphics, "FLUID", x + 11, y + 42, hasFluidDrive ? 0xFFFFFFFF : 0xFF555555);
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(graphics, mouseX, mouseY, partialTick);
+
+        // Update entries live if menu revision has advanced
+        if (this.menu.getRevision() != this.lastRevision) {
+            onSyncReceived();
+            updateFilteredEntries();
+            this.lastRevision = this.menu.getRevision();
+        }
+
+        // Draw Main Chassis Frame
+        drawMainChassis(graphics, this.leftPos, this.topPos, this.imageWidth, getCurrentScreenHeight());
+
+        int offsetY = getOffsetY();
+
+        // Section Headers (crisp white font over gunmetal chassis)
+        drawFlatText(graphics, "Terminal", this.leftPos + 4, this.topPos + 7, 0xFFFFFFFF);
+        drawFlatText(graphics, "Crafting Terminal", this.leftPos + 10, this.topPos + 98 + offsetY, 0xFFFFFFFF);
+        // Horizontal compact power header text (⚡ X FE)
+        int headerEnergy = this.menu.getEnergy();
+        String headerEnergyText = (headerEnergy >= 1000) ? String.format(java.util.Locale.US, "%.1fk FE", headerEnergy / 1000.0) : headerEnergy + " FE";
+        int headerEnergyColor = headerEnergy > 0 ? 0xFF00E5FF : 0xFFFF5555;
+        drawFlatText(graphics, "⚡ " + headerEnergyText, this.leftPos + 115, this.topPos + 98 + offsetY, headerEnergyColor);
+        drawFlatText(graphics, "Inventory", this.leftPos + 10, this.topPos + 167 + offsetY, 0xFFFFFFFF);
+
+        // Search Box Inset Background (Dark Recessed Tech Bar)
+        graphics.fill(this.leftPos + 46, this.topPos + 4, this.leftPos + 115, this.topPos + 18, 0xFF1E242C);
+        graphics.fill(this.leftPos + 46, this.topPos + 4, this.leftPos + 115, this.topPos + 5, 0xFF14181E);
+        graphics.fill(this.leftPos + 46, this.topPos + 4, this.leftPos + 47, this.topPos + 18, 0xFF14181E);
+        graphics.fill(this.leftPos + 47, this.topPos + 17, this.leftPos + 115, this.topPos + 18, 0xFF3A4450);
+        graphics.fill(this.leftPos + 114, this.topPos + 5, this.leftPos + 115, this.topPos + 18, 0xFF3A4450);
+
+        // Flat search placeholder matching standard UI text exactly (crisp, no drop-shadow)
+        if (this.searchBox != null && this.searchBox.getValue().isEmpty()) {
+            int hintColor = this.searchBox.isFocused() ? 0xFF8899A6 : 0xFF5D6D7E;
+            drawFlatText(graphics, "Search...", this.leftPos + 49, this.topPos + 7, hintColor);
+        }
+
+        // Dedicated Wireless Linking Slot in Top Header (x: 118, y: 3)
+        drawTechSlot(graphics, this.leftPos + 118, this.topPos + 3);
+        boolean isLinked = this.menu.isWirelessLinked();
+        boolean blink = (System.currentTimeMillis() / 500) % 2 == 0;
+        int wirelessIndicator = isLinked ? 0xFF00FF00 : (blink ? 0xFF00FF00 : 0xFF004400);
+        graphics.fill(this.leftPos + 120, this.topPos + 1, this.leftPos + 132, this.topPos + 3, wirelessIndicator);
+
+        // Dual Drive Bay Housing in Top Header (x: 138, 158, y: 3)
+        drawTechSlot(graphics, this.leftPos + 138, this.topPos + 3);
+        drawTechSlot(graphics, this.leftPos + 158, this.topPos + 3);
+
+        boolean hasItemDrive = this.menu.hasItemDrive();
+        boolean hasFluidDrive = this.menu.hasFluidDrive();
+        graphics.fill(this.leftPos + 140, this.topPos + 1, this.leftPos + 152, this.topPos + 3, hasItemDrive ? 0xFF00D2D3 : 0xFF555555);
+        graphics.fill(this.leftPos + 160, this.topPos + 1, this.leftPos + 172, this.topPos + 3, hasFluidDrive ? 0xFF3498DB : 0xFF555555);
+
+        // Wireless linked indicator over local drive slots if handheld and linked
+        if (!this.menu.isBlock() && this.menu.isWirelessLinked()) {
+            if (this.menu.getDriveContainer().getItem(0).isEmpty()) {
+                drawFlatCenteredText(graphics, "📶", this.leftPos + 147, this.topPos + 7, 0xAA00D2D3);
+            }
+            if (this.menu.getDriveContainer().getItem(1).isEmpty()) {
+                drawFlatCenteredText(graphics, "📶", this.leftPos + 167, this.topPos + 7, 0xAA3498DB);
+            }
+        }
+
+        // External Left Rail: 1. Upgrades Radio Button / Socket (slot at -19, 22)
+        int ubx = this.leftPos - 19;
+        int uby = this.topPos + 22;
+        boolean uHovered = insideUpgradesRadioButton(mouseX, mouseY);
+        boolean hasModularCard = this.menu.hasModularCard();
+        boolean uSelected = (this.menu.getActiveLeftPanel() == LeftPanel.UPGRADES && hasModularCard);
+
+        drawTechSlot(graphics, ubx, uby);
+        graphics.fill(ubx - 3, uby + 4, ubx - 1, uby + 12, uSelected ? 0xFF00E5FF : (hasModularCard ? 0xFF00E5FF : 0xFF555555));
+
+        if (uSelected || hasModularCard || uHovered) {
+            drawBoxOutline(graphics, ubx - 1, uby - 1, 18, 18, (uSelected || hasModularCard) ? 0xFF00E5FF : 0xFF5A6E82);
+        }
+
+        // Draw Modular Card icon inside Socket
+        if (hasModularCard) {
+            graphics.item(this.menu.getModularCardContainer().getItem(0), ubx, uby);
+        } else {
+            // Faint ghost cyan silhouette in empty modular socket
+            graphics.fill(ubx + 5, uby + 5, ubx + 11, uby + 11, 0x3300E5FF);
+        }
+
+        // External Left Rail: 2. Dedicated Trading Hall Chip Socket (slot at -19, 44)
+        int tsx = this.leftPos - 19;
+        int tsy = this.topPos + 44;
+        boolean tHovered = insideTradingHallSocket(mouseX, mouseY);
+        boolean hasTradingChip = this.menu.hasTradingHallChip();
+        boolean tSelected = (this.menu.getActiveLeftPanel() == LeftPanel.TRADING_HALL);
+
+        drawTechSlot(graphics, tsx, tsy);
+        graphics.fill(tsx - 3, tsy + 4, tsx - 1, tsy + 12, tSelected ? 0xFF2ECC71 : (hasTradingChip ? 0xFFFFD700 : 0xFF555555));
+
+        if (tSelected) {
+            drawBoxOutline(graphics, tsx - 1, tsy - 1, 18, 18, 0xFF2ECC71);
+        } else if (hasTradingChip) {
+            drawBoxOutline(graphics, tsx - 1, tsy - 1, 18, 18, 0xFFFFD700);
+        } else {
+            if (tHovered) {
+                drawBoxOutline(graphics, tsx - 1, tsy - 1, 18, 18, 0xFF5A6E82);
+            }
+            // Draw faint ghost emerald silhouette in empty socket
+            graphics.fill(tsx + 5, tsy + 5, tsx + 11, tsy + 11, 0x442ECC71);
+        }
+
+        // External Left Rail: 3. Dedicated Farm & Forest Chip Socket (slot at -19, 66)
+        int fsx = this.leftPos - 19;
+        int fsy = this.topPos + 66;
+        boolean fHovered = insideFarmSocket(mouseX, mouseY);
+        boolean hasFarmChip = this.menu.hasFarmChip();
+        boolean fSelected = (this.menu.getActiveLeftPanel() == LeftPanel.FARM);
+
+        drawTechSlot(graphics, fsx, fsy);
+        graphics.fill(fsx - 3, fsy + 4, fsx - 1, fsy + 12, fSelected ? 0xFF2ECC71 : (hasFarmChip ? 0xFFFFD700 : 0xFF555555));
+
+        if (fSelected) {
+            drawBoxOutline(graphics, fsx - 1, fsy - 1, 18, 18, 0xFF2ECC71);
+        } else if (hasFarmChip) {
+            drawBoxOutline(graphics, fsx - 1, fsy - 1, 18, 18, 0xFFFFD700);
+        } else {
+            if (fHovered) {
+                drawBoxOutline(graphics, fsx - 1, fsy - 1, 18, 18, 0xFF5A6E82);
+            }
+            // Draw faint ghost crop/sapling silhouette in empty socket
+            graphics.fill(fsx + 5, fsy + 5, fsx + 11, fsy + 11, 0x442ECC71);
+        }
+
+        // External Left Rail: 4. Sort Mode Button (x: -20, y: 88, w: 18, h: 16)
+        boolean sortHovered = insideSortButton(mouseX, mouseY);
+        int sortX = this.leftPos - 20;
+        int sortY = this.topPos + 88;
+        graphics.fill(sortX, sortY, sortX + 18, sortY + 16, sortHovered ? 0xFF5D6D7E : 0xFF34495E);
+        graphics.fill(sortX + 1, sortY + 1, sortX + 17, sortY + 15, sortHovered ? 0xFF4A5A6A : 0xFF2C3E50);
+        drawFlatCenteredText(graphics, currentSort.getLabel(), sortX + 9, sortY + 4, 0xFFFFFFFF);
+
+        // External Left Rail: 5. JEI Sync Mode Button (x: -20, y: 107, w: 18, h: 14)
+        int jbx = this.leftPos - 20;
+        int jby = this.topPos + 107;
+        boolean jHovered = insideJeiSyncButton(mouseX, mouseY);
+        graphics.fill(jbx, jby, jbx + 18, jby + 14, jHovered ? 0xFF2A3644 : 0xFF1C2228);
+        drawBoxOutline(graphics, jbx, jby, 18, 14, jeiSyncMode.getColor());
+        drawFlatCenteredText(graphics, jeiSyncMode.getLabel(), jbx + 9, jby + 3, jeiSyncMode.getColor());
+
+        // Storage Viewport Slot Backgrounds (dynamic rows x 9 columns, x: 5..167)
+        for (int r = 0; r < this.menu.getVisibleRows(); r++) {
+            for (int c = 0; c < TerminalMenu.COLUMNS; c++) {
+                drawTechSlot(graphics, this.leftPos + 6 + c * 18, this.topPos + 22 + r * 18);
+            }
+        }
+
+        // Scrollbar Track & Thumb (x: 168..176, between 9-col storage grid and right bevel)
+        int trackH = this.menu.getVisibleRows() * 18;
+        graphics.fill(this.leftPos + 168, this.topPos + 22, this.leftPos + 176, this.topPos + 22 + trackH, 0xFF1C242D);
+        graphics.fill(this.leftPos + 169, this.topPos + 23, this.leftPos + 175, this.topPos + 21 + trackH, 0xFF2C3E50);
+
+        int thumbScrollable = trackH - 15;
+        int thumbY = this.canScroll() ? (int) (this.scrollOffs * thumbScrollable) : 0;
+        boolean thumbHovered = insideScrollbar(mouseX, mouseY);
+        int thumbColor = thumbHovered ? 0xFFD5DBDB : 0xFFBDC3C7;
+        graphics.fill(this.leftPos + 169, this.topPos + 23 + thumbY, this.leftPos + 175, this.topPos + 38 + thumbY, 0xFF1C242D);
+        graphics.fill(this.leftPos + 169, this.topPos + 24 + thumbY, this.leftPos + 175, this.topPos + 37 + thumbY, thumbColor);
+
+        // Render virtual storage slots
+        renderVirtualSlots(graphics, mouseX, mouseY);
+
+        // Middle Section: 3D Live Player Preview Booth / Status Display (x: 9, y: 108 + offsetY, w: 46, h: 54)
+        int playerBoxX = this.leftPos + 9;
+        int playerBoxY = this.topPos + 108 + offsetY;
+        int playerBoxW = 46;
+        int playerBoxH = 54;
+        graphics.fill(playerBoxX, playerBoxY, playerBoxX + playerBoxW, playerBoxY + playerBoxH, 0xFF0A0E14);
+        graphics.fill(playerBoxX, playerBoxY, playerBoxX + playerBoxW, playerBoxY + 1, 0xFF3B4856);
+        graphics.fill(playerBoxX, playerBoxY, playerBoxX + 1, playerBoxY + playerBoxH, 0xFF3B4856);
+        graphics.fill(playerBoxX, playerBoxY + playerBoxH - 1, playerBoxX + playerBoxW, playerBoxY + playerBoxH, 0xFF1C242D);
+        graphics.fill(playerBoxX + playerBoxW - 1, playerBoxY, playerBoxX + playerBoxW, playerBoxY + playerBoxH, 0xFF1C242D);
+
+        if (this.menu.isBlock()) {
+            drawBlockTerminalDisplay(graphics, playerBoxX, playerBoxY, playerBoxW, playerBoxH);
+        } else if (this.minecraft.player != null) {
+            InventoryScreen.extractEntityInInventoryFollowsMouse(
+                    graphics,
+                    playerBoxX,
+                    playerBoxY,
+                    playerBoxX + playerBoxW,
+                    playerBoxY + playerBoxH,
+                    26,
+                    0.06F,
+                    mouseX,
+                    mouseY,
+                    this.minecraft.player
+            );
+        }
+
+        // Mini Utility Buttons (Clear Grid, View Filter, Help, Magnet) at x: 57
+        drawSmallButton(graphics, this.leftPos + 57, this.topPos + 109 + offsetY, 12, 11, "▲", mouseX, mouseY);
+        drawSmallButton(graphics, this.leftPos + 57, this.topPos + 122 + offsetY, 12, 11, currentFilter.getIcon(), mouseX, mouseY);
+        drawSmallButton(graphics, this.leftPos + 57, this.topPos + 135 + offsetY, 12, 11, "?", mouseX, mouseY);
+
+        boolean hasMag = this.menu.isBlock() ? this.menu.hasUpgrade(UpgradeType.BLOCK_MAGNET) : this.menu.hasUpgrade(UpgradeType.MAGNET);
+        if (hasMag) {
+            int magBg;
+            if (this.menu.isBlock()) {
+                magBg = (this.menu.getBlockMagnetMode() == 0) ? 0xFF27AE60 : 0xFFC0392B;
+            } else {
+                int mode = this.menu.getHandheldMagnetMode();
+                magBg = (mode == 0) ? 0xFF27AE60 : (mode == 1 ? 0xFF2980B9 : 0xFFC0392B);
+            }
+            drawSmallCustomButton(graphics, this.leftPos + 57, this.topPos + 148 + offsetY, 12, 11, "🧲", magBg, mouseX, mouseY);
+        }
+
+        // 3x3 Crafting Grid Slot Backgrounds (x: 72, y: 108 + offsetY)
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 3; ++c) {
+                drawTechSlot(graphics, this.leftPos + 72 + c * 18, this.topPos + 108 + offsetY + r * 18);
+            }
+        }
+
+        // Crafting Arrow (➜)
+        drawFlatText(graphics, "➜", this.leftPos + 131, this.topPos + 126 + offsetY, 0xFF5D6D7E);
+
+        // Crafting Result Slot (x: 149, y: 122 + offsetY)
+        drawResultSlot(graphics, this.leftPos + 149, this.topPos + 122 + offsetY);
+
+        // Craft Multiplier Rolling Button (x: 143, y: 144 + offsetY, w: 28, h: 13)
+        drawSmallButton(graphics, this.leftPos + 143, this.topPos + 144 + offsetY, 28, 13, this.menu.getCraftMultiplier() + "x", mouseX, mouseY);
+
+        // Bottom Section: Player Inventory (3 rows x 9 cols centered at x: 10, y: 176 + offsetY)
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 9; ++c) {
+                drawTechSlot(graphics, this.leftPos + 10 + c * 18, this.topPos + 176 + offsetY + r * 18);
+            }
+        }
+
+        // Hotbar (1 row x 9 cols centered at x: 10, y: 234 + offsetY)
+        for (int c = 0; c < 9; ++c) {
+            drawTechSlot(graphics, this.leftPos + 10 + c * 18, this.topPos + 234 + offsetY);
+        }
+
+        // External Right Rail: 1. Workstations Radio Button (x: CHASSIS_WIDTH + 2, y: 22, w: 18, h: 18)
+        int wbx = this.leftPos + CHASSIS_WIDTH + 2;
+        int wby = this.topPos + 22;
+        boolean wbHovered = insideWorkstationsRadioButton(mouseX, mouseY);
+        boolean wbSelected = this.menu.isWorkstationPanelOpen();
+
+        graphics.fill(wbx, wby, wbx + 18, wby + 18, wbSelected ? 0xFF1C242D : (wbHovered ? 0xFF2A3644 : 0xFF1E2833));
+        drawBoxOutline(graphics, wbx, wby, 18, 18, wbSelected ? 0xFF00E5FF : (wbHovered ? 0xFF5A6E82 : 0xFF3A4450));
+        // Status LED on right edge
+        graphics.fill(wbx + 18, wby + 5, wbx + 20, wby + 13, wbSelected ? 0xFF00E5FF : 0xFF555555);
+
+        // Workstation Icon: Crafting Table 3D icon
+        graphics.item(new ItemStack(Items.CRAFTING_TABLE), wbx + 1, wby + 1);
+
+        // External Right Rail: 2. Terminal Height Toggle Button (x: CHASSIS_WIDTH + 2, y: 44, w: 18, h: 18)
+        int hbx = this.leftPos + CHASSIS_WIDTH + 2;
+        int hby = this.topPos + 44;
+        boolean hbHovered = insideHeightButton(mouseX, mouseY);
+        graphics.fill(hbx, hby, hbx + 18, hby + 18, hbHovered ? 0xFF4A5568 : 0xFF2D3748);
+        graphics.fill(hbx + 1, hby + 1, hbx + 17, hby + 17, hbHovered ? 0xFF5A6678 : 0xFF3D4758);
+        drawBoxOutline(graphics, hbx, hby, 18, 18, hbHovered ? 0xFF00D2D3 : 0xFF3A4450);
+        drawFlatCenteredText(graphics, "↕", hbx + 9, hby + 4, 0xFF00D2D3);
+
+        // External Right Rail: 3. Power Gauge Widget (x: CHASSIS_WIDTH + 2, y: topPos + 66, w: 18, h: 54)
+        int pbx = this.leftPos + CHASSIS_WIDTH + 2;
+        int pby = this.topPos + 66;
+        boolean pbHovered = (mouseX >= pbx && mouseX < pbx + 18 && mouseY >= pby && mouseY < pby + 54);
+
+        int energy = this.menu.getEnergy();
+        int maxEnergy = this.menu.getMaxEnergy();
+        float energyPct = maxEnergy > 0 ? Math.clamp((float) energy / (float) maxEnergy, 0f, 1f) : 0f;
+
+        // Dark tech slate container
+        graphics.fill(pbx, pby, pbx + 18, pby + 54, 0xFF141A22);
+        drawBoxOutline(graphics, pbx, pby, 18, 54, pbHovered ? 0xFF00E5FF : 0xFF2A3644);
+
+        // Vertical Meter Bar (fills upwards from y: pby + 51)
+        int meterInnerH = 48;
+        int barH = Math.round(energyPct * meterInnerH);
+        int barColor = (energy <= 0) ? 0xFF444444 : (energyPct < 0.2f ? 0xFFFF3333 : 0xFF00E5FF);
+        int barBgColor = 0xFF1E242C;
+
+        graphics.fill(pbx + 2, pby + 3, pbx + 16, pby + 51, barBgColor);
+        if (barH > 0) {
+            graphics.fill(pbx + 3, pby + 51 - barH, pbx + 15, pby + 51, barColor);
+        }
+
+        // Lightning bolt icon centered
+        drawFlatCenteredText(graphics, "⚡", pbx + 9, pby + 23, (energy > 0) ? 0xFF00E5FF : 0xFFFF3333);
+
+        // Render Expandable Left Panel if active
+        LeftPanel activeLeft = this.menu.getActiveLeftPanel();
+        if (activeLeft == LeftPanel.UPGRADES && !this.menu.hasModularCard()) {
+            activeLeft = LeftPanel.NONE;
+        }
+        if (activeLeft == LeftPanel.TRADING_HALL && !this.menu.hasTradingHallChip()) {
+            activeLeft = LeftPanel.NONE;
+        }
+        if (activeLeft == LeftPanel.FARM && !this.menu.hasFarmChip()) {
+            activeLeft = LeftPanel.NONE;
+        }
+        if (activeLeft != LeftPanel.NONE) {
+            renderLeftPanel(graphics, activeLeft, mouseX, mouseY);
+        }
+
+        // Render Expandable Workstation Side Panel if open
+        if (this.menu.isWorkstationPanelOpen()) {
+            if (this.menu.getActiveRightFarmType() != null) {
+                renderRightFarmPanel(graphics, getRightPanelX(), this.topPos, mouseX, mouseY);
+            } else if (this.menu.getActiveModule() == ModuleType.NONE) {
+                renderWorkstationsDashboard(graphics, getRightPanelX(), this.topPos, mouseX, mouseY);
+            } else {
+                renderSideModulePanel(graphics, this.menu.getActiveModule(), mouseX, mouseY);
+            }
+        }
+
+        // Empty Drive State Overlay ONLY over storage viewport
+        if (!this.menu.hasInsertedDrive()) {
+            int gridLeft = this.leftPos + 5;
+            int gridRight = gridLeft + (TerminalMenu.COLUMNS * 18);
+            graphics.fill(gridLeft, this.topPos + 22, gridRight, this.topPos + 22 + trackH, 0xEE1A2234);
+            drawFlatCenteredText(graphics, Component.translatable("gui.terminalmod.no_drives"), gridLeft + (TerminalMenu.COLUMNS * 18) / 2, this.topPos + 22 + trackH / 2 - 4, 0xFFFF5555);
+        }
+    }
+
+    private void renderVirtualSlots(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if (!this.menu.hasPower()) {
+            int gridLeft = this.leftPos + 5;
+            int gridRight = gridLeft + (TerminalMenu.COLUMNS * 18);
+            int viewportH = this.menu.getVisibleRows() * 18;
+            graphics.fill(gridLeft, this.topPos + 22, gridRight, this.topPos + 22 + viewportH, 0xEE121820);
+            drawBoxOutline(graphics, gridLeft, this.topPos + 22, (TerminalMenu.COLUMNS * 18), viewportH, 0xFFFF3333);
+            drawFlatCenteredText(graphics, "⚡ NO POWER", gridLeft + (TerminalMenu.COLUMNS * 18) / 2, this.topPos + 22 + viewportH / 2 - 8, 0xFFFF3333);
+            drawFlatCenteredText(graphics, "TERMINAL OFFLINE", gridLeft + (TerminalMenu.COLUMNS * 18) / 2, this.topPos + 22 + viewportH / 2 + 4, 0xFFAAAAAA);
+            return;
+        }
+
+        int startRow = this.menu.getScrollRow();
+
+        for (int r = 0; r < this.menu.getVisibleRows(); r++) {
+            for (int c = 0; c < TerminalMenu.COLUMNS; c++) {
+                int localIndex = r * TerminalMenu.COLUMNS + c;
+                int actualIndex = startRow * TerminalMenu.COLUMNS + localIndex;
+
+                int slotX = this.leftPos + 6 + c * 18;
+                int slotY = this.topPos + 22 + r * 18;
+
+                if (actualIndex < filteredEntries.size()) {
+                    TerminalMenu.StoredEntry entry = filteredEntries.get(actualIndex);
+                    if (entry != null && entry.count > 0) {
+                        if (entry.isFluid) {
+                            renderFluidSlotIcon(graphics, entry.fluidId, slotX, slotY);
+                        } else {
+                            ItemStack displayStack = entry.getDisplayStack();
+                            graphics.item(displayStack, slotX, slotY);
+                            // Render durability/cooldown overlay without default drop-shadow text
+                            graphics.itemDecorations(this.font, displayStack, slotX, slotY, "");
+                        }
+
+                        // Render crisp flat stack count (scaled to 0.5f so numbers never overlap neighboring slots)
+                        String countText = entry.isFluid ? formatFluidAmount(entry.count) : formatItemCount(entry.count);
+                        drawSlotCountText(graphics, countText, slotX, slotY);
+                    }
+                }
+
+                // Hover highlight (bright cyan glow)
+                if (mouseX >= slotX && mouseX < slotX + 16 && mouseY >= slotY && mouseY < slotY + 16) {
+                    graphics.fill(slotX, slotY, slotX + 16, slotY + 16, 0x6000D2D3);
+                }
+            }
+        }
+
+        // Active Autocrafting Banner if running
+        String autocraftStatus = this.menu.getAutocraftStatusText();
+        if (autocraftStatus != null && !autocraftStatus.isEmpty()) {
+            int gridLeft = this.leftPos + 5;
+            int gridRight = gridLeft + (TerminalMenu.COLUMNS * 18);
+            graphics.fill(gridLeft, this.topPos + 22, gridRight, this.topPos + 34, 0xEE1A2234);
+            drawFlatText(graphics, "⚙ Crafting: " + autocraftStatus, gridLeft + 4, this.topPos + 24, 0xFF00D2D3);
+            graphics.fill(gridLeft + 2, this.topPos + 32, gridRight - 2, this.topPos + 34, 0xFF00D2D3);
+        }
+    }
+
+    private void renderFluidSlotIcon(GuiGraphicsExtractor graphics, String fluidId, int slotX, int slotY) {
+        net.minecraft.world.level.material.Fluid fluid = net.minecraft.core.registries.BuiltInRegistries.FLUID
+                .get(net.minecraft.resources.Identifier.parse(fluidId))
+                .map(net.minecraft.core.Holder::value)
+                .orElse(net.minecraft.world.level.material.Fluids.EMPTY);
+
+        net.minecraft.client.renderer.texture.TextureAtlasSprite sprite = null;
+        int tintColor = 0xFFFFFFFF;
+
+        if (fluid != net.minecraft.world.level.material.Fluids.EMPTY) {
+            var fluidModel = net.minecraft.client.Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(fluid.defaultFluidState());
+            if (fluidModel != null && fluidModel.stillMaterial() != null) {
+                sprite = fluidModel.stillMaterial().sprite();
+            }
+            if (fluid == net.minecraft.world.level.material.Fluids.WATER) {
+                tintColor = 0xFF3F76E4;
+            } else if (fluid == net.minecraft.world.level.material.Fluids.LAVA) {
+                tintColor = 0xFFFFFFFF;
+            } else if (fluidId.contains("milk")) {
+                tintColor = 0xFFF0F0EE;
+            } else if (fluidId.contains("xp") || fluidId.contains("experience")) {
+                tintColor = 0xFF55FF22;
+            } else if (fluidModel != null && fluidModel.tintSource() != null) {
+                tintColor = fluidModel.tintSource().color(fluid.defaultFluidState().createLegacyBlock());
+            }
+        }
+
+        if (sprite == null) {
+            var waterModel = net.minecraft.client.Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(net.minecraft.world.level.material.Fluids.WATER.defaultFluidState());
+            if (waterModel != null && waterModel.stillMaterial() != null) {
+                sprite = waterModel.stillMaterial().sprite();
+            }
+        }
+
+        if (sprite != null) {
+            graphics.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, sprite, slotX, slotY, 16, 16, tintColor);
+        } else {
+            graphics.item(new ItemStack(com.cosmicchew.terminalmod.init.ModItems.XP_SOURCE.get()), slotX, slotY);
+        }
+    }
+
+    private void drawSlotCountText(GuiGraphicsExtractor graphics, String countText, int slotX, int slotY) {
+        if (countText == null || countText.isEmpty()) return;
+
+        graphics.pose().pushMatrix();
+        // Scale to 0.5f so multi-digit numbers stay neatly inside their slot without horizontal collision
+        graphics.pose().translate((float) (slotX + 16), (float) (slotY + 11.5f));
+        graphics.pose().scale(0.5f, 0.5f);
+
+        int textWidth = this.font.width(countText);
+        // Dark contrast pill behind numbers for 100% legibility against ANY item/background
+        graphics.fill(-textWidth - 2, -1, 1, 9, 0xD010151C);
+        // Draw flat, crisp, standard white text without blurry drop-shadow
+        graphics.text(this.font, countText, -textWidth, 0, 0xFFFFFFFF, false);
+
+        graphics.pose().popMatrix();
+    }
+
+    private void renderSideModulePanel(GuiGraphicsExtractor graphics, ModuleType mod, int mouseX, int mouseY) {
+        int panelX = getRightPanelX();
+        int panelY = this.topPos;
+        int h = getCurrentScreenHeight();
+
+        // Draw side panel background (220 x height)
+        drawSidePanelChassis(graphics, panelX, panelY, 220, h);
+
+        // Header Title
+        drawFlatCenteredText(graphics, Component.literal(mod.getTitle()), panelX + 110, panelY + 8, 0xFFFFFFFF);
+
+        // [ ◀ Modules ] Back Button (positioned below header title so it never obscures long station names)
+        boolean backHovered = insideRect(mouseX, mouseY, panelX + 8, panelY + 22, 60, 13);
+        graphics.fill(panelX + 8, panelY + 22, panelX + 68, panelY + 35, backHovered ? 0xFF2A3A4C : 0xFF1C242D);
+        drawBoxOutline(graphics, panelX + 8, panelY + 22, 60, 13, backHovered ? 0xFF00E5FF : 0xFF3A4B5C);
+        drawFlatCenteredText(graphics, "\u25C0 Modules", panelX + 38, panelY + 25, backHovered ? 0xFF00E5FF : 0xFFBDC3C7);
+
+        switch (mod) {
+            case SMELTER -> renderSmelterUI(graphics, panelX, panelY, mouseX, mouseY);
+            case BREWING -> renderBrewingUI(graphics, panelX, panelY, mouseX, mouseY);
+            case ANVIL -> renderAnvilUI(graphics, panelX, panelY, mouseX, mouseY);
+            case STONECUTTER -> renderStonecutterUI(graphics, panelX, panelY, mouseX, mouseY);
+            case ENCHANTING -> renderEnchantingUI(graphics, panelX, panelY, mouseX, mouseY);
+            case AUTOCRAFTING -> renderAutocraftingUI(graphics, panelX, panelY, mouseX, mouseY);
+            case CARTOGRAPHY -> renderCartographyUI(graphics, panelX, panelY, mouseX, mouseY);
+            case GRINDSTONE -> renderGrindstoneUI(graphics, panelX, panelY, mouseX, mouseY);
+            case SMITHING -> renderSmithingUI(graphics, panelX, panelY, mouseX, mouseY);
+            default -> {}
+        }
+    }
+
+    private void renderWorkstationsDashboard(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        int h = getCurrentScreenHeight();
+        drawSidePanelChassis(graphics, panelX, panelY, 220, h);
+
+        // Header Tabs: [ Workstations ] and [ Farm Modules ]
+        boolean isWorkstationsTab = (this.rightDashboardTab == RightDashboardTab.WORKSTATIONS);
+        boolean wTabHovered = insideRect(mouseX, mouseY, panelX + 10, panelY + 6, 98, 16);
+        boolean fTabHovered = insideRect(mouseX, mouseY, panelX + 112, panelY + 6, 98, 16);
+
+        // Tab 1: Workstations
+        int wBg = isWorkstationsTab ? (wTabHovered ? 0xFF2A3644 : 0xFF1E2833) : (wTabHovered ? 0xFF1C222A : 0xFF14181F);
+        int wBorder = isWorkstationsTab ? 0xFF00E5FF : (wTabHovered ? 0xFF4A5A6C : 0xFF2A3440);
+        int wTextCol = isWorkstationsTab ? 0xFFFFFFFF : 0xFF8899A6;
+        graphics.fill(panelX + 10, panelY + 6, panelX + 108, panelY + 22, wBg);
+        drawBoxOutline(graphics, panelX + 10, panelY + 6, 98, 16, wBorder);
+        drawFlatCenteredText(graphics, "Workstations", panelX + 59, panelY + 10, wTextCol);
+
+        // Tab 2: Farm Modules
+        int fBg = !isWorkstationsTab ? (fTabHovered ? 0xFF1C422F : 0xFF143022) : (fTabHovered ? 0xFF1C222A : 0xFF14181F);
+        int fBorder = !isWorkstationsTab ? 0xFF2ECC71 : (fTabHovered ? 0xFF4A5A6C : 0xFF2A3440);
+        int fTextCol = !isWorkstationsTab ? 0xFFFFFFFF : 0xFF8899A6;
+        graphics.fill(panelX + 112, panelY + 6, panelX + 210, panelY + 22, fBg);
+        drawBoxOutline(graphics, panelX + 112, panelY + 6, 98, 16, fBorder);
+        drawFlatCenteredText(graphics, "Farm Modules", panelX + 161, panelY + 10, fTextCol);
+
+        if (isWorkstationsTab) {
+            drawFlatCenteredText(graphics, "Select an integrated station", panelX + 110, panelY + 26, 0xFF00E5FF);
+            graphics.fill(panelX + 10, panelY + 36, panelX + 210, panelY + 37, 0xFF2A3644);
+
+            ModuleType[] modules = {
+                    ModuleType.SMELTER, ModuleType.BREWING,
+                    ModuleType.ANVIL, ModuleType.STONECUTTER,
+                    ModuleType.ENCHANTING, ModuleType.AUTOCRAFTING,
+                    ModuleType.CARTOGRAPHY, ModuleType.GRINDSTONE,
+                    ModuleType.SMITHING
+            };
+
+            Item[] icons = {
+                    Items.FURNACE, Items.BREWING_STAND,
+                    Items.ANVIL, Items.STONECUTTER,
+                    Items.ENCHANTING_TABLE, Items.CRAFTER,
+                    Items.CARTOGRAPHY_TABLE, Items.GRINDSTONE,
+                    Items.SMITHING_TABLE
+            };
+
+            for (int i = 0; i < modules.length; i++) {
+                ModuleType mod = modules[i];
+                boolean unlocked = this.menu.hasUpgrade(mod.getRequiredUpgrade());
+                int col = i % 2;
+                int row = i / 2;
+                int cardX = panelX + 10 + col * 102;
+                int cardY = panelY + 40 + row * 40;
+                int cardW = 98;
+                int cardH = 37;
+
+                boolean hovered = insideRect(mouseX, mouseY, cardX, cardY, cardW, cardH);
+
+                int bgCol = unlocked ? (hovered ? 0xFF243242 : 0xFF19222D) : (hovered ? 0xFF1E1E24 : 0xFF14161A);
+                int borderCol = unlocked ? (hovered ? 0xFF00E5FF : 0xFF35485E) : (hovered ? 0xFF4A3B3B : 0xFF26262D);
+
+                graphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, bgCol);
+                drawBoxOutline(graphics, cardX, cardY, cardW, cardH, borderCol);
+
+                // Icon
+                graphics.item(new ItemStack(icons[i]), cardX + 6, cardY + 10);
+
+                // Text
+                int titleCol = unlocked ? 0xFFFFFFFF : 0xFF6C7A89;
+                String cardTitle;
+                if (mod == ModuleType.ENCHANTING) {
+                    cardTitle = "Enchanting";
+                } else if (mod == ModuleType.SMITHING) {
+                    cardTitle = "Smithing";
+                } else {
+                    cardTitle = mod.getTitle().replace(" Module", "").replace(" Station", "");
+                }
+                drawFlatText(graphics, cardTitle, cardX + 26, cardY + 7, titleCol);
+
+                if (unlocked) {
+                    drawFlatText(graphics, "\u2022 READY", cardX + 26, cardY + 20, 0xFF2ECC71);
+                } else {
+                    drawFlatText(graphics, "\u2022 LOCKED", cardX + 26, cardY + 20, 0xFFE74C3C);
+                }
+            }
+
+            // Footer hint
+            drawFlatCenteredText(graphics, "Install cards in Left Rail to unlock", panelX + 110, panelY + 242, 0xFF5D6D7E);
+        } else {
+            renderFarmModulesDashboard(graphics, panelX, panelY, mouseX, mouseY);
+        }
+    }
+
+    private void renderFarmModulesDashboard(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        drawFlatCenteredText(graphics, FarmType.values().length + " Farm & Forest Stations", panelX + 104, panelY + 26, 0xFF2ECC71);
+        graphics.fill(panelX + 10, panelY + 36, panelX + 204, panelY + 37, 0xFF2A3644);
+
+        int startRow = this.farmModulesScrollRow;
+        int cardW = 95;
+        int cardH = 38;
+        FarmType[] allStations = FarmType.values();
+
+        for (int r = 0; r < 4; r++) {
+            int rowIdx = startRow + r;
+            for (int c = 0; c < 2; c++) {
+                int stationIdx = rowIdx * 2 + c;
+                if (stationIdx >= allStations.length) break;
+
+                FarmType ft = allStations[stationIdx];
+                int cardX = panelX + 10 + c * 98;
+                int cardY = panelY + 40 + r * 42;
+
+                boolean hovered = insideRect(mouseX, mouseY, cardX, cardY, cardW, cardH);
+                boolean isActive = this.menu.hasActiveFarmType(ft);
+                boolean inInv = hasFarmChipInInventory(ft);
+
+                int bgCol = isActive ? (hovered ? 0xFF1C422F : 0xFF143022)
+                        : (inInv ? (hovered ? 0xFF243242 : 0xFF19222D)
+                        : (hovered ? 0xFF1E1E24 : 0xFF14161A));
+                int borderCol = isActive ? (hovered ? 0xFF4ADE80 : 0xFF2ECC71)
+                        : (inInv ? (hovered ? 0xFF00E5FF : 0xFF35485E)
+                        : (hovered ? 0xFF5A4A3B : 0xFF26262D));
+
+                graphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, bgCol);
+                drawBoxOutline(graphics, cardX, cardY, cardW, cardH, borderCol);
+
+                // Icon
+                graphics.item(new ItemStack(ft.getPrimaryDrop()), cardX + 4, cardY + 11);
+
+                // Title (short name)
+                String shortName = ft.getDisplayName().replace(" Farm Chip", "").replace(" Forest Chip", "");
+                int titleCol = isActive ? 0xFF4ADE80 : (inInv ? 0xFFFFFFFF : 0xFF94A3B8);
+                drawFlatText(graphics, shortName, cardX + 24, cardY + 5, titleCol);
+
+                // Substrate badge
+                drawFlatText(graphics, ft.getSubstrate().getDisplayName(), cardX + 24, cardY + 16, ft.getSubstrate().getColor());
+
+                // Status
+                if (isActive) {
+                    drawFlatText(graphics, "\u2022 ACTIVE", cardX + 24, cardY + 27, 0xFF2ECC71);
+                } else if (inInv) {
+                    drawFlatText(graphics, "\u2022 READY", cardX + 24, cardY + 27, 0xFF00E5FF);
+                } else {
+                    drawFlatText(graphics, "\u2022 STANDBY", cardX + 24, cardY + 27, 0xFF64748B);
+                }
+            }
+        }
+
+        // Scrollbar Track & Thumb
+        graphics.fill(panelX + 209, panelY + 40, panelX + 214, panelY + 208, 0xFF14181E);
+        drawBoxOutline(graphics, panelX + 209, panelY + 40, 5, 168, 0xFF2A3440);
+        int totalStations = FarmType.values().length;
+        int maxScroll = Math.max(1, (totalStations + 1) / 2 - 4);
+        int thumbH = Math.max(20, (int) (168 * (4.0f / ((totalStations + 1) / 2.0f))));
+        int thumbY = panelY + 40 + (int) ((168 - thumbH) * (this.farmModulesScrollRow / (float) maxScroll));
+        graphics.fill(panelX + 210, thumbY, panelX + 213, thumbY + thumbH, this.isDraggingFarmScrollbar ? 0xFF00E5FF : 0xFF475569);
+
+        // Footer hint
+        drawFlatCenteredText(graphics, "Scroll \u2022 Click to view or install", panelX + 110, panelY + 212, 0xFF5D6D7E);
+    }
+
+    private void renderRightFarmPanel(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        int h = getCurrentScreenHeight();
+        drawSidePanelChassis(graphics, panelX, panelY, 220, h);
+
+        FarmType ft = this.menu.getActiveRightFarmType();
+        if (ft == null) return;
+
+        // Header Title: station display name centered at panelX + 110, panelY + 8
+        String title = ft.getDisplayName().replace(" Chip", "");
+        drawFlatCenteredText(graphics, title, panelX + 110, panelY + 8, 0xFFFFFFFF);
+
+        // [ ◀ Farm Modules ] Back Button at panelX + 8, panelY + 22, 84, 13
+        boolean backHovered = insideRect(mouseX, mouseY, panelX + 8, panelY + 22, 84, 13);
+        graphics.fill(panelX + 8, panelY + 22, panelX + 92, panelY + 35, backHovered ? 0xFF2A3A4C : 0xFF1C242D);
+        drawBoxOutline(graphics, panelX + 8, panelY + 22, 84, 13, backHovered ? 0xFF00E5FF : 0xFF3A4B5C);
+        drawFlatCenteredText(graphics, "\u25C0 Farm Modules", panelX + 50, panelY + 25, backHovered ? 0xFF00E5FF : 0xFFBDC3C7);
+
+        // Hydration status at panelX + 96, panelY + 25
+        if (ft.requiresHydration()) {
+            boolean hydrated = this.menu.isFarmHydrated();
+            String hydText = hydrated ? "[Hydrated]" : "[Needs Water]";
+            int hydColor = hydrated ? 0xFF3498DB : 0xFFE74C3C;
+            drawFlatText(graphics, hydText, panelX + 96, panelY + 25, hydColor);
+        } else {
+            drawFlatText(graphics, "[Self-Sustaining]", panelX + 96, panelY + 25, 0xFF95A5A6);
+        }
+
+        // Bone Meal slot frame (slot at RIGHT_PANEL_REL_X + 166, 22)
+        int bmx = panelX + 166;
+        int bmy = panelY + 22;
+        drawTechSlot(graphics, bmx, bmy);
+        drawFlatCenteredText(graphics, "Bone Meal", bmx + 9, bmy - 9, 0xFF8899A6);
+        if (this.menu.getFarmBoneMealContainer().getItem(0).isEmpty()) {
+            graphics.fill(bmx + 5, bmy + 5, bmx + 11, bmy + 11, 0x33FFFFFF);
+        }
+
+        // Recessed 9x9 Grid Chassis (width: 166, height: 166 from panelX + 27 to panelX + 193, panelY + 44 to panelY + 210)
+        graphics.fill(panelX + 27, panelY + 44, panelX + 193, panelY + 210, 0xFF14181E);
+        drawBoxOutline(graphics, panelX + 27, panelY + 44, 166, 166, 0xFF2A3440);
+
+        int maxAge = ft.getMaxAge();
+        int activeCount = 0;
+        int matureCount = 0;
+
+        // 81 Slots in 9x9 Grid
+        for (int r = 0; r < 9; r++) {
+            for (int c = 0; c < 9; c++) {
+                int idx = c + r * 9;
+                int sx = panelX + 29 + c * 18;
+                int sy = panelY + 46 + r * 18;
+
+                drawTechSlot(graphics, sx, sy);
+
+                if (idx == TerminalBlockEntity.WATER_SLOT_INDEX) {
+                    // Center Water Reservoir Slot
+                    boolean hydrated = this.menu.isFarmHydrated();
+                    if (hydrated) {
+                        graphics.fill(sx, sy, sx + 16, sy + 16, 0x551E88E5);
+                        drawBoxOutline(graphics, sx - 1, sy - 1, 18, 18, 0xFF29B6F6);
+                    } else {
+                        // Faint blue droplet hint
+                        graphics.fill(sx + 6, sy + 6, sx + 10, sy + 10, 0x4429B6F6);
+                    }
+                } else {
+                    // Outer Plot Slots
+                    ItemStack plotStack = this.menu.getFarmGridContainer().getItem(idx);
+                    int stage = this.menu.getFarmGrowthStage(idx);
+                    if (!plotStack.isEmpty()) {
+                        activeCount++;
+                        if (stage >= maxAge) {
+                            matureCount++;
+                            drawBoxOutline(graphics, sx - 1, sy - 1, 18, 18, 0xFFFFD700);
+                        } else {
+                            // Progress bar at bottom of slot
+                            float pct = (maxAge > 0) ? Math.clamp((float) stage / (float) maxAge, 0f, 1f) : 0f;
+                            int barW = (int) (14 * pct);
+                            graphics.fill(sx + 1, sy + 13, sx + 15, sy + 15, 0xFF181C22);
+                            graphics.fill(sx + 1, sy + 13, sx + 1 + barW, sy + 15, 0xFF2ECC71);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Stats Footer
+        drawFlatCenteredText(graphics, "Active: " + activeCount + "/80 | Ready: " + matureCount, panelX + 110, panelY + 214, 0xFF99AAB5);
+        drawFlatCenteredText(graphics, "☀ Light Level: 15 (Simulated)", panelX + 110, panelY + 226, 0xFFF1C40F);
+    }
+
+    private void renderLeftPanel(GuiGraphicsExtractor graphics, LeftPanel panel, int mouseX, int mouseY) {
+        int panelX = getLeftPanelX();
+        int panelY = this.topPos;
+        int h = getCurrentScreenHeight();
+        drawSidePanelChassis(graphics, panelX, panelY, 220, h);
+
+        if (panel == LeftPanel.UPGRADES) {
+            renderUpgradesPanel(graphics, panelX, panelY, mouseX, mouseY);
+        } else if (panel == LeftPanel.TRADING_HALL) {
+            renderTradingHallPanel(graphics, panelX, panelY, mouseX, mouseY);
+        } else if (panel == LeftPanel.FARM) {
+            if (this.menu.hasModularHarvestCard()) {
+                renderAgricultureSocketsPanel(graphics, panelX, panelY, mouseX, mouseY);
+            } else {
+                renderFarmPanel(graphics, panelX, panelY, mouseX, mouseY);
+            }
+        }
+    }
+
+    private void renderFarmPanel(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        // Header Title
+        drawFlatCenteredText(graphics, "Modular Farm & Forest", panelX + 110, panelY + 8, 0xFFFFFFFF);
+
+        FarmType ft = this.menu.getActiveFarmType();
+        boolean hasChip = this.menu.hasFarmChip() && ft != null;
+
+        // Subheader at y: 22..40
+        if (hasChip) {
+            String title = ft.getDisplayName() + (ft.isTree() ? " Grove" : " Farm");
+            drawFlatText(graphics, title, panelX + 12, panelY + 23, 0xFF2ECC71);
+
+            if (ft.requiresHydration()) {
+                boolean hydrated = this.menu.isFarmHydrated();
+                String hydText = hydrated ? "[Hydrated]" : "[Needs Water]";
+                int hydColor = hydrated ? 0xFF3498DB : 0xFFE74C3C;
+                drawFlatText(graphics, hydText, panelX + 12, panelY + 33, hydColor);
+            } else {
+                drawFlatText(graphics, "[Self-Sustaining]", panelX + 12, panelY + 33, 0xFF95A5A6);
+            }
+        } else {
+            drawFlatText(graphics, "No Chip Inserted", panelX + 12, panelY + 28, 0xFF888888);
+        }
+
+        // Bone Meal slot frame (slot at LEFT_PANEL_REL_X + 166, 22)
+        int bmx = panelX + 166;
+        int bmy = panelY + 22;
+        drawTechSlot(graphics, bmx, bmy);
+        drawFlatCenteredText(graphics, "Bone Meal", bmx + 9, bmy - 9, 0xFF8899A6);
+        if (this.menu.getFarmBoneMealContainer().getItem(0).isEmpty()) {
+            graphics.fill(bmx + 5, bmy + 5, bmx + 11, bmy + 11, 0x33FFFFFF);
+        }
+
+        // Recessed 9x9 Grid Chassis (width: 166, height: 166 from panelX + 27 to panelX + 193, panelY + 44 to panelY + 210)
+        graphics.fill(panelX + 27, panelY + 44, panelX + 193, panelY + 210, 0xFF14181E);
+        drawBoxOutline(graphics, panelX + 27, panelY + 44, 166, 166, 0xFF2A3440);
+
+        int maxAge = (ft != null) ? ft.getMaxAge() : 7;
+        int activeCount = 0;
+        int matureCount = 0;
+
+        // 81 Slots in 9x9 Grid
+        for (int r = 0; r < 9; r++) {
+            for (int c = 0; c < 9; c++) {
+                int idx = c + r * 9;
+                int sx = panelX + 29 + c * 18;
+                int sy = panelY + 46 + r * 18;
+
+                drawTechSlot(graphics, sx, sy);
+
+                if (idx == TerminalBlockEntity.WATER_SLOT_INDEX) {
+                    // Center Water Reservoir Slot
+                    boolean hydrated = this.menu.isFarmHydrated();
+                    if (hydrated) {
+                        graphics.fill(sx, sy, sx + 16, sy + 16, 0x551E88E5);
+                        drawBoxOutline(graphics, sx - 1, sy - 1, 18, 18, 0xFF29B6F6);
+                    } else {
+                        // Faint blue droplet hint
+                        graphics.fill(sx + 6, sy + 6, sx + 10, sy + 10, 0x4429B6F6);
+                    }
+                } else {
+                    // Outer Plot Slots
+                    ItemStack plotStack = this.menu.getFarmGridContainer().getItem(idx);
+                    int stage = this.menu.getFarmGrowthStage(idx);
+                    if (!plotStack.isEmpty()) {
+                        activeCount++;
+                        if (stage >= maxAge) {
+                            matureCount++;
+                            drawBoxOutline(graphics, sx - 1, sy - 1, 18, 18, 0xFFFFD700);
+                        } else {
+                            // Progress bar at bottom of slot
+                            float pct = (maxAge > 0) ? Math.clamp((float) stage / (float) maxAge, 0f, 1f) : 0f;
+                            int barW = (int) (14 * pct);
+                            graphics.fill(sx + 1, sy + 13, sx + 15, sy + 15, 0xFF181C22);
+                            graphics.fill(sx + 1, sy + 13, sx + 1 + barW, sy + 15, 0xFF2ECC71);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Stats Footer
+        drawFlatCenteredText(graphics, "Active: " + activeCount + "/80 | Ready: " + matureCount, panelX + 110, panelY + 214, 0xFF99AAB5);
+        drawFlatCenteredText(graphics, "☀ Light Level: 15 (Simulated)", panelX + 110, panelY + 226, 0xFFF1C40F);
+    }
+
+    private void renderAgricultureSocketsPanel(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        // Header Title
+        drawFlatCenteredText(graphics, "Modular Agriculture", panelX + 110, panelY + 8, 0xFFFFFFFF);
+
+        // Eject Chip button (centered below header to match Modular Upgrades)
+        int ejX = panelX + 73;
+        int ejY = panelY + 22;
+        boolean ejHover = insideRect(mouseX, mouseY, ejX, ejY, 74, 14);
+        graphics.fill(ejX, ejY, ejX + 74, ejY + 14, ejHover ? 0xFFC0392B : 0xFF8B2500);
+        drawBoxOutline(graphics, ejX, ejY, 74, 14, ejHover ? 0xFFFF5555 : 0xFFE74C3C);
+        drawFlatCenteredText(graphics, "EJECT CHIP", ejX + 37, ejY + 3, 0xFFFFFFFF);
+
+        // Subtitle
+        drawFlatCenteredText(graphics, "Agriculture / Harvest Sockets", panelX + 110, panelY + 40, 0xFF00E5FF);
+
+        // Draw 28 tech slots in 4 clean rows (8 + 8 + 8 + 4) centered in 220px panel
+        for (int i = 0; i < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT; i++) {
+            int col = i % 8;
+            int row = i / 8;
+            drawTechSlot(graphics, panelX + 38 + col * 18, panelY + 52 + row * 18);
+        }
+        drawBoxOutline(graphics, panelX + 36, panelY + 50, 148, 76, 0xFF3A4450);
+
+        // Active Farm Modules List Box (infoY = panelY + 130)
+        int infoY = panelY + 130;
+        int infoH = Math.max(82, getCurrentScreenHeight() - (infoY - panelY) - 6);
+        graphics.fill(panelX + 14, infoY, panelX + 206, infoY + infoH, 0xFF161C22);
+        drawBoxOutline(graphics, panelX + 14, infoY, 192, infoH, 0xFF2A3440);
+
+        int activeCount = 0;
+        for (int i = 0; i < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT; i++) {
+            if (!this.menu.getAgricultureContainer().getItem(i).isEmpty()) {
+                activeCount++;
+            }
+        }
+        drawFlatText(graphics, "Active Farm Modules: (" + activeCount + "/" + com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT + ")", panelX + 20, infoY + 4, 0xFF8899A6);
+
+        // 2-column scrollable status list of all 28 crop & forest stations
+        FarmType[] stations = FarmType.values();
+        int half = (stations.length + 1) / 2;
+        int maxVisibleRows = Math.max(1, (infoH - 18) / 9);
+        int maxScroll = Math.max(0, half - maxVisibleRows);
+        this.agricultureListScrollRow = Mth.clamp(this.agricultureListScrollRow, 0, maxScroll);
+
+        for (int r = 0; r < maxVisibleRows; r++) {
+            int rowIdx = this.agricultureListScrollRow + r;
+            if (rowIdx >= half) break;
+            int lineY = infoY + 16 + r * 9;
+
+            // Left column (index: rowIdx)
+            if (rowIdx < stations.length) {
+                FarmType leftSt = stations[rowIdx];
+                boolean leftActive = this.menu.hasActiveFarmType(leftSt);
+                graphics.fill(panelX + 20, lineY + 2, panelX + 25, lineY + 7, leftActive ? 0xFF2ECC71 : 0xFF334155);
+                String leftLabel = leftSt.getDisplayName().replace(" Farm Chip", "").replace(" Forest Chip", "");
+                drawFlatText(graphics, leftLabel, panelX + 28, lineY, leftActive ? 0xFFFFFFFF : 0xFF64748B);
+            }
+
+            // Right column (index: half + rowIdx)
+            int rightIdx = half + rowIdx;
+            if (rightIdx < stations.length) {
+                FarmType rightSt = stations[rightIdx];
+                boolean rightActive = this.menu.hasActiveFarmType(rightSt);
+                graphics.fill(panelX + 112, lineY + 2, panelX + 117, lineY + 7, rightActive ? 0xFF2ECC71 : 0xFF334155);
+                String rightLabel = rightSt.getDisplayName().replace(" Farm Chip", "").replace(" Forest Chip", "");
+                drawFlatText(graphics, rightLabel, panelX + 120, lineY, rightActive ? 0xFFFFFFFF : 0xFF64748B);
+            }
+        }
+
+        // Scrollbar if rows exceed visible area
+        if (maxScroll > 0) {
+            int trackY = infoY + 16;
+            int trackH = maxVisibleRows * 9;
+            float scrollPct = (float) this.agricultureListScrollRow / (float) maxScroll;
+            int thumbH = Math.max(6, (int) ((float) trackH * maxVisibleRows / half));
+            int thumbY = trackY + (int) ((trackH - thumbH) * scrollPct);
+            graphics.fill(panelX + 202, trackY, panelX + 204, trackY + trackH, 0xFF1C242D);
+            graphics.fill(panelX + 202, thumbY, panelX + 204, thumbY + thumbH, 0xFF00E5FF);
+        }
+    }
+
+    private void renderUpgradesPanel(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        // Header Title
+        drawFlatCenteredText(graphics, "Modular Upgrades", panelX + 110, panelY + 8, 0xFFFFFFFF);
+
+        // Eject Chip button (centered below header to prevent text collision)
+        if (this.menu.hasModularCard()) {
+            int ejX = panelX + 73;
+            int ejY = panelY + 22;
+            boolean ejHover = insideRect(mouseX, mouseY, ejX, ejY, 74, 14);
+            graphics.fill(ejX, ejY, ejX + 74, ejY + 14, ejHover ? 0xFFC0392B : 0xFF8B2500);
+            drawBoxOutline(graphics, ejX, ejY, 74, 14, ejHover ? 0xFFFF5555 : 0xFFE74C3C);
+            drawFlatCenteredText(graphics, "EJECT CHIP", ejX + 37, ejY + 3, 0xFFFFFFFF);
+        }
+
+        // Subtitle
+        drawFlatCenteredText(graphics, "Modular Upgrade Sockets", panelX + 110, panelY + 40, 0xFF00E5FF);
+
+        // Draw 2x6 tech slots centered in 220px panel (12 Upgrade slots)
+        for (int r = 0; r < 2; r++) {
+            for (int c = 0; c < 6; c++) {
+                drawTechSlot(graphics, panelX + 56 + c * 18, panelY + 54 + r * 20);
+            }
+        }
+        drawBoxOutline(graphics, panelX + 54, panelY + 52, 112, 42, 0xFF3A4450);
+
+        // Magnet toggle if installed
+        boolean isBlock = this.menu.isBlock();
+        boolean hasMagnet = isBlock ? this.menu.hasUpgrade(UpgradeType.BLOCK_MAGNET) : this.menu.hasUpgrade(UpgradeType.MAGNET);
+        int infoY = panelY + 104;
+        if (hasMagnet) {
+            int mbY = panelY + 104;
+            boolean mHovered = insideRect(mouseX, mouseY, panelX + 10, mbY, 200, 18);
+            String mText;
+            int mColor;
+            int bgFill;
+            int outlineColor;
+            if (isBlock) {
+                int mode = this.menu.getBlockMagnetMode();
+                if (mode == 0) {
+                    mText = "Vaccum to Terminal Storage: [Enabled]";
+                    mColor = 0xFF2ECC71;
+                    bgFill = 0xFF143022;
+                    outlineColor = 0xFF2ECC71;
+                } else {
+                    mText = "Vaccum to Terminal Storage: [Disabled]";
+                    mColor = 0xFFE74C3C;
+                    bgFill = 0xFF2A1616;
+                    outlineColor = 0xFFE74C3C;
+                }
+            } else {
+                int mode = this.menu.getHandheldMagnetMode();
+                if (mode == 0) {
+                    mText = "Vaccum to Terminal Storage: [Enabled]";
+                    mColor = 0xFF2ECC71;
+                    bgFill = 0xFF143022;
+                    outlineColor = 0xFF2ECC71;
+                } else if (mode == 1) {
+                    mText = "Vaccum to Player Inventory: [Enabled]";
+                    mColor = 0xFF00E5FF;
+                    bgFill = 0xFF162A36;
+                    outlineColor = 0xFF00E5FF;
+                } else {
+                    mText = "Vaccum: [Disabled]";
+                    mColor = 0xFFE74C3C;
+                    bgFill = 0xFF2A1616;
+                    outlineColor = 0xFFE74C3C;
+                }
+            }
+            if (mHovered) {
+                bgFill = 0xFF2F3B47;
+                outlineColor = 0xFF00FFCC;
+            }
+            graphics.fill(panelX + 10, mbY, panelX + 210, mbY + 18, bgFill);
+            drawBoxOutline(graphics, panelX + 10, mbY, 200, 18, outlineColor);
+            drawFlatCenteredText(graphics, mText, panelX + 110, mbY + 5, mColor);
+            infoY = panelY + 128;
+        }
+
+        // Active Modules List Box
+        int infoH = Math.max(80, getCurrentScreenHeight() - (infoY - panelY) - 10);
+        graphics.fill(panelX + 30, infoY, panelX + 190, infoY + infoH, 0xFF161C22);
+        drawBoxOutline(graphics, panelX + 30, infoY, 160, infoH, 0xFF2A3440);
+        drawFlatText(graphics, "Active Modules:", panelX + 36, infoY + 5, 0xFF8899A6);
+
+        UpgradeType[] types = UpgradeType.values();
+        int row = 0;
+        for (UpgradeType ut : types) {
+            if (this.menu.isBlock() && ut == UpgradeType.MAGNET) continue;
+            if (!this.menu.isBlock() && ut == UpgradeType.BLOCK_MAGNET) continue;
+            int lineY = infoY + 17 + row * 11;
+            if (lineY + 9 > infoY + infoH) break;
+            boolean active = this.menu.hasUpgrade(ut);
+            graphics.fill(panelX + 36, lineY + 2, panelX + 41, lineY + 7, active ? 0xFF2ECC71 : 0xFF4A5562);
+            drawFlatText(graphics, ut.getDisplayName(), panelX + 45, lineY, active ? 0xFFFFFFFF : 0xFF6C7A89);
+            row++;
+        }
+    }
+
+    private void renderTradingHallPanel(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        int activeStall = this.menu.getActiveTradingStallIndex();
+
+        if (activeStall == -1) {
+            // ================= DASHBOARD VIEW: 14 Trading Stalls (13 Villager + 1 Piglin) =================
+            drawFlatCenteredText(graphics, "Trading Hall", panelX + 110, panelY + 8, 0xFFFFFFFF);
+
+            // Eject Chip button (top right of header)
+            if (this.menu.hasTradingHallChip()) {
+                int ejX = panelX + 154;
+                int ejY = panelY + 6;
+                boolean ejHover = insideRect(mouseX, mouseY, ejX, ejY, 56, 14);
+                graphics.fill(ejX, ejY, ejX + 56, ejY + 14, ejHover ? 0xFFC0392B : 0xFF8B2500);
+                drawBoxOutline(graphics, ejX, ejY, 56, 14, ejHover ? 0xFFFF5555 : 0xFFE74C3C);
+                drawFlatCenteredText(graphics, "EJECT CHIP", ejX + 28, ejY + 3, 0xFFFFFFFF);
+            }
+
+            drawFlatCenteredText(graphics, "Select a Trading Stall (14)", panelX + 110, panelY + 22, 0xFF00E5FF);
+            graphics.fill(panelX + 10, panelY + 34, panelX + 210, panelY + 35, 0xFF2A3644);
+
+            int baseRow = this.tradingHallDashboardScrollRow;
+            for (int r = 0; r < 4; r++) {
+                int curRow = baseRow + r;
+                for (int c = 0; c < 2; c++) {
+                    int stallIdx = curRow * 2 + c;
+                    if (stallIdx >= 14) continue;
+
+                    int cardX = panelX + 10 + c * 98;
+                    int cardY = panelY + 38 + r * 46;
+                    int cardW = 94;
+                    int cardH = 42;
+                    boolean hovered = insideRect(mouseX, mouseY, cardX, cardY, cardW, cardH);
+
+                    ItemStack capStack = this.menu.getVillagerPodContainer().getItem(stallIdx * 2);
+                    ItemStack wsStack = this.menu.getVillagerPodContainer().getItem(stallIdx * 2 + 1);
+                    boolean hasEntity = !capStack.isEmpty();
+                    DefaultStallInfo def = (stallIdx < DEFAULT_STALL_INFOS.length) ? DEFAULT_STALL_INFOS[stallIdx] : null;
+
+                    if (def != null && def.isPiglin()) {
+                        if (hasEntity) {
+                            graphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, hovered ? 0xFF3D2A14 : 0xFF2B1D0E);
+                            drawBoxOutline(graphics, cardX, cardY, cardW, cardH, hovered ? 0xFFFFD700 : 0xFFE67E22);
+
+                            ItemStack iconStack = !wsStack.isEmpty() ? wsStack : capStack;
+                            graphics.item(iconStack, cardX + 5, cardY + 13);
+
+                            drawFlatText(graphics, "Stall #14", cardX + 26, cardY + 7, 0xFFFFFFFF);
+                            drawFlatText(graphics, "Piglin Barter", cardX + 26, cardY + 18, 0xFFFFAA00);
+                            drawFlatText(graphics, "Active", cardX + 26, cardY + 29, 0xFF2ECC71);
+                        } else {
+                            graphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, hovered ? 0xFF242F3A : 0xFF1A222A);
+                            drawBoxOutline(graphics, cardX, cardY, cardW, cardH, hovered ? 0xFFFFAA00 : 0xFF5D4037);
+
+                            graphics.item(new ItemStack(Items.GOLD_INGOT), cardX + 5, cardY + 13);
+
+                            drawFlatText(graphics, "Stall #14", cardX + 26, cardY + 7, 0xFFBDC3C7);
+                            drawFlatText(graphics, "Piglin Barter", cardX + 26, cardY + 18, 0xFFFFAA00);
+                            drawFlatText(graphics, "EMPTY", cardX + 26, cardY + 29, 0xFF7F8C8D);
+                        }
+                    } else {
+                        if (hasEntity) {
+                            graphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, hovered ? 0xFF1E3A2E : 0xFF14261F);
+                            drawBoxOutline(graphics, cardX, cardY, cardW, cardH, hovered ? 0xFF00FFCC : 0xFF2ECC71);
+
+                            ItemStack iconStack = !wsStack.isEmpty() ? wsStack : capStack;
+                            graphics.item(iconStack, cardX + 5, cardY + 13);
+
+                            String prof = "";
+                            int lvl = 1;
+                            if (capStack.getItem() instanceof VillagerCapsuleItem) {
+                                prof = VillagerCapsuleItem.getProfession(capStack);
+                                lvl = VillagerCapsuleItem.getLevel(capStack);
+                            }
+                            if (prof.isEmpty() || prof.equalsIgnoreCase("none")) prof = (def != null) ? def.professionName() : "Villager";
+
+                            drawFlatText(graphics, "Stall #" + (stallIdx + 1), cardX + 26, cardY + 7, 0xFFFFFFFF);
+                            String profLabel = capitalize(prof);
+                            if (this.font.width(profLabel) > 64) profLabel = this.font.plainSubstrByWidth(profLabel, 58) + "..";
+                            drawFlatText(graphics, profLabel, cardX + 26, cardY + 18, 0xFF2ECC71);
+                            drawFlatText(graphics, "Lvl " + (lvl > 0 ? lvl : 1), cardX + 26, cardY + 29, 0xFFFFD700);
+                        } else {
+                            graphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, hovered ? 0xFF242F3A : 0xFF1A222A);
+                            drawBoxOutline(graphics, cardX, cardY, cardW, cardH, hovered ? 0xFF00E5FF : 0xFF354250);
+
+                            ItemStack defaultIcon = (def != null) ? new ItemStack(def.defaultStationItem()) : new ItemStack(ModItems.VILLAGER_CAPSULE.get());
+                            graphics.item(defaultIcon, cardX + 5, cardY + 13);
+
+                            drawFlatText(graphics, "Stall #" + (stallIdx + 1), cardX + 26, cardY + 7, 0xFFBDC3C7);
+                            String label = (def != null) ? def.professionName() : "EMPTY";
+                            if (this.font.width(label) > 64) label = this.font.plainSubstrByWidth(label, 58) + "..";
+                            drawFlatText(graphics, label, cardX + 26, cardY + 18, 0xFF8899A6);
+                            drawFlatText(graphics, "EMPTY", cardX + 26, cardY + 29, 0xFF7F8C8D);
+                        }
+                    }
+                }
+            }
+
+            // Scrollbar track & thumb on dashboard
+            int trackX = panelX + 208;
+            int trackY = panelY + 38;
+            int trackH = 180;
+            graphics.fill(trackX, trackY, trackX + 4, trackY + trackH, 0xFF14181E);
+            float frac = (float) this.tradingHallDashboardScrollRow / 3.0F;
+            int thumbH = 45;
+            int thumbY = trackY + (int) ((trackH - thumbH) * frac);
+            graphics.fill(trackX, thumbY, trackX + 4, thumbY + thumbH, 0xFF00E5FF);
+
+            drawFlatCenteredText(graphics, "Scroll for all 14 Stalls", panelX + 110, panelY + 230, 0xFF5D6D7E);
+        } else if (activeStall == 13) {
+            // ================= PIGLIN BARTER STALL (#14) VIEW =================
+            // Modular Back Button [ ◀ Stalls ]
+            boolean bHover = insideRect(mouseX, mouseY, panelX + 8, panelY + 6, 64, 14);
+            graphics.fill(panelX + 8, panelY + 6, panelX + 72, panelY + 20, bHover ? 0xFF3A4B5C : 0xFF25303D);
+            drawBoxOutline(graphics, panelX + 8, panelY + 6, 64, 14, bHover ? 0xFF00FFCC : 0xFF00E5FF);
+            drawFlatCenteredText(graphics, "◀ Stalls", panelX + 40, panelY + 9, 0xFF00E5FF);
+
+            drawFlatCenteredText(graphics, "Piglin Barter (#14)", panelX + 142, panelY + 9, 0xFFFFD700);
+
+            // Capsule socket: panelX + 44, panelY + 28
+            drawTechSlot(graphics, panelX + 44, panelY + 28);
+            drawFlatCenteredText(graphics, "Piglin", panelX + 52, panelY + 48, 0xFF8899A6);
+
+            // Workstation socket: panelX + 158, panelY + 28
+            drawTechSlot(graphics, panelX + 158, panelY + 28);
+            drawFlatCenteredText(graphics, "Station", panelX + 166, panelY + 48, 0xFF8899A6);
+
+            boolean hasPiglin = TerminalMenu.isCapsuleAllowedInStall(this.menu.getVillagerPodContainer().getItem(13 * 2), 13) || "Piglin Barterer".equals(this.menu.getSyncedVillagerProfession());
+            boolean linked = this.menu.isSyncedVillagerStationLinked() || TerminalMenu.isWorkstationAllowedInStall(this.menu.getVillagerPodContainer().getItem(13 * 2 + 1), 13);
+
+            // Connection link line
+            graphics.fill(panelX + 63, panelY + 36, panelX + 157, panelY + 38, linked ? 0xFF2ECC71 : 0xFF4A5562);
+            graphics.fill(panelX + 107, panelY + 34, panelX + 113, panelY + 40, linked ? 0xFF2ECC71 : (hasPiglin ? 0xFFE74C3C : 0xFF4A5562));
+
+            // Eject button: panelX + 82, panelY + 44, 56, 14
+            boolean ejectHover = insideRect(mouseX, mouseY, panelX + 82, panelY + 44, 56, 14);
+            if (hasPiglin) {
+                graphics.fill(panelX + 82, panelY + 44, panelX + 138, panelY + 58, ejectHover ? 0xFF922B21 : 0xFF78281F);
+                drawBoxOutline(graphics, panelX + 82, panelY + 44, 56, 14, 0xFFE74C3C);
+                drawFlatCenteredText(graphics, "EJECT", panelX + 110, panelY + 47, 0xFFFFFFFF);
+            } else {
+                graphics.fill(panelX + 82, panelY + 44, panelX + 138, panelY + 58, 0xFF222830);
+                drawBoxOutline(graphics, panelX + 82, panelY + 44, 56, 14, 0xFF3A4450);
+                drawFlatCenteredText(graphics, "EMPTY", panelX + 110, panelY + 47, 0xFF5D6D7E);
+            }
+
+            // Status message
+            if (hasPiglin) {
+                drawFlatCenteredText(graphics, "Piglin Barterer", panelX + 110, panelY + 62, 0xFFFFAA00);
+                if (linked) {
+                    drawFlatCenteredText(graphics, "Station Linked: Ready to Barter", panelX + 110, panelY + 74, 0xFF2ECC71);
+                } else {
+                    drawFlatCenteredText(graphics, "Insert Gold Block in Station to Link", panelX + 110, panelY + 74, 0xFFE74C3C);
+                }
+            } else {
+                drawFlatCenteredText(graphics, "Insert Piglin Capsule to Barter", panelX + 110, panelY + 68, 0xFF8899A6);
+            }
+
+            // Gold Reserves Box (panelX + 10, panelY + 88, 200, 32)
+            ItemStack goldIngot = new ItemStack(Items.GOLD_INGOT);
+            long termGold = this.menu.countStoredItems(goldIngot);
+            long invGold = this.menu.countPlayerInvItems(goldIngot);
+            long totalGold = termGold + invGold;
+
+            graphics.fill(panelX + 10, panelY + 88, panelX + 210, panelY + 120, 0xFF14181E);
+            drawBoxOutline(graphics, panelX + 10, panelY + 88, 200, 32, 0xFF354250);
+            graphics.item(goldIngot, panelX + 16, panelY + 96);
+            drawFlatText(graphics, "Gold Ingot Reserves:", panelX + 38, panelY + 93, 0xFFBDC3C7);
+            drawFlatText(graphics, totalGold + " Available (Term: " + termGold + ", Inv: " + invGold + ")", panelX + 38, panelY + 105, totalGold > 0 ? 0xFFFFD700 : 0xFFE74C3C);
+
+            // Barter 1x Button: panelX + 10, panelY + 126, 200, 22
+            boolean can1x = hasPiglin && linked && totalGold >= 1;
+            boolean h1 = insideRect(mouseX, mouseY, panelX + 10, panelY + 126, 200, 22);
+            graphics.fill(panelX + 10, panelY + 126, panelX + 210, panelY + 148, can1x ? (h1 ? 0xFF27AE60 : 0xFF1E8449) : 0xFF20262C);
+            drawBoxOutline(graphics, panelX + 10, panelY + 126, 200, 22, can1x ? (h1 ? 0xFF00FF7F : 0xFF2ECC71) : 0xFF3A4450);
+            drawFlatCenteredText(graphics, "⚡ BARTER 1x (1 Gold)", panelX + 110, panelY + 133, can1x ? 0xFFFFFFFF : 0xFF6C7A89);
+
+            // Barter 10x Button: panelX + 10, panelY + 154, 200, 22
+            boolean can10x = hasPiglin && linked && totalGold >= 1;
+            boolean h10 = insideRect(mouseX, mouseY, panelX + 10, panelY + 154, 200, 22);
+            int bCount = (int) Math.min(10, totalGold);
+            graphics.fill(panelX + 10, panelY + 154, panelX + 210, panelY + 176, can10x ? (h10 ? 0xFF27AE60 : 0xFF1E8449) : 0xFF20262C);
+            drawBoxOutline(graphics, panelX + 10, panelY + 154, 200, 22, can10x ? (h10 ? 0xFF00FF7F : 0xFF2ECC71) : 0xFF3A4450);
+            drawFlatCenteredText(graphics, "⚡ BARTER 10x (" + (bCount > 0 ? bCount : 10) + " Gold)", panelX + 110, panelY + 161, can10x ? 0xFFFFFFFF : 0xFF6C7A89);
+
+            // Notes Box (panelX + 10, panelY + 182, 200, 48)
+            graphics.fill(panelX + 10, panelY + 182, panelX + 210, panelY + 230, 0xFF161C22);
+            drawBoxOutline(graphics, panelX + 10, panelY + 182, 200, 48, 0xFF2A3440);
+            drawFlatText(graphics, "• Authentic Vanilla Piglin Barter", panelX + 16, panelY + 188, 0xFF8899A6);
+            drawFlatText(graphics, "• Drops deposited to Terminal Storage", panelX + 16, panelY + 200, 0xFF2ECC71);
+            drawFlatText(graphics, "• Manual only - preserves your Gold", panelX + 16, panelY + 212, 0xFFFFD700);
+        } else {
+            // ================= VILLAGER STALL VIEW: Selected Stall Management & Trades =================
+            // Modular Back Button [ ◀ Stalls ]
+            boolean bHover = insideRect(mouseX, mouseY, panelX + 8, panelY + 6, 64, 14);
+            graphics.fill(panelX + 8, panelY + 6, panelX + 72, panelY + 20, bHover ? 0xFF3A4B5C : 0xFF25303D);
+            drawBoxOutline(graphics, panelX + 8, panelY + 6, 64, 14, bHover ? 0xFF00FFCC : 0xFF00E5FF);
+            drawFlatCenteredText(graphics, "◀ Stalls", panelX + 40, panelY + 9, 0xFF00E5FF);
+
+            drawFlatCenteredText(graphics, "Trading Stall #" + (activeStall + 1), panelX + 138, panelY + 9, 0xFFFFFFFF);
+
+            // Capsule socket: panelX + 44, panelY + 28
+            drawTechSlot(graphics, panelX + 44, panelY + 28);
+            drawFlatCenteredText(graphics, "Capsule", panelX + 52, panelY + 48, 0xFF8899A6);
+
+            // Workstation socket: panelX + 158, panelY + 28
+            drawTechSlot(graphics, panelX + 158, panelY + 28);
+            drawFlatCenteredText(graphics, "Station", panelX + 166, panelY + 48, 0xFF8899A6);
+
+            boolean hasVillager = !this.menu.getVillagerPodContainer().getItem(activeStall * 2).isEmpty();
+            boolean linked = this.menu.isSyncedVillagerStationLinked();
+
+            // Connection link line
+            graphics.fill(panelX + 63, panelY + 36, panelX + 157, panelY + 38, linked ? 0xFF2ECC71 : 0xFF4A5562);
+            graphics.fill(panelX + 107, panelY + 34, panelX + 113, panelY + 40, linked ? 0xFF2ECC71 : (hasVillager ? 0xFFE74C3C : 0xFF4A5562));
+
+            // Eject button: panelX + 82, panelY + 44, 56, 14
+            boolean ejectHover = insideRect(mouseX, mouseY, panelX + 82, panelY + 44, 56, 14);
+            if (hasVillager) {
+                graphics.fill(panelX + 82, panelY + 44, panelX + 138, panelY + 58, ejectHover ? 0xFF922B21 : 0xFF78281F);
+                drawBoxOutline(graphics, panelX + 82, panelY + 44, 56, 14, 0xFFE74C3C);
+                drawFlatCenteredText(graphics, "EJECT", panelX + 110, panelY + 47, 0xFFFFFFFF);
+            } else {
+                graphics.fill(panelX + 82, panelY + 44, panelX + 138, panelY + 58, 0xFF222830);
+                drawBoxOutline(graphics, panelX + 82, panelY + 44, 56, 14, 0xFF3A4450);
+                drawFlatCenteredText(graphics, "EMPTY", panelX + 110, panelY + 47, 0xFF5D6D7E);
+            }
+
+            // Villager details / XP bar
+            if (hasVillager) {
+                String prof = this.menu.getSyncedVillagerProfession();
+                if (prof.isEmpty()) prof = "unemployed";
+                int lvl = this.menu.getSyncedVillagerLevel();
+                String levelStr = "Lvl " + (lvl > 0 ? lvl : 1) + " " + capitalize(prof);
+                drawFlatCenteredText(graphics, levelStr, panelX + 110, panelY + 61, 0xFFFFD700);
+
+                int xp = this.menu.getSyncedVillagerXp();
+                int maxXp = this.menu.getSyncedVillagerMaxXp();
+                graphics.fill(panelX + 24, panelY + 72, panelX + 196, panelY + 80, 0xFF14181E);
+                drawBoxOutline(graphics, panelX + 24, panelY + 72, 172, 8, 0xFF3A4450);
+                float progress = maxXp > 0 ? Mth.clamp((float) xp / maxXp, 0.0F, 1.0F) : (lvl >= 5 ? 1.0F : 0.0F);
+                int fillW = (int) (170 * progress);
+                if (fillW > 0) {
+                    graphics.fill(panelX + 25, panelY + 73, panelX + 25 + fillW, panelY + 79, 0xFF2ECC71);
+                }
+                drawFlatCenteredText(graphics, xp + " / " + (lvl >= 5 ? "MAX" : maxXp) + " XP", panelX + 110, panelY + 82, 0xFF8899A6);
+            } else {
+                drawFlatCenteredText(graphics, "Insert Villager Capsule", panelX + 110, panelY + 68, 0xFF8899A6);
+            }
+
+            // Trade Offers List (starts at panelY + 94)
+            var offers = this.menu.getSyncedTradeOffers();
+            int totalOffers = offers.size();
+            int maxVisible = 4;
+            int scrollable = Math.max(0, totalOffers - maxVisible);
+            this.tradingHallScrollRow = Mth.clamp(this.tradingHallScrollRow, 0, scrollable);
+
+            int start = this.tradingHallScrollRow;
+            int count = Math.min(maxVisible, totalOffers - start);
+
+            if (totalOffers == 0) {
+                if (hasVillager) {
+                    drawFlatCenteredText(graphics, "No trades available yet", panelX + 110, panelY + 110, 0xFF8899A6);
+                    drawFlatCenteredText(graphics, "Assign workstation to enable trades", panelX + 110, panelY + 122, 0xFF5D6D7E);
+                }
+            } else {
+                for (int i = 0; i < count; i++) {
+                    int offerIndex = start + i;
+                    int cardY = panelY + 94 + i * 31;
+                    var offer = offers.get(offerIndex);
+
+                    boolean cardHovered = insideRect(mouseX, mouseY, panelX + 10, cardY, 196, 29);
+                    graphics.fill(panelX + 10, cardY, panelX + 206, cardY + 29, cardHovered ? 0xFF242F38 : 0xFF1A222A);
+                    drawBoxOutline(graphics, panelX + 10, cardY, 196, 29, offer.outOfStock() ? 0xFF78281F : (cardHovered ? 0xFF00E5FF : 0xFF354250));
+
+                    // Cost A slot
+                    renderTradeItem(graphics, offer.costA(), panelX + 14, cardY + 6);
+
+                    // Cost B slot (if present)
+                    if (!offer.costB().isEmpty()) {
+                        renderTradeItem(graphics, offer.costB(), panelX + 34, cardY + 6);
+                    }
+
+                    // Arrow
+                    int arrowX = offer.costB().isEmpty() ? panelX + 38 : panelX + 54;
+                    drawFlatText(graphics, "➜", arrowX, cardY + 10, 0xFF8899A6);
+
+                    // Result slot
+                    int resX = offer.costB().isEmpty() ? panelX + 52 : panelX + 68;
+                    renderTradeItem(graphics, offer.result(), resX, cardY + 6);
+
+                    // Stock/uses label
+                    int infoX = offer.costB().isEmpty() ? panelX + 74 : panelX + 90;
+                    if (offer.outOfStock()) {
+                        drawFlatText(graphics, "OUT OF", infoX, cardY + 6, 0xFFE74C3C);
+                        drawFlatText(graphics, "STOCK", infoX, cardY + 15, 0xFFE74C3C);
+                    } else {
+                        int left = offer.maxUses() - offer.uses();
+                        drawFlatText(graphics, left + " left", infoX, cardY + 11, 0xFF8899A6);
+                    }
+
+                    // Trade Button: panelX + 148, cardY + 5, w: 52, h: 20
+                    int tradeBtnX = panelX + 148;
+                    int tradeBtnY = cardY + 5;
+                    boolean canAfford = this.menu.canAffordTrade(offer);
+                    boolean tBtnHover = insideRect(mouseX, mouseY, tradeBtnX, tradeBtnY, 52, 20);
+
+                    if (offer.outOfStock()) {
+                        graphics.fill(tradeBtnX, tradeBtnY, tradeBtnX + 52, tradeBtnY + 20, 0xFF2A1C1C);
+                        drawBoxOutline(graphics, tradeBtnX, tradeBtnY, 52, 20, 0xFF78281F);
+                        drawFlatCenteredText(graphics, "LOCKED", tradeBtnX + 26, tradeBtnY + 6, 0xFFE74C3C);
+                    } else if (!canAfford) {
+                        graphics.fill(tradeBtnX, tradeBtnY, tradeBtnX + 52, tradeBtnY + 20, 0xFF20262C);
+                        drawBoxOutline(graphics, tradeBtnX, tradeBtnY, 52, 20, 0xFF3A4450);
+                        drawFlatCenteredText(graphics, "TRADE", tradeBtnX + 26, tradeBtnY + 6, 0xFF6C7A89);
+                    } else {
+                        graphics.fill(tradeBtnX, tradeBtnY, tradeBtnX + 52, tradeBtnY + 20, tBtnHover ? 0xFF27AE60 : 0xFF1E8449);
+                        drawBoxOutline(graphics, tradeBtnX, tradeBtnY, 52, 20, tBtnHover ? 0xFF00FF7F : 0xFF2ECC71);
+                        drawFlatCenteredText(graphics, "TRADE", tradeBtnX + 26, tradeBtnY + 6, 0xFFFFFFFF);
+                    }
+                }
+
+                // Scrollbar track & thumb
+                if (scrollable > 0) {
+                    int trackX = panelX + 210;
+                    int trackY = panelY + 94;
+                    int trackH = 124;
+                    graphics.fill(trackX, trackY, trackX + 4, trackY + trackH, 0xFF14181E);
+                    float scrollFrac = (float) this.tradingHallScrollRow / scrollable;
+                    int thumbH = Math.max(16, trackH / (scrollable + 1));
+                    int thumbY = trackY + (int) ((trackH - thumbH) * scrollFrac);
+                    graphics.fill(trackX, thumbY, trackX + 4, thumbY + thumbH, 0xFF00E5FF);
+                }
+            }
+        }
+    }
+
+    private void renderTradeItem(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y) {
+        if (stack.isEmpty()) return;
+        drawTechSlot(graphics, x, y);
+        graphics.item(stack, x, y);
+        graphics.itemDecorations(this.font, stack, x, y);
+    }
+
+    // Dialogue Box for Workstation Modules (212 x 112 - enlarged, spacious layout)
+    private void drawDialogueBox(GuiGraphicsExtractor graphics, int panelX, int panelY, String title) {
+        int x1 = panelX + 4;
+        int y1 = panelY + 108;
+        int x2 = panelX + 216;
+        int y2 = panelY + 220;
+
+        // Dark tech inset
+        graphics.fill(x1, y1, x2, y2, 0xFF151D24);
+
+        // Tech bezel border
+        graphics.fill(x1, y1, x2, y1 + 1, 0xFF3B4856);
+        graphics.fill(x1, y1, x1 + 1, y2, 0xFF3B4856);
+        graphics.fill(x1, y2 - 1, x2, y2, 0xFF0E1620);
+        graphics.fill(x2 - 1, y1, x2, y2, 0xFF0E1620);
+
+        // Header separator line
+        graphics.fill(x1 + 4, y1 + 18, x2 - 4, y1 + 19, 0xFF243342);
+
+        // Station title
+        drawFlatText(graphics, title, x1 + 6, y1 + 5, 0xFF00D2D3);
+    }
+
+    private void renderSmelterUI(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        drawTechSlot(graphics, panelX + 58, panelY + 39); // Input
+        drawTechSlot(graphics, panelX + 58, panelY + 75); // Fuel
+        drawResultSlot(graphics, panelX + 118, panelY + 57); // Output
+
+        // Animated Flame
+        int burn = this.menu.getSmelterBurnTime();
+        int maxBurn = this.menu.getSmelterMaxBurnTime();
+        if (burn > 0 && maxBurn > 0) {
+            int flameH = burn * 14 / maxBurn;
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, LIT_PROGRESS_SPRITE, 14, 14, 0, 14 - flameH, panelX + 59, panelY + 58 + 14 - flameH, 14, flameH);
+        }
+
+        // Cook Progress Arrow
+        int cook = this.menu.getSmelterCookTime();
+        int dur = this.menu.getSmelterCookDuration();
+        int arrowW = (dur > 0 && cook > 0) ? (cook * 24 / dur) : 0;
+        if (arrowW > 0) {
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BURN_PROGRESS_SPRITE, 24, 16, 0, 0, panelX + 83, panelY + 57, arrowW, 16);
+        }
+
+        // Enlarged Dialogue Box
+        drawDialogueBox(graphics, panelX, panelY, "Smelter Station");
+        int textX = panelX + 11;
+        drawFlatText(graphics, "• Automatic Smelting", textX, panelY + 132, 0xFFAAAAAA);
+        drawFlatText(graphics, "• Place fuel in bottom slot", textX, panelY + 146, 0xFFAAAAAA);
+        drawFlatText(graphics, "• Runs in background", textX, panelY + 160, 0xFF55FF55);
+        drawFlatText(graphics, "• Items auto-collect to output", textX, panelY + 174, 0xFFAAAAAA);
+
+        drawFlatCenteredText(graphics, "Slot memory preserved on exit.", panelX + 110, panelY + 226, 0xFF718096);
+    }
+
+    private void renderBrewingUI(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        drawTechSlot(graphics, panelX + 19, panelY + 39); // Fuel (Blaze)
+        drawTechSlot(graphics, panelX + 81, panelY + 39); // Ingredient
+        drawTechSlot(graphics, panelX + 58, panelY + 73); // Potion 0
+        drawTechSlot(graphics, panelX + 81, panelY + 80); // Potion 1
+        drawTechSlot(graphics, panelX + 104, panelY + 73); // Potion 2
+
+        // Fuel Bar
+        int fuel = this.menu.getBrewingFuel();
+        int fuelW = Math.clamp(fuel * 18 / 20, 0, 18);
+        if (fuelW > 0) {
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, FUEL_LENGTH_SPRITE, 18, 4, 0, 0, panelX + 60, panelY + 32, fuelW, 4);
+        }
+
+        // Brew Progress & Bubbles
+        int brewTime = this.menu.getBrewingTime();
+        if (brewTime > 0) {
+            int progress = (int) (28.0F * (1.0F - (float) brewTime / 400.0F));
+            if (progress > 0) {
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BREW_PROGRESS_SPRITE, 9, 28, 0, 0, panelX + 97, panelY + 44, 9, progress);
+            }
+            int bubbleIdx = (brewTime / 2) % 7;
+            int bubbleH = BUBBLE_LENGTHS[bubbleIdx];
+            if (bubbleH > 0) {
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BUBBLES_SPRITE, 12, 29, 0, 29 - bubbleH, panelX + 63, panelY + 44 + 29 - bubbleH, 12, bubbleH);
+            }
+        }
+
+        // Enlarged Dialogue Box
+        drawDialogueBox(graphics, panelX, panelY, "Brewing Stand");
+        int textX = panelX + 11;
+        drawFlatText(graphics, "• Automatic Potion Brewing", textX, panelY + 132, 0xFFAAAAAA);
+        drawFlatText(graphics, "• Blaze powder in left slot", textX, panelY + 146, 0xFFAAAAAA);
+        drawFlatText(graphics, "• Runs in background", textX, panelY + 160, 0xFF55FF55);
+        drawFlatText(graphics, "• Brews 3 bottles at once", textX, panelY + 174, 0xFFAAAAAA);
+
+        drawFlatCenteredText(graphics, "Slot memory preserved on exit.", panelX + 90, panelY + 226, 0xFF718096);
+    }
+
+    private void renderAnvilUI(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        // Hammer Icon
+        drawFlatText(graphics, "🔨", panelX + 32, panelY + 36, 0xFFFFFFFF);
+
+        // Name box background
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TEXT_FIELD_SPRITE, panelX + 60, panelY + 41, 110, 16);
+
+        // Slots
+        drawTechSlot(graphics, panelX + 29, panelY + 69);
+        drawFlatText(graphics, "+", panelX + 58, panelY + 73, 0xFF888888);
+        drawTechSlot(graphics, panelX + 78, panelY + 69);
+        drawFlatText(graphics, "➜", panelX + 107, panelY + 73, 0xFF888888);
+        drawResultSlot(graphics, panelX + 136, panelY + 69);
+
+        // Enlarged Dialogue Box
+        drawDialogueBox(graphics, panelX, panelY, "Anvil Station");
+        int textX = panelX + 11;
+        int cost = this.menu.getAnvilCost();
+
+        if (cost > 0) {
+            var player = Minecraft.getInstance().player;
+            boolean canAfford = (player != null && (player.experienceLevel >= cost || player.isCreative()));
+            int costColor = canAfford ? 0xFF55FF55 : 0xFFFF5555;
+            drawFlatText(graphics, "• Output item is ready!", textX, panelY + 132, 0xFFFFFFFF);
+            drawFlatText(graphics, "• Cost: " + cost + " XP Levels", textX, panelY + 146, costColor);
+            drawFlatText(graphics, canAfford ? "• Click output to retrieve" : "• More experience required", textX, panelY + 160, canAfford ? 0xFF88BB88 : 0xFFEC7063);
+            drawFlatText(graphics, "• Renaming & repair applied", textX, panelY + 174, 0xFFAAAAAA);
+        } else {
+            drawFlatText(graphics, "• Insert gear & repair material", textX, panelY + 132, 0xFFAAAAAA);
+            drawFlatText(graphics, "• Enter name in top field", textX, panelY + 146, 0xFFAAAAAA);
+            drawFlatText(graphics, "• Combine enchants & repair", textX, panelY + 160, 0xFFAAAAAA);
+            drawFlatText(graphics, "• Cost shown when recipe valid", textX, panelY + 174, 0xFF55FF55);
+        }
+
+        drawFlatCenteredText(graphics, "Slot memory preserved on exit.", panelX + 90, panelY + 226, 0xFF718096);
+    }
+
+    private void renderStonecutterUI(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        drawTechSlot(graphics, panelX + 14, panelY + 55); // Input
+        drawResultSlot(graphics, panelX + 144, panelY + 55); // Output
+
+        // 4x3 Recipe Grid (nudged to the right so it never overlaps input slot!)
+        List<ItemStack> recipes = this.menu.getStonecutterRecipeResults();
+        int selected = this.menu.getSelectedStonecutterRecipeIndex();
+
+        for (int i = 0; i < 12; i++) {
+            int col = i % 4;
+            int row = i / 4;
+            int rx = panelX + 46 + col * 16;
+            int ry = panelY + 39 + row * 18;
+            int actualIdx = stonecutterStartIndex + i;
+
+            if (actualIdx < recipes.size()) {
+                boolean isSel = (actualIdx == selected);
+                boolean isHov = mouseX >= rx && mouseX < rx + 16 && mouseY >= ry && mouseY < ry + 18;
+                Identifier sprite = isSel ? STONECUTTER_RECIPE_SELECTED_SPRITE : (isHov ? STONECUTTER_RECIPE_HIGHLIGHTED_SPRITE : STONECUTTER_RECIPE_SPRITE);
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, rx, ry, 16, 18);
+                graphics.item(recipes.get(actualIdx), rx, ry + 1);
+            }
+        }
+
+        // Stonecutter scrollbar
+        int total = recipes.size();
+        int scrollableRows = Math.max(0, (total + 4 - 1) / 4 - 3);
+        int thumbY = (scrollableRows > 0) ? (int) (this.stonecutterScrollOffs * (54 - 15)) : 0;
+        Identifier scThumb = (scrollableRows > 0) ? STONECUTTER_SCROLLER_SPRITE : STONECUTTER_SCROLLER_DISABLED_SPRITE;
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, scThumb, panelX + 112, panelY + 37 + thumbY, 12, 15);
+
+        // Arrow
+        drawFlatText(graphics, "➜", panelX + 128, panelY + 59, 0xFF888888);
+
+        // Enlarged Dialogue Box
+        drawDialogueBox(graphics, panelX, panelY, "Stone Shaping Station");
+        int textX = panelX + 11;
+        drawFlatText(graphics, "• Insert stone in input slot", textX, panelY + 132, 0xFFAAAAAA);
+        drawFlatText(graphics, "• Select block recipe from grid", textX, panelY + 146, 0xFFAAAAAA);
+        drawFlatText(graphics, "• Direct crafting to inventory", textX, panelY + 160, 0xFF55FF55);
+        drawFlatText(graphics, "• Preserves extra materials", textX, panelY + 174, 0xFFAAAAAA);
+
+        drawFlatCenteredText(graphics, "Slot memory preserved on exit.", panelX + 110, panelY + 226, 0xFF718096);
+    }
+
+    private void renderCartographyUI(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        drawTechSlot(graphics, panelX + 28, panelY + 55); // Map slot
+        drawFlatText(graphics, "+", panelX + 54, panelY + 59, 0xFF718096);
+        drawTechSlot(graphics, panelX + 68, panelY + 55); // Additional slot
+        drawFlatText(graphics, "➜", panelX + 104, panelY + 59, 0xFF5D6D7E);
+        drawResultSlot(graphics, panelX + 128, panelY + 55); // Result slot
+
+        // Enlarged Dialogue Box
+        drawDialogueBox(graphics, panelX, panelY, "Cartography Station");
+        int textX = panelX + 11;
+        drawFlatText(graphics, "• Map + Paper: Zoom out map", textX, panelY + 132, 0xFF55FF55);
+        drawFlatText(graphics, "• Map + Empty Map: Clone map", textX, panelY + 146, 0xFFAAAAAA);
+        drawFlatText(graphics, "• Map + Glass Pane: Lock map", textX, panelY + 160, 0xFFAAAAAA);
+        drawFlatText(graphics, "• Vanilla recipes supported", textX, panelY + 174, 0xFF00D2D3);
+
+        drawFlatCenteredText(graphics, "Slot memory preserved on exit.", panelX + 110, panelY + 226, 0xFF718096);
+    }
+
+    private void renderGrindstoneUI(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        drawTechSlot(graphics, panelX + 44, panelY + 44); // Top input
+        drawTechSlot(graphics, panelX + 44, panelY + 68); // Bottom input
+        drawFlatText(graphics, "➜", panelX + 78, panelY + 58, 0xFF888888);
+        drawResultSlot(graphics, panelX + 110, panelY + 54); // Output
+
+        // Dialogue Box
+        drawDialogueBox(graphics, panelX, panelY, "Grindstone Station");
+        int textX = panelX + 11;
+        drawFlatText(graphics, "• Disenchant items or books", textX, panelY + 132, 0xFF55FF55);
+        drawFlatText(graphics, "• Combine damaged gear", textX, panelY + 146, 0xFFAAAAAA);
+        drawFlatText(graphics, "• Direct XP to player", textX, panelY + 160, 0xFF00D2D3);
+        drawFlatText(graphics, "• Removes non-curse enchants", textX, panelY + 174, 0xFFAAAAAA);
+
+        drawFlatCenteredText(graphics, "Slot memory preserved on exit.", panelX + 110, panelY + 226, 0xFF718096);
+    }
+
+    private void renderSmithingUI(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        // Draw 3 input tech slots and 1 result slot
+        drawTechSlot(graphics, panelX + 20, panelY + 55); // Template
+        drawTechSlot(graphics, panelX + 48, panelY + 55); // Base
+        drawTechSlot(graphics, panelX + 76, panelY + 55); // Addition
+        drawFlatText(graphics, "+", panelX + 104, panelY + 59, 0xFF888888);
+        drawResultSlot(graphics, panelX + 132, panelY + 55); // Result
+
+        // Labels above slots
+        drawFlatCenteredText(graphics, "Template", panelX + 28, panelY + 44, 0xFF8899A6);
+        drawFlatCenteredText(graphics, "Base", panelX + 56, panelY + 44, 0xFF8899A6);
+        drawFlatCenteredText(graphics, "Addition", panelX + 84, panelY + 44, 0xFF8899A6);
+
+        // Dialogue Box
+        drawDialogueBox(graphics, panelX, panelY, "Smithing Station");
+        int textX = panelX + 11;
+        drawFlatText(graphics, "\u2022 Upgrade gear with Netherite", textX, panelY + 132, 0xFF55FF55);
+        drawFlatText(graphics, "\u2022 Apply Armor Trim Templates", textX, panelY + 146, 0xFFAAAAAA);
+        drawFlatText(graphics, "\u2022 Preserves item enchants & names", textX, panelY + 160, 0xFF00D2D3);
+        drawFlatText(graphics, "\u2022 Instant automated processing", textX, panelY + 174, 0xFFAAAAAA);
+
+        drawFlatCenteredText(graphics, "Slot memory preserved on exit.", panelX + 110, panelY + 226, 0xFF718096);
+    }
+
+    private void renderEnchantingUI(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        drawTechSlot(graphics, panelX + 17, panelY + 69); // Gear
+        drawTechSlot(graphics, panelX + 37, panelY + 69); // Lapis
+
+        var player = Minecraft.getInstance().player;
+        ItemStack lapis = this.menu.getEnchantingContainer().getItem(1);
+
+        for (int i = 0; i < 3; i++) {
+            int ox = panelX + 58;
+            int oy = panelY + 42 + i * 19;
+            int cost = this.menu.getEnchantCost(i);
+
+            boolean hasXp = (player != null) && (player.experienceLevel >= cost || player.isCreative());
+            boolean hasLapis = (player != null) && (player.isCreative() || (!lapis.isEmpty() && lapis.is(Items.LAPIS_LAZULI) && lapis.getCount() >= (i + 1)));
+            boolean canOffer = cost > 0 && hasXp && hasLapis;
+            boolean hovered = (mouseX >= ox && mouseX < ox + 108 && mouseY >= oy && mouseY < oy + 19);
+
+            Identifier bgSprite = (cost <= 0) ? ENCHANTMENT_SLOT_DISABLED_SPRITE : (canOffer ? (hovered ? ENCHANTMENT_SLOT_HIGHLIGHTED_SPRITE : ENCHANTMENT_SLOT_SPRITE) : ENCHANTMENT_SLOT_DISABLED_SPRITE);
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, bgSprite, ox, oy, 108, 19);
+
+            if (cost > 0) {
+                Identifier levelSprite = switch (i) {
+                    case 0 -> canOffer ? LEVEL_1_SPRITE : LEVEL_1_DISABLED_SPRITE;
+                    case 1 -> canOffer ? LEVEL_2_SPRITE : LEVEL_2_DISABLED_SPRITE;
+                    default -> canOffer ? LEVEL_3_SPRITE : LEVEL_3_DISABLED_SPRITE;
+                };
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, levelSprite, ox + 1, oy + 1, 16, 16);
+
+                FormattedText rune = EnchantmentNames.getInstance().getRandomName(this.font, 86);
+                int textColor = canOffer ? (hovered ? 0xFFFFFFA0 : 0xFF685E4A) : 0xFF403E38;
+                drawFlatWordWrap(graphics, rune, ox + 19, oy + 2, 86, textColor);
+
+                int costColor = canOffer ? 0xFF80FF20 : 0xFF407810;
+                drawFlatText(graphics, String.valueOf(cost), ox + 106 - this.font.width(String.valueOf(cost)), oy + 8, costColor);
+            }
+        }
+
+        // Enlarged Dialogue Box
+        drawDialogueBox(graphics, panelX, panelY, "Arcane Enchanter");
+        int textX = panelX + 11;
+        drawFlatText(graphics, "• Select an enchantment above", textX, panelY + 132, 0xFF55FF55);
+        drawFlatText(graphics, "• Requires XP levels and lapis", textX, panelY + 146, 0xFFAAAAAA);
+        drawFlatText(graphics, "• Hover offer to inspect clue", textX, panelY + 160, 0xFFAAAAAA);
+        drawFlatText(graphics, "• Direct enchantment on click", textX, panelY + 174, 0xFFAAAAAA);
+
+        drawFlatCenteredText(graphics, "Slot memory preserved on exit.", panelX + 110, panelY + 226, 0xFF718096);
+    }
+
+    @Override
+    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        // Suppress default container title rendering so custom headers render cleanly
+    }
+
+        private void renderAutocraftingUI(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        ItemStack target = this.menu.getSelectedAutocraftTarget();
+        if (target.isEmpty()) target = this.selectedAutocraftTarget;
+
+        // Target Item Box at panelX + 98, panelY + 28
+        drawResultSlot(graphics, panelX + 98, panelY + 28);
+        if (!target.isEmpty()) {
+            graphics.item(target, panelX + 101, panelY + 31);
+        } else {
+            drawFlatCenteredText(graphics, "+", panelX + 110, panelY + 33, 0xFF7F8C8D);
+        }
+
+        // "Set From 3x3 Grid" Button at panelX + 20, panelY + 54, 180x14
+        ItemStack gridRes = this.menu.getCraftingResult();
+        String gridBtnText = gridRes.isEmpty() ? "[3x3 Grid Empty]" : "Set: " + gridRes.getHoverName().getString();
+        if (this.font.width(gridBtnText) > 170) {
+            gridBtnText = "Set: " + this.font.plainSubstrByWidth(gridRes.getHoverName().getString(), 120) + "...";
+        }
+        drawSmallButton(graphics, panelX + 20, panelY + 54, 180, 14, gridBtnText, mouseX, mouseY);
+
+        // Count selector (+/- buttons) at panelY + 72
+        int btnY = panelY + 72;
+        drawSmallButton(graphics, panelX + 14, btnY, 20, 14, "-64", mouseX, mouseY);
+        drawSmallButton(graphics, panelX + 38, btnY, 18, 14, "-10", mouseX, mouseY);
+        drawSmallButton(graphics, panelX + 60, btnY, 16, 14, "-1", mouseX, mouseY);
+
+        graphics.fill(panelX + 80, btnY, panelX + 140, btnY + 14, 0xFF1C2833);
+        graphics.fill(panelX + 80, btnY, panelX + 140, btnY + 1, 0xFF4A5568);
+        graphics.fill(panelX + 80, btnY, panelX + 140, btnY + 13, 0xFF4A5568);
+        drawFlatCenteredText(graphics, String.valueOf(autocraftCount), panelX + 110, btnY + 3, 0xFFFFFFFF);
+
+        drawSmallButton(graphics, panelX + 144, btnY, 16, 14, "+1", mouseX, mouseY);
+        drawSmallButton(graphics, panelX + 164, btnY, 18, 14, "+10", mouseX, mouseY);
+        drawSmallButton(graphics, panelX + 186, btnY, 20, 14, "+64", mouseX, mouseY);
+
+        // Required Ingredients Box (panelY + 92 to panelY + 206) - 200px wide, perfect fit!
+        graphics.fill(panelX + 10, panelY + 92, panelX + 210, panelY + 206, 0xFF151D24);
+        drawBoxOutline(graphics, panelX + 10, panelY + 92, 200, 114, 0xFF3B4856);
+
+        drawFlatText(graphics, "Required Ingredients:", panelX + 16, panelY + 96, 0xFF00D2D3);
+
+        boolean canCraft = false;
+        if (!target.isEmpty()) {
+            var check = this.menu.checkAutocraftMaterials(target, autocraftCount);
+            canCraft = check.canCraft();
+            List<Map.Entry<Item, Integer>> neededList = new ArrayList<>(check.needed().entrySet());
+            this.autocraftTotalIngredients = neededList.size();
+            int maxScroll = Math.max(0, this.autocraftTotalIngredients - 4);
+            this.autocraftScrollRow = Mth.clamp(this.autocraftScrollRow, 0, maxScroll);
+
+            for (int r = 0; r < 4; r++) {
+                int itemIdx = this.autocraftScrollRow + r;
+                if (itemIdx >= neededList.size()) break;
+                var entry = neededList.get(itemIdx);
+                int reqY = panelY + 110 + r * 17;
+                ItemStack reqStack = new ItemStack(entry.getKey());
+                graphics.item(reqStack, panelX + 16, reqY);
+
+                int need = entry.getValue();
+                int have = check.available().getOrDefault(entry.getKey(), 0);
+                int craftable = check.craftable().getOrDefault(entry.getKey(), 0);
+                boolean enoughDirect = have >= need;
+                boolean enoughTotal = (have + craftable) >= need;
+
+                if (enoughDirect) {
+                    drawFlatText(graphics, have + " / " + need, panelX + 36, reqY + 4, 0xFF55FF55);
+                } else if (enoughTotal) {
+                    String text = have + " (+" + craftable + ") / " + need;
+                    if (this.font.width(text) > 156) {
+                        text = have + " / " + need + " [Craft]";
+                    }
+                    drawFlatText(graphics, text, panelX + 36, reqY + 4, 0xFF00D2D3);
+                } else {
+                    drawFlatText(graphics, have + " / " + need, panelX + 36, reqY + 4, 0xFFFF5555);
+                }
+            }
+
+            if (neededList.isEmpty()) {
+                drawFlatText(graphics, "No ingredients required", panelX + 16, panelY + 120, 0xFF55FF55);
+            }
+
+            // Scrollbar track & thumb if more than 4 ingredients
+            if (this.autocraftTotalIngredients > 4) {
+                int trackX = panelX + 198;
+                int trackY = panelY + 110;
+                int trackH = 68;
+                graphics.fill(trackX, trackY, trackX + 6, trackY + trackH, 0xFF0D1217);
+                int thumbH = Math.max(12, trackH * 4 / this.autocraftTotalIngredients);
+                int thumbY = trackY + (int) ((float) this.autocraftScrollRow / maxScroll * (trackH - thumbH));
+                graphics.fill(trackX + 1, thumbY, trackX + 5, thumbY + thumbH, 0xFF00D2D3);
+            }
+
+            // Subtle divider line between ingredients viewport and status text
+            graphics.fill(panelX + 14, panelY + 180, panelX + 206, panelY + 181, 0xFF2A3644);
+
+            // Clean status text at panelY + 188
+            if (canCraft) {
+                if (this.menu.isAutocraftRequiresSmelter()) {
+                    drawFlatText(graphics, "\u2714 Smelter ready for craft", panelX + 16, panelY + 188, 0xFF00D2D3);
+                } else if (check.hasSubCrafts()) {
+                    drawFlatText(graphics, "\u2714 Sub-components queued", panelX + 16, panelY + 188, 0xFF00D2D3);
+                } else {
+                    drawFlatText(graphics, "\u2714 All ingredients ready", panelX + 16, panelY + 188, 0xFF55FF55);
+                }
+            } else {
+                if (this.menu.isAutocraftMissingFuel()) {
+                    drawFlatText(graphics, "\u2716 Smelter needs fuel (Coal/Lava)", panelX + 16, panelY + 188, 0xFFFF5555);
+                } else if (this.menu.isAutocraftRequiresSmelter() && !this.menu.hasUpgrade(UpgradeType.SMELTER)) {
+                    drawFlatText(graphics, "\u2716 Requires Smelter Upgrade", panelX + 16, panelY + 188, 0xFFFF5555);
+                } else {
+                    drawFlatText(graphics, "\u2716 Missing ingredients", panelX + 16, panelY + 188, 0xFFFF5555);
+                }
+            }
+        } else {
+            drawFlatText(graphics, "\u2022 Target from 3x3 Grid or JEI", panelX + 16, panelY + 114, 0xFF00D2D3);
+            drawFlatText(graphics, "\u2022 Drag & drop item from JEI", panelX + 16, panelY + 130, 0xFFAAAAAA);
+            drawFlatText(graphics, "\u2022 Or click item in storage", panelX + 16, panelY + 146, 0xFFAAAAAA);
+            drawFlatText(graphics, "\u2022 Direct craft to storage", panelX + 16, panelY + 162, 0xFF55FF55);
+        }
+
+        // Dedicated Craft Button (panelY + 214, 200x24)
+        int reqBtnY = panelY + 214;
+        int reqBtnH = 24;
+        boolean btnHov = mouseX >= panelX + 10 && mouseX < panelX + 210 && mouseY >= reqBtnY && mouseY < reqBtnY + reqBtnH;
+
+        if (target.isEmpty()) {
+            graphics.fill(panelX + 10, reqBtnY, panelX + 210, reqBtnY + reqBtnH, 0xFF2A3644);
+            drawBoxOutline(graphics, panelX + 10, reqBtnY, 200, reqBtnH, 0xFF3B4856);
+            drawFlatCenteredText(graphics, "[ SELECT TARGET ITEM ]", panelX + 110, reqBtnY + 8, 0xFF95A5A6);
+        } else if (canCraft) {
+            int bgCol = btnHov ? 0xFF2ECC71 : 0xFF27AE60;
+            graphics.fill(panelX + 10, reqBtnY, panelX + 210, reqBtnY + reqBtnH, bgCol);
+            drawBoxOutline(graphics, panelX + 10, reqBtnY, 200, reqBtnH, btnHov ? 0xFF58D68D : 0xFF1E8449);
+            drawFlatCenteredText(graphics, "▶ CRAFT (" + autocraftCount + "x)", panelX + 110, reqBtnY + 8, 0xFFFFFFFF);
+        } else {
+            int bgCol = btnHov ? 0xFFE74C3C : 0xFFC0392B;
+            graphics.fill(panelX + 10, reqBtnY, panelX + 210, reqBtnY + reqBtnH, bgCol);
+            drawBoxOutline(graphics, panelX + 10, reqBtnY, 200, reqBtnH, btnHov ? 0xFFEC7063 : 0xFF922B21);
+            drawFlatCenteredText(graphics, "MISSING INGREDIENTS", panelX + 110, reqBtnY + 8, 0xFFFFFFFF);
+        }
+
+        drawFlatCenteredText(graphics, "Items deposit directly to storage.", panelX + 110, panelY + 244, 0xFF5D6D7E);
+    }
+private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, int w, int h, String text, int bgColor, int mouseX, int mouseY) {
+        boolean hovered = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+        graphics.fill(x, y, x + w, y + h, hovered ? 0xFF2ECC71 : bgColor);
+        graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, hovered ? 0xFF58D68D : bgColor);
+        drawFlatCenteredText(graphics, text, x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
+    }
+
+    private void drawSmallButton(GuiGraphicsExtractor graphics, int x, int y, int w, int h, String text, int mouseX, int mouseY) {
+        boolean hovered = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+        graphics.fill(x, y, x + w, y + h, hovered ? 0xFF2980B9 : 0xFF34495E);
+        graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, hovered ? 0xFF3498DB : 0xFF2C3E50);
+        drawFlatCenteredText(graphics, text, x + w / 2, y + (h - 8) / 2, hovered ? 0xFFFFFFFF : 0xFFECF0F1);
+    }
+
+    @Override
+    protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        super.extractTooltip(graphics, mouseX, mouseY);
+
+        // Power Gauge & Compact Header Hover Tooltip
+        int pbx = this.leftPos + CHASSIS_WIDTH + 2;
+        int pby = this.topPos + 66;
+        int offsetY = getOffsetY();
+        boolean hoverGauge = (mouseX >= pbx && mouseX < pbx + 18 && mouseY >= pby && mouseY < pby + 54);
+        boolean hoverHeader = (mouseX >= this.leftPos + 115 && mouseX < this.leftPos + 175 && mouseY >= this.topPos + 96 + offsetY && mouseY < this.topPos + 108 + offsetY);
+
+        if (hoverGauge || hoverHeader) {
+            List<Component> tip = new ArrayList<>();
+            int curEnergy = this.menu.getEnergy();
+            int maxEnergy = this.menu.getMaxEnergy();
+            tip.add(Component.literal("⚡ Stored Power: " + String.format(java.util.Locale.US, "%,d / %,d FE", curEnergy, maxEnergy)).withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD));
+            if (curEnergy <= 0) {
+                tip.add(Component.literal("Status: ⚡ OFFLINE (No Power)").withStyle(ChatFormatting.RED).withStyle(ChatFormatting.BOLD));
+            } else {
+                tip.add(Component.literal("Status: ⚡ ONLINE").withStyle(ChatFormatting.GREEN));
+            }
+            tip.add(Component.literal("• Idle Drain: 2 FE/t (Block) / 5 FE/t (Handheld)").withStyle(ChatFormatting.GRAY));
+            tip.add(Component.literal("• Action Cost: 10 FE per operation").withStyle(ChatFormatting.GRAY));
+            tip.add(Component.literal("• Compatible with FE & AE2 Power Grids").withStyle(ChatFormatting.DARK_AQUA));
+            graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+            return;
+        }
+
+        // JEI Sync Mode Tooltip
+        if (insideJeiSyncButton(mouseX, mouseY)) {
+            List<Component> tip = new ArrayList<>();
+            tip.add(Component.literal("JEI Sync Mode: ").withStyle(ChatFormatting.AQUA).append(Component.literal("[" + jeiSyncMode.getLabel() + "]").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)));
+            tip.add(Component.literal("  Click to toggle synchronization mode:").withStyle(ChatFormatting.GRAY));
+            tip.add(Component.literal("  OFF: Local terminal search only").withStyle(jeiSyncMode == JeiSyncMode.OFF ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY));
+            tip.add(Component.literal("  1-W: Terminal search syncs to JEI").withStyle(jeiSyncMode == JeiSyncMode.ONE_WAY ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY));
+            tip.add(Component.literal("  2-W: Bi-Directional sync (JEI <-> Terminal)").withStyle(jeiSyncMode == JeiSyncMode.BI_DIRECTIONAL ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY));
+            graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+            return;
+        }
+
+        // Upgrades Radio Button / Socket Tooltip
+        if (insideUpgradesRadioButton(mouseX, mouseY)) {
+            List<Component> tooltip = new ArrayList<>();
+            if (this.menu.hasModularCard()) {
+                tooltip.add(Component.literal("Modular Upgrades Chip Installed").withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD));
+                tooltip.add(Component.literal("• Left-Click to toggle Upgrades panel").withStyle(ChatFormatting.GREEN));
+                tooltip.add(Component.literal("• Shift-Click, Right-Click, or click [EJECT CHIP] to remove chip").withStyle(ChatFormatting.GRAY));
+            } else {
+                tooltip.add(Component.literal("Modular Upgrade Socket (Empty)").withStyle(ChatFormatting.YELLOW).withStyle(ChatFormatting.BOLD));
+                tooltip.add(Component.literal("• Insert a Modular Card here to enable Upgrades").withStyle(ChatFormatting.GRAY));
+            }
+            graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+            return;
+        }
+
+        // Trading Hall Socket Tooltip
+        if (insideTradingHallSocket(mouseX, mouseY)) {
+            List<Component> tooltip = new ArrayList<>();
+            if (this.menu.hasTradingHallChip()) {
+                tooltip.add(Component.literal("Trading Hall Upgrade Chip").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+                tooltip.add(Component.literal("• Click with empty hand to toggle Trading Hall UI").withStyle(ChatFormatting.GREEN));
+                tooltip.add(Component.literal("• Shift-click to extract chip").withStyle(ChatFormatting.GRAY));
+            } else {
+                tooltip.add(Component.literal("Trading Hall Upgrade Socket").withStyle(ChatFormatting.YELLOW).withStyle(ChatFormatting.BOLD));
+                tooltip.add(Component.literal("• Insert a Trading Hall Chip to enable villager trading").withStyle(ChatFormatting.GRAY));
+            }
+            graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+            return;
+        }
+
+        // Farm & Forest Socket Tooltip
+        if (insideFarmSocket(mouseX, mouseY)) {
+            List<Component> tooltip = new ArrayList<>();
+            if (this.menu.hasModularHarvestCard()) {
+                tooltip.add(Component.literal("Modular Harvest Card Installed").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+                tooltip.add(Component.literal("• Click with empty hand to toggle Agriculture Sockets").withStyle(ChatFormatting.GREEN));
+                tooltip.add(Component.literal("• Shift-click to extract card and all installed chips").withStyle(ChatFormatting.GRAY));
+                tooltip.add(Component.literal("• Sockets: 28 High-Yield Agriculture Module bays").withStyle(ChatFormatting.YELLOW));
+            } else if (this.menu.hasFarmChip()) {
+                FarmType ft = this.menu.getActiveFarmType();
+                String chipName = (ft != null) ? ft.getDisplayName() + (ft.isTree() ? " Forest Chip" : " Farm Chip") : "Farm & Forest Chip";
+                tooltip.add(Component.literal(chipName).withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+                tooltip.add(Component.literal("• Click with empty hand to toggle Farm & Forest UI").withStyle(ChatFormatting.GREEN));
+                tooltip.add(Component.literal("• Shift-click to extract chip").withStyle(ChatFormatting.GRAY));
+                if (ft != null) {
+                    tooltip.add(Component.literal("• Plant: ").withStyle(ChatFormatting.GRAY)
+                            .append(Component.literal(ft.getSeedItem().getName(new ItemStack(ft.getSeedItem())).getString()).withStyle(ChatFormatting.YELLOW)));
+                    tooltip.add(Component.literal("• Irrigation: ").withStyle(ChatFormatting.GRAY)
+                            .append(Component.literal(ft.requiresHydration() ? "Requires Water Bucket" : "None (Dry soil)").withStyle(ft.requiresHydration() ? ChatFormatting.AQUA : ChatFormatting.GREEN)));
+                }
+            } else {
+                tooltip.add(Component.literal("Farm & Forest Socket").withStyle(ChatFormatting.YELLOW).withStyle(ChatFormatting.BOLD));
+                tooltip.add(Component.literal("• Insert a Farm Chip or Modular Harvest Card").withStyle(ChatFormatting.GRAY));
+            }
+            graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+            return;
+        }
+
+        // Left Panel: Upgrades Panel Tooltips
+        if (this.menu.getActiveLeftPanel() == LeftPanel.UPGRADES) {
+            int panelX = getLeftPanelX();
+            int panelY = this.topPos;
+            boolean isBlock = this.menu.isBlock();
+            boolean hasMagnet = isBlock ? this.menu.hasUpgrade(UpgradeType.BLOCK_MAGNET) : this.menu.hasUpgrade(UpgradeType.MAGNET);
+            if (hasMagnet && insideRect(mouseX, mouseY, panelX + 10, panelY + 102, 200, 18)) {
+                List<Component> tooltip = new ArrayList<>();
+                tooltip.add(Component.literal(isBlock ? "Terminal Block Magnet" : "Handheld Magnet Upgrade").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+                if (isBlock) {
+                    int mode = this.menu.getBlockMagnetMode();
+                    if (mode == 0) {
+                        tooltip.add(Component.literal("• Vaccum to Terminal Storage: [Enabled]").withStyle(ChatFormatting.GREEN));
+                    } else {
+                        tooltip.add(Component.literal("• Vaccum to Terminal Storage: [Disabled]").withStyle(ChatFormatting.RED));
+                    }
+                } else {
+                    int mode = this.menu.getHandheldMagnetMode();
+                    if (mode == 0) {
+                        tooltip.add(Component.literal("• Vaccum to Terminal Storage: [Enabled]").withStyle(ChatFormatting.GREEN));
+                    } else if (mode == 1) {
+                        tooltip.add(Component.literal("• Vaccum to Player Inventory: [Enabled]").withStyle(ChatFormatting.AQUA));
+                    } else {
+                        tooltip.add(Component.literal("• Vaccum: [Disabled]").withStyle(ChatFormatting.RED));
+                    }
+                }
+                tooltip.add(Component.literal("• Click to toggle mode").withStyle(ChatFormatting.YELLOW));
+                graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+                return;
+            }
+        }
+
+        // Trading Hall Panel Tooltips
+        if (this.menu.getActiveLeftPanel() == LeftPanel.TRADING_HALL) {
+            int panelX = getLeftPanelX();
+            int panelY = this.topPos;
+            int activeStall = this.menu.getActiveTradingStallIndex();
+
+            if (activeStall == -1) {
+                // Dashboard stall cards tooltips (14 stalls, 4 visible rows)
+                int baseRow = this.tradingHallDashboardScrollRow;
+                for (int r = 0; r < 4; r++) {
+                    int curRow = baseRow + r;
+                    for (int c = 0; c < 2; c++) {
+                        int stallIdx = curRow * 2 + c;
+                        if (stallIdx >= 14) continue;
+                        int cardX = panelX + 10 + c * 98;
+                        int cardY = panelY + 38 + r * 46;
+                        if (insideRect(mouseX, mouseY, cardX, cardY, 94, 42)) {
+                            ItemStack capStack = this.menu.getVillagerPodContainer().getItem(stallIdx * 2);
+                            DefaultStallInfo def = (stallIdx < DEFAULT_STALL_INFOS.length) ? DEFAULT_STALL_INFOS[stallIdx] : null;
+                            List<Component> tip = new ArrayList<>();
+                            if (def != null && def.isPiglin()) {
+                                tip.add(Component.literal("Trading Stall #14 - Piglin Barter").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+                                if (!capStack.isEmpty()) {
+                                    tip.add(Component.literal("• Piglin Barterer Active").withStyle(ChatFormatting.GREEN));
+                                    tip.add(Component.literal("• Click to open Barter Interface").withStyle(ChatFormatting.YELLOW));
+                                } else {
+                                    tip.add(Component.literal("• Empty Barter Stall").withStyle(ChatFormatting.GRAY));
+                                    tip.add(Component.literal("• Click to insert Piglin capsule").withStyle(ChatFormatting.YELLOW));
+                                }
+                            } else {
+                                String name = def != null ? def.professionName() : ("Stall #" + (stallIdx + 1));
+                                tip.add(Component.literal("Trading Stall #" + (stallIdx + 1) + " - " + name).withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+                                if (!capStack.isEmpty()) {
+                                    String prof = VillagerCapsuleItem.getProfession(capStack);
+                                    int lvl = VillagerCapsuleItem.getLevel(capStack);
+                                    if (prof.isEmpty() || prof.equalsIgnoreCase("none")) prof = name;
+                                    tip.add(Component.literal("• " + capitalize(prof) + " (Level " + (lvl > 0 ? lvl : 1) + ")").withStyle(ChatFormatting.GREEN));
+                                    tip.add(Component.literal("• Click to open stall & trade").withStyle(ChatFormatting.YELLOW));
+                                } else {
+                                    tip.add(Component.literal("• Empty Stall (Designated: " + name + ")").withStyle(ChatFormatting.GRAY));
+                                    tip.add(Component.literal("• Click to insert villager capsule").withStyle(ChatFormatting.YELLOW));
+                                }
+                            }
+                            graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                            return;
+                        }
+                    }
+                }
+            } else if (activeStall == 13) {
+                // Piglin Barter Stall (#14) Tooltips
+                // Back button tooltip
+                if (insideRect(mouseX, mouseY, panelX + 8, panelY + 6, 64, 14)) {
+                    graphics.setComponentTooltipForNextFrame(this.font, List.of(Component.literal("Return to Trading Hall Dashboard").withStyle(ChatFormatting.AQUA)), mouseX, mouseY);
+                    return;
+                }
+                // Eject button tooltip
+                if (insideRect(mouseX, mouseY, panelX + 82, panelY + 44, 56, 14)) {
+                    if (!this.menu.getVillagerPodContainer().getItem(13 * 2).isEmpty()) {
+                        graphics.setComponentTooltipForNextFrame(this.font, List.of(Component.literal("Eject Piglin back into capsule").withStyle(ChatFormatting.RED)), mouseX, mouseY);
+                        return;
+                    }
+                }
+                // Capsule socket tooltip
+                if (insideRect(mouseX, mouseY, panelX + 44, panelY + 28, 18, 18)) {
+                    graphics.setComponentTooltipForNextFrame(this.font, List.of(Component.literal("Piglin Capsule Socket").withStyle(ChatFormatting.GOLD), Component.literal("• Place a capsule containing a Piglin here").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
+                    return;
+                }
+                // Station socket tooltip
+                if (insideRect(mouseX, mouseY, panelX + 158, panelY + 28, 18, 18)) {
+                    graphics.setComponentTooltipForNextFrame(this.font, List.of(Component.literal("Station Socket (Gold Block)").withStyle(ChatFormatting.YELLOW), Component.literal("• Place a Gold Block, Raw Gold Block, or Gilded Blackstone here to link").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
+                    return;
+                }
+                // Barter 1x button tooltip
+                if (insideRect(mouseX, mouseY, panelX + 10, panelY + 126, 200, 22)) {
+                    List<Component> tip = new ArrayList<>();
+                    tip.add(Component.literal("Barter 1x").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+                    tip.add(Component.literal("• Trades 1 Gold Ingot with the Piglin").withStyle(ChatFormatting.YELLOW));
+                    tip.add(Component.literal("• Consumes gold from storage or player inventory").withStyle(ChatFormatting.GRAY));
+                    tip.add(Component.literal("• Barter drops are deposited into storage drives").withStyle(ChatFormatting.GREEN));
+                    graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                    return;
+                }
+                // Barter 10x button tooltip
+                if (insideRect(mouseX, mouseY, panelX + 10, panelY + 154, 200, 22)) {
+                    List<Component> tip = new ArrayList<>();
+                    tip.add(Component.literal("Barter 10x").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+                    tip.add(Component.literal("• Trades up to 10 Gold Ingots in a batch").withStyle(ChatFormatting.YELLOW));
+                    tip.add(Component.literal("• Consumes gold from storage or player inventory").withStyle(ChatFormatting.GRAY));
+                    tip.add(Component.literal("• Barter drops are deposited into storage drives").withStyle(ChatFormatting.GREEN));
+                    graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                    return;
+                }
+            } else {
+                // Back button tooltip
+                if (insideRect(mouseX, mouseY, panelX + 8, panelY + 6, 64, 14)) {
+                    graphics.setComponentTooltipForNextFrame(this.font, List.of(Component.literal("Return to Trading Hall Dashboard").withStyle(ChatFormatting.AQUA)), mouseX, mouseY);
+                    return;
+                }
+
+                // Eject button tooltip
+                if (insideRect(mouseX, mouseY, panelX + 82, panelY + 44, 56, 14)) {
+                    if (!this.menu.getVillagerPodContainer().getItem(activeStall * 2).isEmpty()) {
+                        graphics.setComponentTooltipForNextFrame(this.font, List.of(Component.literal("Eject villager back into capsule").withStyle(ChatFormatting.RED)), mouseX, mouseY);
+                        return;
+                    }
+                }
+
+                var offers = this.menu.getSyncedTradeOffers();
+                int totalOffers = offers.size();
+                int start = this.tradingHallScrollRow;
+                int count = Math.min(4, totalOffers - start);
+                for (int i = 0; i < count; i++) {
+                    int offerIndex = start + i;
+                    int cardY = panelY + 94 + i * 31;
+                    var offer = offers.get(offerIndex);
+
+                    // Cost A tooltip
+                    if (insideRect(mouseX, mouseY, panelX + 14, cardY + 6, 18, 18) && !offer.costA().isEmpty()) {
+                        graphics.setComponentTooltipForNextFrame(this.font, List.of(offer.costA().getHoverName()), mouseX, mouseY);
+                        return;
+                    }
+                    // Cost B tooltip
+                    if (insideRect(mouseX, mouseY, panelX + 34, cardY + 6, 18, 18) && !offer.costB().isEmpty()) {
+                        graphics.setComponentTooltipForNextFrame(this.font, List.of(offer.costB().getHoverName()), mouseX, mouseY);
+                        return;
+                    }
+                    // Result tooltip
+                    int resX = offer.costB().isEmpty() ? panelX + 52 : panelX + 68;
+                    if (insideRect(mouseX, mouseY, resX, cardY + 6, 18, 18) && !offer.result().isEmpty()) {
+                        graphics.setComponentTooltipForNextFrame(this.font, List.of(offer.result().getHoverName()), mouseX, mouseY);
+                        return;
+                    }
+                    // Trade button tooltip
+                    if (insideRect(mouseX, mouseY, panelX + 148, cardY + 5, 52, 20)) {
+                        List<Component> tip = new ArrayList<>();
+                        if (offer.outOfStock()) {
+                            tip.add(Component.literal("Out of Stock").withStyle(ChatFormatting.RED).withStyle(ChatFormatting.BOLD));
+                            tip.add(Component.literal("• Villager needs to work at workstation to restock").withStyle(ChatFormatting.GRAY));
+                        } else if (!this.menu.canAffordTrade(offer)) {
+                            tip.add(Component.literal("Insufficient Ingredients").withStyle(ChatFormatting.RED));
+                            tip.add(Component.literal("• Missing payment items in storage drives or inventory").withStyle(ChatFormatting.GRAY));
+                        } else {
+                            tip.add(Component.literal("Trade with Villager").withStyle(ChatFormatting.GREEN).withStyle(ChatFormatting.BOLD));
+                            tip.add(Component.literal("• Draws cost items automatically from storage or inventory").withStyle(ChatFormatting.YELLOW));
+                            tip.add(Component.literal("• Result deposited into terminal storage").withStyle(ChatFormatting.AQUA));
+                        }
+                        graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                        return;
+                    }
+                }
+            }
+        }
+
+        // Modular Agriculture Panel Tooltips
+        if (this.menu.getActiveLeftPanel() == LeftPanel.FARM && this.menu.hasModularHarvestCard()) {
+            int panelX = getLeftPanelX();
+            int panelY = this.topPos;
+            int ejX = panelX + 73;
+            int ejY = panelY + 22;
+            if (insideRect(mouseX, mouseY, ejX, ejY, 74, 14)) {
+                List<Component> tooltip = new ArrayList<>();
+                tooltip.add(Component.literal("Eject Harvest Card & Chips").withStyle(ChatFormatting.RED).withStyle(ChatFormatting.BOLD));
+                tooltip.add(Component.literal("• Returns Modular Harvest Card and all installed").withStyle(ChatFormatting.GRAY));
+                tooltip.add(Component.literal("  Farm Chips to your inventory").withStyle(ChatFormatting.GRAY));
+                graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+                return;
+            }
+        }
+
+        // Autocrafting Ingredients Tooltips
+        if (this.menu.getActiveModule() == ModuleType.AUTOCRAFTING) {
+            int panelX = getRightPanelX();
+            int panelY = this.topPos;
+            ItemStack target = this.menu.getSelectedAutocraftTarget();
+            if (target.isEmpty()) target = this.selectedAutocraftTarget;
+            if (!target.isEmpty()) {
+                var check = this.menu.checkAutocraftMaterials(target, autocraftCount);
+                List<Map.Entry<Item, Integer>> neededList = new ArrayList<>(check.needed().entrySet());
+                for (int r = 0; r < 4; r++) {
+                    int itemIdx = this.autocraftScrollRow + r;
+                    if (itemIdx < neededList.size()) {
+                        int reqY = panelY + 110 + r * 17;
+                        if (mouseX >= panelX + 16 && mouseX <= panelX + 32 && mouseY >= reqY && mouseY <= reqY + 16) {
+                            ItemStack itm = new ItemStack(neededList.get(itemIdx).getKey());
+                            graphics.setComponentTooltipForNextFrame(this.font, List.of(itm.getHoverName()), mouseX, mouseY);
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Left Panel: Modular Farm & Forest Tooltips
+        if (this.menu.getActiveLeftPanel() == LeftPanel.FARM && !this.menu.hasModularHarvestCard()) {
+            int panelX = getLeftPanelX();
+            int panelY = this.topPos;
+
+            // Bone meal slot tooltip
+            if (insideRect(mouseX, mouseY, panelX + 165, panelY + 21, 18, 18)) {
+                List<Component> tip = new ArrayList<>();
+                tip.add(Component.literal("Bone Meal Acceleration Slot").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+                tip.add(Component.literal("• Accepts minecraft:bone_meal (up to 64)").withStyle(ChatFormatting.GRAY));
+                tip.add(Component.literal("• Consumed automatically to boost growth rates").withStyle(ChatFormatting.GREEN));
+                graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                return;
+            }
+
+            // Grid slots tooltips (idx 0..80)
+            if (insideRect(mouseX, mouseY, panelX + 27, panelY + 44, 166, 166)) {
+                int c = ((int) mouseX - (panelX + 29)) / 18;
+                int r = ((int) mouseY - (panelY + 46)) / 18;
+                if (c >= 0 && c < 9 && r >= 0 && r < 9) {
+                    int idx = c + r * 9;
+                    if (idx == TerminalBlockEntity.WATER_SLOT_INDEX) {
+                        List<Component> tip = new ArrayList<>();
+                        tip.add(Component.literal("Irrigation Reservoir").withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD));
+                        boolean hydrated = this.menu.isFarmHydrated();
+                        if (hydrated) {
+                            tip.add(Component.literal("• Status: [Hydrated]").withStyle(ChatFormatting.GREEN));
+                            tip.add(Component.literal("• Hydrates all 80 virtual farmland plots in 9x9 grid").withStyle(ChatFormatting.GRAY));
+                        } else {
+                            tip.add(Component.literal("• Status: [Dry]").withStyle(ChatFormatting.RED));
+                            tip.add(Component.literal("• Place a Water Bucket here to irrigate farmland crops").withStyle(ChatFormatting.YELLOW));
+                        }
+                        graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                        return;
+                    } else {
+                        ItemStack plotStack = this.menu.getFarmGridContainer().getItem(idx);
+                        FarmType ft = this.menu.getActiveFarmType();
+                        int stage = this.menu.getFarmGrowthStage(idx);
+                        int maxAge = (ft != null) ? ft.getMaxAge() : 7;
+                        if (!plotStack.isEmpty()) {
+                            List<Component> tip = new ArrayList<>();
+                            String plotName = plotStack.getHoverName().getString();
+                            tip.add(Component.literal(plotName).withStyle(ChatFormatting.GREEN).withStyle(ChatFormatting.BOLD));
+                            if (stage >= maxAge) {
+                                tip.add(Component.literal("• Mature — Harvesting to Storage Drives").withStyle(ChatFormatting.GOLD));
+                            } else {
+                                int pct = (maxAge > 0) ? (stage * 100 / maxAge) : 0;
+                                tip.add(Component.literal("• Growth Stage: " + stage + "/" + maxAge + " (" + pct + "%)").withStyle(ChatFormatting.YELLOW));
+                            }
+                            tip.add(Component.literal("• Permanent Light Level: 15").withStyle(ChatFormatting.AQUA));
+                            graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                            return;
+                        } else if (ft != null) {
+                            List<Component> tip = new ArrayList<>();
+                            tip.add(Component.literal("Empty Plot #" + (idx + 1)).withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.BOLD));
+                            tip.add(Component.literal("• Plant: " + ft.getDisplayName() + (ft.isTree() ? " Sapling" : " Seed")).withStyle(ChatFormatting.DARK_GRAY));
+                            graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Sort Button Tooltip
+        if (insideSortButton(mouseX, mouseY)) {
+            graphics.setComponentTooltipForNextFrame(this.font, List.of(Component.literal(currentSort.getTooltip())), mouseX, mouseY);
+            return;
+        }
+
+        // Clear Grid Button Tooltip
+        if (insideClearGridButton(mouseX, mouseY)) {
+            List<Component> tooltip = new ArrayList<>();
+            tooltip.add(Component.literal("Clear Crafting Grid").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+            tooltip.add(Component.literal("• Click to return all items to storage drives").withStyle(ChatFormatting.YELLOW));
+            graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+            return;
+        }
+
+        // View Filter Button Tooltip
+        if (insideFilterButton(mouseX, mouseY)) {
+            List<Component> tooltip = new ArrayList<>();
+            tooltip.add(Component.literal("View Filter: " + currentFilter.getTooltip()).withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD));
+            tooltip.add(Component.literal("• Click to cycle: All, Items Only, Fluids Only").withStyle(ChatFormatting.YELLOW));
+            graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+            return;
+        }
+
+        // Help Button Tooltip
+        if (insideHelpButton(mouseX, mouseY)) {
+            List<Component> tooltip = new ArrayList<>();
+            tooltip.add(Component.literal("Storage Terminal Guide").withStyle(ChatFormatting.LIGHT_PURPLE).withStyle(ChatFormatting.BOLD));
+            tooltip.add(Component.literal("• Left-Click: Take full stack").withStyle(ChatFormatting.GREEN));
+            tooltip.add(Component.literal("• Right-Click: Take half stack").withStyle(ChatFormatting.BLUE));
+            tooltip.add(Component.literal("• Shift-Click: Transfer to player inventory").withStyle(ChatFormatting.AQUA));
+            tooltip.add(Component.literal("• Cursor Item: Click anywhere in grid to deposit").withStyle(ChatFormatting.YELLOW));
+            tooltip.add(Component.literal("• Fluid Bucket: Right-click in grid to empty").withStyle(ChatFormatting.GOLD));
+            tooltip.add(Component.literal("• Multiplier [64x]: Controls batch craft count").withStyle(ChatFormatting.WHITE));
+            graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+            return;
+        }
+
+        // Craft Multiplier Rolling Button Tooltip
+        if (insideCraftMultiplierButton(mouseX, mouseY)) {
+            List<Component> tooltip = new ArrayList<>();
+            tooltip.add(Component.literal("Craft Multiplier: " + this.menu.getCraftMultiplier() + "x").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+            tooltip.add(Component.literal("\u2022 Click to cycle: 1x, 16x, 32x, 64x, 96x").withStyle(ChatFormatting.YELLOW));
+            tooltip.add(Component.literal("\u2022 Shift-Click Output: Crafts directly to storage").withStyle(ChatFormatting.AQUA));
+            tooltip.add(Component.literal("\u2022 Left-Click Output: Takes up to full stack (per MC limits)").withStyle(ChatFormatting.GREEN));
+            tooltip.add(Component.literal("\u2022 Right-Click Output: Takes half stack").withStyle(ChatFormatting.BLUE));
+            graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+            return;
+        }
+
+        // Magnet Button Tooltip (Mini status button)
+        boolean hasMiniMag = this.menu.isBlock() ? this.menu.hasUpgrade(UpgradeType.BLOCK_MAGNET) : this.menu.hasUpgrade(UpgradeType.MAGNET);
+        if (hasMiniMag && insideMagnetButton(mouseX, mouseY)) {
+            List<Component> tooltip = new ArrayList<>();
+            tooltip.add(Component.literal(this.menu.isBlock() ? "Terminal Block Magnet" : "Handheld Magnet Upgrade").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+            if (this.menu.isBlock()) {
+                int mode = this.menu.getBlockMagnetMode();
+                if (mode == 0) {
+                    tooltip.add(Component.literal("\u2022 Vaccum to Terminal Storage: [Enabled]").withStyle(ChatFormatting.GREEN));
+                } else {
+                    tooltip.add(Component.literal("\u2022 Vaccum to Terminal Storage: [Disabled]").withStyle(ChatFormatting.RED));
+                }
+            } else {
+                int mode = this.menu.getHandheldMagnetMode();
+                if (mode == 0) {
+                    tooltip.add(Component.literal("\u2022 Vaccum to Terminal Storage: [Enabled]").withStyle(ChatFormatting.GREEN));
+                } else if (mode == 1) {
+                    tooltip.add(Component.literal("\u2022 Vaccum to Player Inventory: [Enabled]").withStyle(ChatFormatting.AQUA));
+                } else {
+                    tooltip.add(Component.literal("\u2022 Vaccum: [Disabled]").withStyle(ChatFormatting.RED));
+                }
+            }
+            tooltip.add(Component.literal("\u2022 Click to toggle mode").withStyle(ChatFormatting.YELLOW));
+            graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+            return;
+        }
+
+        // Workstations Radio Button Tooltip
+        if (insideWorkstationsRadioButton(mouseX, mouseY)) {
+            List<Component> tooltip = new ArrayList<>();
+            tooltip.add(Component.literal("Workstation Modules").withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD));
+            tooltip.add(Component.literal("\u2022 Click to expand/collapse integrated workstation modules").withStyle(ChatFormatting.YELLOW));
+            graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+            return;
+        }
+
+        // Terminal Height Button Tooltip
+        if (insideHeightButton(mouseX, mouseY)) {
+            List<Component> tooltip = new ArrayList<>();
+            tooltip.add(Component.literal("Terminal Height: " + this.menu.getTerminalHeight().getLabel()).withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD));
+            tooltip.add(Component.literal("\u2022 Click to cycle: Small (4 rows), Medium (6 rows), Large (8 rows)").withStyle(ChatFormatting.YELLOW));
+            graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+            return;
+        }
+
+        // Workstation / Farm Modules Panel Dashboard Cards Tooltips
+        if (this.menu.isWorkstationPanelOpen() && this.menu.getActiveModule() == ModuleType.NONE) {
+            int panelX = getRightPanelX();
+            int panelY = this.topPos;
+
+            // Header tabs tooltips
+            if (insideRect(mouseX, mouseY, panelX + 10, panelY + 6, 98, 16)) {
+                graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                        Component.literal("Workstation Modules").withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD),
+                        Component.literal("\u2022 Integrated crafting, processing, and enchanting stations").withStyle(ChatFormatting.GRAY)
+                ), mouseX, mouseY);
+                return;
+            }
+            if (insideRect(mouseX, mouseY, panelX + 112, panelY + 6, 98, 16)) {
+                graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                        Component.literal("Farm & Forest Modules").withStyle(ChatFormatting.GREEN).withStyle(ChatFormatting.BOLD),
+                        Component.literal("\u2022 20 Automated crop and tree growth stations").withStyle(ChatFormatting.GRAY)
+                ), mouseX, mouseY);
+                return;
+            }
+
+            if (this.rightDashboardTab == RightDashboardTab.WORKSTATIONS) {
+                ModuleType[] modules = {
+                        ModuleType.SMELTER, ModuleType.BREWING,
+                        ModuleType.ANVIL, ModuleType.STONECUTTER,
+                        ModuleType.ENCHANTING, ModuleType.AUTOCRAFTING,
+                        ModuleType.CARTOGRAPHY, ModuleType.GRINDSTONE,
+                        ModuleType.SMITHING
+                };
+                for (int i = 0; i < modules.length; i++) {
+                    int col = i % 2;
+                    int row = i / 2;
+                    int cardX = panelX + 10 + col * 102;
+                    int cardY = panelY + 40 + row * 40;
+                    if (insideRect(mouseX, mouseY, cardX, cardY, 98, 37)) {
+                        ModuleType mod = modules[i];
+                        boolean unlocked = this.menu.hasUpgrade(mod.getRequiredUpgrade());
+                        List<Component> tooltip = new ArrayList<>();
+                        tooltip.add(Component.literal(mod.getTitle()).withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+                        if (unlocked) {
+                            tooltip.add(Component.literal("\u2022 Station Ready - Click to open").withStyle(ChatFormatting.GREEN));
+                        } else {
+                            tooltip.add(Component.literal("\u2022 Locked: Insert " + mod.getRequiredUpgrade().getDisplayName() + " in Upgrades").withStyle(ChatFormatting.RED));
+                        }
+                        graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+                        return;
+                    }
+                }
+            } else if (this.rightDashboardTab == RightDashboardTab.FARM_MODULES) {
+                int startRow = this.farmModulesScrollRow;
+                int cardW = 95;
+                int cardH = 38;
+                FarmType[] allStations = FarmType.values();
+                for (int r = 0; r < 4; r++) {
+                    int rowIdx = startRow + r;
+                    for (int c = 0; c < 2; c++) {
+                        int stationIdx = rowIdx * 2 + c;
+                        if (stationIdx >= allStations.length) break;
+
+                        int cardX = panelX + 10 + c * 98;
+                        int cardY = panelY + 40 + r * 42;
+                        if (insideRect(mouseX, mouseY, cardX, cardY, cardW, cardH)) {
+                            FarmType ft = allStations[stationIdx];
+                            boolean isActive = this.menu.hasActiveFarmType(ft);
+                            boolean inInv = hasFarmChipInInventory(ft);
+
+                            List<Component> tip = new ArrayList<>();
+                            tip.add(Component.literal(ft.getDisplayName()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                            tip.add(Component.literal("• Substrate: ").withStyle(ChatFormatting.GRAY)
+                                    .append(Component.literal(ft.getSubstrate().getDisplayName()).withStyle(ChatFormatting.YELLOW)));
+                            tip.add(Component.literal("• Plant with: ").withStyle(ChatFormatting.GRAY)
+                                    .append(new ItemStack(ft.getSeedItem()).getHoverName().copy().withStyle(ChatFormatting.GREEN)));
+                            tip.add(Component.literal("• Primary Drop: ").withStyle(ChatFormatting.GRAY)
+                                    .append(new ItemStack(ft.getPrimaryDrop()).getHoverName().copy().withStyle(ChatFormatting.AQUA)));
+                            tip.add(Component.literal("• Center Water: ").withStyle(ChatFormatting.GRAY)
+                                    .append(Component.literal(ft.requiresHydration() ? "Required (9x9 Farmland)" : "Not Required (Self-Sustaining)")
+                                            .withStyle(ft.requiresHydration() ? ChatFormatting.AQUA : ChatFormatting.GRAY)));
+                            tip.add(Component.literal("• Light Level: ").withStyle(ChatFormatting.GRAY)
+                                    .append(Component.literal("Simulated 15").withStyle(ChatFormatting.GOLD)));
+
+                            if (isActive) {
+                                tip.add(Component.literal("• Status: [ACTIVE IN TERMINAL]").withStyle(ChatFormatting.GREEN));
+                                tip.add(Component.literal("\u25B6 Click to open 9x9 Farm Plot").withStyle(ChatFormatting.YELLOW));
+                            } else if (inInv) {
+                                tip.add(Component.literal("• Status: [READY IN INVENTORY]").withStyle(ChatFormatting.AQUA));
+                                tip.add(Component.literal("\u25B6 Click to install & open 9x9 Farm Plot").withStyle(ChatFormatting.YELLOW));
+                            } else {
+                                tip.add(Component.literal("• Status: [STANDBY - Craft at Crafting Table]").withStyle(ChatFormatting.DARK_GRAY));
+                            }
+                            graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Right Panel: Farm & Forest Station View Tooltips
+        if (this.menu.isWorkstationPanelOpen() && this.menu.getActiveRightFarmType() != null) {
+            int panelX = getRightPanelX();
+            int panelY = this.topPos;
+
+            // [ ◀ Farm Modules ] Back Button Tooltip
+            if (insideRect(mouseX, mouseY, panelX + 8, panelY + 22, 84, 13)) {
+                graphics.setComponentTooltipForNextFrame(this.font, List.of(Component.literal("Return to Farm Modules Dashboard").withStyle(ChatFormatting.AQUA)), mouseX, mouseY);
+                return;
+            }
+
+            // Bone meal slot tooltip
+            if (insideRect(mouseX, mouseY, panelX + 165, panelY + 21, 18, 18)) {
+                List<Component> tip = new ArrayList<>();
+                tip.add(Component.literal("Bone Meal Acceleration Slot").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+                tip.add(Component.literal("• Accepts minecraft:bone_meal (up to 64)").withStyle(ChatFormatting.GRAY));
+                tip.add(Component.literal("• Consumed automatically to boost growth rates").withStyle(ChatFormatting.GREEN));
+                graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                return;
+            }
+
+            // Grid slots tooltips (idx 0..80)
+            if (insideRect(mouseX, mouseY, panelX + 27, panelY + 44, 166, 166)) {
+                int c = ((int) mouseX - (panelX + 29)) / 18;
+                int r = ((int) mouseY - (panelY + 46)) / 18;
+                if (c >= 0 && c < 9 && r >= 0 && r < 9) {
+                    int idx = c + r * 9;
+                    if (idx == TerminalBlockEntity.WATER_SLOT_INDEX) {
+                        List<Component> tip = new ArrayList<>();
+                        tip.add(Component.literal("Irrigation Reservoir").withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD));
+                        boolean hydrated = this.menu.isFarmHydrated();
+                        if (hydrated) {
+                            tip.add(Component.literal("• Status: [Hydrated]").withStyle(ChatFormatting.GREEN));
+                            tip.add(Component.literal("• Hydrates all 80 virtual farmland plots in 9x9 grid").withStyle(ChatFormatting.GRAY));
+                        } else {
+                            tip.add(Component.literal("• Status: [Dry]").withStyle(ChatFormatting.RED));
+                            tip.add(Component.literal("• Place a Water Bucket here to irrigate farmland crops").withStyle(ChatFormatting.YELLOW));
+                        }
+                        graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                        return;
+                    } else {
+                        ItemStack plotStack = this.menu.getFarmGridContainer().getItem(idx);
+                        FarmType ft = this.menu.getActiveRightFarmType();
+                        int stage = this.menu.getFarmGrowthStage(idx);
+                        int maxAge = (ft != null) ? ft.getMaxAge() : 7;
+                        if (!plotStack.isEmpty()) {
+                            List<Component> tip = new ArrayList<>();
+                            String plotName = plotStack.getHoverName().getString();
+                            tip.add(Component.literal(plotName).withStyle(ChatFormatting.GREEN).withStyle(ChatFormatting.BOLD));
+                            if (stage >= maxAge) {
+                                tip.add(Component.literal("• Mature — Harvesting to Storage Drives").withStyle(ChatFormatting.GOLD));
+                            } else {
+                                int pct = (maxAge > 0) ? (stage * 100 / maxAge) : 0;
+                                tip.add(Component.literal("• Growth Stage: " + stage + "/" + maxAge + " (" + pct + "%)").withStyle(ChatFormatting.YELLOW));
+                            }
+                            tip.add(Component.literal("• Permanent Light Level: 15").withStyle(ChatFormatting.AQUA));
+                            graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                            return;
+                        } else if (ft != null) {
+                            List<Component> tip = new ArrayList<>();
+                            tip.add(Component.literal("Empty Plot #" + (idx + 1)).withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.BOLD));
+                            tip.add(Component.literal("• Plant: " + ft.getDisplayName() + (ft.isTree() ? " Sapling" : " Seed")).withStyle(ChatFormatting.DARK_GRAY));
+                            graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        // [ ◀ Modules ] Back Button Tooltip
+        if (this.menu.isWorkstationPanelOpen() && this.menu.getActiveModule() != ModuleType.NONE) {
+            int panelX = getRightPanelX();
+            int panelY = this.topPos;
+            if (insideRect(mouseX, mouseY, panelX + 8, panelY + 22, 60, 13)) {
+                graphics.setComponentTooltipForNextFrame(this.font, List.of(Component.literal("Return to Workstation Modules").withStyle(ChatFormatting.AQUA)), mouseX, mouseY);
+                return;
+            }
+        }
+
+        // Enchanting Offers Tooltip
+        if (this.menu.getActiveModule() == ModuleType.ENCHANTING) {
+            int offerIdx = getHoveredEnchantmentOffer(mouseX, mouseY);
+            if (offerIdx >= 0) {
+                int cost = this.menu.getEnchantCost(offerIdx);
+                int clueId = this.menu.getEnchantClue(offerIdx);
+                int levelClue = this.menu.getLevelClue(offerIdx);
+
+                var player = Minecraft.getInstance().player;
+                ItemStack lapis = this.menu.getEnchantingContainer().getItem(1);
+                boolean hasXp = (player != null) && (player.experienceLevel >= cost || player.isCreative());
+                boolean hasLapis = (player != null) && (player.isCreative() || (!lapis.isEmpty() && lapis.is(Items.LAPIS_LAZULI) && lapis.getCount() >= (offerIdx + 1)));
+
+                List<Component> tooltip = new ArrayList<>();
+                if (clueId >= 0 && minecraft.level != null) {
+                    var regOpt = minecraft.level.registryAccess().lookup(Registries.ENCHANTMENT);
+                    if (regOpt.isPresent()) {
+                        Holder<Enchantment> holder = regOpt.get().asHolderIdMap().byId(clueId);
+                        if (holder != null) {
+                            tooltip.add(Component.translatable("container.enchant.clue", Enchantment.getFullname(holder, levelClue)).withStyle(ChatFormatting.WHITE));
+                        }
+                    }
+                }
+                if (tooltip.isEmpty()) {
+                    tooltip.add(Component.literal("Arcane Enchantment").withStyle(ChatFormatting.WHITE));
+                }
+
+                tooltip.add(CommonComponents.EMPTY);
+                if (!hasXp) {
+                    tooltip.add(Component.translatable("container.enchant.level.requirement", cost).withStyle(ChatFormatting.RED));
+                } else {
+                    tooltip.add(Component.literal("• Level Cost: " + cost + " Levels").withStyle(ChatFormatting.GREEN));
+                }
+
+                if (!hasLapis) {
+                    tooltip.add(Component.translatable("container.enchant.lapis.requirement", (offerIdx + 1)).withStyle(ChatFormatting.RED));
+                } else {
+                    tooltip.add(Component.literal("• Lapis Cost: " + (offerIdx + 1) + " Lapis Lazuli").withStyle(ChatFormatting.BLUE));
+                }
+
+                graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+                return;
+            }
+        }
+
+        // Storage Viewport Tooltip
+        if (insideViewport(mouseX, mouseY)) {
+            if (!this.menu.hasInsertedDrive()) {
+                graphics.setComponentTooltipForNextFrame(this.font, List.of(Component.literal("Insert a Storage Drive to activate").withStyle(ChatFormatting.RED)), mouseX, mouseY);
+                return;
+            }
+
+            int col = (mouseX - (this.leftPos + 5)) / 18;
+            int row = (mouseY - (this.topPos + 22)) / 18;
+
+            if (col >= 0 && col < TerminalMenu.COLUMNS && row >= 0 && row < this.menu.getVisibleRows()) {
+                int displayIndex = this.menu.getScrollRow() * TerminalMenu.COLUMNS + (row * TerminalMenu.COLUMNS + col);
+
+                if (displayIndex < filteredEntries.size()) {
+                    TerminalMenu.StoredEntry entry = filteredEntries.get(displayIndex);
+                    if (entry != null && entry.count > 0) {
+                        List<Component> tooltip = new ArrayList<>();
+
+                        if (entry.isFluid) {
+                            if ("minecraft:water".equals(entry.fluidId)) {
+                                tooltip.add(Component.literal("Water Source Block").withStyle(ChatFormatting.BLUE).withStyle(ChatFormatting.BOLD));
+                            } else if ("minecraft:lava".equals(entry.fluidId)) {
+                                tooltip.add(Component.literal("Lava Source Block").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+                            } else if ("minecraft:milk".equals(entry.fluidId) || "neoforge:milk".equals(entry.fluidId)) {
+                                tooltip.add(Component.literal("Milk Source Block").withStyle(ChatFormatting.WHITE).withStyle(ChatFormatting.BOLD));
+                            } else if ("sophisticatedcore:xp_still".equals(entry.fluidId) || entry.fluidId.contains("xp") || entry.fluidId.contains("experience")) {
+                                tooltip.add(Component.literal("Experience (XP)").withStyle(ChatFormatting.GREEN).withStyle(ChatFormatting.BOLD));
+                            } else {
+                                tooltip.add(Component.literal(entry.fluidId + " Source Block").withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD));
+                            }
+
+                            long mb = entry.count;
+                            double buckets = mb / 1000.0;
+                            tooltip.add(Component.literal("Stored: ")
+                                    .withStyle(ChatFormatting.GRAY)
+                                    .append(Component.literal(String.format("%,d mB (%.2f Buckets)", mb, buckets)).withStyle(ChatFormatting.WHITE)));
+                            tooltip.add(Component.literal("Slot: #" + displayIndex).withStyle(ChatFormatting.DARK_GRAY));
+                            tooltip.add(Component.literal("\u2022 Right-Click with Bucket to Drain/Deposit").withStyle(ChatFormatting.YELLOW));
+                        } else {
+                            tooltip.add(entry.itemPrototype.getHoverName());
+                            tooltip.add(Component.literal("Stored: ")
+                                    .withStyle(ChatFormatting.GRAY)
+                                    .append(Component.literal(String.format("%,d", entry.count)).withStyle(ChatFormatting.GREEN)));
+                            tooltip.add(Component.literal("Slot: #" + displayIndex).withStyle(ChatFormatting.DARK_GRAY));
+                            tooltip.add(Component.literal("\u2022 Strict NBT Preserved").withStyle(ChatFormatting.DARK_AQUA));
+                        }
+
+                        graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+                    }
+                }
+            }
+        }
+    }
+
+    public int getScreenLeftPos() {
+        return this.leftPos;
+    }
+
+    public int getScreenTopPos() {
+        return this.topPos;
+    }
+
+    public void setAutocraftTargetFromJEI(ItemStack stack) {
+        if (stack != null && !stack.isEmpty()) {
+            this.selectedAutocraftTarget = stack.copyWithCount(1);
+            this.autocraftCount = 1;
+            this.autocraftScrollRow = 0;
+            ClientPacketDistributor.sendToServer(new TerminalAutocraftSelectPayload(this.menu.containerId, this.selectedAutocraftTarget));
+        }
+    }
+
+    public Optional<ItemStack> getHoveredStorageItem(double mouseX, double mouseY) {
+        if (!this.menu.hasInsertedDrive()) return Optional.empty();
+        int col = (int) (mouseX - (this.leftPos + 5)) / 18;
+        int row = (int) (mouseY - (this.topPos + 22)) / 18;
+
+        if (col >= 0 && col < TerminalMenu.COLUMNS && row >= 0 && row < this.menu.getVisibleRows()) {
+            int displayIndex = this.menu.getScrollRow() * TerminalMenu.COLUMNS + (row * TerminalMenu.COLUMNS + col);
+            if (displayIndex < filteredEntries.size()) {
+                TerminalMenu.StoredEntry entry = filteredEntries.get(displayIndex);
+                if (entry != null && entry.count > 0) {
+                    return Optional.of(entry.getDisplayStack());
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    public Rect2i getHoveredStorageSlotArea(double mouseX, double mouseY) {
+        int col = (int) (mouseX - (this.leftPos + 5)) / 18;
+        int row = (int) (mouseY - (this.topPos + 22)) / 18;
+        int slotX = this.leftPos + 6 + col * 18;
+        int slotY = this.topPos + 22 + row * 18;
+        return new Rect2i(slotX, slotY, 16, 16);
+    }
+
+    private static String formatItemCount(long count) {
+        if (count < 1_000) return String.valueOf(count);
+        if (count < 10_000) {
+            double v = count / 1_000.0;
+            return String.format(java.util.Locale.US, "%.1fK", v);
+        }
+        if (count < 1_000_000) {
+            return (count / 1_000) + "K";
+        }
+        if (count < 10_000_000) {
+            double v = count / 1_000_000.0;
+            return String.format(java.util.Locale.US, "%.1fM", v);
+        }
+        if (count < 1_000_000_000) {
+            return (count / 1_000_000) + "M";
+        }
+        double v = count / 1_000_000_000.0;
+        return String.format(java.util.Locale.US, "%.1fG", v);
+    }
+
+    private static String formatFluidAmount(long mb) {
+        long buckets = mb / 1000;
+        if (mb < 1_000) return mb + "m";
+        if (buckets < 1_000) return buckets + "B";
+        if (buckets < 10_000) return String.format(java.util.Locale.US, "%.1fKB", buckets / 1_000.0);
+        if (buckets < 1_000_000) return (buckets / 1000) + "KB";
+        return (buckets / 1_000_000) + "MB";
+    }
+
+    private boolean hasFarmChipInInventory(FarmType ft) {
+        if (this.minecraft == null || this.minecraft.player == null) return false;
+        var inv = this.minecraft.player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            if (!stack.isEmpty() && stack.getItem() instanceof com.cosmicchew.terminalmod.item.FarmChipItem fci) {
+                if (fci.getFarmType() == ft) return true;
+            }
+        }
+        return false;
+    }
+
+    private void tryInsertFarmChip(FarmType ft) {
+        if (ft == null) return;
+        boolean isActive = this.menu.hasActiveFarmType(ft);
+        boolean inInv = hasFarmChipInInventory(ft);
+        if (isActive || inInv) {
+            this.menu.openRightFarmStation(ft);
+            ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSelectFarmPayload(this.menu.containerId, ft.ordinal()));
+        }
+    }
+}

@@ -1,0 +1,37 @@
+package com.cosmicchew.terminalmod.network;
+
+import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.menu.LeftPanel;
+import com.cosmicchew.terminalmod.menu.TerminalMenu;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+public record TerminalToggleLeftPanelPayload(int containerId, int panelOrdinal) implements CustomPacketPayload {
+    public static final Type<TerminalToggleLeftPanelPayload> TYPE =
+            new Type<>(Identifier.fromNamespaceAndPath(TerminalMod.MODID, "terminal_toggle_left_panel"));
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, TerminalToggleLeftPanelPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, TerminalToggleLeftPanelPayload::containerId,
+            ByteBufCodecs.VAR_INT, TerminalToggleLeftPanelPayload::panelOrdinal,
+            TerminalToggleLeftPanelPayload::new
+    );
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    public static void handle(TerminalToggleLeftPanelPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            Player player = context.player();
+            if (player.containerMenu instanceof TerminalMenu menu && menu.containerId == payload.containerId()) {
+                menu.toggleLeftPanel(LeftPanel.fromOrdinal(payload.panelOrdinal()));
+            }
+        });
+    }
+}

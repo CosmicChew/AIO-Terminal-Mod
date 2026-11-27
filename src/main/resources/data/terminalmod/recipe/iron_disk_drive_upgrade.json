@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": "terminalmod:copper_disk_drive",
+    "T": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "TTT",
+    "TDT",
+    "TTT"
+  ],
+  "result": {
+    "id": "terminalmod:iron_disk_drive"
+  }
+}

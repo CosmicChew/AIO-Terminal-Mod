@@ -1,0 +1,24 @@
+{
+  "replace": false,
+  "values": [
+    "terminalmod:terminal_block",
+    "terminalmod:white_terminal_block",
+    "terminalmod:orange_terminal_block",
+    "terminalmod:magenta_terminal_block",
+    "terminalmod:light_blue_terminal_block",
+    "terminalmod:yellow_terminal_block",
+    "terminalmod:lime_terminal_block",
+    "terminalmod:pink_terminal_block",
+    "terminalmod:gray_terminal_block",
+    "terminalmod:light_gray_terminal_block",
+    "terminalmod:cyan_terminal_block",
+    "terminalmod:purple_terminal_block",
+    "terminalmod:blue_terminal_block",
+    "terminalmod:brown_terminal_block",
+    "terminalmod:green_terminal_block",
+    "terminalmod:red_terminal_block",
+    "terminalmod:black_terminal_block",
+    "terminalmod:fluid_tank",
+    "terminalmod:fluid_pipe"
+  ]
+}

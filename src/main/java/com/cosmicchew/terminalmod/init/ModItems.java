@@ -1,0 +1,401 @@
+package com.cosmicchew.terminalmod.init;
+
+import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.item.CreativeTerminalItem;
+import com.cosmicchew.terminalmod.item.DriveTier;
+import com.cosmicchew.terminalmod.item.FluidDiskDriveItem;
+import com.cosmicchew.terminalmod.item.ItemDiskDriveItem;
+import com.cosmicchew.terminalmod.item.TerminalItem;
+import com.cosmicchew.terminalmod.item.UpgradeCardItem;
+import com.cosmicchew.terminalmod.item.UpgradeType;
+import com.cosmicchew.terminalmod.item.WirelessCardItem;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+public class ModItems {
+    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(TerminalMod.MODID);
+
+    // World-Placeable Terminal Block Item
+    public static final DeferredItem<BlockItem> TERMINAL_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(
+            "terminal_block",
+            ModBlocks.TERMINAL_BLOCK
+    );
+
+    // 16 Colored Terminal Block Items
+    public static final Map<String, DeferredItem<BlockItem>> COLORED_TERMINAL_BLOCK_ITEMS = new LinkedHashMap<>();
+
+    static {
+        for (String color : ModBlocks.COLOR_NAMES) {
+            COLORED_TERMINAL_BLOCK_ITEMS.put(color, ITEMS.registerSimpleBlockItem(
+                    color + "_terminal_block",
+                    ModBlocks.COLORED_TERMINAL_BLOCKS.get(color)
+            ));
+        }
+    }
+
+    // Handheld Terminal (Standard Clear Glass)
+    public static final DeferredItem<TerminalItem> TERMINAL = ITEMS.registerItem(
+            "terminal",
+            TerminalItem::new,
+            p -> p.stacksTo(1)
+    );
+
+    // Creative Terminal (No Recipe, Operator / JEI / Creative only)
+    public static final DeferredItem<CreativeTerminalItem> CREATIVE_TERMINAL = ITEMS.registerItem(
+            "creative_terminal",
+            CreativeTerminalItem::new,
+            p -> p.stacksTo(1)
+    );
+
+    // 16 Colored Handheld Terminals (Matching Stained Glass Pane recipes)
+    public static final String[] COLOR_NAMES = ModBlocks.COLOR_NAMES;
+
+    public static final Map<String, DeferredItem<TerminalItem>> COLORED_TERMINALS = new LinkedHashMap<>();
+
+    static {
+        for (String color : COLOR_NAMES) {
+            COLORED_TERMINALS.put(color, ITEMS.registerItem(
+                    color + "_terminal",
+                    TerminalItem::new,
+                    p -> p.stacksTo(1)
+            ));
+        }
+    }
+
+    // Fluid Source Block Display Items
+    public static final DeferredItem<Item> WATER_SOURCE = ITEMS.registerItem("water_source", Item::new, p -> p.stacksTo(1));
+    public static final DeferredItem<Item> LAVA_SOURCE = ITEMS.registerItem("lava_source", Item::new, p -> p.stacksTo(1));
+    public static final DeferredItem<Item> MILK_SOURCE = ITEMS.registerItem("milk_source", Item::new, p -> p.stacksTo(1));
+    public static final DeferredItem<Item> XP_SOURCE = ITEMS.registerItem("xp_source", Item::new, p -> p.stacksTo(1));
+
+    // Item Disk Drives
+    public static final DeferredItem<ItemDiskDriveItem> COPPER_ITEM_DRIVE = registerItemDrive("copper_disk_drive", DriveTier.COPPER);
+    public static final DeferredItem<ItemDiskDriveItem> IRON_ITEM_DRIVE = registerItemDrive("iron_disk_drive", DriveTier.IRON);
+    public static final DeferredItem<ItemDiskDriveItem> GOLD_ITEM_DRIVE = registerItemDrive("gold_disk_drive", DriveTier.GOLD);
+    public static final DeferredItem<ItemDiskDriveItem> EMERALD_ITEM_DRIVE = registerItemDrive("emerald_disk_drive", DriveTier.EMERALD);
+    public static final DeferredItem<ItemDiskDriveItem> DIAMOND_ITEM_DRIVE = registerItemDrive("diamond_disk_drive", DriveTier.DIAMOND);
+    public static final DeferredItem<ItemDiskDriveItem> NETHERITE_ITEM_DRIVE = registerItemDrive("netherite_disk_drive", DriveTier.NETHERITE);
+    public static final DeferredItem<ItemDiskDriveItem> CREATIVE_ITEM_DRIVE = registerItemDrive("creative_disk_drive", DriveTier.CREATIVE);
+
+    // Fluid Disk Drives
+    public static final DeferredItem<FluidDiskDriveItem> COPPER_FLUID_DRIVE = registerFluidDrive("copper_fluid_drive", DriveTier.COPPER);
+    public static final DeferredItem<FluidDiskDriveItem> IRON_FLUID_DRIVE = registerFluidDrive("iron_fluid_drive", DriveTier.IRON);
+    public static final DeferredItem<FluidDiskDriveItem> GOLD_FLUID_DRIVE = registerFluidDrive("gold_fluid_drive", DriveTier.GOLD);
+    public static final DeferredItem<FluidDiskDriveItem> EMERALD_FLUID_DRIVE = registerFluidDrive("emerald_fluid_drive", DriveTier.EMERALD);
+    public static final DeferredItem<FluidDiskDriveItem> DIAMOND_FLUID_DRIVE = registerFluidDrive("diamond_fluid_drive", DriveTier.DIAMOND);
+    public static final DeferredItem<FluidDiskDriveItem> NETHERITE_FLUID_DRIVE = registerFluidDrive("netherite_fluid_drive", DriveTier.NETHERITE);
+    public static final DeferredItem<FluidDiskDriveItem> CREATIVE_FLUID_DRIVE = registerFluidDrive("creative_fluid_drive", DriveTier.CREATIVE);
+
+    // Base Modular Upgrade Card (Blank Card)
+    public static final DeferredItem<Item> MODULAR_CARD = ITEMS.registerItem(
+            "modular_card",
+            Item::new,
+            p -> p.stacksTo(64)
+    );
+
+    // Master Agriculture & Harvest Card
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.ModularHarvestCardItem> MODULAR_HARVEST_CARD = ITEMS.registerItem(
+            "modular_harvest_card",
+            com.cosmicchew.terminalmod.item.ModularHarvestCardItem::new,
+            p -> p.stacksTo(64)
+    );
+
+    // Terminal Upgrade Cards
+    public static final DeferredItem<UpgradeCardItem> SMELTER_UPGRADE_CARD = registerUpgradeCard("smelter_upgrade_card", UpgradeType.SMELTER);
+    public static final DeferredItem<UpgradeCardItem> BREWING_UPGRADE_CARD = registerUpgradeCard("brewing_upgrade_card", UpgradeType.BREWING);
+    public static final DeferredItem<UpgradeCardItem> ANVIL_UPGRADE_CARD = registerUpgradeCard("anvil_upgrade_card", UpgradeType.ANVIL);
+    public static final DeferredItem<UpgradeCardItem> STONECUTTER_UPGRADE_CARD = registerUpgradeCard("stonecutter_upgrade_card", UpgradeType.STONECUTTER);
+    public static final DeferredItem<UpgradeCardItem> ENCHANTING_UPGRADE_CARD = registerUpgradeCard("enchanting_upgrade_card", UpgradeType.ENCHANTING);
+    public static final DeferredItem<UpgradeCardItem> AUTOCRAFTING_UPGRADE_CARD = registerUpgradeCard("autocrafting_upgrade_card", UpgradeType.AUTOCRAFTING);
+    public static final DeferredItem<UpgradeCardItem> CARTOGRAPHY_UPGRADE_CARD = registerUpgradeCard("cartography_upgrade_card", UpgradeType.CARTOGRAPHY);
+    public static final DeferredItem<UpgradeCardItem> MAGNET_UPGRADE_CARD = registerUpgradeCard("magnet_upgrade_card", UpgradeType.MAGNET);
+    public static final DeferredItem<UpgradeCardItem> BLOCK_MAGNET_UPGRADE_CARD = registerUpgradeCard("block_magnet_upgrade_card", UpgradeType.BLOCK_MAGNET);
+    public static final DeferredItem<UpgradeCardItem> GRINDSTONE_UPGRADE_CARD = registerUpgradeCard("grindstone_upgrade_card", UpgradeType.GRINDSTONE);
+    public static final DeferredItem<UpgradeCardItem> SMITHING_UPGRADE_CARD = registerUpgradeCard("smithing_upgrade_card", UpgradeType.SMITHING);
+
+    // Wireless Access Card
+    public static final DeferredItem<WirelessCardItem> WIRELESS_UPGRADE_CARD = ITEMS.registerItem(
+            "wireless_upgrade_card",
+            WirelessCardItem::new,
+            p -> p.stacksTo(1)
+    );
+
+    // Trading Hall Expansion Chip & Villager Capsule
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.TradingHallCardItem> TRADING_HALL_CARD = ITEMS.registerItem(
+            "trading_hall_upgrade_card",
+            com.cosmicchew.terminalmod.item.TradingHallCardItem::new,
+            p -> p.stacksTo(1)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.VillagerCapsuleItem> VILLAGER_CAPSULE = ITEMS.registerItem(
+            "villager_capsule",
+            com.cosmicchew.terminalmod.item.VillagerCapsuleItem::new,
+            p -> p.stacksTo(1)
+    );
+
+    // Basic Chip (Blank Farm/Forest Chip)
+    public static final DeferredItem<Item> BASIC_CHIP = ITEMS.registerItem(
+            "basic_chip",
+            Item::new,
+            p -> p.stacksTo(64)
+    );
+
+    // Modular Farm & Forest Expansion Chips
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> WHEAT_FARM_CHIP = ITEMS.registerItem(
+            "wheat_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.WHEAT),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> CARROT_FARM_CHIP = ITEMS.registerItem(
+            "carrot_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.CARROT),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> POTATO_FARM_CHIP = ITEMS.registerItem(
+            "potato_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.POTATO),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> PUMPKIN_FARM_CHIP = ITEMS.registerItem(
+            "pumpkin_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.PUMPKIN),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> WATERMELON_FARM_CHIP = ITEMS.registerItem(
+            "watermelon_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.WATERMELON),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> BEETROOT_FARM_CHIP = ITEMS.registerItem(
+            "beetroot_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.BEETROOT),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> SUGAR_CANE_FARM_CHIP = ITEMS.registerItem(
+            "sugar_cane_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.SUGAR_CANE),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> CACTUS_FARM_CHIP = ITEMS.registerItem(
+            "cactus_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.CACTUS),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> BAMBOO_FARM_CHIP = ITEMS.registerItem(
+            "bamboo_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.BAMBOO),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> SWEET_BERRY_FARM_CHIP = ITEMS.registerItem(
+            "sweet_berry_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.SWEET_BERRY),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> COCOA_FARM_CHIP = ITEMS.registerItem(
+            "cocoa_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.COCOA),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> KELP_FARM_CHIP = ITEMS.registerItem(
+            "kelp_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.KELP),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> GLOW_BERRY_FARM_CHIP = ITEMS.registerItem(
+            "glow_berry_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.GLOW_BERRY),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> TORCHFLOWER_FARM_CHIP = ITEMS.registerItem(
+            "torchflower_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.TORCHFLOWER),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> NETHER_WART_FARM_CHIP = ITEMS.registerItem(
+            "nether_wart_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.NETHER_WART),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> RED_MUSHROOM_FARM_CHIP = ITEMS.registerItem(
+            "red_mushroom_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.RED_MUSHROOM),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> BROWN_MUSHROOM_FARM_CHIP = ITEMS.registerItem(
+            "brown_mushroom_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.BROWN_MUSHROOM),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> CRIMSON_FUNGUS_FARM_CHIP = ITEMS.registerItem(
+            "crimson_fungus_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.CRIMSON_FUNGUS),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> WARPED_FUNGUS_FARM_CHIP = ITEMS.registerItem(
+            "warped_fungus_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.WARPED_FUNGUS),
+            p -> p.stacksTo(1)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> OAK_FOREST_CHIP = ITEMS.registerItem(
+            "oak_forest_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.OAK),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> BIRCH_FOREST_CHIP = ITEMS.registerItem(
+            "birch_forest_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.BIRCH),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> SPRUCE_FOREST_CHIP = ITEMS.registerItem(
+            "spruce_forest_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.SPRUCE),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> JUNGLE_FOREST_CHIP = ITEMS.registerItem(
+            "jungle_forest_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.JUNGLE),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> ACACIA_FOREST_CHIP = ITEMS.registerItem(
+            "acacia_forest_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.ACACIA),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> DARK_OAK_FOREST_CHIP = ITEMS.registerItem(
+            "dark_oak_forest_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.DARK_OAK),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> CHERRY_FOREST_CHIP = ITEMS.registerItem(
+            "cherry_forest_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.CHERRY),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> MANGROVE_FOREST_CHIP = ITEMS.registerItem(
+            "mangrove_forest_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.MANGROVE),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> PALE_OAK_FOREST_CHIP = ITEMS.registerItem(
+            "pale_oak_forest_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.PALE_OAK),
+            p -> p.stacksTo(1)
+    );
+
+    // Engineer's Wrench
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.WrenchItem> WRENCH = ITEMS.registerItem(
+            "wrench",
+            com.cosmicchew.terminalmod.item.WrenchItem::new,
+            p -> p.stacksTo(1)
+    );
+
+    // Pipe Upgrade Cards
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.PipeUpgradeItem> SPEED_UPGRADE = ITEMS.registerItem(
+            "speed_upgrade",
+            p -> new com.cosmicchew.terminalmod.item.PipeUpgradeItem(p, com.cosmicchew.terminalmod.item.PipeUpgradeItem.Type.SPEED),
+            p -> p.stacksTo(16)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.PipeUpgradeItem> STACK_UPGRADE = ITEMS.registerItem(
+            "stack_upgrade",
+            p -> new com.cosmicchew.terminalmod.item.PipeUpgradeItem(p, com.cosmicchew.terminalmod.item.PipeUpgradeItem.Type.STACK),
+            p -> p.stacksTo(16)
+    );
+
+    // Generator Upgrade Cards
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.GeneratorUpgradeItem> GENERATOR_SPEED_UPGRADE = ITEMS.registerItem(
+            "generator_speed_upgrade",
+            p -> new com.cosmicchew.terminalmod.item.GeneratorUpgradeItem(p, com.cosmicchew.terminalmod.item.GeneratorUpgradeItem.Type.SPEED),
+            p -> p.stacksTo(16)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.GeneratorUpgradeItem> GENERATOR_EFFICIENCY_UPGRADE = ITEMS.registerItem(
+            "generator_efficiency_upgrade",
+            p -> new com.cosmicchew.terminalmod.item.GeneratorUpgradeItem(p, com.cosmicchew.terminalmod.item.GeneratorUpgradeItem.Type.EFFICIENCY),
+            p -> p.stacksTo(16)
+    );
+
+    // Logistics Block Items
+    public static final DeferredItem<BlockItem> FLUID_TANK_ITEM = ITEMS.registerSimpleBlockItem(
+            "fluid_tank",
+            ModBlocks.FLUID_TANK
+    );
+
+    public static final DeferredItem<BlockItem> FLUID_PIPE_ITEM = ITEMS.registerSimpleBlockItem(
+            "fluid_pipe",
+            ModBlocks.FLUID_PIPE
+    );
+
+    public static final DeferredItem<BlockItem> ITEM_PIPE_ITEM = ITEMS.registerSimpleBlockItem(
+            "item_pipe",
+            ModBlocks.ITEM_PIPE
+    );
+
+    // Generator Block Items
+    public static final DeferredItem<BlockItem> TERMINAL_GENERATOR_ITEM = ITEMS.registerSimpleBlockItem(
+            "terminal_generator",
+            ModBlocks.TERMINAL_GENERATOR
+    );
+
+    public static final DeferredItem<BlockItem> FLUID_GENERATOR_ITEM = ITEMS.registerSimpleBlockItem(
+            "fluid_generator",
+            ModBlocks.FLUID_GENERATOR
+    );
+
+    public static final DeferredItem<BlockItem> POWER_CABLE_ITEM = ITEMS.registerSimpleBlockItem(
+            "power_cable",
+            ModBlocks.POWER_CABLE
+    );
+
+    public static final DeferredItem<BlockItem> UNIVERSAL_CABLE_ITEM = ITEMS.registerSimpleBlockItem(
+            "universal_cable",
+            ModBlocks.UNIVERSAL_CABLE
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.EnergyCellItem> ENERGY_CELL_ITEM = ITEMS.registerItem(
+            "energy_cell",
+            p -> new com.cosmicchew.terminalmod.item.EnergyCellItem(ModBlocks.ENERGY_CELL.get(), p),
+            p -> p.stacksTo(1)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.CreativeEnergyCellItem> CREATIVE_ENERGY_CELL_ITEM = ITEMS.registerItem(
+            "creative_energy_cell",
+            p -> new com.cosmicchew.terminalmod.item.CreativeEnergyCellItem(ModBlocks.CREATIVE_ENERGY_CELL.get(), p),
+            p -> p.stacksTo(1)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.TankValveItem> TANK_VALVE_ITEM = ITEMS.registerItem(
+            "tank_valve",
+            p -> new com.cosmicchew.terminalmod.item.TankValveItem(ModBlocks.TANK_VALVE.get(), p)
+    );
+
+    private static DeferredItem<UpgradeCardItem> registerUpgradeCard(String name, UpgradeType type) {
+        return ITEMS.registerItem(
+                name,
+                p -> new UpgradeCardItem(p, type),
+                p -> p.stacksTo(1)
+        );
+    }
+
+    private static DeferredItem<ItemDiskDriveItem> registerItemDrive(String name, DriveTier tier) {
+        return ITEMS.registerItem(
+                name,
+                p -> new ItemDiskDriveItem(p, tier),
+                p -> p.stacksTo(1)
+        );
+    }
+
+    private static DeferredItem<FluidDiskDriveItem> registerFluidDrive(String name, DriveTier tier) {
+        return ITEMS.registerItem(
+                name,
+                p -> new FluidDiskDriveItem(p, tier),
+                p -> p.stacksTo(1)
+        );
+    }
+}

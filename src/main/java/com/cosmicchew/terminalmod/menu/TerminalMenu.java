@@ -1,0 +1,6953 @@
+package com.cosmicchew.terminalmod.menu;
+
+import com.cosmicchew.terminalmod.autocraft.AutocraftEngine;
+import com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity;
+import com.cosmicchew.terminalmod.init.ModItems;
+import com.cosmicchew.terminalmod.init.ModMenuTypes;
+import com.cosmicchew.terminalmod.item.*;
+import com.cosmicchew.terminalmod.menu.slot.DriveSlot;
+import com.cosmicchew.terminalmod.menu.slot.UpgradeSlot;
+import com.cosmicchew.terminalmod.network.TerminalSyncPayload;
+import com.cosmicchew.terminalmod.storage.StoredFluidStack;
+import com.cosmicchew.terminalmod.storage.StoredItemStack;
+import com.cosmicchew.terminalmod.storage.network.ItemStackKey;
+import com.cosmicchew.terminalmod.storage.network.StorageNetwork;
+import com.cosmicchew.terminalmod.sync.TerminalSyncTask;
+import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
+import net.minecraft.tags.EnchantmentTags;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerData;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.inventory.*;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.MapItem;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.MapPostProcessing;
+import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.*;
+
+public class TerminalMenu extends AbstractContainerMenu {
+    public static final int COLUMNS = 9;
+    public static final int LEFT_PANEL_REL_X = -242;
+    public static final int RIGHT_PANEL_REL_X = 202;
+    public static final int UPGRADE_SLOTS_COUNT = 12;
+    public static final int CRAFTING_GRID_SLOT_START = 45;
+    public static final int CRAFTING_GRID_SLOT_COUNT = 9;
+    public static final int CRAFTING_RESULT_SLOT = 54;
+    public static final int PLAYER_INVENTORY_SLOT_START = 55;
+    public static final int PLAYER_INVENTORY_SLOT_COUNT = 36;
+
+    private TerminalHeight terminalHeight = TerminalHeight.SMALL;
+    private int blockMagnetMode = 0; // 0 = Enabled, 1 = Disabled
+    private int handheldMagnetMode = 0; // 0 = Terminal Storage, 1 = Player Inventory, 2 = Disabled
+    private boolean magnetPickupToTerminal = true;
+
+    private int clientEnergy = 0;
+    private int clientMaxEnergy = 100_000;
+
+    private final ContainerData energyData = new ContainerData() {
+        @Override
+        public int get(int index) {
+            int energy = getEnergy();
+            int max = getMaxEnergy();
+            return switch (index) {
+                case 0 -> energy & 0xFFFF;
+                case 1 -> (energy >> 16) & 0xFFFF;
+                case 2 -> max & 0xFFFF;
+                case 3 -> (max >> 16) & 0xFFFF;
+                default -> 0;
+            };
+        }
+
+        @Override
+        public void set(int index, int value) {
+            int unsignedVal = value & 0xFFFF;
+            switch (index) {
+                case 0 -> clientEnergy = (clientEnergy & ~0xFFFF) | unsignedVal;
+                case 1 -> clientEnergy = (clientEnergy & 0xFFFF) | (unsignedVal << 16);
+                case 2 -> clientMaxEnergy = (clientMaxEnergy & ~0xFFFF) | unsignedVal;
+                case 3 -> clientMaxEnergy = (clientMaxEnergy & 0xFFFF) | (unsignedVal << 16);
+            }
+        }
+
+        @Override
+        public int getCount() {
+            return 4;
+        }
+    };
+
+    private final Object syncLock = new Object();
+    private final Player player;
+    private final boolean isServer;
+    private final ItemStack terminalStack;
+    private final com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity blockEntity;
+    private boolean isBlock;
+    private volatile boolean menuOpen = true;
+    private boolean updatingContainers = false;
+    private boolean isLoading = false;
+
+    // Left Expandable Panel State
+    private LeftPanel activeLeftPanel = LeftPanel.NONE;
+
+    // Left Rail: 9 Upgrade Slots
+    private final SimpleContainer upgradeContainer;
+
+    // Dedicated Modular Card Socket (1 slot)
+    private final SimpleContainer modularCardContainer;
+    private int modularCardSlotIndex = -1;
+
+    // Dedicated Trading Hall Chip Socket (1 slot)
+    private final SimpleContainer tradingHallContainer;
+    private int tradingHallSlotIndex = -1;
+
+    // Trading Hall Pods (14 Stalls x 2 slots: 13 Villager professions + 1 Piglin barter)
+    public static final int STALL_COUNT = 14;
+    public static final int VILLAGER_POD_SLOTS = STALL_COUNT * 2;
+    private int activeTradingStallIndex = -1;
+    private final SimpleContainer villagerPodContainer;
+    private int villagerPodsStartIndex = -1;
+
+    // Modular Farm & Forest System
+    private final SimpleContainer farmChipContainer;
+    private int farmChipSlotIndex = -1;
+    private final SimpleContainer agricultureContainer;
+    private int agricultureStartIndex = -1;
+    private final SimpleContainer farmBoneMealContainer;
+    private int farmBoneMealSlotIndex = -1;
+
+    private final Map<FarmType, SimpleContainer> clientFarmGridContainers = new EnumMap<>(FarmType.class);
+    private final Map<FarmType, int[]> clientFarmGrowthStagesMap = new EnumMap<>(FarmType.class);
+    {
+        for (FarmType ft : FarmType.values()) {
+            clientFarmGridContainers.put(ft, new SimpleContainer(TerminalBlockEntity.FARM_GRID_SIZE));
+            clientFarmGrowthStagesMap.put(ft, new int[TerminalBlockEntity.FARM_GRID_SIZE]);
+        }
+    }
+
+    private final SimpleContainer farmGridContainer = new SimpleContainer(TerminalBlockEntity.FARM_GRID_SIZE) {
+        private Container getDelegate() {
+            return getFarmGridContainer(getActiveFarmType());
+        }
+        @Override
+        public int getContainerSize() { return TerminalBlockEntity.FARM_GRID_SIZE; }
+        @Override
+        public boolean isEmpty() { return getDelegate().isEmpty(); }
+        @Override
+        public ItemStack getItem(int slot) { return getDelegate().getItem(slot); }
+        @Override
+        public ItemStack removeItem(int slot, int amount) { return getDelegate().removeItem(slot, amount); }
+        @Override
+        public ItemStack removeItemNoUpdate(int slot) { return getDelegate().removeItemNoUpdate(slot); }
+        @Override
+        public void setItem(int slot, ItemStack stack) { getDelegate().setItem(slot, stack); }
+        @Override
+        public void setChanged() {
+            getDelegate().setChanged();
+            slotsChanged(this);
+        }
+        @Override
+        public boolean stillValid(Player player) { return true; }
+        @Override
+        public void clearContent() { getDelegate().clearContent(); }
+    };
+    private int farmGridStartIndex = -1;
+    private final int[] syncedGrowthStages = new int[TerminalBlockEntity.FARM_GRID_SIZE];
+    private FarmType activeRightFarmType = null;
+
+    // Synced Villager State
+    public record SyncedTradeOffer(ItemStack costA, ItemStack costB, ItemStack result, int uses, int maxUses, int xp, boolean outOfStock) {}
+    private String syncedVillagerProfession = "";
+    private int syncedVillagerLevel = 0;
+    private int syncedVillagerXp = 0;
+    private int syncedVillagerMaxXp = 0;
+    private boolean syncedVillagerStationLinked = false;
+    private final List<SyncedTradeOffer> syncedTradeOffers = new ArrayList<>();
+    private Villager activeVillagerEntity = null;
+
+    public static final Map<Item, ResourceKey<VillagerProfession>> WORKSTATION_PROFESSIONS = Map.ofEntries(
+            Map.entry(Items.LECTERN, VillagerProfession.LIBRARIAN),
+            Map.entry(Items.BLAST_FURNACE, VillagerProfession.ARMORER),
+            Map.entry(Items.SMOKER, VillagerProfession.BUTCHER),
+            Map.entry(Items.CARTOGRAPHY_TABLE, VillagerProfession.CARTOGRAPHER),
+            Map.entry(Items.BREWING_STAND, VillagerProfession.CLERIC),
+            Map.entry(Items.COMPOSTER, VillagerProfession.FARMER),
+            Map.entry(Items.BARREL, VillagerProfession.FISHERMAN),
+            Map.entry(Items.FLETCHING_TABLE, VillagerProfession.FLETCHER),
+            Map.entry(Items.CAULDRON, VillagerProfession.LEATHERWORKER),
+            Map.entry(Items.STONECUTTER, VillagerProfession.MASON),
+            Map.entry(Items.LOOM, VillagerProfession.SHEPHERD),
+            Map.entry(Items.SMITHING_TABLE, VillagerProfession.TOOLSMITH),
+            Map.entry(Items.GRINDSTONE, VillagerProfession.WEAPONSMITH)
+    );
+
+    public record StallRequirement(String profession, Item defaultStationItem, boolean isPiglin, Set<Item> allowedWorkstations) {}
+
+    public static final StallRequirement[] STALL_REQUIREMENTS = new StallRequirement[] {
+            new StallRequirement("armorer", Items.BLAST_FURNACE, false, Set.of(Items.BLAST_FURNACE)),
+            new StallRequirement("butcher", Items.SMOKER, false, Set.of(Items.SMOKER)),
+            new StallRequirement("cartographer", Items.CARTOGRAPHY_TABLE, false, Set.of(Items.CARTOGRAPHY_TABLE)),
+            new StallRequirement("cleric", Items.BREWING_STAND, false, Set.of(Items.BREWING_STAND)),
+            new StallRequirement("farmer", Items.COMPOSTER, false, Set.of(Items.COMPOSTER)),
+            new StallRequirement("fisherman", Items.BARREL, false, Set.of(Items.BARREL)),
+            new StallRequirement("fletcher", Items.FLETCHING_TABLE, false, Set.of(Items.FLETCHING_TABLE)),
+            new StallRequirement("leatherworker", Items.CAULDRON, false, Set.of(Items.CAULDRON)),
+            new StallRequirement("librarian", Items.LECTERN, false, Set.of(Items.LECTERN)),
+            new StallRequirement("mason", Items.STONECUTTER, false, Set.of(Items.STONECUTTER)),
+            new StallRequirement("shepherd", Items.LOOM, false, Set.of(Items.LOOM)),
+            new StallRequirement("toolsmith", Items.SMITHING_TABLE, false, Set.of(Items.SMITHING_TABLE)),
+            new StallRequirement("weaponsmith", Items.GRINDSTONE, false, Set.of(Items.GRINDSTONE)),
+            new StallRequirement("piglin", Items.GOLD_BLOCK, true, Set.of(Items.GOLD_BLOCK, Items.RAW_GOLD_BLOCK, Items.GILDED_BLACKSTONE, Items.CRYING_OBSIDIAN, Items.GOLD_INGOT))
+    };
+
+    public static boolean isCapsuleAllowedInStall(ItemStack stack, int stallIndex) {
+        if (stack.isEmpty() || !(stack.getItem() instanceof VillagerCapsuleItem)) return false;
+        if (!VillagerCapsuleItem.hasVillager(stack)) return false;
+        if (stallIndex < 0 || stallIndex >= STALL_REQUIREMENTS.length) return false;
+        StallRequirement req = STALL_REQUIREMENTS[stallIndex];
+        if (req.isPiglin()) {
+            return VillagerCapsuleItem.isPiglin(stack);
+        } else {
+            if (VillagerCapsuleItem.isPiglin(stack)) return false;
+            return VillagerCapsuleItem.matchesProfession(stack, req.profession())
+                    || VillagerCapsuleItem.getProfession(stack).equalsIgnoreCase("unemployed")
+                    || VillagerCapsuleItem.getProfession(stack).equalsIgnoreCase("none");
+        }
+    }
+
+    public static boolean isWorkstationAllowedInStall(ItemStack stack, int stallIndex) {
+        if (stack.isEmpty()) return false;
+        if (stallIndex < 0 || stallIndex >= STALL_REQUIREMENTS.length) return false;
+        return STALL_REQUIREMENTS[stallIndex].allowedWorkstations().contains(stack.getItem());
+    }
+
+    // Dual Drive Bays Container (2 slots)
+    private final SimpleContainer driveContainer;
+
+    // Dedicated Wireless Linking/Receiver Container (1 slot)
+    private final SimpleContainer wirelessContainer;
+    private int wirelessSlotIndex = -1;
+    private boolean wirelessLinked = false;
+    private com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity remoteBlockEntity = null;
+
+    // Integrated 3x3 Crafting Grid & Result Container
+    private final TransientCraftingContainer craftSlots = new TransientCraftingContainer(this, 3, 3);
+    private final ResultContainer resultSlots = new ResultContainer();
+
+    // Workstation Module Containers
+    private final SimpleContainer smelterContainer = new SimpleContainer(3) { // 0: Input, 1: Fuel, 2: Output
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            slotsChanged(this);
+        }
+    };
+    private final SimpleContainer brewingContainer = new SimpleContainer(5) { // 0: Fuel, 1: Ingredient, 2,3,4: Potions
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            slotsChanged(this);
+        }
+    };
+    private final SimpleContainer anvilContainer = new SimpleContainer(3) {  // 0: Left, 1: Right, 2: Result
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            slotsChanged(this);
+        }
+    };
+    private final SimpleContainer stonecutterContainer = new SimpleContainer(2) { // 0: Input, 1: Result
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            slotsChanged(this);
+        }
+    };
+    private final SimpleContainer enchantingContainer = new SimpleContainer(2) { // 0: Item, 1: Lapis
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            slotsChanged(this);
+        }
+    };
+    private final SimpleContainer cartographyContainer = new SimpleContainer(3) { // 0: Map, 1: Additional, 2: Result
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            slotsChanged(this);
+        }
+    };
+    private final SimpleContainer grindstoneContainer = new SimpleContainer(2) { // 0: Input, 1: Additional
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            slotsChanged(this);
+        }
+    };
+    private final ResultContainer grindstoneResultContainer = new ResultContainer();
+    private final SimpleContainer smithingContainer = new SimpleContainer(4) { // 0: Template, 1: Base, 2: Addition, 3: Result
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            slotsChanged(this);
+        }
+    };
+
+    // Workstation Active State
+    private ModuleType activeModule = ModuleType.NONE;
+    private ModuleType lastActiveModule = ModuleType.NONE;
+    private boolean workstationPanelOpen = false;
+
+    // Smelter State
+    private int smelterCookTime = 0;
+    private int smelterCookDuration = 200;
+    private int smelterBurnTime = 0;
+    private int smelterMaxBurnTime = 0;
+
+    // Brewing State
+    private int brewingTime = 0;
+    private int brewingFuel = 0;
+
+    // Stonecutter State
+    private final List<ItemStack> stonecutterRecipeResults = new ArrayList<>();
+    private int selectedStonecutterRecipeIndex = -1;
+
+    // Enchanting State
+    private final int[] costs = new int[3];
+    private final int[] enchantClue = new int[]{-1, -1, -1};
+    private final int[] levelClue = new int[]{-1, -1, -1};
+
+    // Anvil State
+    private String anvilCustomName = "";
+    private int anvilCost = 0;
+
+    // Crafting Multiplier State (1x, 16x, 32x, 64x, 96x)
+    private int craftMultiplier = 64;
+
+    public int getCraftMultiplier() {
+        return craftMultiplier;
+    }
+
+    public void setCraftMultiplier(int multiplier) {
+        this.craftMultiplier = (multiplier <= 0) ? 1 : multiplier;
+        if (isServer) {
+            saveTerminalData();
+            broadcastFullSync();
+            this.broadcastChanges();
+        }
+    }
+
+    public int getNextCraftMultiplier() {
+        return switch (craftMultiplier) {
+            case 1 -> 16;
+            case 16 -> 32;
+            case 32 -> 64;
+            case 64 -> 96;
+            default -> 1;
+        };
+    }
+
+    // Autocrafting Target State & Queue State
+    public record IngredientRequirement(ItemStack item, int count) {}
+    private ItemStack selectedAutocraftTarget = ItemStack.EMPTY;
+    private int autocraftOutputPerCraft = 1;
+    private final List<IngredientRequirement> selectedAutocraftIngredients = new ArrayList<>();
+    private final List<AutocraftEngine.SubCraftRule> availableSubCrafts = new ArrayList<>();
+
+    // Autocrafting Plan Sync
+    private int autocraftCount = 1;
+    private boolean syncedCanCraft = false;
+    private boolean syncedHasSubCrafts = false;
+    private boolean syncedRequiresSmelter = false;
+    private boolean syncedMissingFuel = false;
+    private final Map<Item, Integer> syncedNeeded = new LinkedHashMap<>();
+    private final Map<Item, Integer> syncedAvailable = new LinkedHashMap<>();
+    private final Map<Item, Integer> syncedCraftable = new LinkedHashMap<>();
+
+    // Autocrafting Queue & Active Job
+    private final Queue<AutocraftEngine.AutocraftJob> autocraftQueue = new ArrayDeque<>();
+    private AutocraftEngine.AutocraftJob activeAutocraftJob = null;
+    private String autocraftClientStatus = "";
+
+    // Consolidated Storage
+    public static class StoredEntry {
+        public final boolean isFluid;
+        public final ItemStack itemPrototype;
+        public final String fluidId;
+        public long count;
+        public UUID driveUUID;
+        public long driveCount = 0;
+        public long externalCount = 0;
+
+        public StoredEntry(ItemStack itemPrototype, long count) {
+            this(itemPrototype, count, null);
+        }
+
+        public StoredEntry(ItemStack itemPrototype, long count, UUID driveUUID) {
+            this.isFluid = false;
+            this.itemPrototype = itemPrototype.isEmpty() ? ItemStack.EMPTY : itemPrototype.copyWithCount(1);
+            this.fluidId = "";
+            this.count = Math.max(0, count);
+            this.driveUUID = driveUUID;
+        }
+
+        public StoredEntry(String fluidId, long amount) {
+            this(fluidId, amount, null);
+        }
+
+        public StoredEntry(String fluidId, long amount, UUID driveUUID) {
+            this.isFluid = true;
+            this.itemPrototype = ItemStack.EMPTY;
+            this.fluidId = (fluidId == null) ? "minecraft:water" : fluidId;
+            this.count = Math.max(0, amount);
+            this.driveUUID = driveUUID;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof StoredEntry other)) return false;
+            if (this.isFluid != other.isFluid) return false;
+            if (this.isFluid) {
+                return Objects.equals(this.fluidId, other.fluidId);
+            } else {
+                return ItemStack.isSameItemSameComponents(this.itemPrototype, other.itemPrototype);
+            }
+        }
+
+        @Override
+        public int hashCode() {
+            if (isFluid) {
+                return fluidId.hashCode();
+            } else {
+                return ItemStack.hashItemAndComponents(itemPrototype);
+            }
+        }
+
+        public ItemStack getDisplayStack() {
+            if (isFluid) {
+                if ("minecraft:water".equals(fluidId)) return new ItemStack(ModItems.WATER_SOURCE.get());
+                if ("minecraft:lava".equals(fluidId)) return new ItemStack(ModItems.LAVA_SOURCE.get());
+                if ("minecraft:milk".equals(fluidId) || "neoforge:milk".equals(fluidId)) return new ItemStack(ModItems.MILK_SOURCE.get());
+                if ("sophisticatedcore:xp_still".equals(fluidId) || fluidId.contains("xp") || fluidId.contains("experience")) return new ItemStack(ModItems.XP_SOURCE.get());
+                return new ItemStack(ModItems.WATER_SOURCE.get());
+            }
+            return itemPrototype.copy();
+        }
+
+        public String getMetadataHash(int slot) {
+            if (count <= 0) return "";
+            if (isFluid) {
+                return slot + ":fluid:" + fluidId + ":" + count;
+            } else {
+                return slot + ":item:" + ItemStack.hashItemAndComponents(itemPrototype) + ":" + count;
+            }
+        }
+    }
+
+    private final List<StoredEntry> activeEntries = new ArrayList<>();
+    private final Map<Integer, CompoundTag> slotMetadataMap = new HashMap<>();
+
+    private int totalStorageCapacity = 0;
+    private int scrollRow = 0;
+    private int revision = 0;
+
+    // Slot Indices
+    private int driveSlot0Index;
+    private int driveSlot1Index;
+    private int craftingResultSlotIndex;
+    private int craftingGridStartIndex;
+    private int playerInvStartIndex;
+    private int hotbarStartIndex;
+    private int upgradeStartIndex;
+
+    // Module Slot Indices for quickMove
+    private int smelterInputSlotIndex;
+    private int smelterFuelSlotIndex;
+    private int smelterOutputSlotIndex;
+
+    private int brewingFuelSlotIndex;
+    private int brewingIngredientSlotIndex;
+    private int brewingPotionStartIndex;
+
+    private int anvilSlot0Index;
+    private int anvilSlot1Index;
+    private int anvilResultSlotIndex;
+
+    private int stonecutterInputSlotIndex;
+    private int stonecutterResultSlotIndex;
+
+    private int enchantingItemSlotIndex;
+    private int enchantingLapisSlotIndex;
+
+    private int cartographySlot0Index;
+    private int cartographySlot1Index;
+    private int cartographyResultSlotIndex;
+
+    private int grindstoneSlot0Index;
+    private int grindstoneSlot1Index;
+    private int grindstoneResultSlotIndex;
+
+    private int smithingTemplateSlotIndex;
+    private int smithingBaseSlotIndex;
+    private int smithingAdditionSlotIndex;
+    private int smithingResultSlotIndex;
+
+    // Client-side Constructor
+    public TerminalMenu(int containerId, Inventory playerInventory, CompoundTag initialData) {
+        super(ModMenuTypes.TERMINAL_MENU.get(), containerId);
+        this.player = playerInventory.player;
+        this.isServer = false;
+        this.terminalStack = ItemStack.EMPTY;
+        this.blockEntity = null;
+        this.isBlock = (initialData != null && initialData.getBooleanOr("IsBlock", false));
+
+        this.upgradeContainer = new SimpleContainer(UPGRADE_SLOTS_COUNT);
+        this.modularCardContainer = new SimpleContainer(1);
+        this.driveContainer = new SimpleContainer(2);
+        this.wirelessContainer = new SimpleContainer(1);
+        this.tradingHallContainer = new SimpleContainer(1);
+        this.villagerPodContainer = new SimpleContainer(VILLAGER_POD_SLOTS);
+        this.farmChipContainer = new SimpleContainer(1);
+        this.agricultureContainer = new SimpleContainer(com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT) {
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                slotsChanged(this);
+            }
+        };
+        this.farmBoneMealContainer = new SimpleContainer(1);
+
+        if (initialData != null && !initialData.isEmpty()) {
+            this.terminalHeight = TerminalHeight.fromOrdinal(initialData.getIntOr("TerminalHeight", 0));
+            this.blockMagnetMode = initialData.getIntOr("BlockMagnetMode", 0);
+            this.handheldMagnetMode = initialData.getIntOr("HandheldMagnetMode", initialData.getBooleanOr("MagnetPickupToTerminal", true) ? 0 : 1);
+            this.magnetPickupToTerminal = isBlock ? (blockMagnetMode == 0) : (handheldMagnetMode == 0);
+            this.craftMultiplier = initialData.getIntOr("CraftMultiplier", 64);
+        }
+
+        buildMenuSlots(playerInventory);
+        this.addDataSlots(this.energyData);
+
+        if (initialData != null && !initialData.isEmpty()) {
+            applySyncData(initialData, initialData.getIntOr("TotalCapacity", 0));
+        }
+
+        TerminalSyncTask.register(this);
+    }
+
+    // Server-side Constructor (Handheld Item)
+    public TerminalMenu(int containerId, Inventory playerInventory, ItemStack terminalStack) {
+        super(ModMenuTypes.TERMINAL_MENU.get(), containerId);
+        this.player = playerInventory.player;
+        this.isServer = true;
+        this.terminalStack = terminalStack;
+        this.blockEntity = null;
+        this.isBlock = false;
+
+        this.upgradeContainer = new SimpleContainer(UPGRADE_SLOTS_COUNT) {
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                slotsChanged(this);
+            }
+        };
+        this.modularCardContainer = new SimpleContainer(1) {
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                slotsChanged(this);
+            }
+        };
+        this.driveContainer = new SimpleContainer(2) {
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                slotsChanged(this);
+            }
+        };
+        this.wirelessContainer = new SimpleContainer(1) {
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                slotsChanged(this);
+            }
+        };
+        this.tradingHallContainer = new SimpleContainer(1) {
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                slotsChanged(this);
+            }
+        };
+        this.villagerPodContainer = new SimpleContainer(VILLAGER_POD_SLOTS) {
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                slotsChanged(this);
+            }
+        };
+        this.farmChipContainer = new SimpleContainer(1);
+        this.agricultureContainer = new SimpleContainer(com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT) {
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                slotsChanged(this);
+            }
+        };
+        this.farmBoneMealContainer = new SimpleContainer(1);
+
+        loadTerminalData();
+        checkWirelessConnection();
+        buildMenuSlots(playerInventory);
+        this.addDataSlots(this.energyData);
+        refreshDrivesAndPopulate();
+
+        TerminalSyncTask.register(this);
+        broadcastFullSync();
+    }
+
+    // Server-side Constructor (World Block Terminal)
+    public TerminalMenu(int containerId, Inventory playerInventory, com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity blockEntity) {
+        super(ModMenuTypes.TERMINAL_MENU.get(), containerId);
+        this.player = playerInventory.player;
+        this.isServer = true;
+        this.terminalStack = ItemStack.EMPTY;
+        this.blockEntity = blockEntity;
+        this.isBlock = true;
+
+        // Direct container binding: slots point directly to the persistent BlockEntity containers in memory
+        this.driveContainer = (blockEntity != null) ? blockEntity.getDriveContainer() : new SimpleContainer(2);
+        this.upgradeContainer = (blockEntity != null) ? blockEntity.getUpgradeContainer() : new SimpleContainer(UPGRADE_SLOTS_COUNT);
+        this.modularCardContainer = (blockEntity != null) ? blockEntity.getModularCardContainer() : new SimpleContainer(1);
+        this.wirelessContainer = (blockEntity != null) ? blockEntity.getWirelessSlot() : new SimpleContainer(1);
+        this.tradingHallContainer = (blockEntity != null) ? blockEntity.getTradingHallContainer() : new SimpleContainer(1);
+        this.villagerPodContainer = (blockEntity != null) ? blockEntity.getVillagerPodContainer() : new SimpleContainer(VILLAGER_POD_SLOTS);
+        this.farmChipContainer = (blockEntity != null) ? blockEntity.getFarmChipContainer() : new SimpleContainer(1);
+        this.agricultureContainer = (blockEntity != null) ? blockEntity.getAgricultureContainer() : new SimpleContainer(com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT);
+        this.farmBoneMealContainer = (blockEntity != null) ? blockEntity.getFarmBoneMealContainer() : new SimpleContainer(1);
+
+        if (this.blockEntity != null) {
+            this.activeLeftPanel = blockEntity.getActiveLeftPanel();
+            this.blockEntity.registerOpenMenu(this);
+        }
+
+        loadTerminalData();
+        buildMenuSlots(playerInventory);
+        this.addDataSlots(this.energyData);
+        refreshDrivesAndPopulate();
+
+        TerminalSyncTask.register(this);
+        broadcastFullSync();
+    }
+
+    private void checkWirelessConnection() {
+        if (!isServer) return;
+        ItemStack card = wirelessContainer.getItem(0);
+        if (!card.isEmpty() && WirelessCardItem.isLinked(card)) {
+            BlockPos pos = WirelessCardItem.getLinkedPos(card);
+            ResourceKey<Level> dim = WirelessCardItem.getLinkedDimension(card);
+            if (pos != null && dim != null && player.level().getServer() != null) {
+                ServerLevel targetLevel = player.level().getServer().getLevel(dim);
+                if (targetLevel != null) {
+                    targetLevel.getChunkSource().getChunk(pos.getX() >> 4, pos.getZ() >> 4, ChunkStatus.FULL, true);
+                    if (targetLevel.getBlockEntity(pos) instanceof com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity be) {
+                        this.remoteBlockEntity = be;
+                        this.remoteBlockEntity.registerOpenMenu(this);
+                    }
+                }
+            }
+        }
+    }
+
+    public boolean isBlock() {
+        return isBlock;
+    }
+
+    public Object getSyncLock() {
+        return syncLock;
+    }
+
+    public boolean isMenuOpen() {
+        return menuOpen;
+    }
+
+    public int getTotalStorageCapacity() {
+        return totalStorageCapacity;
+    }
+
+    public int getScrollRow() {
+        return scrollRow;
+    }
+
+    public int getRevision() {
+        return revision;
+    }
+
+    public void incrementRevision() {
+        this.revision++;
+    }
+
+    public static final int VISIBLE_ROWS = 4;
+    public static final int VIEWPORT_SLOTS = COLUMNS * VISIBLE_ROWS;
+
+    public int getVisibleRows() {
+        return terminalHeight.getRows();
+    }
+
+    public int getViewportSlots() {
+        return COLUMNS * getVisibleRows();
+    }
+
+    public TerminalHeight getTerminalHeight() {
+        return terminalHeight;
+    }
+
+    public int getEnergy() {
+        if (!isServer) {
+            return clientEnergy;
+        }
+        if (isBlock) {
+            return blockEntity != null ? blockEntity.getStoredEnergy() : 0;
+        } else {
+            if (terminalStack.getItem() instanceof CreativeTerminalItem) {
+                return 50_000;
+            }
+            if (remoteBlockEntity != null) {
+                return remoteBlockEntity.getStoredEnergy();
+            }
+            return TerminalItem.getEnergy(terminalStack);
+        }
+    }
+
+    public int getMaxEnergy() {
+        if (!isServer) {
+            return clientMaxEnergy;
+        }
+        if (isBlock) {
+            return com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.MAX_ENERGY;
+        } else {
+            if (remoteBlockEntity != null) {
+                return com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.MAX_ENERGY;
+            }
+            return TerminalItem.MAX_ENERGY;
+        }
+    }
+
+    public boolean hasPower() {
+        if (!isServer) {
+            return clientEnergy > 0;
+        }
+        if (terminalStack.getItem() instanceof CreativeTerminalItem) {
+            return true;
+        }
+        return getEnergy() > 0;
+    }
+
+    public void consumeActionEnergy(int amount) {
+        if (!isServer || amount <= 0) return;
+        if (terminalStack.getItem() instanceof CreativeTerminalItem) return;
+
+        if (isBlock) {
+            if (blockEntity != null) {
+                blockEntity.consumeEnergy(amount);
+            }
+        } else {
+            if (remoteBlockEntity != null) {
+                remoteBlockEntity.consumeEnergy(amount);
+            } else {
+                TerminalItem.consumeEnergy(terminalStack, amount);
+            }
+        }
+    }
+
+    public int getBlockMagnetMode() {
+        return blockMagnetMode;
+    }
+
+    public void setBlockMagnetMode(int mode) {
+        this.blockMagnetMode = (mode == 1) ? 1 : 0;
+        this.magnetPickupToTerminal = (this.blockMagnetMode == 0);
+        if (this.blockEntity != null) {
+            this.blockEntity.setBlockMagnetMode(this.blockMagnetMode);
+        }
+        if (isServer) {
+            saveTerminalData();
+            broadcastFullSync();
+            this.broadcastChanges();
+        }
+    }
+
+    public int getHandheldMagnetMode() {
+        return handheldMagnetMode;
+    }
+
+    public void setHandheldMagnetMode(int mode) {
+        this.handheldMagnetMode = (mode >= 0 && mode <= 2) ? mode : 0;
+        this.magnetPickupToTerminal = (this.handheldMagnetMode == 0);
+        if (isServer) {
+            saveTerminalData();
+            broadcastFullSync();
+            this.broadcastChanges();
+        }
+    }
+
+    public int getMagnetMode() {
+        return isBlock ? blockMagnetMode : handheldMagnetMode;
+    }
+
+    public void setMagnetMode(int mode) {
+        if (isBlock) {
+            setBlockMagnetMode(mode);
+        } else {
+            setHandheldMagnetMode(mode);
+        }
+    }
+
+    public boolean isMagnetPickupToTerminal() {
+        return isBlock ? (blockMagnetMode == 0) : (handheldMagnetMode == 0);
+    }
+
+    public void setMagnetPickupToTerminal(boolean enabled) {
+        if (isBlock) {
+            setBlockMagnetMode(enabled ? 0 : 1);
+        } else {
+            setHandheldMagnetMode(enabled ? 0 : 1);
+        }
+    }
+
+    public void setTerminalHeight(TerminalHeight height) {
+        this.terminalHeight = height;
+        updateSlotPositions();
+        if (isServer) {
+            saveTerminalData();
+            broadcastFullSync();
+            this.broadcastChanges();
+        }
+    }
+
+    private static final sun.misc.Unsafe UNSAFE;
+    private static final long SLOT_X_OFFSET;
+    private static final long SLOT_Y_OFFSET;
+
+    static {
+        sun.misc.Unsafe unsafe = null;
+        long xOff = -1;
+        long yOff = -1;
+        try {
+            java.lang.reflect.Field f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+            f.setAccessible(true);
+            unsafe = (sun.misc.Unsafe) f.get(null);
+            for (java.lang.reflect.Field field : Slot.class.getDeclaredFields()) {
+                if (field.getName().equals("x") || field.getName().equals("f_40218_")) {
+                    xOff = unsafe.objectFieldOffset(field);
+                } else if (field.getName().equals("y") || field.getName().equals("f_40219_")) {
+                    yOff = unsafe.objectFieldOffset(field);
+                }
+            }
+        } catch (Throwable t) {
+            com.cosmicchew.terminalmod.TerminalMod.LOGGER.error("Failed to initialize Unsafe for Slot coordinates", t);
+        }
+        UNSAFE = unsafe;
+        SLOT_X_OFFSET = xOff;
+        SLOT_Y_OFFSET = yOff;
+    }
+
+    public static void setSlotCoordinates(Slot slot, int x, int y) {
+        if (UNSAFE != null && SLOT_X_OFFSET != -1 && SLOT_Y_OFFSET != -1) {
+            UNSAFE.putInt(slot, SLOT_X_OFFSET, x);
+            UNSAFE.putInt(slot, SLOT_Y_OFFSET, y);
+        }
+    }
+
+    public void updateSlotPositions() {
+        int offsetY = (this.terminalHeight.getRows() - 4) * 18;
+
+        // Upgrade slots (12 slots in 2 rows of 6 centered in 220px left panel)
+        if (this.upgradeStartIndex >= 0 && this.upgradeStartIndex + UPGRADE_SLOTS_COUNT <= this.slots.size()) {
+            boolean upgradesOpen = (this.activeLeftPanel == LeftPanel.UPGRADES && hasModularCard());
+            for (int i = 0; i < UPGRADE_SLOTS_COUNT; i++) {
+                Slot slot = this.slots.get(this.upgradeStartIndex + i);
+                if (upgradesOpen) {
+                    setSlotCoordinates(slot, LEFT_PANEL_REL_X + 56 + (i % 6) * 18, 54 + (i / 6) * 20);
+                } else {
+                    setSlotCoordinates(slot, -9999, -9999);
+                }
+            }
+        }
+
+        // Modular Card slot (external left rail at x: -19, y: 22)
+        if (this.modularCardSlotIndex >= 0 && this.modularCardSlotIndex < this.slots.size()) {
+            Slot slot = this.slots.get(this.modularCardSlotIndex);
+            setSlotCoordinates(slot, -19, 22);
+        }
+
+        // Trading Hall chip slot (external left rail at x: -19, y: 44)
+        if (this.tradingHallSlotIndex >= 0 && this.tradingHallSlotIndex < this.slots.size()) {
+            Slot slot = this.slots.get(this.tradingHallSlotIndex);
+            setSlotCoordinates(slot, -19, 44);
+        }
+
+        // Modular Farm & Forest chip slot (external left rail at x: -19, y: 66)
+        if (this.farmChipSlotIndex >= 0 && this.farmChipSlotIndex < this.slots.size()) {
+            Slot slot = this.slots.get(this.farmChipSlotIndex);
+            setSlotCoordinates(slot, -19, 66);
+        }
+
+        // Header slots: Wireless (x: 118, y: 3), Drive 0 (x: 138, y: 3), Drive 1 (x: 158, y: 3)
+        if (this.wirelessSlotIndex >= 0 && this.wirelessSlotIndex < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(this.wirelessSlotIndex), 118, 3);
+        }
+        if (this.driveSlot0Index >= 0 && this.driveSlot0Index < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(this.driveSlot0Index), 138, 3);
+        }
+        if (this.driveSlot1Index >= 0 && this.driveSlot1Index < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(this.driveSlot1Index), 158, 3);
+        }
+
+        // Villager Pod slots (8 stalls x 2 slots: capsule and workstation)
+        // Only active stall's 2 slots are positioned on screen when stall is open; otherwise all parked at (-9999, -9999)
+        if (this.villagerPodsStartIndex >= 0 && this.villagerPodsStartIndex + VILLAGER_POD_SLOTS <= this.slots.size()) {
+            boolean tradingStallOpen = (this.activeLeftPanel == LeftPanel.TRADING_HALL && this.activeTradingStallIndex >= 0 && this.activeTradingStallIndex < STALL_COUNT);
+            for (int s = 0; s < STALL_COUNT; s++) {
+                Slot capSlot = this.slots.get(this.villagerPodsStartIndex + s * 2);
+                Slot wsSlot = this.slots.get(this.villagerPodsStartIndex + s * 2 + 1);
+                if (tradingStallOpen && s == this.activeTradingStallIndex) {
+                    setSlotCoordinates(capSlot, LEFT_PANEL_REL_X + 44, 28);
+                    setSlotCoordinates(wsSlot, LEFT_PANEL_REL_X + 158, 28);
+                } else {
+                    setSlotCoordinates(capSlot, -9999, -9999);
+                    setSlotCoordinates(wsSlot, -9999, -9999);
+                }
+            }
+        }
+
+        // Modular Farm & Forest slots (Bone meal slot and 81 grid slots)
+        boolean rightFarmOpen = isWorkstationPanelOpen() && this.activeRightFarmType != null;
+        boolean leftFarmOpen = (this.activeLeftPanel == LeftPanel.FARM && hasFarmChip() && !hasModularHarvestCard());
+
+        int bmX = -10000;
+        int bmY = -10000;
+        if (rightFarmOpen) {
+            bmX = RIGHT_PANEL_REL_X + 166;
+            bmY = 22;
+        } else if (leftFarmOpen) {
+            bmX = LEFT_PANEL_REL_X + 166;
+            bmY = 22;
+        }
+
+        if (this.farmBoneMealSlotIndex >= 0 && this.farmBoneMealSlotIndex < this.slots.size()) {
+            Slot slot = this.slots.get(this.farmBoneMealSlotIndex);
+            setSlotCoordinates(slot, bmX, bmY);
+        }
+        if (this.farmGridStartIndex >= 0 && this.farmGridStartIndex + TerminalBlockEntity.FARM_GRID_SIZE <= this.slots.size()) {
+            for (int r = 0; r < 9; r++) {
+                for (int c = 0; c < 9; c++) {
+                    int idx = c + r * 9;
+                    Slot slot = this.slots.get(this.farmGridStartIndex + idx);
+                    if (rightFarmOpen) {
+                        setSlotCoordinates(slot, RIGHT_PANEL_REL_X + 29 + c * 18, 46 + r * 18);
+                    } else if (leftFarmOpen) {
+                        setSlotCoordinates(slot, LEFT_PANEL_REL_X + 29 + c * 18, 46 + r * 18);
+                    } else {
+                        setSlotCoordinates(slot, -10000, -10000);
+                    }
+                }
+            }
+        }
+
+        // Modular Agriculture Sockets (29 Slots: 4 rows of 8 at LEFT_PANEL_REL_X + 38 + (i % 8)*18, 52 + (i / 8)*18)
+        boolean agOpen = (this.activeLeftPanel == LeftPanel.FARM && hasModularHarvestCard());
+        if (this.agricultureStartIndex >= 0 && this.agricultureStartIndex + com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT <= this.slots.size()) {
+            for (int i = 0; i < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT; i++) {
+                Slot slot = this.slots.get(this.agricultureStartIndex + i);
+                if (agOpen) {
+                    setSlotCoordinates(slot, LEFT_PANEL_REL_X + 38 + (i % 8) * 18, 52 + (i / 8) * 18);
+                } else {
+                    setSlotCoordinates(slot, -10000, -10000);
+                }
+            }
+        }
+
+        // 3. Integrated 3x3 Crafting Grid (centered in 180px chassis: x = 72..124)
+        if (this.craftingGridStartIndex >= 0 && this.craftingGridStartIndex + 9 <= this.slots.size()) {
+            for (int r = 0; r < 3; ++r) {
+                for (int c = 0; c < 3; ++c) {
+                    Slot slot = this.slots.get(this.craftingGridStartIndex + c + r * 3);
+                    setSlotCoordinates(slot, 72 + c * 18, 108 + offsetY + r * 18);
+                }
+            }
+        }
+
+        // Crafting Result Slot (x: 149, y: 122 + offsetY)
+        if (this.craftingResultSlotIndex >= 0 && this.craftingResultSlotIndex < this.slots.size()) {
+            Slot resSlot = this.slots.get(this.craftingResultSlotIndex);
+            setSlotCoordinates(resSlot, 149, 122 + offsetY);
+        }
+
+        // 4. Player Inventory (3 rows x 9 cols, centered in 180px chassis: x = 10..170)
+        if (this.playerInvStartIndex >= 0 && this.playerInvStartIndex + 27 <= this.slots.size()) {
+            for (int r = 0; r < 3; ++r) {
+                for (int c = 0; c < 9; ++c) {
+                    Slot slot = this.slots.get(this.playerInvStartIndex + c + r * 9);
+                    setSlotCoordinates(slot, 10 + c * 18, 176 + offsetY + r * 18);
+                }
+            }
+        }
+
+        // 5. Hotbar (1 row x 9 cols, centered in 180px chassis: x = 10..170)
+        if (this.hotbarStartIndex >= 0 && this.hotbarStartIndex + 9 <= this.slots.size()) {
+            for (int c = 0; c < 9; ++c) {
+                Slot slot = this.slots.get(this.hotbarStartIndex + c);
+                setSlotCoordinates(slot, 10 + c * 18, 234 + offsetY);
+            }
+        }
+
+        // 6. Workstation Module Slots (only interactive when their specific module is active)
+        boolean smelterActive = (this.activeModule == ModuleType.SMELTER);
+        if (smelterInputSlotIndex >= 0 && smelterInputSlotIndex < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(smelterInputSlotIndex), smelterActive ? RIGHT_PANEL_REL_X + 58 : -9999, smelterActive ? 39 : -9999);
+        }
+        if (smelterFuelSlotIndex >= 0 && smelterFuelSlotIndex < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(smelterFuelSlotIndex), smelterActive ? RIGHT_PANEL_REL_X + 58 : -9999, smelterActive ? 75 : -9999);
+        }
+        if (smelterOutputSlotIndex >= 0 && smelterOutputSlotIndex < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(smelterOutputSlotIndex), smelterActive ? RIGHT_PANEL_REL_X + 118 : -9999, smelterActive ? 57 : -9999);
+        }
+
+        boolean brewingActive = (this.activeModule == ModuleType.BREWING);
+        if (brewingFuelSlotIndex >= 0 && brewingFuelSlotIndex < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(brewingFuelSlotIndex), brewingActive ? RIGHT_PANEL_REL_X + 19 : -9999, brewingActive ? 39 : -9999);
+        }
+        if (brewingIngredientSlotIndex >= 0 && brewingIngredientSlotIndex < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(brewingIngredientSlotIndex), brewingActive ? RIGHT_PANEL_REL_X + 81 : -9999, brewingActive ? 39 : -9999);
+        }
+        if (brewingPotionStartIndex >= 0 && brewingPotionStartIndex + 3 <= this.slots.size()) {
+            setSlotCoordinates(this.slots.get(brewingPotionStartIndex), brewingActive ? RIGHT_PANEL_REL_X + 58 : -9999, brewingActive ? 73 : -9999);
+            setSlotCoordinates(this.slots.get(brewingPotionStartIndex + 1), brewingActive ? RIGHT_PANEL_REL_X + 81 : -9999, brewingActive ? 80 : -9999);
+            setSlotCoordinates(this.slots.get(brewingPotionStartIndex + 2), brewingActive ? RIGHT_PANEL_REL_X + 104 : -9999, brewingActive ? 73 : -9999);
+        }
+
+        boolean anvilActive = (this.activeModule == ModuleType.ANVIL);
+        if (anvilSlot0Index >= 0 && anvilSlot0Index < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(anvilSlot0Index), anvilActive ? RIGHT_PANEL_REL_X + 29 : -9999, anvilActive ? 69 : -9999);
+        }
+        if (anvilSlot1Index >= 0 && anvilSlot1Index < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(anvilSlot1Index), anvilActive ? RIGHT_PANEL_REL_X + 78 : -9999, anvilActive ? 69 : -9999);
+        }
+        if (anvilResultSlotIndex >= 0 && anvilResultSlotIndex < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(anvilResultSlotIndex), anvilActive ? RIGHT_PANEL_REL_X + 136 : -9999, anvilActive ? 69 : -9999);
+        }
+
+        boolean stonecutterActive = (this.activeModule == ModuleType.STONECUTTER);
+        if (stonecutterInputSlotIndex >= 0 && stonecutterInputSlotIndex < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(stonecutterInputSlotIndex), stonecutterActive ? RIGHT_PANEL_REL_X + 14 : -9999, stonecutterActive ? 55 : -9999);
+        }
+        if (stonecutterResultSlotIndex >= 0 && stonecutterResultSlotIndex < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(stonecutterResultSlotIndex), stonecutterActive ? RIGHT_PANEL_REL_X + 144 : -9999, stonecutterActive ? 55 : -9999);
+        }
+
+        boolean enchantingActive = (this.activeModule == ModuleType.ENCHANTING);
+        if (enchantingItemSlotIndex >= 0 && enchantingItemSlotIndex < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(enchantingItemSlotIndex), enchantingActive ? RIGHT_PANEL_REL_X + 17 : -9999, enchantingActive ? 69 : -9999);
+        }
+        if (enchantingLapisSlotIndex >= 0 && enchantingLapisSlotIndex < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(enchantingLapisSlotIndex), enchantingActive ? RIGHT_PANEL_REL_X + 37 : -9999, enchantingActive ? 69 : -9999);
+        }
+
+        boolean cartographyActive = (this.activeModule == ModuleType.CARTOGRAPHY);
+        if (cartographySlot0Index >= 0 && cartographySlot0Index < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(cartographySlot0Index), cartographyActive ? RIGHT_PANEL_REL_X + 28 : -9999, cartographyActive ? 55 : -9999);
+        }
+        if (cartographySlot1Index >= 0 && cartographySlot1Index < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(cartographySlot1Index), cartographyActive ? RIGHT_PANEL_REL_X + 68 : -9999, cartographyActive ? 55 : -9999);
+        }
+        if (cartographyResultSlotIndex >= 0 && cartographyResultSlotIndex < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(cartographyResultSlotIndex), cartographyActive ? RIGHT_PANEL_REL_X + 128 : -9999, cartographyActive ? 55 : -9999);
+        }
+
+        boolean grindstoneActive = (this.activeModule == ModuleType.GRINDSTONE);
+        if (grindstoneSlot0Index >= 0 && grindstoneSlot0Index < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(grindstoneSlot0Index), grindstoneActive ? RIGHT_PANEL_REL_X + 44 : -9999, grindstoneActive ? 44 : -9999);
+        }
+        if (grindstoneSlot1Index >= 0 && grindstoneSlot1Index < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(grindstoneSlot1Index), grindstoneActive ? RIGHT_PANEL_REL_X + 44 : -9999, grindstoneActive ? 68 : -9999);
+        }
+        if (grindstoneResultSlotIndex >= 0 && grindstoneResultSlotIndex < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(grindstoneResultSlotIndex), grindstoneActive ? RIGHT_PANEL_REL_X + 110 : -9999, grindstoneActive ? 54 : -9999);
+        }
+
+        boolean smithingActive = (this.activeModule == ModuleType.SMITHING);
+        if (smithingTemplateSlotIndex >= 0 && smithingTemplateSlotIndex < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(smithingTemplateSlotIndex), smithingActive ? RIGHT_PANEL_REL_X + 20 : -9999, smithingActive ? 55 : -9999);
+        }
+        if (smithingBaseSlotIndex >= 0 && smithingBaseSlotIndex < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(smithingBaseSlotIndex), smithingActive ? RIGHT_PANEL_REL_X + 48 : -9999, smithingActive ? 55 : -9999);
+        }
+        if (smithingAdditionSlotIndex >= 0 && smithingAdditionSlotIndex < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(smithingAdditionSlotIndex), smithingActive ? RIGHT_PANEL_REL_X + 76 : -9999, smithingActive ? 55 : -9999);
+        }
+        if (smithingResultSlotIndex >= 0 && smithingResultSlotIndex < this.slots.size()) {
+            setSlotCoordinates(this.slots.get(smithingResultSlotIndex), smithingActive ? RIGHT_PANEL_REL_X + 132 : -9999, smithingActive ? 55 : -9999);
+        }
+    }
+
+    public SimpleContainer getWirelessSlot() {
+        return wirelessContainer;
+    }
+
+    public boolean isWirelessLinked() {
+        if (this.blockEntity != null) {
+            return this.blockEntity.isWirelessLinked();
+        }
+        if (this.remoteBlockEntity != null) {
+            return true;
+        }
+        ItemStack card = wirelessContainer.getItem(0);
+        if (!card.isEmpty() && WirelessCardItem.isLinked(card)) {
+            return true;
+        }
+        return this.wirelessLinked;
+    }
+
+    public void setScrollRow(int row) {
+        this.scrollRow = Mth.clamp(row, 0, getMaxScrollRows());
+    }
+
+    public int getMaxScrollRows() {
+        int totalRows = (totalStorageCapacity + COLUMNS - 1) / COLUMNS;
+        return Math.max(0, totalRows - getVisibleRows());
+    }
+
+    public SimpleContainer getDriveContainer() {
+        return driveContainer;
+    }
+
+    public SimpleContainer getUpgradeContainer() {
+        return upgradeContainer;
+    }
+
+    public SimpleContainer getCartographyContainer() {
+        return cartographyContainer;
+    }
+
+    public SimpleContainer getSmithingContainer() {
+        return smithingContainer;
+    }
+
+    public SimpleContainer getAnvilContainer() {
+        return anvilContainer;
+    }
+
+    public SimpleContainer getEnchantingContainer() {
+        return enchantingContainer;
+    }
+
+    public SimpleContainer getStonecutterContainer() {
+        return stonecutterContainer;
+    }
+
+    public SimpleContainer getSmelterContainer() {
+        return smelterContainer;
+    }
+
+    public SimpleContainer getBrewingContainer() {
+        return brewingContainer;
+    }
+
+    public List<StoredEntry> getActiveEntries() {
+        return activeEntries;
+    }
+
+    public Map<Integer, CompoundTag> getSlotMetadataMap() {
+        return slotMetadataMap;
+    }
+
+    private boolean hasItemDriveSynced = false;
+    private boolean hasFluidDriveSynced = false;
+
+    public boolean hasInsertedDrive() {
+        if (isWirelessLinked()) {
+            return true;
+        }
+        if (!driveContainer.getItem(0).isEmpty() || !driveContainer.getItem(1).isEmpty()) {
+            return true;
+        }
+        if (this.remoteBlockEntity != null) {
+            return this.remoteBlockEntity.hasStorageAvailable();
+        }
+        if (this.blockEntity != null) {
+            return this.blockEntity.hasStorageAvailable();
+        }
+        return false;
+    }
+
+    public boolean hasInstalledItemDrive() {
+        if (this.remoteBlockEntity != null) {
+            return !this.remoteBlockEntity.getDriveContainer().getItem(0).isEmpty();
+        }
+        return !this.driveContainer.getItem(0).isEmpty();
+    }
+
+    public boolean hasItemDrive() {
+        if (!driveContainer.getItem(0).isEmpty()) return true;
+        if (this.remoteBlockEntity != null) return !this.remoteBlockEntity.getDriveContainer().getItem(0).isEmpty();
+        return this.hasItemDriveSynced;
+    }
+
+    public boolean hasFluidDrive() {
+        if (!driveContainer.getItem(1).isEmpty()) return true;
+        if (this.remoteBlockEntity != null) return !this.remoteBlockEntity.getDriveContainer().getItem(1).isEmpty();
+        return this.hasFluidDriveSynced;
+    }
+
+    public ModuleType getActiveModule() {
+        return activeModule;
+    }
+
+    public AutocraftEngine.AutocraftJob getActiveAutocraftJob() {
+        return activeAutocraftJob;
+    }
+
+    public String getAutocraftStatusText() {
+        if (activeAutocraftJob != null) {
+            return activeAutocraftJob.getStatusText();
+        }
+        return autocraftClientStatus;
+    }
+
+    public List<AutocraftEngine.SubCraftRule> getAvailableSubCrafts() {
+        return availableSubCrafts;
+    }
+
+    public void setAutocraftCount(int count) {
+        this.autocraftCount = Math.clamp(count, 1, 10000);
+        if (isServer) {
+            broadcastFullSync();
+            this.broadcastChanges();
+        }
+    }
+
+    public int getAutocraftCount() {
+        return autocraftCount;
+    }
+
+    public boolean isAutocraftRequiresSmelter() {
+        return syncedRequiresSmelter;
+    }
+
+    public boolean isAutocraftMissingFuel() {
+        return syncedMissingFuel;
+    }
+
+    public boolean hasSmelterFuelAvailable() {
+        if (this.smelterBurnTime > 0) return true;
+        ItemStack fuelInSmelter = this.smelterContainer.getItem(1);
+        if (!fuelInSmelter.isEmpty()) {
+            if (player.level() instanceof ServerLevel serverLevel) {
+                if (serverLevel.fuelValues().isFuel(fuelInSmelter)) return true;
+            } else {
+                return true;
+            }
+        }
+        if (player.level() instanceof ServerLevel serverLevel) {
+            synchronized (syncLock) {
+                for (StoredEntry entry : activeEntries) {
+                    if (!entry.isFluid && !entry.itemPrototype.isEmpty()) {
+                        if (serverLevel.fuelValues().isFuel(entry.itemPrototype)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    public ItemStack extractFuelItemFromStorage() {
+        if (!(player.level() instanceof ServerLevel serverLevel)) return ItemStack.EMPTY;
+        synchronized (syncLock) {
+            for (int i = activeEntries.size() - 1; i >= 0; i--) {
+                StoredEntry entry = activeEntries.get(i);
+                if (!entry.isFluid && !entry.itemPrototype.isEmpty()) {
+                    if (serverLevel.fuelValues().isFuel(entry.itemPrototype)) {
+                        ItemStack fuel = entry.itemPrototype.copyWithCount(1);
+                        entry.count--;
+                        if (entry.count <= 0) {
+                            activeEntries.remove(i);
+                        }
+                        return fuel;
+                    }
+                }
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    public void engageSmelterForAutocraft(int itemCount) {
+        if (!isServer) return;
+        int burnTicksNeeded = 200 * itemCount;
+        while (this.smelterBurnTime < burnTicksNeeded) {
+            ItemStack fuelInSmelter = this.smelterContainer.getItem(1);
+            if (!fuelInSmelter.isEmpty() && player.level() instanceof ServerLevel sl && sl.fuelValues().isFuel(fuelInSmelter)) {
+                int duration = sl.fuelValues().burnDuration(fuelInSmelter);
+                this.smelterBurnTime += duration;
+                this.smelterMaxBurnTime = Math.max(this.smelterMaxBurnTime, this.smelterBurnTime);
+                if (fuelInSmelter.is(Items.LAVA_BUCKET)) {
+                    this.smelterContainer.setItem(1, new ItemStack(Items.BUCKET));
+                } else {
+                    fuelInSmelter.shrink(1);
+                }
+            } else {
+                ItemStack fuelFromStorage = extractFuelItemFromStorage();
+                if (!fuelFromStorage.isEmpty() && player.level() instanceof ServerLevel sl) {
+                    int duration = sl.fuelValues().burnDuration(fuelFromStorage);
+                    this.smelterBurnTime += duration;
+                    this.smelterMaxBurnTime = Math.max(this.smelterMaxBurnTime, this.smelterBurnTime);
+                    if (fuelFromStorage.is(Items.LAVA_BUCKET)) {
+                        depositItemFromExternal(new ItemStack(Items.BUCKET));
+                    }
+                } else {
+                    break;
+                }
+            }
+        }
+        this.smelterBurnTime = Math.max(0, this.smelterBurnTime - burnTicksNeeded);
+    }
+
+    public int getSmelterCookTime() {
+        return smelterCookTime;
+    }
+
+    public int getSmelterCookDuration() {
+        return smelterCookDuration;
+    }
+
+    public int getSmelterBurnTime() {
+        return smelterBurnTime;
+    }
+
+    public int getSmelterMaxBurnTime() {
+        return smelterMaxBurnTime;
+    }
+
+    public int getBrewingTime() {
+        return brewingTime;
+    }
+
+    public int getBrewingFuel() {
+        return brewingFuel;
+    }
+
+    public List<ItemStack> getStonecutterRecipeResults() {
+        return stonecutterRecipeResults;
+    }
+
+    public int getSelectedStonecutterRecipeIndex() {
+        return selectedStonecutterRecipeIndex;
+    }
+
+    public int getEnchantCost(int row) {
+        return (row >= 0 && row < 3) ? costs[row] : 0;
+    }
+
+    public int getEnchantClue(int row) {
+        return (row >= 0 && row < 3) ? enchantClue[row] : -1;
+    }
+
+    public int getLevelClue(int row) {
+        return (row >= 0 && row < 3) ? levelClue[row] : -1;
+    }
+
+    public int getAnvilCost() {
+        return anvilCost;
+    }
+
+    public String getAnvilCustomName() {
+        return anvilCustomName;
+    }
+
+    public ItemStack getSelectedAutocraftTarget() {
+        return selectedAutocraftTarget;
+    }
+
+    public ItemStack getCraftingResult() {
+        return resultSlots.getItem(0);
+    }
+
+    public int getAutocraftOutputPerCraft() {
+        return autocraftOutputPerCraft;
+    }
+
+    public List<IngredientRequirement> getSelectedAutocraftIngredients() {
+        return selectedAutocraftIngredients;
+    }
+
+    public boolean hasUpgrade(UpgradeType type) {
+        if (type == null) return true;
+        for (int i = 0; i < UPGRADE_SLOTS_COUNT; i++) {
+            ItemStack stack = upgradeContainer.getItem(i);
+            if (stack.getItem() instanceof UpgradeCardItem card && card.getUpgradeType() == type) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean isModuleActive(ModuleType mod) {
+        if (mod == ModuleType.AUTOCRAFTING) {
+            return hasInsertedDrive() && activeModule == mod && hasUpgrade(mod.getRequiredUpgrade());
+        }
+        return activeModule == mod && hasUpgrade(mod.getRequiredUpgrade());
+    }
+
+    public boolean isWorkstationPanelOpen() {
+        return this.workstationPanelOpen || this.activeModule != ModuleType.NONE || this.activeRightFarmType != null;
+    }
+
+    public void toggleWorkstationPanel() {
+        if (isWorkstationPanelOpen()) {
+            this.workstationPanelOpen = false;
+            this.activeModule = ModuleType.NONE;
+            this.activeRightFarmType = null;
+        } else {
+            this.workstationPanelOpen = true;
+            this.activeRightFarmType = null;
+            this.activeModule = ModuleType.NONE;
+        }
+        updateSlotPositions();
+        if (isServer) {
+            broadcastFullSync();
+            this.broadcastChanges();
+        }
+    }
+
+    public void selectModule(ModuleType mod) {
+        this.activeRightFarmType = null;
+        if (mod == null || mod == ModuleType.NONE) {
+            this.activeModule = ModuleType.NONE;
+            this.workstationPanelOpen = true;
+        } else if (hasUpgrade(mod.getRequiredUpgrade())) {
+            this.activeModule = mod;
+            this.lastActiveModule = mod;
+            this.workstationPanelOpen = true;
+        }
+        updateSlotPositions();
+        if (isServer) {
+            broadcastFullSync();
+            this.broadcastChanges();
+        }
+    }
+
+    public void toggleModule(ModuleType mod) {
+        this.activeRightFarmType = null;
+        if (activeModule == mod) {
+            activeModule = ModuleType.NONE;
+            workstationPanelOpen = true;
+        } else if (mod == ModuleType.NONE) {
+            activeModule = ModuleType.NONE;
+            workstationPanelOpen = true;
+        } else if (hasUpgrade(mod.getRequiredUpgrade())) {
+            activeModule = mod;
+            lastActiveModule = mod;
+            workstationPanelOpen = true;
+        }
+        updateSlotPositions();
+        if (isServer) {
+            broadcastFullSync();
+            this.broadcastChanges();
+        }
+    }
+
+    private void buildMenuSlots(Inventory playerInventory) {
+        int offsetY = (this.terminalHeight.getRows() - 4) * 18;
+
+        // 0. Dedicated Modular Card Socket (Always at x: 3, y: 22 on left rail)
+        this.modularCardSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.modularCardContainer, 0, -19, 22) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return !stack.isEmpty() && stack.is(ModItems.MODULAR_CARD.get());
+            }
+            @Override
+            public int getMaxStackSize() { return 1; }
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                onModularCardSlotChanged();
+            }
+            @Override
+            public void onTake(Player p, ItemStack stack) {
+                super.onTake(p, stack);
+                onModularCardSlotChanged();
+            }
+        });
+
+        // 1. Dedicated Trading Hall Chip Slot (Always at x: 3, y: 44 on left rail)
+        this.tradingHallSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.tradingHallContainer, 0, -19, 44) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return !stack.isEmpty() && stack.getItem() instanceof TradingHallCardItem;
+            }
+            @Override
+            public int getMaxStackSize() { return 1; }
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                onTradingHallSlotChanged();
+            }
+            @Override
+            public void onTake(Player p, ItemStack stack) {
+                super.onTake(p, stack);
+                onTradingHallSlotChanged();
+            }
+        });
+
+        // 2. Upgrades (12 Slots in 2 rows of 6 in Expandable Left Panel: x: LEFT_PANEL_REL_X + 56 + (i % 6)*18, y: 54 + (i / 6)*20)
+        this.upgradeStartIndex = this.slots.size();
+        boolean upgradesOpen = (this.activeLeftPanel == LeftPanel.UPGRADES && hasModularCard());
+        for (int i = 0; i < UPGRADE_SLOTS_COUNT; i++) {
+            int sx = upgradesOpen ? (LEFT_PANEL_REL_X + 56 + (i % 6) * 18) : -9999;
+            int sy = upgradesOpen ? (54 + (i / 6) * 20) : -9999;
+            this.addSlot(new UpgradeSlot(this.upgradeContainer, i, sx, sy, this::onUpgradeSlotChanged, this.isBlock));
+        }
+
+        // 3. Trading Hall Pod Slots (14 Stalls x 2 slots: Capsule at LEFT_PANEL_REL_X + 44, Workstation at LEFT_PANEL_REL_X + 158)
+        this.villagerPodsStartIndex = this.slots.size();
+        boolean tradingStallOpen = (this.activeLeftPanel == LeftPanel.TRADING_HALL && this.activeTradingStallIndex >= 0 && this.activeTradingStallIndex < STALL_COUNT);
+        for (int s = 0; s < STALL_COUNT; s++) {
+            final int stallIdx = s;
+            int capX = (tradingStallOpen && s == this.activeTradingStallIndex) ? (LEFT_PANEL_REL_X + 44) : -9999;
+            int capY = (tradingStallOpen && s == this.activeTradingStallIndex) ? 28 : -9999;
+            this.addSlot(new Slot(this.villagerPodContainer, s * 2, capX, capY) {
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return isCapsuleAllowedInStall(stack, stallIdx);
+                }
+                @Override
+                public int getMaxStackSize() { return 1; }
+                @Override
+                public void setChanged() {
+                    super.setChanged();
+                    if (stallIdx == activeTradingStallIndex) onVillagerPodChanged();
+                }
+                @Override
+                public void onTake(Player p, ItemStack stack) {
+                    super.onTake(p, stack);
+                    if (stallIdx == activeTradingStallIndex) onVillagerPodChanged();
+                }
+            });
+
+            int wsX = (tradingStallOpen && s == this.activeTradingStallIndex) ? (LEFT_PANEL_REL_X + 158) : -9999;
+            int wsY = (tradingStallOpen && s == this.activeTradingStallIndex) ? 28 : -9999;
+            this.addSlot(new Slot(this.villagerPodContainer, s * 2 + 1, wsX, wsY) {
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return isWorkstationAllowedInStall(stack, stallIdx);
+                }
+                @Override
+                public int getMaxStackSize() { return 1; }
+                @Override
+                public void setChanged() {
+                    super.setChanged();
+                    if (stallIdx == activeTradingStallIndex) onVillagerPodChanged();
+                }
+                @Override
+                public void onTake(Player p, ItemStack stack) {
+                    super.onTake(p, stack);
+                    if (stallIdx == activeTradingStallIndex) onVillagerPodChanged();
+                }
+            });
+        }
+
+        // 2. Dedicated Wireless Slot (x: 118, y: 3)
+        this.wirelessSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.wirelessContainer, 0, 118, 3) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return !stack.isEmpty() && stack.getItem() instanceof WirelessCardItem;
+            }
+            @Override
+            public int getMaxStackSize() { return 1; }
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                onWirelessSlotChanged();
+            }
+            @Override
+            public void onTake(Player p, ItemStack stack) {
+                super.onTake(p, stack);
+                onWirelessSlotChanged();
+            }
+        });
+
+        // Dual Drive Bays in Top Header (x: 138, 158, y: 3)
+        // Block placing local drives into handheld terminal while connected wirelessly to a remote block
+        java.util.function.BooleanSupplier localDriveBlocked = () -> !this.isBlock && this.isWirelessLinked();
+        this.driveSlot0Index = this.slots.size();
+        this.addSlot(new DriveSlot(this.driveContainer, 0, 138, 3, this::onDriveSlotChanged, localDriveBlocked));
+
+        this.driveSlot1Index = this.slots.size();
+        this.addSlot(new DriveSlot(this.driveContainer, 1, 158, 3, this::onDriveSlotChanged, localDriveBlocked));
+
+        // 3. Integrated 3x3 Crafting Grid (Always usable regardless of drives)
+        this.craftingGridStartIndex = this.slots.size();
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 3; ++c) {
+                this.addSlot(new Slot(this.craftSlots, c + r * 3, 72 + c * 18, 108 + offsetY + r * 18));
+            }
+        }
+
+        // Crafting Result Slot (Always usable regardless of drives)
+        this.craftingResultSlotIndex = this.slots.size();
+        this.addSlot(new ResultSlot(this.player, this.craftSlots, this.resultSlots, 0, 149, 122 + offsetY) {
+            @Override
+            public void onTake(Player p, ItemStack stack) {
+                this.checkTakeAchievements(stack);
+
+                ItemStack[] prev = new ItemStack[craftSlots.getContainerSize()];
+                for (int i = 0; i < craftSlots.getContainerSize(); i++) {
+                    prev[i] = craftSlots.getItem(i).copy();
+                }
+
+                CraftingInput.Positioned positioned = craftSlots.asPositionedCraftInput();
+                CraftingInput craftinginput = positioned.input();
+                int left = positioned.left();
+                int top = positioned.top();
+
+                NonNullList<ItemStack> remainingItems = null;
+                RecipeHolder<?> used = resultSlots.getRecipeUsed();
+                if (used != null && used.value() instanceof CraftingRecipe cr) {
+                    try {
+                        if (cr.matches(craftinginput, p.level())) {
+                            remainingItems = cr.getRemainingItems(craftinginput);
+                        } else {
+                            CraftingInput full = CraftingInput.of(3, 3, craftSlots.getItems());
+                            if (cr.matches(full, p.level())) {
+                                remainingItems = cr.getRemainingItems(full);
+                                left = 0;
+                                top = 0;
+                                craftinginput = full;
+                            }
+                        }
+                    } catch (Throwable ignored) {}
+                }
+
+                if (remainingItems == null) {
+                    if (p.level() instanceof ServerLevel sl) {
+                        try {
+                            Optional<RecipeHolder<CraftingRecipe>> opt = sl.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, craftinginput, sl);
+                            if (opt.isPresent()) {
+                                remainingItems = opt.get().value().getRemainingItems(craftinginput);
+                            }
+                        } catch (Throwable ignored) {}
+                    }
+                }
+                if (remainingItems == null) {
+                    remainingItems = NonNullList.withSize(craftinginput.size(), ItemStack.EMPTY);
+                }
+
+                for (int r = 0; r < craftinginput.height(); r++) {
+                    for (int c = 0; c < craftinginput.width(); c++) {
+                        int slotIndex = c + left + (r + top) * craftSlots.getWidth();
+                        ItemStack inSlot = craftSlots.getItem(slotIndex);
+                        ItemStack rem = (c + r * craftinginput.width() < remainingItems.size()) ?
+                                remainingItems.get(c + r * craftinginput.width()) : ItemStack.EMPTY;
+
+                        if (!inSlot.isEmpty()) {
+                            craftSlots.removeItem(slotIndex, 1);
+                            inSlot = craftSlots.getItem(slotIndex);
+                        }
+
+                        if (!rem.isEmpty()) {
+                            if (inSlot.isEmpty()) {
+                                craftSlots.setItem(slotIndex, rem);
+                            } else if (ItemStack.isSameItemSameComponents(inSlot, rem)) {
+                                rem.grow(inSlot.getCount());
+                                craftSlots.setItem(slotIndex, rem);
+                            } else if (!p.getInventory().add(rem)) {
+                                p.drop(rem, false);
+                            }
+                        }
+                    }
+                }
+
+                replenishCraftingGridFromStorage(prev);
+            }
+        });
+
+        // 4. Player Inventory (3 rows x 9 cols at x: 10, y: 176 + offsetY)
+        this.playerInvStartIndex = this.slots.size();
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 9; ++c) {
+                this.addSlot(new Slot(playerInventory, c + r * 9 + 9, 10 + c * 18, 176 + offsetY + r * 18) {
+                    @Override
+                    public boolean mayPickup(Player p) {
+                        return getItem() != terminalStack;
+                    }
+                });
+            }
+        }
+
+        // 5. Hotbar (1 row x 9 cols at x: 10, y: 234 + offsetY)
+        this.hotbarStartIndex = this.slots.size();
+        for (int c = 0; c < 9; ++c) {
+            this.addSlot(new Slot(playerInventory, c, 10 + c * 18, 234 + offsetY) {
+                @Override
+                public boolean mayPickup(Player p) {
+                    return getItem() != terminalStack;
+                }
+            });
+        }
+
+        // 6. Smelter Module Slots (Input +58, Fuel +58, Output +118)
+        this.smelterInputSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.smelterContainer, 0, RIGHT_PANEL_REL_X + 58, 39) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.SMELTER);
+            }
+        });
+        this.smelterFuelSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.smelterContainer, 1, RIGHT_PANEL_REL_X + 58, 75) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.SMELTER);
+            }
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return player.level().fuelValues().isFuel(stack);
+            }
+        });
+        this.smelterOutputSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.smelterContainer, 2, RIGHT_PANEL_REL_X + 118, 57) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.SMELTER);
+            }
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return false;
+            }
+            @Override
+            public void onTake(Player p, ItemStack stack) {
+                super.onTake(p, stack);
+                saveTerminalData();
+                broadcastFullSync();
+                broadcastChanges();
+            }
+        });
+
+        // 7. Brewing Stand Module Slots (Fuel +19, Ingredient +81, Potions +58/+81/+104)
+        this.brewingFuelSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.brewingContainer, 0, RIGHT_PANEL_REL_X + 19, 39) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.BREWING);
+            }
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return stack.is(Items.BLAZE_POWDER);
+            }
+        });
+        this.brewingIngredientSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.brewingContainer, 1, RIGHT_PANEL_REL_X + 81, 39) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.BREWING);
+            }
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return player.level().potionBrewing().isIngredient(stack);
+            }
+        });
+        this.brewingPotionStartIndex = this.slots.size();
+        this.addSlot(new Slot(this.brewingContainer, 2, RIGHT_PANEL_REL_X + 58, 73) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.BREWING);
+            }
+        });
+        this.addSlot(new Slot(this.brewingContainer, 3, RIGHT_PANEL_REL_X + 81, 80) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.BREWING);
+            }
+        });
+        this.addSlot(new Slot(this.brewingContainer, 4, RIGHT_PANEL_REL_X + 104, 73) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.BREWING);
+            }
+        });
+
+        // 8. Anvil Module Slots (Input 1 +29, Input 2 +78, Result +136, y: 69)
+        this.anvilSlot0Index = this.slots.size();
+        this.addSlot(new Slot(this.anvilContainer, 0, RIGHT_PANEL_REL_X + 29, 69) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.ANVIL);
+            }
+        });
+        this.anvilSlot1Index = this.slots.size();
+        this.addSlot(new Slot(this.anvilContainer, 1, RIGHT_PANEL_REL_X + 78, 69) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.ANVIL);
+            }
+        });
+        this.anvilResultSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.anvilContainer, 2, RIGHT_PANEL_REL_X + 136, 69) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.ANVIL);
+            }
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return false;
+            }
+            @Override
+            public boolean mayPickup(Player p) {
+                return p.isCreative() || (anvilCost > 0 && p.experienceLevel >= anvilCost);
+            }
+            @Override
+            public void onTake(Player p, ItemStack stack) {
+                super.onTake(p, stack);
+                if (!p.isCreative() && anvilCost > 0) {
+                    p.giveExperienceLevels(-anvilCost);
+                }
+                anvilContainer.getItem(0).shrink(1);
+                if (!anvilContainer.getItem(1).isEmpty()) {
+                    anvilContainer.getItem(1).shrink(1);
+                }
+                p.level().playSound(null, p.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1.0F, 1.0F);
+                updateAnvilResult();
+                saveTerminalData();
+                broadcastFullSync();
+                broadcastChanges();
+            }
+        });
+
+        // 9. Stonecutter Module Slots (Input +14, Result +144, y: 55)
+        this.stonecutterInputSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.stonecutterContainer, 0, RIGHT_PANEL_REL_X + 14, 55) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.STONECUTTER);
+            }
+        });
+        this.stonecutterResultSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.stonecutterContainer, 1, RIGHT_PANEL_REL_X + 144, 55) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.STONECUTTER);
+            }
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return false;
+            }
+            @Override
+            public void onTake(Player p, ItemStack stack) {
+                super.onTake(p, stack);
+                stonecutterContainer.getItem(0).shrink(1);
+                updateStonecutterResult();
+                saveTerminalData();
+                broadcastFullSync();
+                broadcastChanges();
+            }
+        });
+
+        // 10. Enchanting Module Slots (Item +17, Lapis +37, y: 69)
+        this.enchantingItemSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.enchantingContainer, 0, RIGHT_PANEL_REL_X + 17, 69) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.ENCHANTING);
+            }
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return stack.isEnchantable() || stack.is(Items.BOOK);
+            }
+        });
+        this.enchantingLapisSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.enchantingContainer, 1, RIGHT_PANEL_REL_X + 37, 69) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.ENCHANTING);
+            }
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return stack.is(Items.LAPIS_LAZULI);
+            }
+        });
+
+        // 11. Cartography Module Slots (Map +28, Add +68, Result +128, y: 55)
+        this.cartographySlot0Index = this.slots.size();
+        this.addSlot(new Slot(this.cartographyContainer, 0, RIGHT_PANEL_REL_X + 28, 55) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.CARTOGRAPHY);
+            }
+        });
+        this.cartographySlot1Index = this.slots.size();
+        this.addSlot(new Slot(this.cartographyContainer, 1, RIGHT_PANEL_REL_X + 68, 55) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.CARTOGRAPHY);
+            }
+        });
+        this.cartographyResultSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.cartographyContainer, 2, RIGHT_PANEL_REL_X + 128, 55) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.CARTOGRAPHY);
+            }
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return false;
+            }
+            @Override
+            public void onTake(Player p, ItemStack stack) {
+                super.onTake(p, stack);
+                cartographyContainer.getItem(0).shrink(1);
+                cartographyContainer.getItem(1).shrink(1);
+                updateCartographyResult();
+                saveTerminalData();
+                broadcastFullSync();
+                broadcastChanges();
+            }
+        });
+
+        // 12. Grindstone Module Slots (Slot 0 +44, Slot 1 +44, Result +110, y: 54)
+        this.grindstoneSlot0Index = this.slots.size();
+        this.addSlot(new Slot(this.grindstoneContainer, 0, RIGHT_PANEL_REL_X + 44, 44) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.GRINDSTONE);
+            }
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return stack.isDamageableItem() || EnchantmentHelper.hasAnyEnchantments(stack) || stack.canGrindstoneRepair();
+            }
+        });
+        this.grindstoneSlot1Index = this.slots.size();
+        this.addSlot(new Slot(this.grindstoneContainer, 1, RIGHT_PANEL_REL_X + 44, 68) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.GRINDSTONE);
+            }
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return stack.isDamageableItem() || EnchantmentHelper.hasAnyEnchantments(stack) || stack.canGrindstoneRepair();
+            }
+        });
+        this.grindstoneResultSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.grindstoneResultContainer, 0, RIGHT_PANEL_REL_X + 110, 54) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.GRINDSTONE);
+            }
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return false;
+            }
+            @Override
+            public void onTake(Player p, ItemStack stack) {
+                super.onTake(p, stack);
+                int xpAmount = computeGrindstoneExperience();
+                if (xpAmount > 0) {
+                    p.giveExperiencePoints(xpAmount);
+                }
+                p.level().playSound(null, p.blockPosition(), SoundEvents.GRINDSTONE_USE, SoundSource.PLAYERS, 1.0F, 1.0F);
+                grindstoneContainer.setItem(0, ItemStack.EMPTY);
+                grindstoneContainer.setItem(1, ItemStack.EMPTY);
+                updateGrindstoneResult();
+                saveTerminalData();
+                broadcastFullSync();
+                broadcastChanges();
+            }
+        });
+
+        // 13. Smithing Table Module Slots (Template +20, Base +48, Addition +76, Result +132, y: 55)
+        this.smithingTemplateSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.smithingContainer, 0, RIGHT_PANEL_REL_X + 20, 55) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.SMITHING);
+            }
+        });
+        this.smithingBaseSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.smithingContainer, 1, RIGHT_PANEL_REL_X + 48, 55) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.SMITHING);
+            }
+        });
+        this.smithingAdditionSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.smithingContainer, 2, RIGHT_PANEL_REL_X + 76, 55) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.SMITHING);
+            }
+        });
+        this.smithingResultSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.smithingContainer, 3, RIGHT_PANEL_REL_X + 132, 55) {
+            @Override
+            public boolean isActive() {
+                return isModuleActive(ModuleType.SMITHING);
+            }
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return false;
+            }
+            @Override
+            public void onTake(Player p, ItemStack stack) {
+                super.onTake(p, stack);
+                smithingContainer.getItem(0).shrink(1);
+                smithingContainer.getItem(1).shrink(1);
+                smithingContainer.getItem(2).shrink(1);
+                p.level().playSound(null, p.blockPosition(), SoundEvents.SMITHING_TABLE_USE, SoundSource.BLOCKS, 1.0F, 1.0F);
+                updateSmithingResult();
+                saveTerminalData();
+                broadcastFullSync();
+                broadcastChanges();
+            }
+        });
+
+        // 14. Modular Farm & Forest System Slots
+        // Dedicated Farm Chip Socket on left rail (Always at x: -19, y: 66)
+        this.farmChipSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.farmChipContainer, 0, -19, 66) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return !stack.isEmpty() && stack.is(com.cosmicchew.terminalmod.init.ModItems.MODULAR_HARVEST_CARD.get());
+            }
+            @Override
+            public int getMaxStackSize() { return 1; }
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                onFarmChipChanged();
+            }
+            @Override
+            public void onTake(Player p, ItemStack stack) {
+                super.onTake(p, stack);
+                onFarmChipChanged();
+            }
+        });
+
+        // Bone Meal slot (in right panel header at x: RIGHT_PANEL_REL_X + 166, y: 22, or left panel at LEFT_PANEL_REL_X + 166, y: 22)
+        this.farmBoneMealSlotIndex = this.slots.size();
+        boolean rightFarmOpen = isWorkstationPanelOpen() && this.activeRightFarmType != null;
+        boolean farmPanelOpen = (this.activeLeftPanel == LeftPanel.FARM && hasFarmChip() && !hasModularHarvestCard());
+        int bmX = rightFarmOpen ? (RIGHT_PANEL_REL_X + 166) : (farmPanelOpen ? (LEFT_PANEL_REL_X + 166) : -10000);
+        int bmY = (rightFarmOpen || farmPanelOpen) ? 22 : -10000;
+        this.addSlot(new Slot(this.farmBoneMealContainer, 0, bmX, bmY) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return !stack.isEmpty() && stack.is(Items.BONE_MEAL);
+            }
+            @Override
+            public int getMaxStackSize() { return 64; }
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                if (isServer) {
+                    saveTerminalData();
+                    broadcastFullSync();
+                    broadcastChanges();
+                }
+            }
+            @Override
+            public void onTake(Player p, ItemStack stack) {
+                super.onTake(p, stack);
+                if (isServer) {
+                    saveTerminalData();
+                    broadcastFullSync();
+                    broadcastChanges();
+                }
+            }
+        });
+
+        // 9x9 Virtual Grid Slots (81 slots)
+        // Center slot index 40 is dedicated water slot (accepts WATER_BUCKET)
+        this.farmGridStartIndex = this.slots.size();
+        for (int r = 0; r < 9; r++) {
+            for (int c = 0; c < 9; c++) {
+                final int gridIndex = c + r * 9;
+                int gx = rightFarmOpen ? (RIGHT_PANEL_REL_X + 29 + c * 18) : (farmPanelOpen ? (LEFT_PANEL_REL_X + 29 + c * 18) : -10000);
+                int gy = (rightFarmOpen || farmPanelOpen) ? (46 + r * 18) : -10000;
+                this.addSlot(new Slot(this.farmGridContainer, gridIndex, gx, gy) {
+                    @Override
+                    public boolean mayPlace(ItemStack stack) {
+                        if (stack.isEmpty()) return false;
+                        if (stack.getItem() instanceof FarmChipItem || stack.getItem() instanceof ModularHarvestCardItem) {
+                            return false;
+                        }
+                        if (gridIndex == TerminalBlockEntity.WATER_SLOT_INDEX) {
+                            return stack.is(Items.WATER_BUCKET);
+                        }
+                        FarmType activeType = (activeRightFarmType != null) ? activeRightFarmType : getActiveFarmType();
+                        if (activeType != null) {
+                            return activeType.isValidPlant(stack);
+                        }
+                        return false;
+                    }
+                    @Override
+                    public int getMaxStackSize() {
+                        return (gridIndex == TerminalBlockEntity.WATER_SLOT_INDEX) ? 1 : 64;
+                    }
+                    @Override
+                    public void setChanged() {
+                        super.setChanged();
+                        if (isServer) {
+                            saveTerminalData();
+                            broadcastFullSync();
+                            broadcastChanges();
+                        }
+                    }
+                    @Override
+                    public void onTake(Player p, ItemStack stack) {
+                        super.onTake(p, stack);
+                        if (isServer) {
+                            saveTerminalData();
+                            broadcastFullSync();
+                            broadcastChanges();
+                        }
+                    }
+                });
+            }
+        }
+
+        // 15. Modular Agriculture Sockets (28 Slots in 4 rows of 8)
+        this.agricultureStartIndex = this.slots.size();
+        boolean agOpen = (this.activeLeftPanel == LeftPanel.FARM && hasModularHarvestCard());
+        for (int i = 0; i < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT; i++) {
+            int col = i % 8;
+            int row = i / 8;
+            int sx = agOpen ? (LEFT_PANEL_REL_X + 38 + col * 18) : -10000;
+            int sy = agOpen ? (52 + row * 18) : -10000;
+            this.addSlot(new Slot(this.agricultureContainer, i, sx, sy) {
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return !stack.isEmpty() && stack.getItem() instanceof FarmChipItem;
+                }
+                @Override
+                public int getMaxStackSize() {
+                    return 1;
+                }
+                @Override
+                public void setChanged() {
+                    super.setChanged();
+                    onAgricultureSlotChanged();
+                }
+                @Override
+                public void onTake(Player p, ItemStack stack) {
+                    super.onTake(p, stack);
+                    onAgricultureSlotChanged();
+                }
+            });
+        }
+
+        // Data Slots for lightweight vanilla integer synchronization
+        this.addDataSlot(new DataSlot() {
+            @Override
+            public int get() { return smelterCookTime; }
+            @Override
+            public void set(int value) { smelterCookTime = value; }
+        });
+        this.addDataSlot(new DataSlot() {
+            @Override
+            public int get() { return smelterCookDuration; }
+            @Override
+            public void set(int value) { smelterCookDuration = value; }
+        });
+        this.addDataSlot(new DataSlot() {
+            @Override
+            public int get() { return smelterBurnTime; }
+            @Override
+            public void set(int value) { smelterBurnTime = value; }
+        });
+        this.addDataSlot(new DataSlot() {
+            @Override
+            public int get() { return smelterMaxBurnTime; }
+            @Override
+            public void set(int value) { smelterMaxBurnTime = value; }
+        });
+        this.addDataSlot(new DataSlot() {
+            @Override
+            public int get() { return brewingTime; }
+            @Override
+            public void set(int value) { brewingTime = value; }
+        });
+        this.addDataSlot(new DataSlot() {
+            @Override
+            public int get() { return brewingFuel; }
+            @Override
+            public void set(int value) { brewingFuel = value; }
+        });
+        this.addDataSlot(new DataSlot() {
+            @Override
+            public int get() { return anvilCost; }
+            @Override
+            public void set(int value) { anvilCost = value; }
+        });
+        for (int i = 0; i < 3; i++) {
+            final int idx = i;
+            this.addDataSlot(new DataSlot() {
+                @Override
+                public int get() { return costs[idx]; }
+                @Override
+                public void set(int value) { costs[idx] = value; }
+            });
+            this.addDataSlot(new DataSlot() {
+                @Override
+                public int get() { return enchantClue[idx]; }
+                @Override
+                public void set(int value) { enchantClue[idx] = value; }
+            });
+            this.addDataSlot(new DataSlot() {
+                @Override
+                public int get() { return levelClue[idx]; }
+                @Override
+                public void set(int value) { levelClue[idx] = value; }
+            });
+        }
+        updateSlotPositions();
+    }
+
+    public void onDriveSlotChanged() {
+        if (!isServer || this.isLoading) return;
+        if (this.blockEntity != null) {
+            this.blockEntity.setChanged();
+        }
+        if (!this.isBlock && this.isWirelessLinked()) {
+            saveTerminalData();
+            broadcastFullSync();
+            this.broadcastChanges();
+            return;
+        }
+        refreshDrivesAndPopulate();
+        saveAllDrives();
+        saveTerminalData();
+        broadcastFullSync();
+        this.broadcastChanges();
+    }
+
+    public void onWirelessSlotChanged() {
+        if (!isServer || this.isLoading) return;
+        ItemStack card = this.wirelessContainer.getItem(0);
+        if (this.blockEntity != null) {
+            if (!card.isEmpty() && card.getItem() instanceof WirelessCardItem) {
+                WirelessCardItem.link(card, this.blockEntity.getBlockPos(), player.level().dimension());
+            }
+            this.blockEntity.getWirelessSlot().setItem(0, card);
+            this.blockEntity.setChanged();
+        } else {
+            if (this.remoteBlockEntity != null) {
+                this.remoteBlockEntity.unregisterOpenMenu(this);
+                this.remoteBlockEntity = null;
+            }
+            checkWirelessConnection();
+            refreshDrivesAndPopulate();
+        }
+        saveTerminalData();
+        broadcastFullSync();
+        this.broadcastChanges();
+    }
+
+    public boolean depositItemFromExternal(ItemStack stack) {
+        return depositItemToStorage(stack);
+    }
+
+    public boolean canAcceptItem(ItemStack stack) {
+        if (stack.isEmpty()) return true;
+        TerminalBlockEntity targetBe = this.remoteBlockEntity != null ? this.remoteBlockEntity : this.blockEntity;
+        ItemStack toTest = stack;
+        if (targetBe != null && targetBe.getLevel() != null) {
+            targetBe.getStorageNetwork().updateTopology(targetBe.getLevel(), targetBe.getBlockPos());
+            toTest = targetBe.getStorageNetwork().insertItemToAttached(targetBe.getLevel(), stack.copy(), true);
+            if (toTest.isEmpty()) return true;
+        }
+        if (hasInstalledItemDrive()) {
+            synchronized (syncLock) {
+                for (StoredEntry entry : activeEntries) {
+                    if (!entry.isFluid && ItemStack.isSameItemSameComponents(entry.itemPrototype, toTest)) {
+                        return true;
+                    }
+                }
+                return activeEntries.size() < totalStorageCapacity;
+            }
+        }
+        return false;
+    }
+
+    public int getStoredItemCount(ItemStack stack) {
+        if (stack.isEmpty()) return 0;
+        synchronized (syncLock) {
+            for (StoredEntry entry : activeEntries) {
+                if (!entry.isFluid && ItemStack.isSameItemSameComponents(entry.itemPrototype, stack)) {
+                    return (int) Math.min(Integer.MAX_VALUE, entry.count);
+                }
+            }
+        }
+        return 0;
+    }
+
+    public ItemStack extractItemFromExternal(ItemStack prototype, int count) {
+        if (prototype.isEmpty() || count <= 0) return ItemStack.EMPTY;
+        synchronized (syncLock) {
+            for (int i = 0; i < activeEntries.size(); i++) {
+                StoredEntry entry = activeEntries.get(i);
+                if (!entry.isFluid && ItemStack.isSameItemSameComponents(entry.itemPrototype, prototype)) {
+                    ItemStack result = extractItemFromUnifiedStorage(entry, count);
+                    rebuildMetadata();
+                    saveAllDrives();
+                    broadcastFullSync();
+                    this.broadcastChanges();
+                    return result;
+                }
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    public void onUpgradeSlotChanged() {
+        if (!isServer || this.isLoading) return;
+        if (this.blockEntity != null) {
+            this.blockEntity.setChanged();
+        }
+        if (activeModule != ModuleType.NONE && !hasUpgrade(activeModule.getRequiredUpgrade())) {
+            activeModule = ModuleType.NONE;
+        }
+        saveTerminalData();
+        broadcastFullSync();
+        this.broadcastChanges();
+    }
+
+    private ItemStack extractItemFromUnifiedStorage(StoredEntry entry, int amountToExtract) {
+        if (entry == null || entry.isFluid || amountToExtract <= 0) return ItemStack.EMPTY;
+        TerminalBlockEntity targetBe = this.remoteBlockEntity != null ? this.remoteBlockEntity : this.blockEntity;
+        int needed = (int) Math.min(amountToExtract, entry.count);
+        if (needed <= 0) return ItemStack.EMPTY;
+
+        ItemStack result = ItemStack.EMPTY;
+
+        // 1. Try attached leaf inventories first (AE2 storage bus)
+        if (targetBe != null && targetBe.getLevel() != null && entry.externalCount > 0) {
+            int toPull = (int) Math.min(needed, entry.externalCount);
+            ItemStack pulled = targetBe.getStorageNetwork().extractItemFromAttached(targetBe.getLevel(), entry.itemPrototype, toPull, false);
+            if (!pulled.isEmpty()) {
+                result = pulled.copy();
+                needed -= pulled.getCount();
+                entry.externalCount -= pulled.getCount();
+                entry.count -= pulled.getCount();
+            }
+        }
+
+        // 2. If remainder, extract from drive
+        if (needed > 0 && entry.driveCount > 0) {
+            int toPull = (int) Math.min(needed, entry.driveCount);
+            if (result.isEmpty()) {
+                result = entry.itemPrototype.copyWithCount(toPull);
+            } else {
+                result.grow(toPull);
+            }
+            entry.driveCount -= toPull;
+            entry.count -= toPull;
+            needed -= toPull;
+        }
+
+        if (entry.count <= 0) {
+            activeEntries.remove(entry);
+        }
+
+        return result;
+    }
+
+    private void extractFromUnifiedStorageBacking(StoredEntry entry, int amountToExtract) {
+        if (entry == null || entry.isFluid || amountToExtract <= 0) return;
+        TerminalBlockEntity targetBe = this.remoteBlockEntity != null ? this.remoteBlockEntity : this.blockEntity;
+        int needed = amountToExtract;
+
+        // 1. Try attached leaf inventories first
+        if (targetBe != null && targetBe.getLevel() != null && entry.externalCount > 0) {
+            int toPull = (int) Math.min(needed, entry.externalCount);
+            ItemStack pulled = targetBe.getStorageNetwork().extractItemFromAttached(targetBe.getLevel(), entry.itemPrototype, toPull, false);
+            if (!pulled.isEmpty()) {
+                needed -= pulled.getCount();
+                entry.externalCount -= pulled.getCount();
+                entry.count -= pulled.getCount();
+            }
+        }
+
+        // 2. If remainder, extract from drive
+        if (needed > 0 && entry.driveCount > 0) {
+            int toPull = (int) Math.min(needed, entry.driveCount);
+            entry.driveCount -= toPull;
+            entry.count -= toPull;
+            needed -= toPull;
+        }
+
+        if (entry.count <= 0) {
+            activeEntries.remove(entry);
+        }
+    }
+
+    // Refresh drives and read all items/fluids directly from the drives & attached storage buses
+    public void refreshDrivesAndPopulate() {
+        synchronized (syncLock) {
+            activeEntries.clear();
+            slotMetadataMap.clear();
+            totalStorageCapacity = 0;
+
+            TerminalBlockEntity targetBe = this.remoteBlockEntity != null ? this.remoteBlockEntity : this.blockEntity;
+
+            // 1. If wirelessly connected to a remote block terminal, populate from remote drives
+            if (this.remoteBlockEntity != null) {
+                for (int bay = 0; bay < 2; bay++) {
+                    ItemStack remoteDrive = this.remoteBlockEntity.getDriveContainer().getItem(bay);
+                    if (!remoteDrive.isEmpty()) {
+                        loadEntriesFromDrive(remoteDrive);
+                    }
+                }
+            } else {
+                // Populate from local drives (standalone mode)
+                for (int bay = 0; bay < 2; bay++) {
+                    ItemStack drive = driveContainer.getItem(bay);
+                    if (!drive.isEmpty()) {
+                        loadEntriesFromDrive(drive);
+                    }
+                }
+            }
+
+            // 2. Populate from attached storage buses (AE2 storage-bus behavior: live unified view, no copying)
+            if (targetBe != null && targetBe.getLevel() != null && !targetBe.getLevel().isClientSide()) {
+                StorageNetwork net = targetBe.getStorageNetwork();
+                net.updateTopology(targetBe.getLevel(), targetBe.getBlockPos());
+                var attachedMap = net.getAllAttachedItems(targetBe.getLevel());
+
+                for (var mapEntry : attachedMap.entrySet()) {
+                    ItemStack proto = mapEntry.getKey().stack();
+                    long count = mapEntry.getValue();
+                    if (count <= 0 || proto.isEmpty()) continue;
+
+                    boolean merged = false;
+                    for (StoredEntry existing : activeEntries) {
+                        if (!existing.isFluid && ItemStack.isSameItemSameComponents(existing.itemPrototype, proto)) {
+                            existing.externalCount += count;
+                            existing.count += count;
+                            merged = true;
+                            break;
+                        }
+                    }
+                    if (!merged) {
+                        StoredEntry newEntry = new StoredEntry(proto, count);
+                        newEntry.externalCount = count;
+                        newEntry.driveCount = 0;
+                        activeEntries.add(newEntry);
+                    }
+                }
+                totalStorageCapacity = Math.max(totalStorageCapacity + attachedMap.size(), activeEntries.size());
+            }
+
+            rebuildMetadata();
+        }
+    }
+
+    private void loadEntriesFromDrive(ItemStack drive) {
+        if (drive.getItem() instanceof ItemDiskDriveItem itemDrive) {
+            UUID driveUuid = ItemDiskDriveItem.getOrCreateUUID(drive);
+            totalStorageCapacity += itemDrive.getMaxStorageSlots();
+            List<StoredItemStack> items = ItemDiskDriveItem.loadItems(player.level().registryAccess(), drive);
+            for (StoredItemStack stored : items) {
+                if (stored == null || stored.isEmpty()) continue;
+                boolean merged = false;
+                for (StoredEntry existing : activeEntries) {
+                    if (!existing.isFluid && ItemStack.isSameItemSameComponents(existing.itemPrototype, stored.getPrototype())) {
+                        existing.driveCount += stored.getCount();
+                        existing.count += stored.getCount();
+                        if (existing.driveUUID == null) existing.driveUUID = driveUuid;
+                        merged = true;
+                        break;
+                    }
+                }
+                if (!merged) {
+                    StoredEntry newEntry = new StoredEntry(stored.getPrototype(), stored.getCount(), driveUuid);
+                    newEntry.driveCount = stored.getCount();
+                    newEntry.externalCount = 0;
+                    activeEntries.add(newEntry);
+                }
+            }
+        } else if (drive.getItem() instanceof FluidDiskDriveItem fluidDrive) {
+            UUID driveUuid = FluidDiskDriveItem.getOrCreateUUID(drive);
+            totalStorageCapacity += fluidDrive.getMaxStorageSlots();
+            List<StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(drive);
+            for (StoredFluidStack stored : fluids) {
+                if (stored == null || stored.isEmpty()) continue;
+                String fId = BuiltInRegistries.FLUID.getKey(stored.getFluid()).toString();
+                if ("minecraft:milk".equals(fId)) {
+                    fId = BuiltInRegistries.FLUID.getKey(net.neoforged.neoforge.common.NeoForgeMod.MILK.get()).toString();
+                }
+                boolean merged = false;
+                for (StoredEntry existing : activeEntries) {
+                    if (existing.isFluid && existing.fluidId.equals(fId)) {
+                        existing.count += stored.getAmount();
+                        if (existing.driveUUID == null) existing.driveUUID = driveUuid;
+                        merged = true;
+                        break;
+                    }
+                }
+                if (!merged) {
+                    activeEntries.add(new StoredEntry(fId, stored.getAmount(), driveUuid));
+                }
+            }
+        }
+    }
+
+    private void rebuildMetadata() {
+        slotMetadataMap.clear();
+        for (int i = 0; i < activeEntries.size(); i++) {
+            StoredEntry entry = activeEntries.get(i);
+            CompoundTag meta = new CompoundTag();
+            meta.putInt("Slot", i);
+            meta.putBoolean("IsFluid", entry.isFluid);
+            meta.putString("Hash", entry.getMetadataHash(i));
+            meta.putLong("Count", entry.count);
+            if (entry.isFluid) {
+                meta.putString("Fluid", entry.fluidId);
+            }
+            slotMetadataMap.put(i, meta);
+        }
+        incrementRevision();
+    }
+
+    // Save all active items and fluids directly into the drive metadata (AE2: only drive-stored items saved to drive)
+    public void saveAllDrives() {
+        if (!isServer) return;
+
+        synchronized (syncLock) {
+            List<StoredItemStack> itemsToSave = new ArrayList<>();
+            List<StoredFluidStack> fluidsToSave = new ArrayList<>();
+
+            for (StoredEntry entry : activeEntries) {
+                if (entry.count <= 0) continue;
+                if (entry.isFluid) {
+                    net.minecraft.world.level.material.Fluid fluid = BuiltInRegistries.FLUID.get(Identifier.parse(entry.fluidId))
+                            .map(net.minecraft.core.Holder::value)
+                            .orElse(Fluids.EMPTY);
+                    if (fluid == Fluids.EMPTY && ("minecraft:milk".equals(entry.fluidId) || "neoforge:milk".equals(entry.fluidId))) {
+                        fluid = net.neoforged.neoforge.common.NeoForgeMod.MILK.get();
+                    }
+                    if (fluid != Fluids.EMPTY) {
+                        fluidsToSave.add(new StoredFluidStack(fluidsToSave.size(), fluid, entry.count));
+                    }
+                } else {
+                    if (entry.driveCount > 0) {
+                        itemsToSave.add(new StoredItemStack(itemsToSave.size(), entry.itemPrototype, entry.driveCount));
+                    }
+                }
+            }
+
+            if (this.remoteBlockEntity != null) {
+                saveEntriesToDriveContainer(this.remoteBlockEntity.getDriveContainer(), itemsToSave, fluidsToSave);
+                this.remoteBlockEntity.setChanged();
+                this.remoteBlockEntity.syncAllOpenMenus(this);
+            } else {
+                saveEntriesToDriveContainer(this.driveContainer, itemsToSave, fluidsToSave);
+            }
+            if (this.blockEntity != null) {
+                this.blockEntity.syncAllOpenMenus(this);
+            }
+
+            saveTerminalData();
+        }
+    }
+
+    private void saveEntriesToDriveContainer(SimpleContainer container, List<StoredItemStack> itemsToSave, List<StoredFluidStack> fluidsToSave) {
+        ItemStack itemDrive = container.getItem(0);
+        if (itemDrive.getItem() instanceof ItemDiskDriveItem drive) {
+            int cap = drive.getMaxStorageSlots();
+            List<StoredItemStack> bayItems = new ArrayList<>();
+            for (StoredItemStack src : itemsToSave) {
+                if (bayItems.size() >= cap) break;
+                bayItems.add(new StoredItemStack(bayItems.size(), src.getPrototype(), src.getCount()));
+            }
+            ItemDiskDriveItem.saveItems(player.level().registryAccess(), itemDrive, bayItems);
+        }
+
+        ItemStack fluidDrive = container.getItem(1);
+        if (fluidDrive.getItem() instanceof FluidDiskDriveItem drive) {
+            int cap = drive.getMaxStorageSlots();
+            List<StoredFluidStack> bayFluids = new ArrayList<>();
+            for (StoredFluidStack src : fluidsToSave) {
+                if (bayFluids.size() >= cap) break;
+                bayFluids.add(new StoredFluidStack(bayFluids.size(), src.getFluid(), src.getAmount()));
+            }
+            FluidDiskDriveItem.saveFluids(fluidDrive, bayFluids);
+        }
+    }
+
+    private void loadTerminalData() {
+        this.isLoading = true;
+        try {
+            if (this.blockEntity != null) {
+                this.terminalHeight = blockEntity.getTerminalHeight();
+                this.blockMagnetMode = blockEntity.getBlockMagnetMode();
+                this.magnetPickupToTerminal = (this.blockMagnetMode == 0);
+                this.craftMultiplier = blockEntity.getCraftMultiplier();
+                for (int i = 0; i < 9; i++) {
+                    this.craftSlots.setItem(i, blockEntity.getCraftingContainer().getItem(i));
+                }
+                for (int i = 0; i < 3; i++) {
+                    this.smelterContainer.setItem(i, blockEntity.getSmelterContainer().getItem(i));
+                }
+                for (int i = 0; i < 5; i++) {
+                    this.brewingContainer.setItem(i, blockEntity.getBrewingContainer().getItem(i));
+                }
+                for (int i = 0; i < 2; i++) {
+                    this.anvilContainer.setItem(i, blockEntity.getAnvilContainer().getItem(i));
+                    this.enchantingContainer.setItem(i, blockEntity.getEnchantingContainer().getItem(i));
+                    this.cartographyContainer.setItem(i, blockEntity.getCartographyContainer().getItem(i));
+                    this.grindstoneContainer.setItem(i, blockEntity.getGrindstoneContainer().getItem(i));
+                }
+                for (int i = 0; i < 3; i++) {
+                    this.smithingContainer.setItem(i, blockEntity.getSmithingContainer().getItem(i));
+                }
+                this.stonecutterContainer.setItem(0, blockEntity.getStonecutterContainer().getItem(0));
+                this.activeLeftPanel = blockEntity.getActiveLeftPanel();
+                this.tradingHallContainer.setItem(0, blockEntity.getTradingHallContainer().getItem(0));
+                this.modularCardContainer.setItem(0, blockEntity.getModularCardContainer().getItem(0));
+                for (int i = 0; i < VILLAGER_POD_SLOTS; i++) {
+                    this.villagerPodContainer.setItem(i, blockEntity.getVillagerPodContainer().getItem(i));
+                }
+                this.farmChipContainer.setItem(0, blockEntity.getFarmChipContainer().getItem(0));
+                for (int i = 0; i < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT; i++) {
+                    this.agricultureContainer.setItem(i, blockEntity.getAgricultureContainer().getItem(i));
+                }
+                this.farmBoneMealContainer.setItem(0, blockEntity.getFarmBoneMealContainer().getItem(0));
+                refreshActiveVillager();
+                updateCraftingResult();
+                updateCartographyResult();
+                updateGrindstoneResult();
+                updateSmithingResult();
+                return;
+            }
+
+            if (this.terminalStack.isEmpty()) return;
+            CustomData customData = this.terminalStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+            CompoundTag tag = customData.copyTag();
+
+            // Load Drives
+            tag.getList("Drives").ifPresent(list -> {
+                for (int i = 0; i < list.size(); i++) {
+                    list.getCompound(i).ifPresent(driveTag -> {
+                        int slot = driveTag.getIntOr("Bay", -1);
+                        if (slot >= 0 && slot < 2) {
+                            ItemStack stack = TerminalItem.loadItem(driveTag, "Item", player.level().registryAccess());
+                            if (!stack.isEmpty()) {
+                                this.driveContainer.setItem(slot, stack);
+                            }
+                        }
+                    });
+                }
+            });
+
+            // Load Upgrades
+            tag.getList("Upgrades").ifPresent(list -> {
+                for (int i = 0; i < list.size(); i++) {
+                    list.getCompound(i).ifPresent(upgTag -> {
+                        int slot = upgTag.getIntOr("Slot", -1);
+                        if (slot >= 0 && slot < UPGRADE_SLOTS_COUNT) {
+                            ItemStack stack = TerminalItem.loadItem(upgTag, "Item", player.level().registryAccess());
+                            if (!stack.isEmpty()) {
+                                this.upgradeContainer.setItem(slot, stack);
+                            }
+                        }
+                    });
+                }
+            });
+
+            // Load Wireless Card
+            this.wirelessContainer.setItem(0, ItemStack.EMPTY);
+            tag.getCompound("WirelessCard").ifPresent(wTag -> {
+                ItemStack wCard = TerminalItem.loadItem(wTag, "Item", player.level().registryAccess());
+                this.wirelessContainer.setItem(0, wCard);
+            });
+
+            // Load Active Module
+            if (tag.contains("ActiveModule")) {
+                int modOrd = tag.getIntOr("ActiveModule", 0);
+                if (modOrd >= 0 && modOrd < ModuleType.values().length) {
+                    this.activeModule = ModuleType.values()[modOrd];
+                }
+            }
+            if (tag.contains("ActiveRightFarm")) {
+                int farmOrd = tag.getIntOr("ActiveRightFarm", -1);
+                FarmType[] vals = FarmType.values();
+                if (farmOrd >= 0 && farmOrd < vals.length) {
+                    this.activeRightFarmType = vals[farmOrd];
+                } else {
+                    this.activeRightFarmType = null;
+                }
+            } else {
+                this.activeRightFarmType = null;
+            }
+            this.workstationPanelOpen = tag.getBooleanOr("WorkstationPanelOpen", false);
+            if (!this.workstationPanelOpen) {
+                this.activeModule = ModuleType.NONE;
+                this.activeRightFarmType = null;
+            }
+
+            // Load Smelter Workstation Memory
+            tag.getCompound("Smelter").ifPresent(smelterTag -> {
+                smelterContainer.setItem(0, TerminalItem.loadItem(smelterTag, "Input", player.level().registryAccess()));
+                smelterContainer.setItem(1, TerminalItem.loadItem(smelterTag, "Fuel", player.level().registryAccess()));
+                smelterContainer.setItem(2, TerminalItem.loadItem(smelterTag, "Output", player.level().registryAccess()));
+                smelterCookTime = smelterTag.getIntOr("CookTime", 0);
+                smelterCookDuration = smelterTag.getIntOr("CookDuration", 200);
+                smelterBurnTime = smelterTag.getIntOr("BurnTime", 0);
+                smelterMaxBurnTime = smelterTag.getIntOr("MaxBurnTime", 0);
+            });
+
+            // Load Brewing Stand Workstation Memory
+            tag.getCompound("Brewing").ifPresent(brewTag -> {
+                brewingContainer.setItem(0, TerminalItem.loadItem(brewTag, "FuelStack", player.level().registryAccess()));
+                brewingContainer.setItem(1, TerminalItem.loadItem(brewTag, "Ingredient", player.level().registryAccess()));
+                brewingContainer.setItem(2, TerminalItem.loadItem(brewTag, "Potion0", player.level().registryAccess()));
+                brewingContainer.setItem(3, TerminalItem.loadItem(brewTag, "Potion1", player.level().registryAccess()));
+                brewingContainer.setItem(4, TerminalItem.loadItem(brewTag, "Potion2", player.level().registryAccess()));
+                brewingTime = brewTag.getIntOr("BrewTime", 0);
+                brewingFuel = brewTag.getIntOr("BrewFuel", 0);
+            });
+
+            // Load Anvil Workstation Memory
+            tag.getCompound("Anvil").ifPresent(anvilTag -> {
+                anvilContainer.setItem(0, TerminalItem.loadItem(anvilTag, "Slot0", player.level().registryAccess()));
+                anvilContainer.setItem(1, TerminalItem.loadItem(anvilTag, "Slot1", player.level().registryAccess()));
+                updateAnvilResult();
+            });
+
+            // Load Stonecutter Workstation Memory
+            tag.getCompound("Stonecutter").ifPresent(scTag -> {
+                stonecutterContainer.setItem(0, TerminalItem.loadItem(scTag, "Slot0", player.level().registryAccess()));
+                updateStonecutterResult();
+            });
+
+            // Load Enchanting Table Workstation Memory
+            tag.getCompound("Enchanting").ifPresent(enchTag -> {
+                enchantingContainer.setItem(0, TerminalItem.loadItem(enchTag, "Slot0", player.level().registryAccess()));
+                enchantingContainer.setItem(1, TerminalItem.loadItem(enchTag, "Slot1", player.level().registryAccess()));
+                updateEnchantmentOffers();
+            });
+
+            // Load 3x3 Crafting Grid Memory
+            tag.getCompound("CraftingGrid").ifPresent(craftTag -> {
+                for (int i = 0; i < 9; i++) {
+                    craftSlots.setItem(i, TerminalItem.loadItem(craftTag, "Slot" + i, player.level().registryAccess()));
+                }
+                updateCraftingResult();
+            });
+
+            // Load Cartography Workstation Memory
+            tag.getCompound("Cartography").ifPresent(cartTag -> {
+                cartographyContainer.setItem(0, TerminalItem.loadItem(cartTag, "Slot0", player.level().registryAccess()));
+                cartographyContainer.setItem(1, TerminalItem.loadItem(cartTag, "Slot1", player.level().registryAccess()));
+                updateCartographyResult();
+            });
+
+            // Load Grindstone Workstation Memory
+            tag.getCompound("Grindstone").ifPresent(grindTag -> {
+                grindstoneContainer.setItem(0, TerminalItem.loadItem(grindTag, "Slot0", player.level().registryAccess()));
+                grindstoneContainer.setItem(1, TerminalItem.loadItem(grindTag, "Slot1", player.level().registryAccess()));
+                updateGrindstoneResult();
+            });
+
+            // Load Smithing Workstation Memory
+            tag.getCompound("Smithing").ifPresent(smithTag -> {
+                smithingContainer.setItem(0, TerminalItem.loadItem(smithTag, "Template", player.level().registryAccess()));
+                smithingContainer.setItem(1, TerminalItem.loadItem(smithTag, "Base", player.level().registryAccess()));
+                smithingContainer.setItem(2, TerminalItem.loadItem(smithTag, "Addition", player.level().registryAccess()));
+                updateSmithingResult();
+            });
+
+            // Load Left Panel, Trading Hall, and Villager Pods
+            this.activeLeftPanel = LeftPanel.fromOrdinal(tag.getIntOr("ActiveLeftPanel", 0));
+            this.activeTradingStallIndex = tag.getIntOr("ActiveTradingStallIndex", -1);
+            this.tradingHallContainer.setItem(0, ItemStack.EMPTY);
+            tag.getCompound("TradingHallCard").ifPresent(cTag -> {
+                tradingHallContainer.setItem(0, TerminalItem.loadItem(cTag, "Card", player.level().registryAccess()));
+            });
+            this.modularCardContainer.setItem(0, ItemStack.EMPTY);
+            tag.getCompound("ModularCard").ifPresent(cTag -> {
+                modularCardContainer.setItem(0, TerminalItem.loadItem(cTag, "Card", player.level().registryAccess()));
+            });
+            if (!hasModularCard() && this.activeLeftPanel == LeftPanel.UPGRADES) {
+                this.activeLeftPanel = LeftPanel.NONE;
+            }
+            if (!hasTradingHallChip() && this.activeLeftPanel == LeftPanel.TRADING_HALL) {
+                this.activeLeftPanel = LeftPanel.NONE;
+            }
+            if (tag.contains("VillagerPods")) {
+                tag.getList("VillagerPods").ifPresent(vpList -> {
+                    for (int i = 0; i < vpList.size(); i++) {
+                        vpList.getCompound(i).ifPresent(itemTag -> {
+                            int slot = itemTag.getIntOr("Slot", -1);
+                            if (slot >= 0 && slot < VILLAGER_POD_SLOTS) {
+                                villagerPodContainer.setItem(slot, TerminalItem.loadItem(itemTag, "Item", player.level().registryAccess()));
+                            }
+                        });
+                    }
+                });
+            } else {
+                tag.getCompound("VillagerPod").ifPresent(pTag -> {
+                    villagerPodContainer.setItem(0, TerminalItem.loadItem(pTag, "Villager", player.level().registryAccess()));
+                    villagerPodContainer.setItem(1, TerminalItem.loadItem(pTag, "Workstation", player.level().registryAccess()));
+                });
+            }
+            refreshActiveVillager();
+
+            // Load Modular Farm & Agriculture
+            this.farmChipContainer.setItem(0, ItemStack.EMPTY);
+            tag.getCompound("FarmChip").ifPresent(cTag -> {
+                this.farmChipContainer.setItem(0, TerminalItem.loadItem(cTag, "Chip", player.level().registryAccess()));
+            });
+            for (int i = 0; i < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT; i++) {
+                this.agricultureContainer.setItem(i, ItemStack.EMPTY);
+            }
+            tag.getList("AgricultureChips").ifPresent(list -> {
+                for (int i = 0; i < list.size(); i++) {
+                    list.getCompound(i).ifPresent(agTag -> {
+                        int slot = agTag.getIntOr("Slot", -1);
+                        if (slot >= 0 && slot < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT) {
+                            ItemStack stack = TerminalItem.loadItem(agTag, "Item", player.level().registryAccess());
+                            if (!stack.isEmpty()) {
+                                this.agricultureContainer.setItem(slot, stack);
+                            }
+                        }
+                    });
+                }
+            });
+            this.farmBoneMealContainer.setItem(0, ItemStack.EMPTY);
+            tag.getCompound("FarmBoneMeal").ifPresent(fTag -> {
+                this.farmBoneMealContainer.setItem(0, TerminalItem.loadItem(fTag, "Item", player.level().registryAccess()));
+            });
+
+            tag.getCompound("FarmsData").ifPresent(farmsData -> {
+                for (FarmType ft : FarmType.values()) {
+                    SimpleContainer grid = clientFarmGridContainers.get(ft);
+                    int[] destStages = clientFarmGrowthStagesMap.get(ft);
+                    if (grid != null && destStages != null) {
+                        for (int i = 0; i < TerminalBlockEntity.FARM_GRID_SIZE; i++) {
+                            grid.setItem(i, ItemStack.EMPTY);
+                        }
+                        farmsData.getCompound(ft.name()).ifPresent(ftTag -> {
+                            ftTag.getList("Grid").ifPresent(list -> {
+                                for (int i = 0; i < list.size(); i++) {
+                                    list.getCompound(i).ifPresent(itemTag -> {
+                                        int slot = itemTag.getIntOr("Slot", -1);
+                                        if (slot >= 0 && slot < TerminalBlockEntity.FARM_GRID_SIZE) {
+                                            grid.setItem(slot, TerminalItem.loadItem(itemTag, "Item", player.level().registryAccess()));
+                                        }
+                                    });
+                                }
+                            });
+                            int[] st = ftTag.getIntArray("GrowthStages").orElse(new int[0]);
+                            if (st.length == TerminalBlockEntity.FARM_GRID_SIZE) {
+                                System.arraycopy(st, 0, destStages, 0, TerminalBlockEntity.FARM_GRID_SIZE);
+                            } else {
+                                Arrays.fill(destStages, 0);
+                            }
+                        });
+                    }
+                }
+            });
+
+            if (!hasFarmChip() && this.activeLeftPanel == LeftPanel.FARM) {
+                this.activeLeftPanel = LeftPanel.NONE;
+            }
+
+            // Load Terminal Height & Magnet Option
+            this.terminalHeight = TerminalHeight.fromOrdinal(tag.getIntOr("TerminalHeight", 0));
+            this.blockMagnetMode = tag.getIntOr("BlockMagnetMode", 0);
+            this.handheldMagnetMode = tag.getIntOr("HandheldMagnetMode", tag.getBooleanOr("MagnetPickupToTerminal", true) ? 0 : 1);
+            this.magnetPickupToTerminal = isBlock ? (this.blockMagnetMode == 0) : (this.handheldMagnetMode == 0);
+
+            // Load Craft Multiplier
+            this.craftMultiplier = tag.getIntOr("CraftMultiplier", 64);
+        } finally {
+            this.isLoading = false;
+        }
+    }
+
+    private void saveTerminalData() {
+        if (!isServer || this.isLoading) return;
+        if (this.blockEntity != null) {
+            blockEntity.setTerminalHeight(this.terminalHeight);
+            blockEntity.setBlockMagnetMode(this.blockMagnetMode);
+            blockEntity.setCraftMultiplier(this.craftMultiplier);
+            for (int i = 0; i < 2; i++) {
+                blockEntity.getDriveContainer().setItem(i, this.driveContainer.getItem(i));
+            }
+            for (int i = 0; i < UPGRADE_SLOTS_COUNT; i++) {
+                blockEntity.getUpgradeContainer().setItem(i, this.upgradeContainer.getItem(i));
+            }
+            blockEntity.getWirelessSlot().setItem(0, this.wirelessContainer.getItem(0));
+            for (int i = 0; i < 9; i++) {
+                blockEntity.getCraftingContainer().setItem(i, this.craftSlots.getItem(i));
+            }
+            for (int i = 0; i < 3; i++) {
+                blockEntity.getSmelterContainer().setItem(i, this.smelterContainer.getItem(i));
+            }
+            for (int i = 0; i < 5; i++) {
+                blockEntity.getBrewingContainer().setItem(i, this.brewingContainer.getItem(i));
+            }
+            for (int i = 0; i < 2; i++) {
+                blockEntity.getAnvilContainer().setItem(i, this.anvilContainer.getItem(i));
+                blockEntity.getEnchantingContainer().setItem(i, this.enchantingContainer.getItem(i));
+                blockEntity.getCartographyContainer().setItem(i, this.cartographyContainer.getItem(i));
+                blockEntity.getGrindstoneContainer().setItem(i, this.grindstoneContainer.getItem(i));
+            }
+            for (int i = 0; i < 3; i++) {
+                blockEntity.getSmithingContainer().setItem(i, this.smithingContainer.getItem(i));
+            }
+            blockEntity.getStonecutterContainer().setItem(0, this.stonecutterContainer.getItem(0));
+            blockEntity.setActiveLeftPanel(this.activeLeftPanel);
+            blockEntity.getTradingHallContainer().setItem(0, this.tradingHallContainer.getItem(0));
+            blockEntity.getModularCardContainer().setItem(0, this.modularCardContainer.getItem(0));
+            for (int i = 0; i < VILLAGER_POD_SLOTS; i++) {
+                blockEntity.getVillagerPodContainer().setItem(i, this.villagerPodContainer.getItem(i));
+            }
+            blockEntity.getFarmChipContainer().setItem(0, this.farmChipContainer.getItem(0));
+            for (int i = 0; i < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT; i++) {
+                blockEntity.getAgricultureContainer().setItem(i, this.agricultureContainer.getItem(i));
+            }
+            blockEntity.getFarmBoneMealContainer().setItem(0, this.farmBoneMealContainer.getItem(0));
+            blockEntity.setChanged();
+            return;
+        }
+
+        if (this.terminalStack.isEmpty()) return;
+        CustomData customData = this.terminalStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+
+        // Save Drives
+        ListTag drivesList = new ListTag();
+        for (int bay = 0; bay < 2; bay++) {
+            ItemStack stack = driveContainer.getItem(bay);
+            if (!stack.isEmpty()) {
+                CompoundTag driveTag = new CompoundTag();
+                driveTag.putInt("Bay", bay);
+                ItemStack.CODEC.encodeStart(player.level().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), stack)
+                        .resultOrPartial()
+                        .ifPresent(itemTag -> driveTag.put("Item", itemTag));
+                drivesList.add(driveTag);
+            }
+        }
+        tag.put("Drives", drivesList);
+
+        // Save Upgrades
+        ListTag upgList = new ListTag();
+        for (int i = 0; i < UPGRADE_SLOTS_COUNT; i++) {
+            ItemStack stack = upgradeContainer.getItem(i);
+            if (!stack.isEmpty()) {
+                CompoundTag upgTag = new CompoundTag();
+                upgTag.putInt("Slot", i);
+                ItemStack.CODEC.encodeStart(player.level().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), stack)
+                        .resultOrPartial()
+                        .ifPresent(itemTag -> upgTag.put("Item", itemTag));
+                upgList.add(upgTag);
+            }
+        }
+        tag.put("Upgrades", upgList);
+
+        // Save Wireless Card
+        ItemStack wCard = this.wirelessContainer.getItem(0);
+        if (!wCard.isEmpty()) {
+            CompoundTag wt = new CompoundTag();
+            TerminalItem.saveItem(wt, "Item", wCard, player.level().registryAccess());
+            tag.put("WirelessCard", wt);
+        } else {
+            tag.remove("WirelessCard");
+        }
+
+        // Save Active Module
+        tag.putInt("ActiveModule", activeModule.ordinal());
+        if (activeRightFarmType != null) {
+            tag.putInt("ActiveRightFarm", activeRightFarmType.ordinal());
+        } else {
+            tag.remove("ActiveRightFarm");
+        }
+        tag.putBoolean("WorkstationPanelOpen", isWorkstationPanelOpen());
+
+        // Save Smelter Workstation Memory
+        CompoundTag smelterTag = new CompoundTag();
+        TerminalItem.saveItem(smelterTag, "Input", smelterContainer.getItem(0), player.level().registryAccess());
+        TerminalItem.saveItem(smelterTag, "Fuel", smelterContainer.getItem(1), player.level().registryAccess());
+        TerminalItem.saveItem(smelterTag, "Output", smelterContainer.getItem(2), player.level().registryAccess());
+        smelterTag.putInt("CookTime", smelterCookTime);
+        smelterTag.putInt("CookDuration", smelterCookDuration);
+        smelterTag.putInt("BurnTime", smelterBurnTime);
+        smelterTag.putInt("MaxBurnTime", smelterMaxBurnTime);
+        tag.put("Smelter", smelterTag);
+
+        // Save Brewing Stand Workstation Memory
+        CompoundTag brewTag = new CompoundTag();
+        TerminalItem.saveItem(brewTag, "FuelStack", brewingContainer.getItem(0), player.level().registryAccess());
+        TerminalItem.saveItem(brewTag, "Ingredient", brewingContainer.getItem(1), player.level().registryAccess());
+        TerminalItem.saveItem(brewTag, "Potion0", brewingContainer.getItem(2), player.level().registryAccess());
+        TerminalItem.saveItem(brewTag, "Potion1", brewingContainer.getItem(3), player.level().registryAccess());
+        TerminalItem.saveItem(brewTag, "Potion2", brewingContainer.getItem(4), player.level().registryAccess());
+        brewTag.putInt("BrewTime", brewingTime);
+        brewTag.putInt("BrewFuel", brewingFuel);
+        tag.put("Brewing", brewTag);
+
+        // Save Anvil Workstation Memory
+        CompoundTag anvilTag = new CompoundTag();
+        TerminalItem.saveItem(anvilTag, "Slot0", anvilContainer.getItem(0), player.level().registryAccess());
+        TerminalItem.saveItem(anvilTag, "Slot1", anvilContainer.getItem(1), player.level().registryAccess());
+        tag.put("Anvil", anvilTag);
+
+        // Save Stonecutter Workstation Memory
+        CompoundTag scTag = new CompoundTag();
+        TerminalItem.saveItem(scTag, "Slot0", stonecutterContainer.getItem(0), player.level().registryAccess());
+        tag.put("Stonecutter", scTag);
+
+        // Save Enchanting Table Workstation Memory
+        CompoundTag enchTag = new CompoundTag();
+        TerminalItem.saveItem(enchTag, "Slot0", enchantingContainer.getItem(0), player.level().registryAccess());
+        TerminalItem.saveItem(enchTag, "Slot1", enchantingContainer.getItem(1), player.level().registryAccess());
+        tag.put("Enchanting", enchTag);
+        tag.putInt("EnchCost0", costs[0]);
+        tag.putInt("EnchCost1", costs[1]);
+        tag.putInt("EnchCost2", costs[2]);
+        tag.putInt("EnchClue0", enchantClue[0]);
+        tag.putInt("EnchClue1", enchantClue[1]);
+        tag.putInt("EnchClue2", enchantClue[2]);
+        tag.putInt("LevelClue0", levelClue[0]);
+        tag.putInt("LevelClue1", levelClue[1]);
+        tag.putInt("LevelClue2", levelClue[2]);
+
+        // Save 3x3 Crafting Grid Memory
+        CompoundTag craftTag = new CompoundTag();
+        for (int i = 0; i < 9; i++) {
+            TerminalItem.saveItem(craftTag, "Slot" + i, craftSlots.getItem(i), player.level().registryAccess());
+        }
+        tag.put("CraftingGrid", craftTag);
+
+        // Save Cartography Workstation Memory
+        CompoundTag cartTag = new CompoundTag();
+        TerminalItem.saveItem(cartTag, "Slot0", cartographyContainer.getItem(0), player.level().registryAccess());
+        TerminalItem.saveItem(cartTag, "Slot1", cartographyContainer.getItem(1), player.level().registryAccess());
+        tag.put("Cartography", cartTag);
+
+        // Save Grindstone Workstation Memory
+        CompoundTag grindTag = new CompoundTag();
+        TerminalItem.saveItem(grindTag, "Slot0", grindstoneContainer.getItem(0), player.level().registryAccess());
+        TerminalItem.saveItem(grindTag, "Slot1", grindstoneContainer.getItem(1), player.level().registryAccess());
+        tag.put("Grindstone", grindTag);
+
+        // Save Smithing Workstation Memory
+        CompoundTag smithTag = new CompoundTag();
+        TerminalItem.saveItem(smithTag, "Template", smithingContainer.getItem(0), player.level().registryAccess());
+        TerminalItem.saveItem(smithTag, "Base", smithingContainer.getItem(1), player.level().registryAccess());
+        TerminalItem.saveItem(smithTag, "Addition", smithingContainer.getItem(2), player.level().registryAccess());
+        tag.put("Smithing", smithTag);
+
+        // Save Left Panel, Trading Hall, and Villager Pods
+        if (!hasModularCard() && this.activeLeftPanel == LeftPanel.UPGRADES) {
+            this.activeLeftPanel = LeftPanel.NONE;
+        }
+        if (!hasTradingHallChip() && this.activeLeftPanel == LeftPanel.TRADING_HALL) {
+            this.activeLeftPanel = LeftPanel.NONE;
+        }
+        tag.putInt("ActiveLeftPanel", this.activeLeftPanel.ordinal());
+        tag.putInt("ActiveTradingStallIndex", this.activeTradingStallIndex);
+
+        ItemStack thCard = tradingHallContainer.getItem(0);
+        if (!thCard.isEmpty()) {
+            CompoundTag thTag = new CompoundTag();
+            TerminalItem.saveItem(thTag, "Card", thCard, player.level().registryAccess());
+            tag.put("TradingHallCard", thTag);
+        } else {
+            tag.remove("TradingHallCard");
+        }
+
+        ItemStack modCard = modularCardContainer.getItem(0);
+        if (!modCard.isEmpty()) {
+            CompoundTag modTag = new CompoundTag();
+            TerminalItem.saveItem(modTag, "Card", modCard, player.level().registryAccess());
+            tag.put("ModularCard", modTag);
+        } else {
+            tag.remove("ModularCard");
+        }
+
+        ListTag vpList = new ListTag();
+        for (int i = 0; i < VILLAGER_POD_SLOTS; i++) {
+            ItemStack s = villagerPodContainer.getItem(i);
+            if (!s.isEmpty()) {
+                CompoundTag itemTag = new CompoundTag();
+                itemTag.putInt("Slot", i);
+                TerminalItem.saveItem(itemTag, "Item", s, player.level().registryAccess());
+                vpList.add(itemTag);
+            }
+        }
+        tag.put("VillagerPods", vpList);
+
+        // Save Modular Farm & Agriculture
+        ItemStack farmChip = farmChipContainer.getItem(0);
+        if (!farmChip.isEmpty()) {
+            CompoundTag fcTag = new CompoundTag();
+            TerminalItem.saveItem(fcTag, "Chip", farmChip, player.level().registryAccess());
+            tag.put("FarmChip", fcTag);
+        } else {
+            tag.remove("FarmChip");
+        }
+
+        ListTag agChipsList = new ListTag();
+        for (int i = 0; i < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT; i++) {
+            ItemStack stack = agricultureContainer.getItem(i);
+            if (!stack.isEmpty()) {
+                CompoundTag agTag = new CompoundTag();
+                agTag.putInt("Slot", i);
+                TerminalItem.saveItem(agTag, "Item", stack, player.level().registryAccess());
+                agChipsList.add(agTag);
+            }
+        }
+        tag.put("AgricultureChips", agChipsList);
+
+        ItemStack fbm = farmBoneMealContainer.getItem(0);
+        if (!fbm.isEmpty()) {
+            CompoundTag fbmTag = new CompoundTag();
+            TerminalItem.saveItem(fbmTag, "Item", fbm, player.level().registryAccess());
+            tag.put("FarmBoneMeal", fbmTag);
+        } else {
+            tag.remove("FarmBoneMeal");
+        }
+
+        // Save isolated grids & stages for all 28 FarmTypes
+        CompoundTag farmsDataTag = new CompoundTag();
+        for (FarmType ft : FarmType.values()) {
+            CompoundTag ftTag = new CompoundTag();
+            SimpleContainer grid = getFarmGridContainer(ft);
+            ListTag gList = new ListTag();
+            for (int i = 0; i < TerminalBlockEntity.FARM_GRID_SIZE; i++) {
+                ItemStack s = grid.getItem(i);
+                if (!s.isEmpty()) {
+                    CompoundTag itemTag = new CompoundTag();
+                    itemTag.putInt("Slot", i);
+                    TerminalItem.saveItem(itemTag, "Item", s, player.level().registryAccess());
+                    gList.add(itemTag);
+                }
+            }
+            ftTag.put("Grid", gList);
+            ftTag.putIntArray("GrowthStages", getFarmGrowthStages(ft));
+            farmsDataTag.put(ft.name(), ftTag);
+        }
+        tag.put("FarmsData", farmsDataTag);
+
+        // Active farm grid fallback
+        SimpleContainer activeGrid = getFarmGridContainer();
+        ListTag fgList = new ListTag();
+        for (int i = 0; i < TerminalBlockEntity.FARM_GRID_SIZE; i++) {
+            ItemStack s = activeGrid.getItem(i);
+            if (!s.isEmpty()) {
+                CompoundTag itemTag = new CompoundTag();
+                itemTag.putInt("Slot", i);
+                TerminalItem.saveItem(itemTag, "Item", s, player.level().registryAccess());
+                fgList.add(itemTag);
+            }
+        }
+        tag.put("FarmGrid", fgList);
+        tag.putIntArray("FarmGrowthStages", getFarmGrowthStages());
+
+        tag.putInt("CraftMultiplier", craftMultiplier);
+        tag.putInt("TerminalHeight", terminalHeight.ordinal());
+        if (!hasModularCard() && activeLeftPanel == LeftPanel.UPGRADES) {
+            activeLeftPanel = LeftPanel.NONE;
+        }
+        if (!hasTradingHallChip() && activeLeftPanel == LeftPanel.TRADING_HALL) {
+            activeLeftPanel = LeftPanel.NONE;
+        }
+        if (!hasFarmChip() && activeLeftPanel == LeftPanel.FARM) {
+            activeLeftPanel = LeftPanel.NONE;
+        }
+        tag.putInt("ActiveLeftPanel", activeLeftPanel.ordinal());
+        tag.putInt("BlockMagnetMode", blockMagnetMode);
+        tag.putInt("HandheldMagnetMode", handheldMagnetMode);
+        tag.putBoolean("MagnetPickupToTerminal", isBlock ? (blockMagnetMode == 0) : (handheldMagnetMode == 0));
+        tag.putBoolean("WirelessLinked", isWirelessLinked());
+
+        boolean hasItem = !driveContainer.getItem(0).isEmpty();
+        boolean hasFluid = !driveContainer.getItem(1).isEmpty();
+        if (this.remoteBlockEntity != null) {
+            hasItem = hasItem || !this.remoteBlockEntity.getDriveContainer().getItem(0).isEmpty();
+            hasFluid = hasFluid || !this.remoteBlockEntity.getDriveContainer().getItem(1).isEmpty();
+        }
+        tag.putBoolean("HasItemDrive", hasItem);
+        tag.putBoolean("HasFluidDrive", hasFluid);
+
+        this.terminalStack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    public static CompoundTag createFullSyncTag(HolderLookup.Provider registries, ItemStack terminalStack) {
+        return createFullSyncTag(null, registries, terminalStack);
+    }
+
+    public static CompoundTag createFullSyncTag(Level level, ItemStack terminalStack) {
+        return createFullSyncTag(level, level.registryAccess(), terminalStack);
+    }
+
+    public static CompoundTag createFullSyncTag(Level level, HolderLookup.Provider registries, ItemStack terminalStack) {
+        CompoundTag tag = new CompoundTag();
+        if (terminalStack.isEmpty()) return tag;
+
+        CustomData customData = terminalStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag termTag = customData.copyTag();
+
+        termTag.getList("Drives").ifPresent(drives -> tag.put("Drives", drives.copy()));
+        termTag.getList("Upgrades").ifPresent(upgrades -> tag.put("Upgrades", upgrades.copy()));
+        termTag.getCompound("Smelter").ifPresent(smelter -> tag.put("Smelter", smelter.copy()));
+        termTag.getCompound("Brewing").ifPresent(brew -> tag.put("Brewing", brew.copy()));
+        termTag.getCompound("Anvil").ifPresent(anvil -> tag.put("Anvil", anvil.copy()));
+        termTag.getCompound("Stonecutter").ifPresent(sc -> tag.put("Stonecutter", sc.copy()));
+        termTag.getCompound("Enchanting").ifPresent(ench -> tag.put("Enchanting", ench.copy()));
+        tag.putInt("EnchCost0", termTag.getIntOr("EnchCost0", 0));
+        tag.putInt("EnchCost1", termTag.getIntOr("EnchCost1", 0));
+        tag.putInt("EnchCost2", termTag.getIntOr("EnchCost2", 0));
+        tag.putInt("EnchClue0", termTag.getIntOr("EnchClue0", -1));
+        tag.putInt("EnchClue1", termTag.getIntOr("EnchClue1", -1));
+        tag.putInt("EnchClue2", termTag.getIntOr("EnchClue2", -1));
+        tag.putInt("LevelClue0", termTag.getIntOr("LevelClue0", -1));
+        tag.putInt("LevelClue1", termTag.getIntOr("LevelClue1", -1));
+        tag.putInt("LevelClue2", termTag.getIntOr("LevelClue2", -1));
+        termTag.getCompound("Cartography").ifPresent(cart -> tag.put("Cartography", cart.copy()));
+        termTag.getCompound("Grindstone").ifPresent(grind -> tag.put("Grindstone", grind.copy()));
+        if (termTag.contains("ActiveModule")) {
+            tag.putInt("ActiveModule", termTag.getIntOr("ActiveModule", 0));
+        }
+        if (termTag.contains("ActiveRightFarm")) {
+            tag.putInt("ActiveRightFarm", termTag.getIntOr("ActiveRightFarm", -1));
+        }
+        tag.putBoolean("WorkstationPanelOpen", termTag.getBooleanOr("WorkstationPanelOpen", false));
+        tag.putInt("CraftMultiplier", termTag.getIntOr("CraftMultiplier", 64));
+        tag.putInt("TerminalHeight", termTag.getIntOr("TerminalHeight", 0));
+        tag.putInt("BlockMagnetMode", termTag.getIntOr("BlockMagnetMode", 0));
+        tag.putInt("HandheldMagnetMode", termTag.getIntOr("HandheldMagnetMode", termTag.getBooleanOr("MagnetPickupToTerminal", true) ? 0 : 1));
+        tag.putBoolean("MagnetPickupToTerminal", termTag.getBooleanOr("MagnetPickupToTerminal", true));
+        termTag.getCompound("WirelessCard").ifPresent(w -> tag.put("WirelessCard", w.copy()));
+        termTag.getCompound("ModularCard").ifPresent(m -> tag.put("ModularCard", m.copy()));
+        termTag.getCompound("TradingHallCard").ifPresent(th -> tag.put("TradingHallCard", th.copy()));
+        int activeLeft = termTag.getIntOr("ActiveLeftPanel", 0);
+        if (activeLeft == LeftPanel.UPGRADES.ordinal() && !termTag.contains("ModularCard")) {
+            activeLeft = LeftPanel.NONE.ordinal();
+        }
+        if (activeLeft == LeftPanel.TRADING_HALL.ordinal() && !termTag.contains("TradingHallCard")) {
+            activeLeft = LeftPanel.NONE.ordinal();
+        }
+        tag.putInt("ActiveLeftPanel", activeLeft);
+        tag.putInt("ActiveTradingStallIndex", termTag.getIntOr("ActiveTradingStallIndex", -1));
+        termTag.getList("VillagerPods").ifPresent(vp -> tag.put("VillagerPods", vp.copy()));
+        termTag.getCompound("FarmChip").ifPresent(fc -> tag.put("FarmChip", fc.copy()));
+        termTag.getList("AgricultureChips").ifPresent(ag -> tag.put("AgricultureChips", ag.copy()));
+        termTag.getCompound("FarmBoneMeal").ifPresent(bm -> tag.put("FarmBoneMeal", bm.copy()));
+        termTag.getCompound("FarmsData").ifPresent(fd -> tag.put("FarmsData", fd.copy()));
+        termTag.getList("FarmGrid").ifPresent(fg -> tag.put("FarmGrid", fg.copy()));
+        termTag.getIntArray("FarmGrowthStages").ifPresent(st -> tag.putIntArray("FarmGrowthStages", st));
+
+        boolean isLinked = termTag.getBooleanOr("WirelessLinked", false);
+        com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity remoteBlock = null;
+
+        if (level instanceof ServerLevel serverLevel && termTag.contains("WirelessCard")) {
+            CompoundTag wTag = termTag.getCompound("WirelessCard").orElse(new CompoundTag());
+            ItemStack wCard = TerminalItem.loadItem(wTag, "Item", registries);
+            if (!wCard.isEmpty() && WirelessCardItem.isLinked(wCard)) {
+                BlockPos pos = WirelessCardItem.getLinkedPos(wCard);
+                ResourceKey<Level> dim = WirelessCardItem.getLinkedDimension(wCard);
+                if (pos != null && dim != null && serverLevel.getServer() != null) {
+                    ServerLevel targetLevel = serverLevel.getServer().getLevel(dim);
+                    if (targetLevel != null) {
+                        targetLevel.getChunkSource().getChunk(pos.getX() >> 4, pos.getZ() >> 4, ChunkStatus.FULL, true);
+                        if (targetLevel.getBlockEntity(pos) instanceof com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity be) {
+                            remoteBlock = be;
+                            isLinked = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        tag.putBoolean("WirelessLinked", isLinked);
+
+        List<StoredItemStack> allItems = new ArrayList<>();
+        List<StoredFluidStack> allFluids = new ArrayList<>();
+        int totalCap = 0;
+
+        if (remoteBlock != null) {
+            ItemStack remoteItemDrive = remoteBlock.getDriveContainer().getItem(0);
+            ItemStack remoteFluidDrive = remoteBlock.getDriveContainer().getItem(1);
+            tag.putBoolean("HasItemDrive", !remoteItemDrive.isEmpty());
+            tag.putBoolean("HasFluidDrive", !remoteFluidDrive.isEmpty());
+
+            if (!remoteItemDrive.isEmpty() && remoteItemDrive.getItem() instanceof ItemDiskDriveItem itemDrive) {
+                totalCap += itemDrive.getMaxStorageSlots();
+                allItems.addAll(ItemDiskDriveItem.loadItems(registries, remoteItemDrive));
+            }
+            if (!remoteFluidDrive.isEmpty() && remoteFluidDrive.getItem() instanceof FluidDiskDriveItem fluidDrive) {
+                totalCap += fluidDrive.getMaxStorageSlots();
+                allFluids.addAll(FluidDiskDriveItem.loadFluids(remoteFluidDrive));
+            }
+        } else {
+            boolean hasItem = false;
+            boolean hasFluid = false;
+            if (termTag.contains("Drives")) {
+                ListTag drivesList = termTag.getList("Drives").orElse(new ListTag());
+                for (int i = 0; i < drivesList.size(); i++) {
+                    CompoundTag driveTag = drivesList.getCompound(i).orElse(new CompoundTag());
+                    ItemStack driveStack = TerminalItem.loadItem(driveTag, "Item", registries);
+                    if (!driveStack.isEmpty()) {
+                        if (driveStack.getItem() instanceof ItemDiskDriveItem itemDrive) {
+                            hasItem = true;
+                            totalCap += itemDrive.getMaxStorageSlots();
+                            allItems.addAll(ItemDiskDriveItem.loadItems(registries, driveStack));
+                        } else if (driveStack.getItem() instanceof FluidDiskDriveItem fluidDrive) {
+                            hasFluid = true;
+                            totalCap += fluidDrive.getMaxStorageSlots();
+                            allFluids.addAll(FluidDiskDriveItem.loadFluids(driveStack));
+                        }
+                    }
+                }
+            }
+            tag.putBoolean("HasItemDrive", hasItem);
+            tag.putBoolean("HasFluidDrive", hasFluid);
+        }
+
+        tag.putInt("TotalCapacity", totalCap);
+
+        ListTag entriesList = new ListTag();
+        List<StoredEntry> tempEntries = new ArrayList<>();
+        for (StoredItemStack stored : allItems) {
+            if (stored == null || stored.isEmpty()) continue;
+            boolean merged = false;
+            for (StoredEntry existing : tempEntries) {
+                if (!existing.isFluid && ItemStack.isSameItemSameComponents(existing.itemPrototype, stored.getPrototype())) {
+                    existing.count += stored.getCount();
+                    merged = true;
+                    break;
+                }
+            }
+            if (!merged) {
+                tempEntries.add(new StoredEntry(stored.getPrototype(), stored.getCount()));
+            }
+        }
+        for (StoredFluidStack stored : allFluids) {
+            if (stored == null || stored.isEmpty()) continue;
+            String fId = BuiltInRegistries.FLUID.getKey(stored.getFluid()).toString();
+            boolean merged = false;
+            for (StoredEntry existing : tempEntries) {
+                if (existing.isFluid && existing.fluidId.equals(fId)) {
+                    existing.count += stored.getAmount();
+                    merged = true;
+                    break;
+                }
+            }
+            if (!merged) {
+                tempEntries.add(new StoredEntry(fId, stored.getAmount()));
+            }
+        }
+
+        for (StoredEntry entry : tempEntries) {
+            if (entry.count <= 0) continue;
+            CompoundTag entryTag = new CompoundTag();
+            entryTag.putBoolean("IsFluid", entry.isFluid);
+            entryTag.putLong("Count", entry.count);
+            if (entry.isFluid) {
+                entryTag.putString("Fluid", entry.fluidId);
+            } else {
+                ItemStack.CODEC.encodeStart(registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), entry.itemPrototype)
+                        .resultOrPartial()
+                        .ifPresent(itemTag -> entryTag.put("Item", itemTag));
+            }
+            entriesList.add(entryTag);
+        }
+        tag.put("Entries", entriesList);
+
+        return tag;
+    }
+
+    public boolean verifySlotSanity(int slotId) {
+        synchronized (syncLock) {
+            if (!hasInsertedDrive()) return false;
+            if (slotId < 0 || slotId >= totalStorageCapacity) return false;
+            if (slotId >= activeEntries.size()) return false;
+
+            StoredEntry entry = activeEntries.get(slotId);
+            if (entry == null || entry.count <= 0) return false;
+
+            CompoundTag meta = slotMetadataMap.get(slotId);
+            if (meta == null) return false;
+
+            return meta.getStringOr("Hash", "").equals(entry.getMetadataHash(slotId));
+        }
+    }
+
+    public void handleVirtualSlotClick(int absoluteSlotId, int button, int clickType) {
+        if (!isServer) return;
+        if (!hasPower()) return;
+        if (!hasInsertedDrive()) return;
+
+        consumeActionEnergy(10);
+
+        synchronized (syncLock) {
+            ItemStack carried = this.getCarried();
+
+            // 1. CARRIED ITEM ON CURSOR: Click anywhere in viewport deposits into storage!
+            if (!carried.isEmpty()) {
+                // RIGHT-CLICK with a filled fluid bucket empties its contents into fluid storage
+                if (button == 1 && isFluidBucket(carried)) {
+                    handleDepositFluidBucket(carried);
+                    rebuildMetadata();
+                    saveAllDrives();
+                    broadcastFullSync();
+                    this.broadcastChanges();
+                    return;
+                }
+
+                // EMPTY BUCKET ON FLUID: Fill bucket
+                if (carried.is(Items.BUCKET) && absoluteSlotId >= 0 && absoluteSlotId < activeEntries.size() && activeEntries.get(absoluteSlotId).isFluid) {
+                    StoredEntry fluidEntry = activeEntries.get(absoluteSlotId);
+                    if (fluidEntry.count >= 1000) {
+                        fluidEntry.count -= 1000;
+                        ItemStack filledBucket = getFilledBucketFor(fluidEntry.fluidId);
+
+                        if (clickType == 1) {
+                            while (carried.getCount() > 0 && fluidEntry.count >= 1000) {
+                                carried.shrink(1);
+                                fluidEntry.count -= 1000;
+                                ItemStack fb = getFilledBucketFor(fluidEntry.fluidId);
+                                if (!player.getInventory().add(fb)) {
+                                    player.drop(fb, false);
+                                }
+                            }
+                        } else if (carried.getCount() == 1) {
+                            this.setCarried(filledBucket);
+                        } else {
+                            carried.shrink(1);
+                            if (!player.getInventory().add(filledBucket)) {
+                                player.drop(filledBucket, false);
+                            }
+                        }
+
+                        var sound = "minecraft:lava".equals(fluidEntry.fluidId) ? SoundEvents.BUCKET_FILL_LAVA : SoundEvents.BUCKET_FILL;
+                        player.level().playSound(null, player.blockPosition(), sound, SoundSource.PLAYERS, 1.0F, 1.0F);
+
+                        if (fluidEntry.count <= 0) {
+                            activeEntries.remove(absoluteSlotId);
+                        }
+
+                        rebuildMetadata();
+                        saveAllDrives();
+                        broadcastFullSync();
+                        this.broadcastChanges();
+                        return;
+                    }
+                }
+
+                // GLASS BOTTLE ON WATER: Fill water bottle
+                if (carried.is(Items.GLASS_BOTTLE) && absoluteSlotId >= 0 && absoluteSlotId < activeEntries.size() && activeEntries.get(absoluteSlotId).isFluid) {
+                    StoredEntry fluidEntry = activeEntries.get(absoluteSlotId);
+                    if ("minecraft:water".equals(fluidEntry.fluidId) && fluidEntry.count >= 250) {
+                        fluidEntry.count -= 250;
+                        ItemStack waterBottle = PotionContents.createItemStack(Items.POTION, Potions.WATER);
+
+                        if (carried.getCount() == 1) {
+                            this.setCarried(waterBottle);
+                        } else {
+                            carried.shrink(1);
+                            if (!player.getInventory().add(waterBottle)) {
+                                player.drop(waterBottle, false);
+                            }
+                        }
+
+                        player.level().playSound(null, player.blockPosition(), SoundEvents.BOTTLE_FILL, SoundSource.PLAYERS, 1.0F, 1.0F);
+
+                        if (fluidEntry.count <= 0) {
+                            activeEntries.remove(absoluteSlotId);
+                        }
+
+                        rebuildMetadata();
+                        saveAllDrives();
+                        broadcastFullSync();
+                        this.broadcastChanges();
+                        return;
+                    }
+                }
+
+                // WATER BOTTLE ON FLUID/STORAGE: Right-click with a water bottle deposits 250 mB of water into storage
+                if (button == 1 && carried.is(Items.POTION)) {
+                    PotionContents contents = carried.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY);
+                    if (contents.is(Potions.WATER)) {
+                        boolean merged = false;
+                        for (StoredEntry existing : activeEntries) {
+                            if (existing.isFluid && "minecraft:water".equals(existing.fluidId)) {
+                                existing.count += 250;
+                                merged = true;
+                                break;
+                            }
+                        }
+                        if (!merged && activeEntries.size() < totalStorageCapacity) {
+                            activeEntries.add(new StoredEntry("minecraft:water", 250));
+                            merged = true;
+                        }
+                        if (merged) {
+                            ItemStack emptyBottle = new ItemStack(Items.GLASS_BOTTLE);
+                            if (carried.getCount() == 1) {
+                                this.setCarried(emptyBottle);
+                            } else {
+                                carried.shrink(1);
+                                if (!player.getInventory().add(emptyBottle)) {
+                                    player.drop(emptyBottle, false);
+                                }
+                            }
+                            player.level().playSound(null, player.blockPosition(), SoundEvents.BOTTLE_EMPTY, SoundSource.PLAYERS, 1.0F, 1.0F);
+                            rebuildMetadata();
+                            saveAllDrives();
+                            broadcastFullSync();
+                            this.broadcastChanges();
+                            return;
+                        }
+                    }
+                }
+
+                // Normal item deposit (or left-click fluid bucket as an item):
+                // Left click (button 0) deposits entire stack; Right click (button 1) deposits 1 item
+                int toDeposit = (button == 1) ? 1 : carried.getCount();
+                ItemStack stackToDeposit = carried.split(toDeposit);
+                depositItemToStorage(stackToDeposit);
+                if (!stackToDeposit.isEmpty()) {
+                    carried.grow(stackToDeposit.getCount());
+                }
+                if (carried.isEmpty()) {
+                    this.setCarried(ItemStack.EMPTY);
+                }
+                return;
+            }
+
+            // 2. EMPTY CURSOR: Pickup item or fluid from specific slot
+            if (absoluteSlotId < 0 || absoluteSlotId >= totalStorageCapacity) return;
+            if (absoluteSlotId >= activeEntries.size()) return;
+
+            StoredEntry entry = activeEntries.get(absoluteSlotId);
+
+            if (entry.isFluid) {
+                // Fluid extraction with EMPTY cursor:
+                // 1. Shift-click (clickType == 1): fill as many empty buckets in inventory as possible!
+                // 2. Left-click (button == 0): extract 1 bucket onto cursor (held like an item)!
+                // 3. Right-click (button == 1): extract 1 bucket into player inventory!
+                if (entry.count >= 1000) {
+                    if (clickType == 1) {
+                        // Shift-click: Fill all empty buckets in player inventory
+                        int filledCount = 0;
+                        for (int i = 0; i < player.getInventory().getContainerSize() && entry.count >= 1000; i++) {
+                            ItemStack invStack = player.getInventory().getItem(i);
+                            if (invStack.is(Items.BUCKET)) {
+                                invStack.shrink(1);
+                                entry.count -= 1000;
+                                filledCount++;
+                                ItemStack filledBucket = getFilledBucketFor(entry.fluidId);
+                                if (!player.getInventory().add(filledBucket)) {
+                                    player.drop(filledBucket, false);
+                                }
+                            }
+                        }
+                        if (filledCount > 0) {
+                            var sound = "minecraft:lava".equals(entry.fluidId) ? SoundEvents.BUCKET_FILL_LAVA : SoundEvents.BUCKET_FILL;
+                            player.level().playSound(null, player.blockPosition(), sound, SoundSource.PLAYERS, 1.0F, 1.0F);
+
+                            if (entry.count <= 0) {
+                                activeEntries.remove(absoluteSlotId);
+                            }
+                            rebuildMetadata();
+                            saveAllDrives();
+                            broadcastFullSync();
+                            this.broadcastChanges();
+                            return;
+                        }
+                    }
+
+                    // For Left-Click (button == 0) and Right-Click (button == 1):
+                    int playerBucketSlot = -1;
+                    for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                        if (player.getInventory().getItem(i).is(Items.BUCKET)) {
+                            playerBucketSlot = i;
+                            break;
+                        }
+                    }
+
+                    int terminalBucketIndex = -1;
+                    if (playerBucketSlot == -1) {
+                        for (int i = 0; i < activeEntries.size(); i++) {
+                            StoredEntry se = activeEntries.get(i);
+                            if (!se.isFluid && !se.itemPrototype.isEmpty() && se.itemPrototype.is(Items.BUCKET) && se.count > 0) {
+                                terminalBucketIndex = i;
+                                break;
+                            }
+                        }
+                    }
+
+                    boolean isCreative = player.getAbilities().instabuild;
+                    if (playerBucketSlot != -1 || terminalBucketIndex != -1 || isCreative) {
+                        if (!isCreative) {
+                            if (playerBucketSlot != -1) {
+                                player.getInventory().removeItem(playerBucketSlot, 1);
+                            } else {
+                                StoredEntry bucketEntry = activeEntries.get(terminalBucketIndex);
+                                bucketEntry.count--;
+                                if (bucketEntry.count <= 0) {
+                                    activeEntries.remove(terminalBucketIndex);
+                                    if (terminalBucketIndex < absoluteSlotId) {
+                                        absoluteSlotId--;
+                                    }
+                                }
+                            }
+                        }
+
+                        entry.count -= 1000;
+                        ItemStack filledBucket = getFilledBucketFor(entry.fluidId);
+
+                        if (button == 0) {
+                            // Left-click: place on cursor
+                            this.setCarried(filledBucket);
+                        } else {
+                            // Right-click: put in player inventory
+                            if (!player.getInventory().add(filledBucket)) {
+                                player.drop(filledBucket, false);
+                            }
+                        }
+
+                        var sound = "minecraft:lava".equals(entry.fluidId) ? SoundEvents.BUCKET_FILL_LAVA : SoundEvents.BUCKET_FILL;
+                        player.level().playSound(null, player.blockPosition(), sound, SoundSource.PLAYERS, 1.0F, 1.0F);
+
+                        if (entry.count <= 0) {
+                            activeEntries.remove(absoluteSlotId);
+                        }
+
+                        rebuildMetadata();
+                        saveAllDrives();
+                        broadcastFullSync();
+                        this.broadcastChanges();
+                        return;
+                    }
+                }
+
+                // Glass bottle on water fallback
+                if ("minecraft:water".equals(entry.fluidId) && entry.count >= 250) {
+                    if (clickType == 1) {
+                        int filledBottles = 0;
+                        for (int i = 0; i < player.getInventory().getContainerSize() && entry.count >= 250; i++) {
+                            ItemStack invStack = player.getInventory().getItem(i);
+                            if (invStack.is(Items.GLASS_BOTTLE)) {
+                                invStack.shrink(1);
+                                entry.count -= 250;
+                                filledBottles++;
+                                ItemStack waterBottle = PotionContents.createItemStack(Items.POTION, Potions.WATER);
+                                if (!player.getInventory().add(waterBottle)) {
+                                    player.drop(waterBottle, false);
+                                }
+                            }
+                        }
+                        if (filledBottles > 0) {
+                            player.level().playSound(null, player.blockPosition(), SoundEvents.BOTTLE_FILL, SoundSource.PLAYERS, 1.0F, 1.0F);
+                            if (entry.count <= 0) {
+                                activeEntries.remove(absoluteSlotId);
+                            }
+                            rebuildMetadata();
+                            saveAllDrives();
+                            broadcastFullSync();
+                            this.broadcastChanges();
+                            return;
+                        }
+                    }
+
+                    int playerBottleSlot = -1;
+                    for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                        if (player.getInventory().getItem(i).is(Items.GLASS_BOTTLE)) {
+                            playerBottleSlot = i;
+                            break;
+                        }
+                    }
+
+                    int terminalBottleIndex = -1;
+                    if (playerBottleSlot == -1) {
+                        for (int i = 0; i < activeEntries.size(); i++) {
+                            StoredEntry se = activeEntries.get(i);
+                            if (!se.isFluid && !se.itemPrototype.isEmpty() && se.itemPrototype.is(Items.GLASS_BOTTLE) && se.count > 0) {
+                                terminalBottleIndex = i;
+                                break;
+                            }
+                        }
+                    }
+
+                    boolean isCreative = player.getAbilities().instabuild;
+                    if (playerBottleSlot != -1 || terminalBottleIndex != -1 || isCreative) {
+                        if (!isCreative) {
+                            if (playerBottleSlot != -1) {
+                                player.getInventory().removeItem(playerBottleSlot, 1);
+                            } else {
+                                StoredEntry bottleEntry = activeEntries.get(terminalBottleIndex);
+                                bottleEntry.count--;
+                                if (bottleEntry.count <= 0) {
+                                    activeEntries.remove(terminalBottleIndex);
+                                    if (terminalBottleIndex < absoluteSlotId) {
+                                        absoluteSlotId--;
+                                    }
+                                }
+                            }
+                        }
+
+                        entry.count -= 250;
+                        ItemStack filledBottle = PotionContents.createItemStack(Items.POTION, Potions.WATER);
+                        if (button == 0) {
+                            this.setCarried(filledBottle);
+                        } else {
+                            if (!player.getInventory().add(filledBottle)) {
+                                player.drop(filledBottle, false);
+                            }
+                        }
+
+                        player.level().playSound(null, player.blockPosition(), SoundEvents.BOTTLE_FILL, SoundSource.PLAYERS, 1.0F, 1.0F);
+
+                        if (entry.count <= 0) {
+                            activeEntries.remove(absoluteSlotId);
+                        }
+
+                        rebuildMetadata();
+                        saveAllDrives();
+                        broadcastFullSync();
+                        this.broadcastChanges();
+                        return;
+                    }
+                }
+            } else {
+                if (clickType == 1) {
+                    // Shift-click: move up to max stack to player inventory (never workstation slots!)
+                    int toTake = (int) Math.min(entry.itemPrototype.getMaxStackSize(), entry.count);
+                    ItemStack toMove = entry.itemPrototype.copyWithCount(toTake);
+                    if (this.moveItemStackTo(toMove, playerInvStartIndex, hotbarStartIndex + 9, true)) {
+                        int taken = toTake - toMove.getCount();
+                        if (taken > 0) {
+                            extractFromUnifiedStorageBacking(entry, taken);
+                        }
+                    }
+                } else if (button == 0) {
+                    // Left-click: pick up up to a full stack into cursor
+                    int toTake = (int) Math.min(entry.itemPrototype.getMaxStackSize(), entry.count);
+                    ItemStack pulled = extractItemFromUnifiedStorage(entry, toTake);
+                    this.setCarried(pulled);
+                } else if (button == 1) {
+                    // Right-click: pick up half stack into cursor
+                    int half = (int) Math.min(Math.max(1, entry.itemPrototype.getMaxStackSize() / 2), entry.count);
+                    ItemStack pulled = extractItemFromUnifiedStorage(entry, half);
+                    this.setCarried(pulled);
+                }
+            }
+
+            rebuildMetadata();
+            saveAllDrives();
+            broadcastFullSync();
+            this.broadcastChanges();
+        }
+    }
+
+    private boolean isFluidBucket(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (stack.is(Items.WATER_BUCKET) || stack.is(Items.LAVA_BUCKET) || stack.is(Items.MILK_BUCKET) || stack.getItem() instanceof BucketItem) {
+            return true;
+        }
+        Identifier key = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (key != null && key.getNamespace().equals("sophisticatedcore") && key.getPath().contains("xp")) {
+            return true;
+        }
+        var opt = net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(stack);
+        if (opt.isPresent() && !opt.get().isEmpty()) return true;
+
+        var cap = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack).getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
+        if (cap != null) {
+            for (int i = 0; i < cap.size(); i++) {
+                if (!cap.getResource(i).isEmpty() && cap.getAmountAsLong(i) > 0) return true;
+            }
+        }
+        return false;
+    }
+
+    private void handleDepositFluidBucket(ItemStack carried) {
+        String fluidId = "";
+        long depositAmount = 1000L;
+        if (carried.is(Items.WATER_BUCKET)) fluidId = "minecraft:water";
+        else if (carried.is(Items.LAVA_BUCKET)) fluidId = "minecraft:lava";
+        else if (carried.is(Items.MILK_BUCKET)) fluidId = BuiltInRegistries.FLUID.getKey(net.neoforged.neoforge.common.NeoForgeMod.MILK.get()).toString();
+        else if (carried.getItem() instanceof BucketItem bItem && bItem.content != Fluids.EMPTY) {
+            fluidId = BuiltInRegistries.FLUID.getKey(bItem.content).toString();
+        } else {
+            Identifier key = BuiltInRegistries.ITEM.getKey(carried.getItem());
+            if (key != null && key.getNamespace().equals("sophisticatedcore") && key.getPath().contains("xp")) {
+                fluidId = "sophisticatedcore:xp_still";
+            } else {
+                var opt = net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(carried);
+                if (opt.isPresent() && !opt.get().isEmpty()) {
+                    fluidId = BuiltInRegistries.FLUID.getKey(opt.get().getFluid()).toString();
+                    depositAmount = opt.get().getAmount();
+                } else {
+                    var cap = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(carried).getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
+                    if (cap != null) {
+                        for (int i = 0; i < cap.size(); i++) {
+                            var res = cap.getResource(i);
+                            if (!res.isEmpty() && cap.getAmountAsLong(i) > 0) {
+                                fluidId = BuiltInRegistries.FLUID.getKey(res.getFluid()).toString();
+                                depositAmount = cap.getAmountAsLong(i);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if ("minecraft:milk".equals(fluidId)) {
+            fluidId = BuiltInRegistries.FLUID.getKey(net.neoforged.neoforge.common.NeoForgeMod.MILK.get()).toString();
+        }
+
+        if (fluidId.isEmpty() || depositAmount <= 0) return;
+
+        boolean merged = false;
+        for (StoredEntry existing : activeEntries) {
+            if (existing.isFluid && existing.fluidId.equals(fluidId)) {
+                existing.count += depositAmount;
+                merged = true;
+                break;
+            }
+        }
+
+        if (!merged && activeEntries.size() < totalStorageCapacity) {
+            activeEntries.add(new StoredEntry(fluidId, depositAmount));
+            merged = true;
+        }
+
+        if (merged) {
+            if (carried.getCount() == 1) {
+                this.setCarried(new ItemStack(Items.BUCKET));
+            } else {
+                carried.shrink(1);
+                ItemStack empty = new ItemStack(Items.BUCKET);
+                if (!player.getInventory().add(empty)) {
+                    player.drop(empty, false);
+                }
+            }
+        }
+    }
+
+    private ItemStack getFilledBucketFor(String fluidId) {
+        if ("minecraft:water".equals(fluidId)) return new ItemStack(Items.WATER_BUCKET);
+        if ("minecraft:lava".equals(fluidId)) return new ItemStack(Items.LAVA_BUCKET);
+        if ("minecraft:milk".equals(fluidId) || "neoforge:milk".equals(fluidId)) return new ItemStack(Items.MILK_BUCKET);
+        if ("sophisticatedcore:xp_still".equals(fluidId) || fluidId.contains("xp")) {
+            var xpBucket = BuiltInRegistries.ITEM.get(Identifier.fromNamespaceAndPath("sophisticatedcore", "xp_bucket"))
+                    .map(net.minecraft.core.Holder::value)
+                    .orElse(Items.AIR);
+            if (xpBucket != Items.AIR) {
+                return new ItemStack(xpBucket);
+            }
+        }
+        return BuiltInRegistries.FLUID.get(Identifier.parse(fluidId))
+                .map(net.minecraft.core.Holder::value)
+                .map(f -> {
+                    var b = f.getBucket();
+                    return (b != null && b != Items.AIR) ? new ItemStack(b) : new ItemStack(Items.WATER_BUCKET);
+                })
+                .orElse(new ItemStack(Items.WATER_BUCKET));
+    }
+
+    // Autocrafting Material Validation & Execution
+    public record AutocraftCheckResult(
+            boolean canCraft,
+            Map<Item, Integer> needed,
+            Map<Item, Integer> available,
+            Map<Item, Integer> craftable,
+            boolean hasSubCrafts
+    ) {
+        public AutocraftCheckResult(boolean canCraft, Map<Item, Integer> needed, Map<Item, Integer> available) {
+            this(canCraft, needed, available, Collections.emptyMap(), false);
+        }
+    }
+
+    public AutocraftCheckResult checkAutocraftMaterials(ItemStack target, int count) {
+        if (target.isEmpty() || count <= 0) {
+            return new AutocraftCheckResult(false, Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap(), false);
+        }
+
+        // On server: full deep tree plan calculation via AutocraftEngine
+        if (player.level() instanceof ServerLevel serverLevel) {
+            boolean hasSmelter = hasUpgrade(UpgradeType.SMELTER);
+            boolean hasFuel = hasSmelterFuelAvailable();
+            AutocraftEngine.PlanResult plan = AutocraftEngine.calculatePlan(
+                    target, count, activeEntries, serverLevel.getServer().getRecipeManager(),
+                    selectedAutocraftIngredients, autocraftOutputPerCraft,
+                    hasSmelter, hasFuel
+            );
+            return new AutocraftCheckResult(plan.canCraft, plan.needed, plan.available, plan.craftable, plan.hasSubCrafts());
+        }
+
+        // On client: if authoritative plan is synced, return it!
+        if (!this.syncedNeeded.isEmpty()) {
+            return new AutocraftCheckResult(this.syncedCanCraft, this.syncedNeeded, this.syncedAvailable, this.syncedCraftable, this.syncedHasSubCrafts);
+        }
+
+        // On client: evaluate using synced selectedAutocraftIngredients + availableSubCrafts + activeEntries
+        int outputPerCraft = Math.max(1, this.autocraftOutputPerCraft);
+        int craftOperations = (count + outputPerCraft - 1) / outputPerCraft;
+        Map<Item, Integer> needed = new LinkedHashMap<>();
+        Map<Item, Integer> available = new LinkedHashMap<>();
+        Map<Item, Integer> craftable = new LinkedHashMap<>();
+
+        if (!selectedAutocraftIngredients.isEmpty()) {
+            for (IngredientRequirement req : selectedAutocraftIngredients) {
+                Item item = req.item.getItem();
+                needed.put(item, needed.getOrDefault(item, 0) + req.count * craftOperations);
+            }
+        }
+
+        synchronized (syncLock) {
+            for (StoredEntry entry : activeEntries) {
+                if (!entry.isFluid && !entry.itemPrototype.isEmpty()) {
+                    Item it = entry.itemPrototype.getItem();
+                    available.put(it, available.getOrDefault(it, 0) + (int) Math.min(Integer.MAX_VALUE, entry.count));
+                }
+            }
+        }
+
+        if (needed.isEmpty()) {
+            return new AutocraftCheckResult(false, needed, available, craftable, false);
+        }
+
+        boolean canCraft = true;
+        boolean hasSubCrafts = false;
+        for (Map.Entry<Item, Integer> req : needed.entrySet()) {
+            Item it = req.getKey();
+            int need = req.getValue();
+            int have = available.getOrDefault(it, 0);
+            int craftableAmount = 0;
+            if (have < need) {
+                for (AutocraftEngine.SubCraftRule rule : availableSubCrafts) {
+                    if (rule.targetItem().equals(it)) {
+                        int srcHave = available.getOrDefault(rule.sourceItem(), 0);
+                        if (srcHave >= rule.sourceCount()) {
+                            craftableAmount += (srcHave / rule.sourceCount()) * rule.targetYield();
+                        }
+                    }
+                }
+            }
+            if (craftableAmount > 0) {
+                craftable.put(it, craftableAmount);
+                hasSubCrafts = true;
+            }
+            if (have + craftableAmount < need) {
+                canCraft = false;
+            }
+        }
+
+        return new AutocraftCheckResult(canCraft, needed, available, craftable, hasSubCrafts);
+    }
+
+    public void requestAutocraft(ItemStack target, int count) {
+        if (!isServer) return;
+        if (!hasPower()) return;
+        if (!hasUpgrade(UpgradeType.AUTOCRAFTING)) return;
+        if (target.isEmpty() || count <= 0) return;
+        if (!(player.level() instanceof ServerLevel serverLevel)) return;
+
+        boolean hasSmelter = hasUpgrade(UpgradeType.SMELTER);
+        boolean hasFuel = hasSmelterFuelAvailable();
+        AutocraftEngine.PlanResult plan = AutocraftEngine.calculatePlan(
+                target, count, activeEntries, serverLevel.getServer().getRecipeManager(),
+                selectedAutocraftIngredients, autocraftOutputPerCraft,
+                hasSmelter, hasFuel
+        );
+
+        if (!plan.canCraft) {
+            if (plan.missingFuel) {
+                player.sendSystemMessage(Component.literal("Autocrafting halted: Smelter requires fuel (Coal, Charcoal, Lava)!").withStyle(net.minecraft.ChatFormatting.RED));
+            } else if (plan.requiresSmelter && !hasSmelter) {
+                player.sendSystemMessage(Component.literal("Autocrafting halted: Smelter upgrade required!").withStyle(net.minecraft.ChatFormatting.RED));
+            } else {
+                player.sendSystemMessage(Component.literal("Autocrafting halted: Missing required ingredients!").withStyle(net.minecraft.ChatFormatting.RED));
+            }
+            return;
+        }
+
+        AutocraftEngine.AutocraftJob job = new AutocraftEngine.AutocraftJob(target, count, plan.steps);
+        this.autocraftQueue.add(job);
+        if (this.activeAutocraftJob == null) {
+            this.activeAutocraftJob = this.autocraftQueue.poll();
+        }
+
+        player.sendSystemMessage(Component.literal("Autocrafting queued: " + count + "x " + target.getHoverName().getString() + " (" + plan.steps.size() + " steps)").withStyle(net.minecraft.ChatFormatting.GREEN));
+        player.level().playSound(null, player.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.5F, 1.0F);
+
+        broadcastFullSync();
+        this.broadcastChanges();
+    }
+
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+
+        if (!isServer) return;
+
+        if (!isBlock) {
+            consumeActionEnergy(5);
+        }
+
+        if (!hasPower()) {
+            return;
+        }
+
+        boolean itemsChanged = false;
+
+        // Smelter Ticking
+        if (hasUpgrade(UpgradeType.SMELTER)) {
+            ItemStack input = smelterContainer.getItem(0);
+            ItemStack fuel = smelterContainer.getItem(1);
+            ItemStack output = smelterContainer.getItem(2);
+
+            if (smelterBurnTime > 0) {
+                smelterBurnTime--;
+            }
+
+            if (player.level() instanceof ServerLevel serverLevel) {
+                Optional<RecipeHolder<SmeltingRecipe>> recipeOpt = input.isEmpty() ? Optional.empty() :
+                        serverLevel.getServer().getRecipeManager().getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(input), serverLevel);
+
+                if (recipeOpt.isPresent()) {
+                    SmeltingRecipe recipe = recipeOpt.get().value();
+                    smelterCookDuration = recipe.cookingTime();
+                    ItemStack res = recipe.assemble(new SingleRecipeInput(input));
+                    boolean canOutput = output.isEmpty() || (ItemStack.isSameItemSameComponents(output, res) && output.getCount() + res.getCount() <= output.getMaxStackSize());
+
+                    if (canOutput) {
+                        if (smelterBurnTime <= 0 && !fuel.isEmpty() && serverLevel.fuelValues().isFuel(fuel)) {
+                            smelterBurnTime = serverLevel.fuelValues().burnDuration(fuel);
+                            smelterMaxBurnTime = smelterBurnTime;
+                            fuel.shrink(1);
+                            itemsChanged = true;
+                        }
+
+                        if (smelterBurnTime > 0) {
+                            smelterCookTime++;
+                            if (smelterCookTime >= smelterCookDuration) {
+                                smelterCookTime = 0;
+                                input.shrink(1);
+                                if (output.isEmpty()) {
+                                    smelterContainer.setItem(2, res.copy());
+                                } else {
+                                    output.grow(res.getCount());
+                                }
+                                itemsChanged = true;
+                            }
+                        }
+                    } else {
+                        if (smelterCookTime > 0) {
+                            smelterCookTime = Math.max(0, smelterCookTime - 2);
+                        }
+                    }
+                } else if (smelterCookTime > 0) {
+                    smelterCookTime = Math.max(0, smelterCookTime - 2);
+                }
+            }
+        }
+
+        // Brewing Stand Ticking
+        if (hasUpgrade(UpgradeType.BREWING)) {
+            ItemStack fuelStack = brewingContainer.getItem(0);
+            ItemStack ingredient = brewingContainer.getItem(1);
+
+            if (brewingFuel <= 0 && fuelStack.is(Items.BLAZE_POWDER)) {
+                fuelStack.shrink(1);
+                brewingFuel = 20;
+                itemsChanged = true;
+            }
+
+            if (brewingFuel > 0 && !ingredient.isEmpty()) {
+                var potionBrewing = player.level().potionBrewing();
+                boolean canBrewAny = false;
+                for (int p = 2; p <= 4; p++) {
+                    ItemStack pot = brewingContainer.getItem(p);
+                    if (!pot.isEmpty() && potionBrewing.hasMix(pot, ingredient)) {
+                        canBrewAny = true;
+                        break;
+                    }
+                }
+
+                if (canBrewAny) {
+                    brewingTime++;
+                    if (brewingTime >= 400) {
+                        brewingTime = 0;
+                        brewingFuel--;
+                        for (int p = 2; p <= 4; p++) {
+                            ItemStack pot = brewingContainer.getItem(p);
+                            if (!pot.isEmpty() && potionBrewing.hasMix(pot, ingredient)) {
+                                brewingContainer.setItem(p, potionBrewing.mix(ingredient, pot));
+                            }
+                        }
+                        ingredient.shrink(1);
+                        itemsChanged = true;
+                    }
+                } else {
+                    brewingTime = 0;
+                }
+            } else {
+                brewingTime = 0;
+            }
+        }
+
+        // Autocrafting Job & Queue Ticking
+        if (activeAutocraftJob != null) {
+            boolean done = activeAutocraftJob.tick(this, player);
+            itemsChanged = true;
+            if (done) {
+                activeAutocraftJob = autocraftQueue.poll();
+            }
+        } else if (!autocraftQueue.isEmpty()) {
+            activeAutocraftJob = autocraftQueue.poll();
+            itemsChanged = true;
+        }
+
+        if (itemsChanged) {
+            saveTerminalData();
+            broadcastFullSync();
+        }
+    }
+
+    public void applySyncData(CompoundTag tag, int totalCap) {
+        synchronized (syncLock) {
+            this.isLoading = true;
+            try {
+                this.totalStorageCapacity = totalCap;
+                if (tag.contains("Energy")) {
+                    this.clientEnergy = tag.getIntOr("Energy", 0);
+                }
+                if (tag.contains("MaxEnergy")) {
+                    this.clientMaxEnergy = tag.getIntOr("MaxEnergy", 100_000);
+                }
+            activeEntries.clear();
+            slotMetadataMap.clear();
+
+            // 1. Sync Drives
+            for (int bay = 0; bay < 2; bay++) {
+                this.driveContainer.setItem(bay, ItemStack.EMPTY);
+            }
+            tag.getList("Drives").ifPresent(list -> {
+                for (int i = 0; i < list.size(); i++) {
+                    list.getCompound(i).ifPresent(driveTag -> {
+                        int slot = driveTag.getIntOr("Bay", -1);
+                        if (slot >= 0 && slot < 2) {
+                            ItemStack stack = TerminalItem.loadItem(driveTag, "Item", player.level().registryAccess());
+                            this.driveContainer.setItem(slot, stack);
+                        }
+                    });
+                }
+            });
+
+            // 2. Sync Upgrades
+            for (int slot = 0; slot < UPGRADE_SLOTS_COUNT; slot++) {
+                this.upgradeContainer.setItem(slot, ItemStack.EMPTY);
+            }
+            tag.getList("Upgrades").ifPresent(list -> {
+                for (int i = 0; i < list.size(); i++) {
+                    list.getCompound(i).ifPresent(upgTag -> {
+                        int slot = upgTag.getIntOr("Slot", -1);
+                        if (slot >= 0 && slot < UPGRADE_SLOTS_COUNT) {
+                            ItemStack stack = TerminalItem.loadItem(upgTag, "Item", player.level().registryAccess());
+                            this.upgradeContainer.setItem(slot, stack);
+                        }
+                    });
+                }
+            });
+
+            // 3. Sync Active Entries
+            tag.getList("Entries").ifPresent(list -> {
+                for (int i = 0; i < list.size(); i++) {
+                    list.getCompound(i).ifPresent(entryTag -> {
+                        boolean isFluid = entryTag.getBooleanOr("IsFluid", false);
+                        long count = entryTag.getLongOr("Count", 0L);
+                        if (isFluid) {
+                            String fId = entryTag.getStringOr("Fluid", "minecraft:water");
+                            activeEntries.add(new StoredEntry(fId, count));
+                        } else {
+                            ItemStack item = TerminalItem.loadItem(entryTag, "Item", player.level().registryAccess());
+                            if (!item.isEmpty()) {
+                                activeEntries.add(new StoredEntry(item, count));
+                            }
+                        }
+                    });
+                }
+            });
+
+            // 4. Sync Module State
+            int modOrd = tag.getIntOr("ActiveModule", 0);
+            if (modOrd >= 0 && modOrd < ModuleType.values().length) {
+                this.activeModule = ModuleType.values()[modOrd];
+            }
+            if (tag.contains("ActiveRightFarm")) {
+                int farmOrd = tag.getIntOr("ActiveRightFarm", -1);
+                FarmType[] vals = FarmType.values();
+                if (farmOrd >= 0 && farmOrd < vals.length) {
+                    this.activeRightFarmType = vals[farmOrd];
+                } else {
+                    this.activeRightFarmType = null;
+                }
+            } else {
+                this.activeRightFarmType = null;
+            }
+
+            // 5. Sync Smelter & Brewing & Autocraft Data
+            this.smelterCookTime = tag.getIntOr("SmelterCook", 0);
+            this.smelterCookDuration = tag.getIntOr("SmelterDuration", 200);
+            this.smelterBurnTime = tag.getIntOr("SmelterBurn", 0);
+            this.smelterMaxBurnTime = tag.getIntOr("SmelterMaxBurn", 0);
+
+            this.brewingTime = tag.getIntOr("BrewingTime", 0);
+            this.brewingFuel = tag.getIntOr("BrewingFuel", 0);
+
+            // 6. Sync Stonecutter
+            this.selectedStonecutterRecipeIndex = tag.getIntOr("StonecutterSel", -1);
+            this.stonecutterRecipeResults.clear();
+            tag.getList("StonecutterRecipes").ifPresent(list -> {
+                for (int i = 0; i < list.size(); i++) {
+                    list.getCompound(i).ifPresent(resTag -> {
+                        ItemStack resItem = TerminalItem.loadItem(resTag, "Item", player.level().registryAccess());
+                        if (!resItem.isEmpty()) {
+                            this.stonecutterRecipeResults.add(resItem);
+                        }
+                    });
+                }
+            });
+
+            // 7. Sync Enchanting
+            costs[0] = tag.getIntOr("EnchCost0", 0);
+            costs[1] = tag.getIntOr("EnchCost1", 0);
+            costs[2] = tag.getIntOr("EnchCost2", 0);
+            enchantClue[0] = tag.getIntOr("EnchClue0", -1);
+            enchantClue[1] = tag.getIntOr("EnchClue1", -1);
+            enchantClue[2] = tag.getIntOr("EnchClue2", -1);
+            levelClue[0] = tag.getIntOr("LevelClue0", -1);
+            levelClue[1] = tag.getIntOr("LevelClue1", -1);
+            levelClue[2] = tag.getIntOr("LevelClue2", -1);
+
+            // 8. Sync Anvil
+            this.anvilCost = tag.getIntOr("AnvilCost", 0);
+            this.anvilCustomName = tag.getStringOr("AnvilName", "");
+
+            // 9. Sync Autocrafting selection & ingredients
+            this.selectedAutocraftTarget = TerminalItem.loadItem(tag, "SelectedAutocraftTarget", player.level().registryAccess());
+            this.autocraftOutputPerCraft = tag.getIntOr("AutocraftOutputPerCraft", 1);
+            this.selectedAutocraftIngredients.clear();
+            tag.getList("AutocraftIngredients").ifPresent(list -> {
+                for (int i = 0; i < list.size(); i++) {
+                    list.getCompound(i).ifPresent(reqTag -> {
+                        int c = reqTag.getIntOr("Count", 1);
+                        ItemStack it = TerminalItem.loadItem(reqTag, "Item", player.level().registryAccess());
+                        if (!it.isEmpty()) {
+                            this.selectedAutocraftIngredients.add(new IngredientRequirement(it, c));
+                        }
+                    });
+                }
+            });
+
+            if (tag.contains("AutocraftCanCraft")) {
+                this.syncedCanCraft = tag.getBooleanOr("AutocraftCanCraft", false);
+                this.syncedHasSubCrafts = tag.getBooleanOr("AutocraftHasSubCrafts", false);
+                this.syncedRequiresSmelter = tag.getBooleanOr("AutocraftRequiresSmelter", false);
+                this.syncedMissingFuel = tag.getBooleanOr("AutocraftMissingFuel", false);
+                this.autocraftCount = tag.getIntOr("AutocraftCount", 1);
+
+                this.syncedNeeded.clear();
+                tag.getList("AutocraftNeeded").ifPresent(list -> {
+                    for (int i = 0; i < list.size(); i++) {
+                        list.getCompound(i).ifPresent(nTag -> {
+                            Item item = BuiltInRegistries.ITEM.get(Identifier.parse(nTag.getStringOr("Item", ""))).map(Holder::value).orElse(null);
+                            if (item != null) {
+                                this.syncedNeeded.put(item, nTag.getIntOr("Count", 1));
+                            }
+                        });
+                    }
+                });
+
+                this.syncedAvailable.clear();
+                tag.getList("AutocraftAvailable").ifPresent(list -> {
+                    for (int i = 0; i < list.size(); i++) {
+                        list.getCompound(i).ifPresent(aTag -> {
+                            Item item = BuiltInRegistries.ITEM.get(Identifier.parse(aTag.getStringOr("Item", ""))).map(Holder::value).orElse(null);
+                            if (item != null) {
+                                this.syncedAvailable.put(item, aTag.getIntOr("Count", 0));
+                            }
+                        });
+                    }
+                });
+
+                this.syncedCraftable.clear();
+                tag.getList("AutocraftCraftable").ifPresent(list -> {
+                    for (int i = 0; i < list.size(); i++) {
+                        list.getCompound(i).ifPresent(cTag -> {
+                            Item item = BuiltInRegistries.ITEM.get(Identifier.parse(cTag.getStringOr("Item", ""))).map(Holder::value).orElse(null);
+                            if (item != null) {
+                                this.syncedCraftable.put(item, cTag.getIntOr("Count", 0));
+                            }
+                        });
+                    }
+                });
+            } else {
+                this.syncedCanCraft = false;
+                this.syncedHasSubCrafts = false;
+                this.syncedRequiresSmelter = false;
+                this.syncedMissingFuel = false;
+                this.syncedNeeded.clear();
+                this.syncedAvailable.clear();
+                this.syncedCraftable.clear();
+            }
+
+            if (tag.getBooleanOr("HasAutocraft", false)) {
+                this.autocraftClientStatus = tag.getStringOr("AutocraftStatus", "");
+            } else {
+                this.autocraftClientStatus = "";
+                this.activeAutocraftJob = null;
+            }
+
+            this.availableSubCrafts.clear();
+            tag.getList("AutocraftSubRules").ifPresent(list -> {
+                for (int i = 0; i < list.size(); i++) {
+                    list.getCompound(i).ifPresent(ruleTag -> {
+                        Item targetIt = BuiltInRegistries.ITEM.get(Identifier.parse(ruleTag.getStringOr("Target", ""))).map(Holder::value).orElse(null);
+                        Item sourceIt = BuiltInRegistries.ITEM.get(Identifier.parse(ruleTag.getStringOr("Source", ""))).map(Holder::value).orElse(null);
+                        int srcCount = ruleTag.getIntOr("SrcCount", 1);
+                        int yield = ruleTag.getIntOr("Yield", 1);
+                        if (targetIt != null && sourceIt != null) {
+                            this.availableSubCrafts.add(new AutocraftEngine.SubCraftRule(targetIt, sourceIt, srcCount, yield));
+                        }
+                    });
+                }
+            });
+
+            tag.getCompound("Grindstone").ifPresent(grindTag -> {
+                grindstoneContainer.setItem(0, TerminalItem.loadItem(grindTag, "Slot0", player.level().registryAccess()));
+                grindstoneContainer.setItem(1, TerminalItem.loadItem(grindTag, "Slot1", player.level().registryAccess()));
+                updateGrindstoneResult();
+            });
+
+            // Load Smithing Workstation Memory
+            tag.getCompound("Smithing").ifPresent(smithTag -> {
+                smithingContainer.setItem(0, TerminalItem.loadItem(smithTag, "Template", player.level().registryAccess()));
+                smithingContainer.setItem(1, TerminalItem.loadItem(smithTag, "Base", player.level().registryAccess()));
+                smithingContainer.setItem(2, TerminalItem.loadItem(smithTag, "Addition", player.level().registryAccess()));
+                updateSmithingResult();
+            });
+
+            this.craftMultiplier = tag.getIntOr("CraftMultiplier", 64);
+            this.terminalHeight = TerminalHeight.fromOrdinal(tag.getIntOr("TerminalHeight", 0));
+            this.workstationPanelOpen = tag.getBooleanOr("WorkstationPanelOpen", false);
+            if (!this.workstationPanelOpen) {
+                this.activeModule = ModuleType.NONE;
+                this.activeRightFarmType = null;
+            }
+            if (tag.contains("IsBlock")) {
+                this.isBlock = tag.getBooleanOr("IsBlock", this.isBlock);
+            }
+            this.blockMagnetMode = tag.getIntOr("BlockMagnetMode", 0);
+            this.handheldMagnetMode = tag.getIntOr("HandheldMagnetMode", tag.getBooleanOr("MagnetPickupToTerminal", true) ? 0 : 1);
+            this.magnetPickupToTerminal = isBlock ? (this.blockMagnetMode == 0) : (this.handheldMagnetMode == 0);
+            this.wirelessLinked = tag.getBooleanOr("WirelessLinked", false);
+            this.hasItemDriveSynced = tag.getBooleanOr("HasItemDrive", false);
+            this.hasFluidDriveSynced = tag.getBooleanOr("HasFluidDrive", false);
+
+            this.wirelessContainer.setItem(0, ItemStack.EMPTY);
+            tag.getCompound("WirelessCard").ifPresent(wTag -> {
+                ItemStack wCard = TerminalItem.loadItem(wTag, "Item", player.level().registryAccess());
+                this.wirelessContainer.setItem(0, wCard);
+            });
+
+            // Sync Left Panel, Trading Hall, and Villager Pods
+            this.activeLeftPanel = LeftPanel.fromOrdinal(tag.getIntOr("ActiveLeftPanel", 0));
+            this.activeTradingStallIndex = tag.getIntOr("ActiveTradingStallIndex", -1);
+            this.tradingHallContainer.setItem(0, ItemStack.EMPTY);
+            tag.getCompound("TradingHallCard").ifPresent(cTag -> {
+                this.tradingHallContainer.setItem(0, TerminalItem.loadItem(cTag, "Card", player.level().registryAccess()));
+            });
+            this.modularCardContainer.setItem(0, ItemStack.EMPTY);
+            tag.getCompound("ModularCard").ifPresent(cTag -> {
+                this.modularCardContainer.setItem(0, TerminalItem.loadItem(cTag, "Card", player.level().registryAccess()));
+            });
+            if (!hasModularCard() && this.activeLeftPanel == LeftPanel.UPGRADES) {
+                this.activeLeftPanel = LeftPanel.NONE;
+            }
+            if (!hasTradingHallChip() && this.activeLeftPanel == LeftPanel.TRADING_HALL) {
+                this.activeLeftPanel = LeftPanel.NONE;
+            }
+            for (int i = 0; i < VILLAGER_POD_SLOTS; i++) {
+                this.villagerPodContainer.setItem(i, ItemStack.EMPTY);
+            }
+            if (tag.contains("VillagerPods")) {
+                tag.getList("VillagerPods").ifPresent(list -> {
+                    for (int i = 0; i < list.size(); i++) {
+                        list.getCompound(i).ifPresent(itemTag -> {
+                            int slot = itemTag.getIntOr("Slot", -1);
+                            if (slot >= 0 && slot < VILLAGER_POD_SLOTS) {
+                                this.villagerPodContainer.setItem(slot, TerminalItem.loadItem(itemTag, "Item", player.level().registryAccess()));
+                            }
+                        });
+                    }
+                });
+            } else {
+                tag.getCompound("VillagerPod").ifPresent(pTag -> {
+                    this.villagerPodContainer.setItem(0, TerminalItem.loadItem(pTag, "Villager", player.level().registryAccess()));
+                    this.villagerPodContainer.setItem(1, TerminalItem.loadItem(pTag, "Workstation", player.level().registryAccess()));
+                });
+            }
+
+            this.syncedVillagerProfession = tag.getStringOr("VillagerProfession", "");
+            this.syncedVillagerLevel = tag.getIntOr("VillagerLevel", 0);
+            this.syncedVillagerXp = tag.getIntOr("VillagerXp", 0);
+            this.syncedVillagerMaxXp = tag.getIntOr("VillagerMaxXp", 0);
+            this.syncedVillagerStationLinked = tag.getBooleanOr("VillagerStationLinked", false);
+
+            this.syncedTradeOffers.clear();
+            tag.getList("VillagerTrades").ifPresent(list -> {
+                for (int i = 0; i < list.size(); i++) {
+                    list.getCompound(i).ifPresent(oTag -> {
+                        ItemStack costA = TerminalItem.loadItem(oTag, "CostA", player.level().registryAccess());
+                        ItemStack costB = TerminalItem.loadItem(oTag, "CostB", player.level().registryAccess());
+                        ItemStack result = TerminalItem.loadItem(oTag, "Result", player.level().registryAccess());
+                        int uses = oTag.getIntOr("Uses", 0);
+                        int maxUses = oTag.getIntOr("MaxUses", 0);
+                        int xp = oTag.getIntOr("Xp", 0);
+                        boolean outOfStock = oTag.getBooleanOr("OutOfStock", false);
+                        this.syncedTradeOffers.add(new SyncedTradeOffer(costA, costB, result, uses, maxUses, xp, outOfStock));
+                    });
+                }
+            });
+
+            // Sync Farm & Forest System
+            this.farmChipContainer.setItem(0, ItemStack.EMPTY);
+            tag.getCompound("FarmChip").ifPresent(cTag -> {
+                this.farmChipContainer.setItem(0, TerminalItem.loadItem(cTag, "Chip", player.level().registryAccess()));
+            });
+            this.farmBoneMealContainer.setItem(0, ItemStack.EMPTY);
+            tag.getCompound("FarmBoneMeal").ifPresent(fTag -> {
+                this.farmBoneMealContainer.setItem(0, TerminalItem.loadItem(fTag, "Item", player.level().registryAccess()));
+            });
+
+            tag.getCompound("FarmsData").ifPresent(farmsData -> {
+                for (FarmType ft : FarmType.values()) {
+                    SimpleContainer grid = clientFarmGridContainers.get(ft);
+                    int[] destStages = clientFarmGrowthStagesMap.get(ft);
+                    if (grid != null && destStages != null) {
+                        for (int i = 0; i < TerminalBlockEntity.FARM_GRID_SIZE; i++) {
+                            grid.setItem(i, ItemStack.EMPTY);
+                        }
+                        farmsData.getCompound(ft.name()).ifPresent(ftTag -> {
+                            ftTag.getList("Grid").ifPresent(list -> {
+                                for (int i = 0; i < list.size(); i++) {
+                                    list.getCompound(i).ifPresent(itemTag -> {
+                                        int slot = itemTag.getIntOr("Slot", -1);
+                                        if (slot >= 0 && slot < TerminalBlockEntity.FARM_GRID_SIZE) {
+                                            grid.setItem(slot, TerminalItem.loadItem(itemTag, "Item", player.level().registryAccess()));
+                                        }
+                                    });
+                                }
+                            });
+                            int[] st = ftTag.getIntArray("GrowthStages").orElse(new int[0]);
+                            if (st.length == TerminalBlockEntity.FARM_GRID_SIZE) {
+                                System.arraycopy(st, 0, destStages, 0, TerminalBlockEntity.FARM_GRID_SIZE);
+                            } else {
+                                Arrays.fill(destStages, 0);
+                            }
+                        });
+                    }
+                }
+            });
+
+            if (!hasFarmChip() && this.activeLeftPanel == LeftPanel.FARM) {
+                this.activeLeftPanel = LeftPanel.NONE;
+            }
+
+            for (int i = 0; i < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT; i++) {
+                this.agricultureContainer.setItem(i, ItemStack.EMPTY);
+            }
+            tag.getList("AgricultureChips").ifPresent(list -> {
+                for (int i = 0; i < list.size(); i++) {
+                    list.getCompound(i).ifPresent(itemTag -> {
+                        int slot = itemTag.getIntOr("Slot", -1);
+                        if (slot >= 0 && slot < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT) {
+                            this.agricultureContainer.setItem(slot, TerminalItem.loadItem(itemTag, "Item", player.level().registryAccess()));
+                        }
+                    });
+                }
+            });
+
+            this.farmBoneMealContainer.setItem(0, ItemStack.EMPTY);
+            tag.getCompound("FarmBoneMeal").ifPresent(fTag -> {
+                this.farmBoneMealContainer.setItem(0, TerminalItem.loadItem(fTag, "Item", player.level().registryAccess()));
+            });
+
+            if (!tag.contains("FarmsData")) {
+                for (int i = 0; i < TerminalBlockEntity.FARM_GRID_SIZE; i++) {
+                    this.farmGridContainer.setItem(i, ItemStack.EMPTY);
+                }
+                tag.getList("FarmGrid").ifPresent(list -> {
+                    for (int i = 0; i < list.size(); i++) {
+                        list.getCompound(i).ifPresent(itemTag -> {
+                            int slot = itemTag.getIntOr("Slot", -1);
+                            if (slot >= 0 && slot < TerminalBlockEntity.FARM_GRID_SIZE) {
+                                this.farmGridContainer.setItem(slot, TerminalItem.loadItem(itemTag, "Item", player.level().registryAccess()));
+                            }
+                        });
+                    }
+                });
+
+                int[] stages = tag.getIntArray("FarmGrowthStages").orElse(new int[0]);
+                if (stages.length == TerminalBlockEntity.FARM_GRID_SIZE) {
+                    System.arraycopy(stages, 0, this.syncedGrowthStages, 0, TerminalBlockEntity.FARM_GRID_SIZE);
+                } else {
+                    Arrays.fill(this.syncedGrowthStages, 0);
+                }
+            }
+
+            updateSlotPositions();
+            rebuildMetadata();
+        } finally {
+            this.isLoading = false;
+        }
+        }
+    }
+
+    public void broadcastFullSync() {
+        if (!isServer || !(player instanceof ServerPlayer serverPlayer)) return;
+
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("TotalCapacity", totalStorageCapacity);
+        tag.putBoolean("IsBlock", this.isBlock);
+        tag.putInt("Energy", getEnergy());
+        tag.putInt("MaxEnergy", getMaxEnergy());
+        tag.putInt("ActiveModule", activeModule.ordinal());
+        if (activeRightFarmType != null) {
+            tag.putInt("ActiveRightFarm", activeRightFarmType.ordinal());
+        } else {
+            tag.remove("ActiveRightFarm");
+        }
+        tag.putBoolean("WorkstationPanelOpen", isWorkstationPanelOpen());
+        tag.putInt("CraftMultiplier", craftMultiplier);
+        tag.putInt("TerminalHeight", terminalHeight.ordinal());
+        if (!hasModularCard() && activeLeftPanel == LeftPanel.UPGRADES) {
+            activeLeftPanel = LeftPanel.NONE;
+        }
+        if (!hasTradingHallChip() && activeLeftPanel == LeftPanel.TRADING_HALL) {
+            activeLeftPanel = LeftPanel.NONE;
+        }
+        if (!hasFarmChip() && activeLeftPanel == LeftPanel.FARM) {
+            activeLeftPanel = LeftPanel.NONE;
+        }
+        tag.putInt("ActiveLeftPanel", activeLeftPanel.ordinal());
+        tag.putInt("BlockMagnetMode", blockMagnetMode);
+        tag.putInt("HandheldMagnetMode", handheldMagnetMode);
+        tag.putBoolean("MagnetPickupToTerminal", isBlock ? (blockMagnetMode == 0) : (handheldMagnetMode == 0));
+        tag.putBoolean("WirelessLinked", isWirelessLinked());
+
+        boolean hasItem = !driveContainer.getItem(0).isEmpty();
+        boolean hasFluid = !driveContainer.getItem(1).isEmpty();
+        if (this.remoteBlockEntity != null) {
+            hasItem = hasItem || !this.remoteBlockEntity.getDriveContainer().getItem(0).isEmpty();
+            hasFluid = hasFluid || !this.remoteBlockEntity.getDriveContainer().getItem(1).isEmpty();
+        }
+        tag.putBoolean("HasItemDrive", hasItem);
+        tag.putBoolean("HasFluidDrive", hasFluid);
+
+        // Drives
+        ListTag drivesList = new ListTag();
+        for (int bay = 0; bay < 2; bay++) {
+            ItemStack stack = this.driveContainer.getItem(bay);
+            if (!stack.isEmpty()) {
+                CompoundTag driveTag = new CompoundTag();
+                driveTag.putInt("Bay", bay);
+                ItemStack.CODEC.encodeStart(player.level().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), stack)
+                        .resultOrPartial()
+                        .ifPresent(itemTag -> driveTag.put("Item", itemTag));
+                drivesList.add(driveTag);
+            }
+        }
+        tag.put("Drives", drivesList);
+
+        // Upgrades
+        ListTag upgList = new ListTag();
+        for (int i = 0; i < UPGRADE_SLOTS_COUNT; i++) {
+            ItemStack stack = upgradeContainer.getItem(i);
+            if (!stack.isEmpty()) {
+                CompoundTag upgTag = new CompoundTag();
+                upgTag.putInt("Slot", i);
+                ItemStack.CODEC.encodeStart(player.level().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), stack)
+                        .resultOrPartial()
+                        .ifPresent(itemTag -> upgTag.put("Item", itemTag));
+                upgList.add(upgTag);
+            }
+        }
+        tag.put("Upgrades", upgList);
+
+        // Save Wireless Card
+        ItemStack wCard = this.wirelessContainer.getItem(0);
+        if (!wCard.isEmpty()) {
+            CompoundTag wt = new CompoundTag();
+            TerminalItem.saveItem(wt, "Item", wCard, player.level().registryAccess());
+            tag.put("WirelessCard", wt);
+        } else {
+            tag.remove("WirelessCard");
+        }
+
+        // Active Entries
+        ListTag entriesList = new ListTag();
+        for (StoredEntry entry : activeEntries) {
+            if (entry.count <= 0) continue;
+            CompoundTag entryTag = new CompoundTag();
+            entryTag.putBoolean("IsFluid", entry.isFluid);
+            entryTag.putLong("Count", entry.count);
+            if (entry.isFluid) {
+                entryTag.putString("Fluid", entry.fluidId);
+            } else {
+                ItemStack.CODEC.encodeStart(player.level().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), entry.itemPrototype)
+                        .resultOrPartial()
+                        .ifPresent(itemTag -> entryTag.put("Item", itemTag));
+            }
+            entriesList.add(entryTag);
+        }
+        tag.put("Entries", entriesList);
+
+        // Smelter & Brewing state
+        tag.putInt("SmelterCook", smelterCookTime);
+        tag.putInt("SmelterDuration", smelterCookDuration);
+        tag.putInt("SmelterBurn", smelterBurnTime);
+        tag.putInt("SmelterMaxBurn", smelterMaxBurnTime);
+
+        tag.putInt("BrewingTime", brewingTime);
+        tag.putInt("BrewingFuel", brewingFuel);
+
+        // Stonecutter
+        tag.putInt("StonecutterSel", selectedStonecutterRecipeIndex);
+        ListTag scList = new ListTag();
+        for (ItemStack res : stonecutterRecipeResults) {
+            CompoundTag resTag = new CompoundTag();
+            ItemStack.CODEC.encodeStart(player.level().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), res)
+                    .resultOrPartial().ifPresent(itemTag -> resTag.put("Item", itemTag));
+            scList.add(resTag);
+        }
+        tag.put("StonecutterRecipes", scList);
+
+        // Enchanting
+        tag.putInt("EnchCost0", costs[0]);
+        tag.putInt("EnchCost1", costs[1]);
+        tag.putInt("EnchCost2", costs[2]);
+        tag.putInt("EnchClue0", enchantClue[0]);
+        tag.putInt("EnchClue1", enchantClue[1]);
+        tag.putInt("EnchClue2", enchantClue[2]);
+        tag.putInt("LevelClue0", levelClue[0]);
+        tag.putInt("LevelClue1", levelClue[1]);
+        tag.putInt("LevelClue2", levelClue[2]);
+
+        // Anvil
+        tag.putInt("AnvilCost", anvilCost);
+        tag.putString("AnvilName", anvilCustomName);
+
+        // Autocrafting selection & ingredients
+        if (!selectedAutocraftTarget.isEmpty()) {
+            ItemStack.CODEC.encodeStart(player.level().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), selectedAutocraftTarget)
+                    .resultOrPartial().ifPresent(itemTag -> tag.put("SelectedAutocraftTarget", itemTag));
+            tag.putInt("AutocraftOutputPerCraft", autocraftOutputPerCraft);
+            ListTag ingList = new ListTag();
+            for (IngredientRequirement req : selectedAutocraftIngredients) {
+                CompoundTag reqTag = new CompoundTag();
+                reqTag.putInt("Count", req.count);
+                ItemStack.CODEC.encodeStart(player.level().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), req.item)
+                        .resultOrPartial().ifPresent(itemTag -> reqTag.put("Item", itemTag));
+                ingList.add(reqTag);
+            }
+            tag.put("AutocraftIngredients", ingList);
+
+            if (player.level() instanceof ServerLevel serverLevel) {
+                boolean hasSmelter = hasUpgrade(UpgradeType.SMELTER);
+                boolean hasFuel = hasSmelterFuelAvailable();
+                AutocraftEngine.PlanResult plan = AutocraftEngine.calculatePlan(
+                        selectedAutocraftTarget, autocraftCount, activeEntries, serverLevel.getServer().getRecipeManager(),
+                        selectedAutocraftIngredients, autocraftOutputPerCraft,
+                        hasSmelter, hasFuel
+                );
+                tag.putBoolean("AutocraftCanCraft", plan.canCraft);
+                tag.putBoolean("AutocraftHasSubCrafts", plan.hasSubCrafts());
+                tag.putBoolean("AutocraftRequiresSmelter", plan.hasSmelting());
+                tag.putBoolean("AutocraftMissingFuel", plan.missingFuel);
+                tag.putInt("AutocraftCount", autocraftCount);
+
+                ListTag neededList = new ListTag();
+                for (Map.Entry<Item, Integer> entry : plan.needed.entrySet()) {
+                    CompoundTag nTag = new CompoundTag();
+                    nTag.putString("Item", BuiltInRegistries.ITEM.getKey(entry.getKey()).toString());
+                    nTag.putInt("Count", entry.getValue());
+                    neededList.add(nTag);
+                }
+                tag.put("AutocraftNeeded", neededList);
+
+                ListTag availList = new ListTag();
+                for (Map.Entry<Item, Integer> entry : plan.available.entrySet()) {
+                    CompoundTag aTag = new CompoundTag();
+                    aTag.putString("Item", BuiltInRegistries.ITEM.getKey(entry.getKey()).toString());
+                    aTag.putInt("Count", entry.getValue());
+                    availList.add(aTag);
+                }
+                tag.put("AutocraftAvailable", availList);
+
+                ListTag craftList = new ListTag();
+                for (Map.Entry<Item, Integer> entry : plan.craftable.entrySet()) {
+                    CompoundTag cTag = new CompoundTag();
+                    cTag.putString("Item", BuiltInRegistries.ITEM.getKey(entry.getKey()).toString());
+                    cTag.putInt("Count", entry.getValue());
+                    craftList.add(cTag);
+                }
+                tag.put("AutocraftCraftable", craftList);
+            }
+        }
+
+        if (activeAutocraftJob != null) {
+            tag.putBoolean("HasAutocraft", true);
+            tag.putString("AutocraftStatus", activeAutocraftJob.getStatusText());
+            tag.putInt("AutocraftProg", activeAutocraftJob.progressTicks);
+        } else {
+            tag.putBoolean("HasAutocraft", false);
+        }
+
+        if (!availableSubCrafts.isEmpty()) {
+            ListTag subRulesList = new ListTag();
+            for (AutocraftEngine.SubCraftRule rule : availableSubCrafts) {
+                CompoundTag ruleTag = new CompoundTag();
+                ruleTag.putString("Target", BuiltInRegistries.ITEM.getKey(rule.targetItem()).toString());
+                ruleTag.putString("Source", BuiltInRegistries.ITEM.getKey(rule.sourceItem()).toString());
+                ruleTag.putInt("SrcCount", rule.sourceCount());
+                ruleTag.putInt("Yield", rule.targetYield());
+                subRulesList.add(ruleTag);
+            }
+            tag.put("AutocraftSubRules", subRulesList);
+        }
+
+        // Grindstone
+        CompoundTag grindTag = new CompoundTag();
+        TerminalItem.saveItem(grindTag, "Slot0", grindstoneContainer.getItem(0), player.level().registryAccess());
+        TerminalItem.saveItem(grindTag, "Slot1", grindstoneContainer.getItem(1), player.level().registryAccess());
+        tag.put("Grindstone", grindTag);
+
+        // Save Smithing Workstation Memory
+        CompoundTag smithTag = new CompoundTag();
+        TerminalItem.saveItem(smithTag, "Template", smithingContainer.getItem(0), player.level().registryAccess());
+        TerminalItem.saveItem(smithTag, "Base", smithingContainer.getItem(1), player.level().registryAccess());
+        TerminalItem.saveItem(smithTag, "Addition", smithingContainer.getItem(2), player.level().registryAccess());
+        tag.put("Smithing", smithTag);
+
+        // Trading Hall & Villager Pods
+        ItemStack thCard = this.tradingHallContainer.getItem(0);
+        if (!thCard.isEmpty()) {
+            CompoundTag thTag = new CompoundTag();
+            TerminalItem.saveItem(thTag, "Card", thCard, player.level().registryAccess());
+            tag.put("TradingHallCard", thTag);
+        }
+
+        ItemStack modCard = this.modularCardContainer.getItem(0);
+        if (!modCard.isEmpty()) {
+            CompoundTag modTag = new CompoundTag();
+            TerminalItem.saveItem(modTag, "Card", modCard, player.level().registryAccess());
+            tag.put("ModularCard", modTag);
+        }
+
+        tag.putInt("ActiveTradingStallIndex", this.activeTradingStallIndex);
+        ListTag vpList = new ListTag();
+        for (int i = 0; i < VILLAGER_POD_SLOTS; i++) {
+            ItemStack s = this.villagerPodContainer.getItem(i);
+            if (!s.isEmpty()) {
+                CompoundTag itemTag = new CompoundTag();
+                itemTag.putInt("Slot", i);
+                TerminalItem.saveItem(itemTag, "Item", s, player.level().registryAccess());
+                vpList.add(itemTag);
+            }
+        }
+        tag.put("VillagerPods", vpList);
+
+        if (activeTradingStallIndex == 13) {
+            int capIdx = 13 * 2;
+            ItemStack capStack = (capIdx < VILLAGER_POD_SLOTS) ? villagerPodContainer.getItem(capIdx) : ItemStack.EMPTY;
+            if (isCapsuleAllowedInStall(capStack, 13)) {
+                int wsIdx = 13 * 2 + 1;
+                ItemStack wsStack = (wsIdx < VILLAGER_POD_SLOTS) ? villagerPodContainer.getItem(wsIdx) : ItemStack.EMPTY;
+                boolean linked = isWorkstationAllowedInStall(wsStack, 13);
+                tag.putString("VillagerProfession", "Piglin Barterer");
+                tag.putInt("VillagerLevel", 1);
+                tag.putInt("VillagerXp", 0);
+                tag.putInt("VillagerMaxXp", 0);
+                tag.putBoolean("VillagerStationLinked", linked);
+            }
+        } else if (activeTradingStallIndex >= 0 && activeVillagerEntity != null) {
+            VillagerData vd = activeVillagerEntity.getVillagerData();
+            String profName = vd.profession().unwrapKey().map(k -> k.identifier().getPath()).orElse("unemployed");
+            tag.putString("VillagerProfession", profName);
+            tag.putInt("VillagerLevel", vd.level());
+            tag.putInt("VillagerXp", activeVillagerEntity.getVillagerXp());
+            tag.putInt("VillagerMaxXp", VillagerData.getMaxXpPerLevel(vd.level()));
+
+            int wsIdx = activeTradingStallIndex * 2 + 1;
+            ItemStack wsStack = (wsIdx < VILLAGER_POD_SLOTS) ? villagerPodContainer.getItem(wsIdx) : ItemStack.EMPTY;
+            boolean linked = isWorkstationAllowedInStall(wsStack, activeTradingStallIndex);
+            tag.putBoolean("VillagerStationLinked", linked);
+
+            ListTag tradeList = new ListTag();
+            MerchantOffers offers = activeVillagerEntity.getOffers();
+            for (int i = 0; i < offers.size(); i++) {
+                MerchantOffer offer = offers.get(i);
+                CompoundTag oTag = new CompoundTag();
+                TerminalItem.saveItem(oTag, "CostA", offer.getCostA(), player.level().registryAccess());
+                TerminalItem.saveItem(oTag, "CostB", offer.getCostB(), player.level().registryAccess());
+                TerminalItem.saveItem(oTag, "Result", offer.getResult(), player.level().registryAccess());
+                oTag.putInt("Uses", offer.getUses());
+                oTag.putInt("MaxUses", offer.getMaxUses());
+                oTag.putInt("Xp", offer.getXp());
+                oTag.putBoolean("OutOfStock", offer.isOutOfStock());
+                tradeList.add(oTag);
+            }
+            tag.put("VillagerTrades", tradeList);
+        } else {
+            tag.putString("VillagerProfession", "");
+            tag.putInt("VillagerLevel", 0);
+            tag.putInt("VillagerXp", 0);
+            tag.putInt("VillagerMaxXp", 0);
+            tag.putBoolean("VillagerStationLinked", false);
+        }
+
+        // Farm & Forest System
+        ItemStack fChip = this.farmChipContainer.getItem(0);
+        if (!fChip.isEmpty()) {
+            CompoundTag fcTag = new CompoundTag();
+            TerminalItem.saveItem(fcTag, "Chip", fChip, player.level().registryAccess());
+            tag.put("FarmChip", fcTag);
+        }
+
+        ListTag agTagList = new ListTag();
+        for (int i = 0; i < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT; i++) {
+            ItemStack s = this.agricultureContainer.getItem(i);
+            if (!s.isEmpty()) {
+                CompoundTag itemTag = new CompoundTag();
+                itemTag.putInt("Slot", i);
+                TerminalItem.saveItem(itemTag, "Item", s, player.level().registryAccess());
+                agTagList.add(itemTag);
+            }
+        }
+        tag.put("AgricultureChips", agTagList);
+
+        ItemStack fbm = this.farmBoneMealContainer.getItem(0);
+        if (!fbm.isEmpty()) {
+            CompoundTag fbmTag = new CompoundTag();
+            TerminalItem.saveItem(fbmTag, "Item", fbm, player.level().registryAccess());
+            tag.put("FarmBoneMeal", fbmTag);
+        }
+
+        // FarmsData sync for all 28 isolated farm grids and growth stages
+        CompoundTag farmsDataTag = new CompoundTag();
+        for (FarmType ft : FarmType.values()) {
+            CompoundTag ftTag = new CompoundTag();
+            SimpleContainer grid = getFarmGridContainer(ft);
+            ListTag gList = new ListTag();
+            for (int i = 0; i < TerminalBlockEntity.FARM_GRID_SIZE; i++) {
+                ItemStack s = grid.getItem(i);
+                if (!s.isEmpty()) {
+                    CompoundTag itemTag = new CompoundTag();
+                    itemTag.putInt("Slot", i);
+                    TerminalItem.saveItem(itemTag, "Item", s, player.level().registryAccess());
+                    gList.add(itemTag);
+                }
+            }
+            ftTag.put("Grid", gList);
+            ftTag.putIntArray("GrowthStages", getFarmGrowthStages(ft));
+            farmsDataTag.put(ft.name(), ftTag);
+        }
+        tag.put("FarmsData", farmsDataTag);
+
+        // Active farm grid fallback
+        SimpleContainer activeGrid = getFarmGridContainer();
+        ListTag fgList = new ListTag();
+        for (int i = 0; i < TerminalBlockEntity.FARM_GRID_SIZE; i++) {
+            ItemStack s = activeGrid.getItem(i);
+            if (!s.isEmpty()) {
+                CompoundTag itemTag = new CompoundTag();
+                itemTag.putInt("Slot", i);
+                TerminalItem.saveItem(itemTag, "Item", s, player.level().registryAccess());
+                fgList.add(itemTag);
+            }
+        }
+        tag.put("FarmGrid", fgList);
+        tag.putIntArray("FarmGrowthStages", getFarmGrowthStages());
+
+        PacketDistributor.sendToPlayer(serverPlayer, new TerminalSyncPayload(this.containerId, totalStorageCapacity, tag));
+    }
+
+    @Override
+    public void slotsChanged(Container container) {
+        if (this.isLoading) return;
+        if (updatingContainers) return;
+        updatingContainers = true;
+        try {
+            super.slotsChanged(container);
+            if (container == this.craftSlots) {
+                updateCraftingResult();
+                saveTerminalData();
+            } else if (container == this.driveContainer) {
+                onDriveSlotChanged();
+            } else if (container == this.wirelessContainer) {
+                onWirelessSlotChanged();
+            } else if (container == this.upgradeContainer) {
+                onUpgradeSlotChanged();
+            } else if (container == this.smelterContainer) {
+                saveTerminalData();
+                this.broadcastChanges();
+            } else if (container == this.brewingContainer) {
+                saveTerminalData();
+                this.broadcastChanges();
+            } else if (container == this.anvilContainer) {
+                updateAnvilResult();
+            } else if (container == this.stonecutterContainer) {
+                updateStonecutterResult();
+            } else if (container == this.enchantingContainer) {
+                updateEnchantmentOffers();
+            } else if (container == this.cartographyContainer) {
+                updateCartographyResult();
+            } else if (container == this.grindstoneContainer) {
+                updateGrindstoneResult();
+            } else if (container == this.smithingContainer) {
+                updateSmithingResult();
+            } else if (container == this.tradingHallContainer) {
+                onTradingHallSlotChanged();
+            } else if (container == this.villagerPodContainer) {
+                onVillagerPodChanged();
+            } else if (container == this.farmChipContainer) {
+                onFarmChipChanged();
+            } else if (container == this.agricultureContainer) {
+                onAgricultureSlotChanged();
+            } else if (container == this.farmBoneMealContainer || container == this.farmGridContainer) {
+                if (isServer) {
+                    saveTerminalData();
+                    broadcastFullSync();
+                    broadcastChanges();
+                }
+            }
+        } finally {
+            updatingContainers = false;
+        }
+    }
+
+    public void setAnvilCustomName(String name) {
+        this.anvilCustomName = (name == null) ? "" : name;
+        updateAnvilResult();
+        broadcastFullSync();
+        this.broadcastChanges();
+    }
+
+    private void updateAnvilResult() {
+        if (!isServer) return;
+        ItemStack left = anvilContainer.getItem(0);
+        ItemStack right = anvilContainer.getItem(1);
+        ItemStack currentRes = anvilContainer.getItem(2);
+
+        if (left.isEmpty()) {
+            anvilCost = 0;
+            if (!currentRes.isEmpty()) {
+                anvilContainer.setItem(2, ItemStack.EMPTY);
+                this.broadcastChanges();
+            }
+            return;
+        }
+
+        ItemStack result = left.copy();
+        int cost = 0;
+
+        boolean hasCustomName = (anvilCustomName != null && !anvilCustomName.trim().isEmpty());
+        if (hasCustomName) {
+            if (!anvilCustomName.equals(left.getHoverName().getString())) {
+                result.set(DataComponents.CUSTOM_NAME, Component.literal(anvilCustomName));
+                cost += 1;
+            }
+        } else if (left.has(DataComponents.CUSTOM_NAME)) {
+            result.remove(DataComponents.CUSTOM_NAME);
+            cost += 1;
+        }
+
+        if (!right.isEmpty()) {
+            boolean isBook = right.is(Items.ENCHANTED_BOOK);
+            if (left.isDamageableItem() && left.isValidRepairItem(right)) {
+                int damage = left.getDamageValue();
+                if (damage > 0) {
+                    int repairPerItem = Math.max(1, left.getMaxDamage() / 4);
+                    int repairCount = 0;
+                    while (damage > 0 && repairCount < right.getCount()) {
+                        damage -= repairPerItem;
+                        cost++;
+                        repairCount++;
+                    }
+                    result.setDamageValue(Math.max(0, damage));
+                }
+            } else if (left.isDamageableItem() && left.is(right.getItem())) {
+                int maxDamage = left.getMaxDamage();
+                int leftDur = maxDamage - left.getDamageValue();
+                int rightDur = maxDamage - right.getDamageValue();
+                int bonus = maxDamage * 12 / 100;
+                int newDur = leftDur + rightDur + bonus;
+                result.setDamageValue(Math.max(0, maxDamage - newDur));
+                cost += 2;
+
+                // Merge enchantments from secondary item
+                ItemEnchantments rightEnchants = right.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+                if (!rightEnchants.isEmpty()) {
+                    ItemEnchantments.Mutable mutable = new ItemEnchantments.Mutable(result.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
+                    for (var entry : rightEnchants.entrySet()) {
+                        mutable.upgrade(entry.getKey(), entry.getIntValue());
+                        cost += Math.max(1, entry.getIntValue());
+                    }
+                    result.set(DataComponents.ENCHANTMENTS, mutable.toImmutable());
+                }
+            } else if (isBook) {
+                ItemEnchantments bookEnchants = right.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+                ItemEnchantments.Mutable mutable = new ItemEnchantments.Mutable(result.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
+                boolean appliedAny = false;
+                for (var entry : bookEnchants.entrySet()) {
+                    mutable.upgrade(entry.getKey(), entry.getIntValue());
+                    cost += Math.max(1, entry.getIntValue());
+                    appliedAny = true;
+                }
+                if (appliedAny) {
+                    result.set(DataComponents.ENCHANTMENTS, mutable.toImmutable());
+                }
+            }
+        }
+
+        if (cost <= 0 && right.isEmpty() && !hasCustomName) {
+            anvilCost = 0;
+            if (!currentRes.isEmpty()) {
+                anvilContainer.setItem(2, ItemStack.EMPTY);
+            }
+        } else {
+            anvilCost = Math.max(1, cost);
+            anvilContainer.setItem(2, result);
+        }
+        saveTerminalData();
+        broadcastFullSync();
+        this.broadcastChanges();
+    }
+
+    public void selectStonecutterRecipe(int index) {
+        if (!isServer) return;
+        this.selectedStonecutterRecipeIndex = index;
+        if (index >= 0 && index < stonecutterRecipeResults.size()) {
+            stonecutterContainer.setItem(1, stonecutterRecipeResults.get(index).copy());
+        } else {
+            stonecutterContainer.setItem(1, ItemStack.EMPTY);
+        }
+        broadcastFullSync();
+        this.broadcastChanges();
+    }
+
+    private void updateStonecutterResult() {
+        if (!isServer) return;
+        ItemStack input = stonecutterContainer.getItem(0);
+        stonecutterRecipeResults.clear();
+
+        if (input.isEmpty()) {
+            selectedStonecutterRecipeIndex = -1;
+            stonecutterContainer.setItem(1, ItemStack.EMPTY);
+            broadcastFullSync();
+            this.broadcastChanges();
+            return;
+        }
+
+        // 1. Stonecutter Recipes from Level RecipeAccess
+        SelectableRecipe.SingleInputSet<StonecutterRecipe> set = player.level().recipeAccess().stonecutterRecipes().selectByInput(input);
+        for (var entry : set.entries()) {
+            entry.recipe().recipe().ifPresent(holder -> {
+                ItemStack output = holder.value().assemble(new SingleRecipeInput(input));
+                if (!output.isEmpty() && stonecutterRecipeResults.stream().noneMatch(existing -> ItemStack.isSameItemSameComponents(existing, output))) {
+                    stonecutterRecipeResults.add(output);
+                }
+            });
+        }
+
+        // 2. Query StonecutterRecipe directly from RecipeManager
+        if (player.level() instanceof ServerLevel serverLevel) {
+            for (RecipeHolder<?> holder : serverLevel.getServer().getRecipeManager().getRecipes()) {
+                if (holder.value() instanceof StonecutterRecipe scRecipe) {
+                    if (scRecipe.placementInfo().ingredients().stream().anyMatch(ing -> ing.test(input))) {
+                        ItemStack output = scRecipe.assemble(new SingleRecipeInput(input));
+                        if (!output.isEmpty() && stonecutterRecipeResults.stream().noneMatch(existing -> ItemStack.isSameItemSameComponents(existing, output))) {
+                            stonecutterRecipeResults.add(output);
+                        }
+                    }
+                }
+            }
+
+            // 3. Wood / Generic Shaping Support:
+            // If the player puts wood planks (like Oak Planks) or other shapable blocks into the shaping station,
+            // query crafting recipes that take this block and produce related items (slabs, stairs, buttons, pressure plates, etc.)!
+            if (stonecutterRecipeResults.isEmpty()) {
+                for (RecipeHolder<?> holder : serverLevel.getServer().getRecipeManager().getRecipes()) {
+                    if (holder == null || holder.value() == null) continue;
+                    try {
+                        if (holder.value() instanceof CraftingRecipe craftingRecipe) {
+                            PlacementInfo pInfo = null;
+                            try {
+                                pInfo = craftingRecipe.placementInfo();
+                            } catch (Throwable ignored) {}
+
+                            if (pInfo != null) {
+                                var ingredients = pInfo.ingredients();
+                                if (ingredients != null && !ingredients.isEmpty() && ingredients.stream().allMatch(ing -> ing.isEmpty() || ing.test(input))) {
+                                    List<ItemStack> testItems = new ArrayList<>(Collections.nCopies(9, ItemStack.EMPTY));
+                                    testItems.set(0, input.copyWithCount(1));
+                                    ItemStack dummyRes = ItemStack.EMPTY;
+                                    try {
+                                        dummyRes = craftingRecipe.assemble(CraftingInput.of(3, 3, testItems));
+                                        if (dummyRes.isEmpty()) {
+                                            dummyRes = craftingRecipe.assemble(CraftingInput.of(1, 1, List.of(input.copyWithCount(1))));
+                                        }
+                                    } catch (Throwable ignored) {}
+
+                                    if (!dummyRes.isEmpty() && !ItemStack.isSameItem(dummyRes, input)) {
+                                        ItemStack rep = dummyRes.copyWithCount(1);
+                                        if (stonecutterRecipeResults.stream().noneMatch(existing -> ItemStack.isSameItem(existing, rep))) {
+                                            stonecutterRecipeResults.add(rep);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            }
+        }
+
+        if (selectedStonecutterRecipeIndex >= 0 && selectedStonecutterRecipeIndex < stonecutterRecipeResults.size()) {
+            stonecutterContainer.setItem(1, stonecutterRecipeResults.get(selectedStonecutterRecipeIndex).copy());
+        } else if (!stonecutterRecipeResults.isEmpty()) {
+            selectedStonecutterRecipeIndex = 0;
+            stonecutterContainer.setItem(1, stonecutterRecipeResults.get(0).copy());
+        } else {
+            selectedStonecutterRecipeIndex = -1;
+            stonecutterContainer.setItem(1, ItemStack.EMPTY);
+        }
+
+        broadcastFullSync();
+        this.broadcastChanges();
+    }
+
+    private void updateCartographyResult() {
+        if (!isServer) return;
+        ItemStack mapStack = this.cartographyContainer.getItem(0);
+        ItemStack additionalStack = this.cartographyContainer.getItem(1);
+        if (mapStack.isEmpty() || additionalStack.isEmpty()) {
+            this.cartographyContainer.setItem(2, ItemStack.EMPTY);
+            broadcastFullSync();
+            this.broadcastChanges();
+            return;
+        }
+
+        MapItemSavedData mapData = MapItem.getSavedData(mapStack, player.level());
+        if (mapData != null) {
+            ItemStack result = ItemStack.EMPTY;
+            if (additionalStack.is(Items.PAPER) && !mapData.locked && mapData.scale < 4) {
+                result = mapStack.copyWithCount(1);
+                result.set(DataComponents.MAP_POST_PROCESSING, MapPostProcessing.SCALE);
+            } else if (additionalStack.is(Items.GLASS_PANE) && !mapData.locked) {
+                result = mapStack.copyWithCount(1);
+                result.set(DataComponents.MAP_POST_PROCESSING, MapPostProcessing.LOCK);
+            } else if (additionalStack.is(Items.MAP)) {
+                result = mapStack.copyWithCount(2);
+            }
+            this.cartographyContainer.setItem(2, result);
+        } else {
+            this.cartographyContainer.setItem(2, ItemStack.EMPTY);
+        }
+        broadcastFullSync();
+        this.broadcastChanges();
+    }
+
+    public void updateGrindstoneResult() {
+        if (!isServer) return;
+        ItemStack input = this.grindstoneContainer.getItem(0);
+        ItemStack additional = this.grindstoneContainer.getItem(1);
+        ItemStack result = computeGrindstoneResult(input, additional);
+        this.grindstoneResultContainer.setItem(0, result);
+        broadcastFullSync();
+        this.broadcastChanges();
+    }
+
+    public void updateSmithingResult() {
+        if (!isServer) return;
+        ItemStack template = this.smithingContainer.getItem(0);
+        ItemStack base = this.smithingContainer.getItem(1);
+        ItemStack addition = this.smithingContainer.getItem(2);
+        if (template.isEmpty() || base.isEmpty() || addition.isEmpty()) {
+            this.smithingContainer.setItem(3, ItemStack.EMPTY);
+            broadcastFullSync();
+            this.broadcastChanges();
+            return;
+        }
+
+        if (this.player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            net.minecraft.world.item.crafting.SmithingRecipeInput input = new net.minecraft.world.item.crafting.SmithingRecipeInput(template, base, addition);
+            var optRecipe = serverLevel.getServer().getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.SMITHING, input, serverLevel);
+            if (optRecipe.isPresent()) {
+                ItemStack result = optRecipe.get().value().assemble(input);
+                this.smithingContainer.setItem(3, result);
+            } else {
+                this.smithingContainer.setItem(3, ItemStack.EMPTY);
+            }
+        }
+        broadcastFullSync();
+        this.broadcastChanges();
+    }
+
+    private ItemStack computeGrindstoneResult(ItemStack input, ItemStack additional) {
+        boolean hasAnItem = !input.isEmpty() || !additional.isEmpty();
+        if (!hasAnItem) {
+            return ItemStack.EMPTY;
+        } else if (input.getCount() <= 1 && additional.getCount() <= 1) {
+            boolean hasBothItems = !input.isEmpty() && !additional.isEmpty();
+            if (!hasBothItems) {
+                ItemStack item = !input.isEmpty() ? input : additional;
+                return !EnchantmentHelper.hasAnyEnchantments(item) ? ItemStack.EMPTY : removeNonCursesFrom(item.copy());
+            } else {
+                return mergeGrindstoneItems(input, additional);
+            }
+        } else {
+            return ItemStack.EMPTY;
+        }
+    }
+
+    private ItemStack mergeGrindstoneItems(ItemStack input, ItemStack additional) {
+        if (!input.is(additional.getItem())) {
+            return ItemStack.EMPTY;
+        } else {
+            int durability = Math.max(input.getMaxDamage(), additional.getMaxDamage());
+            int remaining1 = input.getMaxDamage() - input.getDamageValue();
+            int remaining2 = additional.getMaxDamage() - additional.getDamageValue();
+            int remaining = remaining1 + remaining2 + durability * 5 / 100;
+            int count = 1;
+            if (!input.isDamageableItem() || !input.isCombineRepairable()) {
+                if (input.getMaxStackSize() < 2 || !ItemStack.matches(input, additional)) {
+                    return ItemStack.EMPTY;
+                }
+                count = 2;
+            }
+
+            ItemStack newItem = input.copyWithCount(count);
+            if (newItem.isDamageableItem()) {
+                newItem.set(DataComponents.MAX_DAMAGE, durability);
+                newItem.setDamageValue(Math.max(durability - remaining, 0));
+                if (!additional.isCombineRepairable()) newItem.setDamageValue(input.getDamageValue());
+            }
+
+            mergeGrindstoneEnchantsFrom(newItem, additional);
+            return removeNonCursesFrom(newItem);
+        }
+    }
+
+    private void mergeGrindstoneEnchantsFrom(ItemStack target, ItemStack source) {
+        EnchantmentHelper.updateEnchantments(target, newEnchantments -> {
+            ItemEnchantments enchantments = EnchantmentHelper.getEnchantmentsForCrafting(source);
+            for (it.unimi.dsi.fastutil.objects.Object2IntMap.Entry<Holder<Enchantment>> entry : enchantments.entrySet()) {
+                Holder<Enchantment> enchant = entry.getKey();
+                if (!enchant.is(EnchantmentTags.CURSE) || newEnchantments.getLevel(enchant) == 0) {
+                    newEnchantments.upgrade(enchant, entry.getIntValue());
+                }
+            }
+        });
+    }
+
+    private ItemStack removeNonCursesFrom(ItemStack item) {
+        ItemEnchantments newEnchantments = EnchantmentHelper.updateEnchantments(
+                item, enchantments -> enchantments.removeIf(enchantment -> !enchantment.is(EnchantmentTags.CURSE))
+        );
+        if (item.is(Items.ENCHANTED_BOOK) && newEnchantments.isEmpty()) {
+            item = item.transmuteCopy(Items.BOOK);
+        }
+
+        int repairCost = 0;
+        for (int i = 0; i < newEnchantments.size(); i++) {
+            repairCost = AnvilMenu.calculateIncreasedRepairCost(repairCost);
+        }
+
+        item.set(DataComponents.REPAIR_COST, repairCost);
+        return item;
+    }
+
+    public int computeGrindstoneExperience() {
+        int amount = 0;
+        amount += getExperienceFromItem(this.grindstoneContainer.getItem(0));
+        amount += getExperienceFromItem(this.grindstoneContainer.getItem(1));
+        if (amount > 0) {
+            int halfAmount = (int) Math.ceil(amount / 2.0);
+            return halfAmount + player.getRandom().nextInt(halfAmount + 1);
+        }
+        return 0;
+    }
+
+    private int getExperienceFromItem(ItemStack item) {
+        if (item.isEmpty()) return 0;
+        int amount = 0;
+        ItemEnchantments enchantments = EnchantmentHelper.getEnchantmentsForCrafting(item);
+        for (it.unimi.dsi.fastutil.objects.Object2IntMap.Entry<Holder<Enchantment>> entry : enchantments.entrySet()) {
+            Holder<Enchantment> enchant = entry.getKey();
+            int lvl = entry.getIntValue();
+            if (!enchant.is(EnchantmentTags.CURSE)) {
+                amount += enchant.value().getMinCost(lvl);
+            }
+        }
+        return amount;
+    }
+
+    private List<EnchantmentInstance> getEnchantmentList(net.minecraft.core.RegistryAccess registries, ItemStack item, int offerIndex, int cost) {
+        RandomSource rand = RandomSource.create((long) (player.getEnchantmentSeed() + offerIndex));
+        Registry<Enchantment> registry = registries.lookupOrThrow(Registries.ENCHANTMENT);
+        var tableTags = registry.get(EnchantmentTags.IN_ENCHANTING_TABLE);
+        List<EnchantmentInstance> list = List.of();
+        if (tableTags.isPresent()) {
+            list = EnchantmentHelper.selectEnchantment(rand, item, Math.max(1, cost), tableTags.get().stream());
+        }
+        if (list.isEmpty()) {
+            list = EnchantmentHelper.selectEnchantment(rand, item, Math.max(1, cost), registry.listElements().map(h -> (Holder<Enchantment>) h));
+        }
+        List<EnchantmentInstance> resultList = new ArrayList<>(list);
+        if (item.is(Items.BOOK) && resultList.size() > 1) {
+            resultList.remove(rand.nextInt(resultList.size()));
+        }
+        return resultList;
+    }
+
+    public void updateEnchantmentOffers() {
+        if (!isServer) return;
+        ItemStack item = enchantingContainer.getItem(0);
+        if (item.isEmpty() || (!item.isEnchantable() && !item.is(Items.BOOK))) {
+            for (int i = 0; i < 3; i++) {
+                costs[i] = 0;
+                enchantClue[i] = -1;
+                levelClue[i] = -1;
+            }
+            saveTerminalData();
+            broadcastFullSync();
+            this.broadcastChanges();
+            return;
+        }
+
+        RandomSource rand = RandomSource.create(player.getEnchantmentSeed());
+        for (int i = 0; i < 3; i++) {
+            costs[i] = EnchantmentHelper.getEnchantmentCost(rand, i, 15, item);
+            if (costs[i] < i + 1) costs[i] = 0;
+        }
+
+        Registry<Enchantment> registry = player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        for (int i = 0; i < 3; i++) {
+            if (costs[i] > 0) {
+                List<EnchantmentInstance> list = getEnchantmentList(player.level().registryAccess(), item, i, costs[i]);
+                if (!list.isEmpty()) {
+                    EnchantmentInstance inst = list.get(rand.nextInt(list.size()));
+                    enchantClue[i] = registry.asHolderIdMap().getId(inst.enchantment());
+                    levelClue[i] = inst.level();
+                } else {
+                    enchantClue[i] = -1;
+                    levelClue[i] = -1;
+                }
+            } else {
+                enchantClue[i] = -1;
+                levelClue[i] = -1;
+            }
+        }
+
+        saveTerminalData();
+        broadcastFullSync();
+        this.broadcastChanges();
+    }
+
+    public void performEnchantment(int offerIndex) {
+        if (!isServer || offerIndex < 0 || offerIndex >= 3) return;
+        int cost = costs[offerIndex];
+        int lapisCost = offerIndex + 1;
+        ItemStack item = enchantingContainer.getItem(0);
+        ItemStack lapis = enchantingContainer.getItem(1);
+
+        if (item.isEmpty() || (!item.isEnchantable() && !item.is(Items.BOOK)) || cost <= 0) return;
+        if (!player.isCreative()) {
+            if (player.experienceLevel < cost || player.experienceLevel < lapisCost) return;
+            if (lapis.isEmpty() || !lapis.is(Items.LAPIS_LAZULI) || lapis.getCount() < lapisCost) return;
+        }
+
+        List<EnchantmentInstance> list = getEnchantmentList(player.level().registryAccess(), item, offerIndex, cost);
+        if (!list.isEmpty()) {
+            // Player enchantment performed handles XP deduction and advances player's enchantment seed
+            player.onEnchantmentPerformed(item, lapisCost);
+
+            ItemStack toEnchant;
+            if (item.is(Items.BOOK)) {
+                toEnchant = item.transmuteCopy(Items.ENCHANTED_BOOK, 1);
+                if (item.getCount() > 1) {
+                    item.shrink(1);
+                    if (!player.getInventory().add(toEnchant)) {
+                        player.drop(toEnchant, false);
+                    }
+                } else {
+                    enchantingContainer.setItem(0, toEnchant);
+                }
+            } else {
+                toEnchant = item;
+            }
+
+            for (EnchantmentInstance inst : list) {
+                toEnchant.enchant(inst.enchantment(), inst.level());
+            }
+
+            if (!player.isCreative()) {
+                lapis.consume(lapisCost, player);
+                if (lapis.isEmpty()) {
+                    enchantingContainer.setItem(1, ItemStack.EMPTY);
+                }
+            }
+
+            player.awardStat(Stats.ENCHANT_ITEM);
+            if (player instanceof ServerPlayer serverPlayer) {
+                CriteriaTriggers.ENCHANTED_ITEM.trigger(serverPlayer, toEnchant, lapisCost);
+            }
+
+            enchantingContainer.setChanged();
+            player.level().playSound(null, player.blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.BLOCKS, 1.0F, player.getRandom().nextFloat() * 0.1F + 0.9F);
+            updateEnchantmentOffers();
+            saveTerminalData();
+            broadcastFullSync();
+            this.broadcastChanges();
+        }
+    }
+
+    public void selectAutocraftTarget(ItemStack target) {
+        if (!isServer || !(player.level() instanceof ServerLevel serverLevel)) return;
+        this.selectedAutocraftTarget = target.copy();
+        this.selectedAutocraftIngredients.clear();
+        this.availableSubCrafts.clear();
+        this.autocraftOutputPerCraft = 1;
+        this.autocraftCount = 1;
+
+        if (!target.isEmpty()) {
+            boolean hasSmelter = hasUpgrade(UpgradeType.SMELTER);
+            boolean hasFuel = hasSmelterFuelAvailable();
+            AutocraftEngine.PlanResult plan = AutocraftEngine.calculatePlan(
+                    target, 1, this.activeEntries, serverLevel.getServer().getRecipeManager(), null, 1,
+                    hasSmelter, hasFuel
+            );
+            for (Map.Entry<Item, Integer> entry : plan.needed.entrySet()) {
+                this.selectedAutocraftIngredients.add(new IngredientRequirement(new ItemStack(entry.getKey()), entry.getValue()));
+            }
+            this.availableSubCrafts.addAll(plan.subRules);
+            if (!plan.steps.isEmpty()) {
+                var lastStep = plan.steps.get(plan.steps.size() - 1);
+                this.autocraftOutputPerCraft = Math.max(1, lastStep.outputCount() / Math.max(1, lastStep.craftCount()));
+            }
+        }
+        broadcastFullSync();
+        this.broadcastChanges();
+    }
+
+    private void updateCraftingResult() {
+        if (!hasPower()) {
+            this.resultSlots.setRecipeUsed((RecipeHolder<?>) null);
+            this.resultSlots.setItem(0, ItemStack.EMPTY);
+            this.broadcastChanges();
+            return;
+        }
+
+        if (player.level() instanceof ServerLevel serverLevel) {
+            CraftingInput craftingInput = this.craftSlots.asCraftInput();
+            if (craftingInput.isEmpty()) {
+                this.resultSlots.setRecipeUsed((RecipeHolder<?>) null);
+                this.resultSlots.setItem(0, ItemStack.EMPTY);
+                this.broadcastChanges();
+                return;
+            }
+
+            Optional<RecipeHolder<CraftingRecipe>> optional = serverLevel.getServer().getRecipeManager()
+                    .getRecipeFor(RecipeType.CRAFTING, craftingInput, serverLevel);
+
+            CraftingInput effectiveInput = craftingInput;
+            if (optional.isEmpty()) {
+                // Some modded / custom recipes expect full 3x3 input rather than trimmed positioned input
+                CraftingInput fullInput = CraftingInput.of(3, 3, this.craftSlots.getItems());
+                optional = serverLevel.getServer().getRecipeManager()
+                        .getRecipeFor(RecipeType.CRAFTING, fullInput, serverLevel);
+                if (optional.isPresent()) {
+                    effectiveInput = fullInput;
+                }
+            }
+
+            if (optional.isPresent()) {
+                RecipeHolder<CraftingRecipe> recipeHolder = optional.get();
+                this.resultSlots.setRecipeUsed(recipeHolder);
+                try {
+                    ItemStack result = recipeHolder.value().assemble(effectiveInput);
+                    this.resultSlots.setItem(0, result);
+                } catch (Throwable t) {
+                    com.cosmicchew.terminalmod.TerminalMod.LOGGER.error("[TerminalMod] Error assembling recipe: " + recipeHolder.id(), t);
+                    this.resultSlots.setItem(0, ItemStack.EMPTY);
+                }
+            } else {
+                this.resultSlots.setRecipeUsed((RecipeHolder<?>) null);
+                this.resultSlots.setItem(0, ItemStack.EMPTY);
+            }
+            this.broadcastChanges();
+        }
+    }
+
+    private void replenishCraftingGridFromStorage(ItemStack[] prev) {
+        if (!isServer || prev == null) return;
+        boolean changed = false;
+
+        synchronized (syncLock) {
+            for (int i = 0; i < Math.min(9, prev.length); i++) {
+                ItemStack template = prev[i];
+                if (template == null || template.isEmpty()) continue;
+
+                if (craftSlots.getItem(i).isEmpty()) {
+                    for (StoredEntry entry : activeEntries) {
+                        if (!entry.isFluid && entry.count > 0 && ItemStack.isSameItemSameComponents(entry.itemPrototype, template)) {
+                            entry.count--;
+                            craftSlots.setItem(i, template.copyWithCount(1));
+                            changed = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (changed) {
+                rebuildMetadata();
+                saveAllDrives();
+                saveTerminalData();
+                updateCraftingResult();
+                broadcastFullSync();
+                this.broadcastChanges();
+            }
+        }
+    }
+
+    @Override
+    public void clicked(int slotId, int button, ContainerInput clickType, Player player) {
+        int invStart = playerInvStartIndex >= 0 ? playerInvStartIndex : this.slots.size();
+        if (!hasPower() && slotId >= 0 && slotId < invStart) {
+            return;
+        }
+
+        if (slotId >= this.slots.size()) {
+            return;
+        }
+
+        if (slotId == craftingResultSlotIndex) {
+            consumeActionEnergy(10);
+            if (clickType == ContainerInput.QUICK_MOVE) {
+                quickMoveStack(player, slotId);
+                return;
+            }
+
+            if (clickType == ContainerInput.PICKUP && (button == 0 || button == 1)) {
+                ItemStack proto = resultSlots.getItem(0);
+                if (proto.isEmpty()) return;
+
+                ItemStack carried = this.getCarried();
+                if (!carried.isEmpty() && !ItemStack.isSameItemSameComponents(carried, proto)) {
+                    return;
+                }
+
+                int maxStack = proto.getMaxStackSize();
+                int currentCarriedCount = carried.isEmpty() ? 0 : carried.getCount();
+                int roomInCarried = maxStack - currentCarriedCount;
+                if (roomInCarried <= 0) return;
+
+                int targetToCraft;
+                if (button == 1) {
+                    // Right-Click: half stack
+                    int halfStack = Math.max(1, maxStack / 2);
+                    if (craftMultiplier > 1) {
+                        int targetHalf = Math.max(1, craftMultiplier / 2);
+                        targetToCraft = Math.min(roomInCarried, Math.min(halfStack, targetHalf));
+                    } else {
+                        targetToCraft = Math.min(roomInCarried, Math.max(1, proto.getCount() / 2));
+                    }
+                } else {
+                    // Left-Click: up to full stack (respecting MC normal limitations)
+                    if (craftMultiplier > 1) {
+                        targetToCraft = Math.min(roomInCarried, Math.min(craftMultiplier, maxStack));
+                    } else {
+                        targetToCraft = Math.min(roomInCarried, proto.getCount());
+                    }
+                }
+
+                int craftedTotal = 0;
+                ItemStack resultPrototype = proto.copy();
+                Slot resultSlot = this.slots.get(craftingResultSlotIndex);
+
+                while (craftedTotal < targetToCraft && resultSlot.hasItem()) {
+                    ItemStack currentOutput = resultSlot.getItem();
+                    if (currentOutput.isEmpty() || !ItemStack.isSameItemSameComponents(currentOutput, resultPrototype)) {
+                        break;
+                    }
+
+                    ItemStack stackToTake = currentOutput.copy();
+                    resultSlot.onTake(player, stackToTake);
+                    craftedTotal += stackToTake.getCount();
+
+                    updateCraftingResult();
+                }
+
+                if (craftedTotal > 0) {
+                    if (carried.isEmpty()) {
+                        this.setCarried(resultPrototype.copyWithCount(craftedTotal));
+                    } else {
+                        carried.grow(craftedTotal);
+                        this.setCarried(carried);
+                    }
+                    saveAllDrives();
+                    saveTerminalData();
+                    broadcastFullSync();
+                    this.broadcastChanges();
+                }
+                return;
+            }
+        }
+
+        super.clicked(slotId, button, clickType, player);
+    }
+
+    @Override
+    public ItemStack quickMoveStack(Player p, int index) {
+        ItemStack itemstack = ItemStack.EMPTY;
+        if (index < 0 || index >= this.slots.size()) {
+            return ItemStack.EMPTY;
+        }
+        Slot slot = this.slots.get(index);
+
+        if (slot != null && slot.hasItem()) {
+            ItemStack slotStack = slot.getItem();
+            if (slotStack.isEmpty()) {
+                return ItemStack.EMPTY;
+            }
+            itemstack = slotStack.copy();
+
+            int invEnd = Math.min(this.slots.size(), hotbarStartIndex + 9);
+            int invHotbarSplit = Math.min(this.slots.size(), hotbarStartIndex);
+
+            if (index == craftingResultSlotIndex) {
+                int targetCount = (craftMultiplier == 1) ? slotStack.getCount() : craftMultiplier;
+                int craftedTotal = 0;
+                ItemStack lastCrafted = ItemStack.EMPTY;
+
+                while (slot.hasItem() && craftedTotal < targetCount) {
+                    ItemStack toCraft = slot.getItem();
+                    if (toCraft.isEmpty()) break;
+                    if (!lastCrafted.isEmpty() && !ItemStack.isSameItemSameComponents(toCraft, lastCrafted)) break;
+
+                    lastCrafted = toCraft.copy();
+                    ItemStack copyToMove = toCraft.copy();
+
+                    // 1. First try to deposit into the storage drive slots
+                    boolean deposited = depositItemToStorage(copyToMove);
+                    if (!deposited) {
+                        // 2. If storage cannot accept, move to player inventory (NEVER workstation slots!)
+                        if (!this.moveItemStackTo(copyToMove, playerInvStartIndex, invEnd, true)) {
+                            break;
+                        }
+                    }
+
+                    int craftedAmount = toCraft.getCount() - copyToMove.getCount();
+                    if (craftedAmount <= 0) break;
+
+                    craftedTotal += craftedAmount;
+                    slot.onTake(p, toCraft);
+                    updateCraftingResult();
+
+                    if (!copyToMove.isEmpty()) break;
+                }
+
+                if (craftedTotal > 0) {
+                    slot.onQuickCraft(lastCrafted.copyWithCount(craftedTotal), lastCrafted);
+                    saveAllDrives();
+                    saveTerminalData();
+                    broadcastFullSync();
+                    this.broadcastChanges();
+                    return lastCrafted;
+                }
+                return ItemStack.EMPTY;
+            } else if (index == driveSlot0Index || index == driveSlot1Index) {
+                if (!this.moveItemStackTo(slotStack, playerInvStartIndex, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+                onDriveSlotChanged();
+            } else if (index == wirelessSlotIndex) {
+                if (!this.moveItemStackTo(slotStack, playerInvStartIndex, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+                onWirelessSlotChanged();
+            } else if (index == modularCardSlotIndex) {
+                if (!this.moveItemStackTo(slotStack, playerInvStartIndex, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+                onModularCardSlotChanged();
+            } else if (index == tradingHallSlotIndex) {
+                if (!this.moveItemStackTo(slotStack, playerInvStartIndex, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+                onTradingHallSlotChanged();
+            } else if (index == farmChipSlotIndex) {
+                if (!this.moveItemStackTo(slotStack, playerInvStartIndex, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+                onFarmChipChanged();
+            } else if (index == farmBoneMealSlotIndex) {
+                if (!this.moveItemStackTo(slotStack, playerInvStartIndex, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+                if (isServer) {
+                    saveTerminalData();
+                    broadcastFullSync();
+                    broadcastChanges();
+                }
+            } else if (farmGridStartIndex >= 0 && index >= farmGridStartIndex && index < farmGridStartIndex + TerminalBlockEntity.FARM_GRID_SIZE && farmGridStartIndex + TerminalBlockEntity.FARM_GRID_SIZE <= this.slots.size()) {
+                if (!this.moveItemStackTo(slotStack, playerInvStartIndex, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+                if (isServer) {
+                    saveTerminalData();
+                    broadcastFullSync();
+                    broadcastChanges();
+                }
+            } else if (villagerPodsStartIndex >= 0 && index >= villagerPodsStartIndex && index < villagerPodsStartIndex + VILLAGER_POD_SLOTS * 2 && villagerPodsStartIndex + VILLAGER_POD_SLOTS * 2 <= this.slots.size()) {
+                if (!this.moveItemStackTo(slotStack, playerInvStartIndex, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+                onVillagerPodChanged();
+            } else if (agricultureStartIndex >= 0 && index >= agricultureStartIndex && index < agricultureStartIndex + com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT && agricultureStartIndex + com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT <= this.slots.size()) {
+                if (!this.moveItemStackTo(slotStack, playerInvStartIndex, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+                onAgricultureSlotChanged();
+            } else if (index >= upgradeStartIndex && index < upgradeStartIndex + UPGRADE_SLOTS_COUNT && upgradeStartIndex + UPGRADE_SLOTS_COUNT <= this.slots.size()) {
+                if (!this.moveItemStackTo(slotStack, playerInvStartIndex, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+                onUpgradeSlotChanged();
+            } else if (index >= craftingGridStartIndex && index < craftingGridStartIndex + 9 && craftingGridStartIndex + 9 <= this.slots.size()) {
+                if (!this.moveItemStackTo(slotStack, playerInvStartIndex, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+            } else if (index >= hotbarStartIndex + 9 && index < this.slots.size()) {
+                // Shift-clicking OUT of any module slot into player inventory
+                if (!this.moveItemStackTo(slotStack, playerInvStartIndex, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+                slot.onTake(p, slotStack);
+            } else if (index >= playerInvStartIndex && index < hotbarStartIndex + 9) {
+                if (slotStack.getItem() instanceof ItemDiskDriveItem) {
+                    if (!this.isBlock && this.isWirelessLinked()) {
+                        return ItemStack.EMPTY;
+                    } else if (driveSlot0Index >= 0 && driveSlot0Index < this.slots.size() && this.moveItemStackTo(slotStack, driveSlot0Index, driveSlot0Index + 1, false)) {
+                        onDriveSlotChanged();
+                    } else {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (slotStack.getItem() instanceof FluidDiskDriveItem) {
+                    if (!this.isBlock && this.isWirelessLinked()) {
+                        return ItemStack.EMPTY;
+                    } else if (driveSlot1Index >= 0 && driveSlot1Index < this.slots.size() && this.moveItemStackTo(slotStack, driveSlot1Index, driveSlot1Index + 1, false)) {
+                        onDriveSlotChanged();
+                    } else {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (slotStack.is(ModItems.MODULAR_CARD.get())) {
+                    if (modularCardContainer.getItem(0).isEmpty() && modularCardSlotIndex >= 0 && modularCardSlotIndex < this.slots.size() && this.moveItemStackTo(slotStack, modularCardSlotIndex, modularCardSlotIndex + 1, false)) {
+                        onModularCardSlotChanged();
+                    } else {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (slotStack.getItem() instanceof TradingHallCardItem) {
+                    if (tradingHallSlotIndex >= 0 && tradingHallSlotIndex < this.slots.size() && this.moveItemStackTo(slotStack, tradingHallSlotIndex, tradingHallSlotIndex + 1, false)) {
+                        onTradingHallSlotChanged();
+                    } else {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (slotStack.is(com.cosmicchew.terminalmod.init.ModItems.MODULAR_HARVEST_CARD.get())) {
+                    if (farmChipContainer.getItem(0).isEmpty() && farmChipSlotIndex >= 0 && farmChipSlotIndex < this.slots.size() && this.moveItemStackTo(slotStack, farmChipSlotIndex, farmChipSlotIndex + 1, false)) {
+                        onFarmChipChanged();
+                    } else {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (slotStack.getItem() instanceof FarmChipItem) {
+                    if (agricultureStartIndex >= 0 && agricultureStartIndex + com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT <= this.slots.size() && hasModularHarvestCard()) {
+                        if (this.moveItemStackTo(slotStack, agricultureStartIndex, agricultureStartIndex + com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT, false)) {
+                            onAgricultureSlotChanged();
+                        } else {
+                            return ItemStack.EMPTY;
+                        }
+                    } else {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (((activeLeftPanel == LeftPanel.FARM && !hasModularHarvestCard() && hasFarmChip()) || (isWorkstationPanelOpen() && activeRightFarmType != null)) && slotStack.is(Items.BONE_MEAL) && farmBoneMealSlotIndex >= 0 && farmBoneMealSlotIndex < this.slots.size()) {
+                    if (this.moveItemStackTo(slotStack, farmBoneMealSlotIndex, farmBoneMealSlotIndex + 1, false)) {
+                        if (isServer) {
+                            saveTerminalData();
+                            broadcastFullSync();
+                            broadcastChanges();
+                        }
+                    } else {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (((activeLeftPanel == LeftPanel.FARM && !hasModularHarvestCard() && hasFarmChip()) || (isWorkstationPanelOpen() && activeRightFarmType != null)) && slotStack.is(Items.WATER_BUCKET) && farmGridStartIndex >= 0 && farmGridStartIndex + TerminalBlockEntity.FARM_GRID_SIZE <= this.slots.size()) {
+                    int waterSlot = farmGridStartIndex + TerminalBlockEntity.WATER_SLOT_INDEX;
+                    if (waterSlot < this.slots.size() && this.moveItemStackTo(slotStack, waterSlot, waterSlot + 1, false)) {
+                        if (isServer) {
+                            saveTerminalData();
+                            broadcastFullSync();
+                            broadcastChanges();
+                        }
+                    } else {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (((activeLeftPanel == LeftPanel.FARM && !hasModularHarvestCard() && hasFarmChip()) || (isWorkstationPanelOpen() && activeRightFarmType != null)) && farmGridStartIndex >= 0 && farmGridStartIndex + TerminalBlockEntity.FARM_GRID_SIZE <= this.slots.size() && (activeRightFarmType != null ? activeRightFarmType : getActiveFarmType()) != null && (activeRightFarmType != null ? activeRightFarmType : getActiveFarmType()).isValidPlant(slotStack)) {
+                    FarmType ft = (activeRightFarmType != null) ? activeRightFarmType : getActiveFarmType();
+                    boolean moved = false;
+                    for (int gi = 0; gi < TerminalBlockEntity.FARM_GRID_SIZE; gi++) {
+                        if (gi == TerminalBlockEntity.WATER_SLOT_INDEX) continue;
+                        int slotI = farmGridStartIndex + gi;
+                        if (slotI < this.slots.size() && this.moveItemStackTo(slotStack, slotI, slotI + 1, false)) {
+                            moved = true;
+                            if (slotStack.isEmpty()) break;
+                        }
+                    }
+                    if (moved) {
+                        if (isServer) {
+                            saveTerminalData();
+                            broadcastFullSync();
+                            broadcastChanges();
+                        }
+                    } else if (!depositItemToStorage(slotStack)) {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (slotStack.getItem() instanceof VillagerCapsuleItem || slotStack.getItem() instanceof net.minecraft.world.item.SpawnEggItem) {
+                    if (activeLeftPanel == LeftPanel.TRADING_HALL && activeTradingStallIndex >= 0 && villagerPodsStartIndex >= 0 && isCapsuleAllowedInStall(slotStack, activeTradingStallIndex)) {
+                        int capSlot = villagerPodsStartIndex + activeTradingStallIndex * 2;
+                        if (capSlot < this.slots.size() && this.moveItemStackTo(slotStack, capSlot, capSlot + 1, false)) {
+                            onVillagerPodChanged();
+                        } else {
+                            return ItemStack.EMPTY;
+                        }
+                    } else {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (activeLeftPanel == LeftPanel.TRADING_HALL && activeTradingStallIndex >= 0 && villagerPodsStartIndex >= 0 && isWorkstationAllowedInStall(slotStack, activeTradingStallIndex)) {
+                    int wsSlot = villagerPodsStartIndex + activeTradingStallIndex * 2 + 1;
+                    if (wsSlot < this.slots.size() && this.moveItemStackTo(slotStack, wsSlot, wsSlot + 1, false)) {
+                        onVillagerPodChanged();
+                    } else {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (slotStack.getItem() instanceof UpgradeCardItem uCard) {
+                    UpgradeType ut = uCard.getUpgradeType();
+                    boolean canInsert = this.isBlock ? (ut != UpgradeType.MAGNET) : (ut != UpgradeType.BLOCK_MAGNET);
+                    if (!canInsert) {
+                        return ItemStack.EMPTY;
+                    }
+                    if (upgradeStartIndex >= 0 && upgradeStartIndex + UPGRADE_SLOTS_COUNT <= this.slots.size() && this.moveItemStackTo(slotStack, upgradeStartIndex, upgradeStartIndex + UPGRADE_SLOTS_COUNT, false)) {
+                        onUpgradeSlotChanged();
+                    } else {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (slotStack.getItem() instanceof WirelessCardItem) {
+                    if (wirelessSlotIndex >= 0 && wirelessSlotIndex < this.slots.size() && this.moveItemStackTo(slotStack, wirelessSlotIndex, wirelessSlotIndex + 1, false)) {
+                        onWirelessSlotChanged();
+                    } else {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (isModuleActive(ModuleType.SMELTER)) {
+                    if (p.level().fuelValues().isFuel(slotStack) && smelterFuelSlotIndex >= 0 && smelterFuelSlotIndex < this.slots.size() && this.moveItemStackTo(slotStack, smelterFuelSlotIndex, smelterFuelSlotIndex + 1, false)) {
+                        // Moved to fuel slot
+                    } else if (smelterInputSlotIndex >= 0 && smelterInputSlotIndex < this.slots.size() && this.moveItemStackTo(slotStack, smelterInputSlotIndex, smelterInputSlotIndex + 1, false)) {
+                        // Moved to input slot
+                    } else if (!depositItemToStorage(slotStack)) {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (isModuleActive(ModuleType.BREWING)) {
+                    if (slotStack.is(Items.BLAZE_POWDER) && brewingFuelSlotIndex >= 0 && brewingFuelSlotIndex < this.slots.size() && this.moveItemStackTo(slotStack, brewingFuelSlotIndex, brewingFuelSlotIndex + 1, false)) {
+                        // Moved to brewing fuel
+                    } else if (p.level().potionBrewing().isIngredient(slotStack) && brewingIngredientSlotIndex >= 0 && brewingIngredientSlotIndex < this.slots.size() && this.moveItemStackTo(slotStack, brewingIngredientSlotIndex, brewingIngredientSlotIndex + 1, false)) {
+                        // Moved to ingredient
+                    } else if (brewingPotionStartIndex >= 0 && brewingPotionStartIndex + 3 <= this.slots.size() && this.moveItemStackTo(slotStack, brewingPotionStartIndex, brewingPotionStartIndex + 3, false)) {
+                        // Moved to potion slots
+                    } else if (!depositItemToStorage(slotStack)) {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (isModuleActive(ModuleType.ANVIL)) {
+                    if (anvilSlot0Index >= 0 && anvilSlot1Index + 1 <= this.slots.size() && this.moveItemStackTo(slotStack, anvilSlot0Index, anvilSlot1Index + 1, false)) {
+                        // Moved to anvil input 0 or 1
+                    } else if (!depositItemToStorage(slotStack)) {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (isModuleActive(ModuleType.STONECUTTER)) {
+                    if (stonecutterInputSlotIndex >= 0 && stonecutterInputSlotIndex < this.slots.size() && this.moveItemStackTo(slotStack, stonecutterInputSlotIndex, stonecutterInputSlotIndex + 1, false)) {
+                        // Moved to stonecutter input
+                    } else if (!depositItemToStorage(slotStack)) {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (isModuleActive(ModuleType.ENCHANTING)) {
+                    if (slotStack.is(Items.LAPIS_LAZULI) && enchantingLapisSlotIndex >= 0 && enchantingLapisSlotIndex < this.slots.size() && this.moveItemStackTo(slotStack, enchantingLapisSlotIndex, enchantingLapisSlotIndex + 1, false)) {
+                        // Moved to lapis slot
+                    } else if ((slotStack.isEnchantable() || slotStack.is(Items.BOOK)) && enchantingItemSlotIndex >= 0 && enchantingItemSlotIndex < this.slots.size() && this.moveItemStackTo(slotStack, enchantingItemSlotIndex, enchantingItemSlotIndex + 1, false)) {
+                        // Moved to enchantable item slot
+                    } else if (!depositItemToStorage(slotStack)) {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (isModuleActive(ModuleType.CARTOGRAPHY)) {
+                    if (cartographySlot0Index >= 0 && cartographySlot1Index + 1 <= this.slots.size() && this.moveItemStackTo(slotStack, cartographySlot0Index, cartographySlot1Index + 1, false)) {
+                        // Moved to cartography slot 0 or 1
+                    } else if (!depositItemToStorage(slotStack)) {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (isModuleActive(ModuleType.GRINDSTONE)) {
+                    if (grindstoneSlot0Index >= 0 && grindstoneSlot1Index + 1 <= this.slots.size() && this.moveItemStackTo(slotStack, grindstoneSlot0Index, grindstoneSlot1Index + 1, false)) {
+                        // Moved to grindstone slot 0 or 1
+                    } else if (!depositItemToStorage(slotStack)) {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (isModuleActive(ModuleType.SMITHING)) {
+                    if (smithingTemplateSlotIndex >= 0 && smithingAdditionSlotIndex + 1 <= this.slots.size() && this.moveItemStackTo(slotStack, smithingTemplateSlotIndex, smithingAdditionSlotIndex + 1, false)) {
+                        // Moved to smithing inputs
+                    } else if (!depositItemToStorage(slotStack)) {
+                        return ItemStack.EMPTY;
+                    }
+                } else {
+                    boolean deposited = depositItemToStorage(slotStack);
+                    if (!deposited) {
+                        return ItemStack.EMPTY;
+                    }
+                }
+            }
+
+            if (slotStack.isEmpty()) {
+                slot.set(ItemStack.EMPTY);
+            }
+            slot.setChanged();
+
+            if (slotStack.getCount() == itemstack.getCount()) {
+                return ItemStack.EMPTY;
+            }
+
+            if (index < playerInvStartIndex || index >= hotbarStartIndex + 9) {
+                slot.onTake(p, slotStack);
+            }
+            this.broadcastChanges();
+            return ItemStack.EMPTY;
+        }
+
+        return ItemStack.EMPTY;
+    }
+
+    public void clearCraftingGrid() {
+        if (!isServer) return;
+        synchronized (syncLock) {
+            for (int i = 0; i < 9; i++) {
+                ItemStack stack = craftSlots.getItem(i);
+                if (!stack.isEmpty()) {
+                    depositItemToStorage(stack);
+                    if (!stack.isEmpty()) {
+                        if (!this.moveItemStackTo(stack, playerInvStartIndex, hotbarStartIndex + 9, false)) {
+                            player.drop(stack, false);
+                        }
+                    }
+                    craftSlots.setItem(i, ItemStack.EMPTY);
+                }
+            }
+            saveAllDrives();
+            saveTerminalData();
+            updateCraftingResult();
+            broadcastFullSync();
+            this.broadcastChanges();
+        }
+    }
+
+    public boolean depositItemFromMagnet(ItemStack stack) {
+        return depositItemToStorage(stack);
+    }
+
+    private boolean depositItemToStorage(ItemStack source) {
+        if (source.isEmpty()) return false;
+        if (!isServer) {
+            if (canAcceptItem(source) || hasItemDrive()) {
+                source.setCount(0);
+                return true;
+            }
+            return false;
+        }
+        TerminalBlockEntity targetBe = this.remoteBlockEntity != null ? this.remoteBlockEntity : this.blockEntity;
+
+        synchronized (syncLock) {
+            int originalCount = source.getCount();
+
+            // 1. Try to route insertion to attached leaf inventories first (AE2 storage bus behavior)
+            if (targetBe != null && targetBe.getLevel() != null) {
+                ItemStack remainder = targetBe.getStorageNetwork().insertItemToAttached(targetBe.getLevel(), source.copy(), false);
+                int insertedToAttached = originalCount - remainder.getCount();
+                if (insertedToAttached > 0) {
+                    ItemStack insertedProto = source.copyWithCount(1);
+                    source.shrink(insertedToAttached);
+                    boolean found = false;
+                    for (StoredEntry entry : activeEntries) {
+                        if (!entry.isFluid && ItemStack.isSameItemSameComponents(entry.itemPrototype, insertedProto)) {
+                            entry.externalCount += insertedToAttached;
+                            entry.count += insertedToAttached;
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found) {
+                        StoredEntry newEntry = new StoredEntry(insertedProto, insertedToAttached);
+                        newEntry.externalCount = insertedToAttached;
+                        newEntry.driveCount = 0;
+                        activeEntries.add(newEntry);
+                    }
+                }
+            }
+
+            if (source.isEmpty()) {
+                rebuildMetadata();
+                saveAllDrives();
+                broadcastFullSync();
+                this.broadcastChanges();
+                return true;
+            }
+
+            // 2. Deposit remainder into installed disk drive
+            if (hasInstalledItemDrive()) {
+                for (StoredEntry entry : activeEntries) {
+                    if (!entry.isFluid && ItemStack.isSameItemSameComponents(entry.itemPrototype, source)) {
+                        int toAdd = source.getCount();
+                        entry.driveCount += toAdd;
+                        entry.count += toAdd;
+                        source.shrink(toAdd);
+                        rebuildMetadata();
+                        saveAllDrives();
+                        broadcastFullSync();
+                        this.broadcastChanges();
+                        return true;
+                    }
+                }
+
+                if (activeEntries.size() < totalStorageCapacity) {
+                    int toAdd = source.getCount();
+                    StoredEntry newEntry = new StoredEntry(source.copyWithCount(1), toAdd);
+                    newEntry.driveCount = toAdd;
+                    newEntry.externalCount = 0;
+                    activeEntries.add(newEntry);
+                    source.shrink(toAdd);
+                    rebuildMetadata();
+                    saveAllDrives();
+                    broadcastFullSync();
+                    this.broadcastChanges();
+                    return true;
+                }
+            }
+
+            if (source.getCount() < originalCount) {
+                rebuildMetadata();
+                saveAllDrives();
+                broadcastFullSync();
+                this.broadcastChanges();
+                return true;
+            }
+
+            return false;
+        }
+    }
+
+    @Override
+    public void removed(Player p) {
+        super.removed(p);
+        this.menuOpen = false;
+        TerminalSyncTask.unregister(this);
+
+        if (this.blockEntity != null) {
+            this.blockEntity.unregisterOpenMenu(this);
+        }
+        if (this.remoteBlockEntity != null) {
+            this.remoteBlockEntity.unregisterOpenMenu(this);
+        }
+
+        this.activeRightFarmType = null;
+        this.workstationPanelOpen = false;
+
+        if (isServer) {
+            // Flush any pending autocraft buffer items safely back to storage
+            if (activeAutocraftJob != null && !activeAutocraftJob.jobBuffer.isEmpty()) {
+                synchronized (syncLock) {
+                    for (Map.Entry<Item, Integer> leftover : activeAutocraftJob.jobBuffer.entrySet()) {
+                        if (leftover.getValue() > 0) {
+                            ItemStack leftoverStack = new ItemStack(leftover.getKey(), leftover.getValue());
+                            if (!depositItemFromExternal(leftoverStack)) {
+                                if (!p.getInventory().add(leftoverStack)) {
+                                    p.drop(leftoverStack, false);
+                                }
+                            }
+                        }
+                    }
+                    activeAutocraftJob.jobBuffer.clear();
+                }
+            }
+            saveAllDrives();
+            saveTerminalData();
+            // Crafting grid and workstation slots maintain persistent memory in terminal
+        }
+    }
+
+    public LeftPanel getActiveLeftPanel() {
+        return activeLeftPanel;
+    }
+
+    public void setActiveLeftPanel(LeftPanel panel) {
+        if (panel == LeftPanel.UPGRADES && !hasModularCard()) {
+            panel = LeftPanel.NONE;
+        }
+        if (panel == LeftPanel.TRADING_HALL && !hasTradingHallChip()) {
+            panel = LeftPanel.NONE;
+        }
+        if (panel == LeftPanel.FARM && !hasFarmChip()) {
+            panel = LeftPanel.NONE;
+        }
+        this.activeLeftPanel = (panel != null) ? panel : LeftPanel.NONE;
+        updateSlotPositions();
+        if (isServer) {
+            if (this.blockEntity != null) {
+                this.blockEntity.setActiveLeftPanel(this.activeLeftPanel);
+            }
+            saveTerminalData();
+            broadcastFullSync();
+            broadcastChanges();
+        }
+    }
+
+    public void toggleLeftPanel(LeftPanel panel) {
+        if (panel == LeftPanel.UPGRADES && !hasModularCard()) {
+            panel = LeftPanel.NONE;
+        }
+        if (panel == LeftPanel.TRADING_HALL && !hasTradingHallChip()) {
+            panel = LeftPanel.NONE;
+        }
+        if (panel == LeftPanel.FARM && !hasFarmChip()) {
+            panel = LeftPanel.NONE;
+        }
+        if (this.activeLeftPanel == panel) {
+            this.activeLeftPanel = LeftPanel.NONE;
+        } else {
+            this.activeLeftPanel = panel;
+        }
+        updateSlotPositions();
+        if (isServer) {
+            if (this.blockEntity != null) {
+                this.blockEntity.setActiveLeftPanel(this.activeLeftPanel);
+            }
+            saveTerminalData();
+            broadcastFullSync();
+            broadcastChanges();
+        }
+    }
+
+    public boolean hasModularCard() {
+        return !modularCardContainer.getItem(0).isEmpty();
+    }
+
+    public SimpleContainer getModularCardContainer() {
+        return modularCardContainer;
+    }
+
+    public void onModularCardSlotChanged() {
+        if (!hasModularCard() && activeLeftPanel == LeftPanel.UPGRADES) {
+            activeLeftPanel = LeftPanel.NONE;
+            updateSlotPositions();
+        }
+        if (isServer) {
+            saveTerminalData();
+            broadcastFullSync();
+            broadcastChanges();
+        }
+    }
+
+    public void extractModularCard() {
+        if (!isServer) return;
+        ItemStack card = modularCardContainer.getItem(0);
+        if (!card.isEmpty()) {
+            ItemStack toExtract = card.copy();
+            modularCardContainer.setItem(0, ItemStack.EMPTY);
+            if (!player.getInventory().add(toExtract)) {
+                player.drop(toExtract, false);
+            }
+            // Also eject any installed upgrade cards so they are returned to player safely
+            for (int i = 0; i < UPGRADE_SLOTS_COUNT; i++) {
+                ItemStack upg = upgradeContainer.getItem(i);
+                if (!upg.isEmpty()) {
+                    ItemStack upgCopy = upg.copy();
+                    upgradeContainer.setItem(i, ItemStack.EMPTY);
+                    if (!player.getInventory().add(upgCopy)) {
+                        player.drop(upgCopy, false);
+                    }
+                }
+            }
+            player.level().playSound(null, player.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 1.0F, 1.0F);
+            if (activeLeftPanel == LeftPanel.UPGRADES) {
+                setActiveLeftPanel(LeftPanel.NONE);
+            }
+            onUpgradeSlotChanged();
+            saveTerminalData();
+            broadcastFullSync();
+            broadcastChanges();
+        }
+    }
+
+    public void extractTradingHallCard() {
+        if (!isServer) return;
+        ItemStack card = tradingHallContainer.getItem(0);
+        if (!card.isEmpty()) {
+            ItemStack toExtract = card.copy();
+            tradingHallContainer.setItem(0, ItemStack.EMPTY);
+            if (!player.getInventory().add(toExtract)) {
+                player.drop(toExtract, false);
+            }
+            player.level().playSound(null, player.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 1.0F, 1.0F);
+            if (activeLeftPanel == LeftPanel.TRADING_HALL) {
+                setActiveLeftPanel(LeftPanel.NONE);
+            }
+            saveTerminalData();
+            broadcastFullSync();
+            broadcastChanges();
+        }
+    }
+
+    public boolean hasTradingHallChip() {
+        return !tradingHallContainer.getItem(0).isEmpty() && tradingHallContainer.getItem(0).getItem() instanceof TradingHallCardItem;
+    }
+
+    public void extractFarmChip() {
+        if (!isServer) return;
+        ItemStack chip = farmChipContainer.getItem(0);
+        if (!chip.isEmpty()) {
+            boolean wasHarvestCard = hasModularHarvestCard();
+            ItemStack toExtract = chip.copy();
+            farmChipContainer.setItem(0, ItemStack.EMPTY);
+            if (!player.getInventory().add(toExtract)) {
+                player.drop(toExtract, false);
+            }
+            if (wasHarvestCard) {
+                for (int i = 0; i < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT; i++) {
+                    ItemStack agChip = agricultureContainer.getItem(i);
+                    if (!agChip.isEmpty()) {
+                        ItemStack agCopy = agChip.copy();
+                        agricultureContainer.setItem(i, ItemStack.EMPTY);
+                        if (!player.getInventory().add(agCopy)) {
+                            player.drop(agCopy, false);
+                        }
+                    }
+                }
+            }
+            player.level().playSound(null, player.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 1.0F, 1.0F);
+            if (activeLeftPanel == LeftPanel.FARM) {
+                setActiveLeftPanel(LeftPanel.NONE);
+            }
+            onFarmChipChanged();
+            saveTerminalData();
+            broadcastFullSync();
+            broadcastChanges();
+        }
+    }
+
+    public boolean hasModularHarvestCard() {
+        ItemStack chip = farmChipContainer.getItem(0);
+        return !chip.isEmpty() && chip.is(com.cosmicchew.terminalmod.init.ModItems.MODULAR_HARVEST_CARD.get());
+    }
+
+    public boolean hasFarmChip() {
+        return hasModularHarvestCard();
+    }
+
+    public FarmType getActiveRightFarmType() {
+        return this.activeRightFarmType;
+    }
+
+    public void setActiveRightFarmType(FarmType type) {
+        this.activeRightFarmType = type;
+        updateSlotPositions();
+    }
+
+    public void selectRightFarmType(FarmType ft) {
+        openRightFarmStation(ft);
+    }
+
+    public void openRightFarmStation(FarmType ft) {
+        if (ft != null) {
+            // Auto-insert ModularHarvestCardItem from player inventory if not yet socketed
+            if (!hasModularHarvestCard() && farmChipContainer.getItem(0).isEmpty()) {
+                var inv = player.getInventory();
+                for (int i = 0; i < inv.getContainerSize(); i++) {
+                    ItemStack invStack = inv.getItem(i);
+                    if (!invStack.isEmpty() && invStack.is(com.cosmicchew.terminalmod.init.ModItems.MODULAR_HARVEST_CARD.get())) {
+                        ItemStack inserted = invStack.split(1);
+                        farmChipContainer.setItem(0, inserted);
+                        onFarmChipChanged();
+                        break;
+                    }
+                }
+            }
+
+            // Auto-socket farm chip into first open agriculture socket if needed and card is present
+            if (!hasActiveFarmType(ft) && hasModularHarvestCard()) {
+                int emptySlot = -1;
+                for (int i = 0; i < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT; i++) {
+                    if (agricultureContainer.getItem(i).isEmpty()) {
+                        emptySlot = i;
+                        break;
+                    }
+                }
+                if (emptySlot != -1) {
+                    var inv = player.getInventory();
+                    for (int i = 0; i < inv.getContainerSize(); i++) {
+                        ItemStack invStack = inv.getItem(i);
+                        if (!invStack.isEmpty() && invStack.getItem() instanceof FarmChipItem fci && fci.getFarmType() == ft) {
+                            ItemStack inserted = invStack.split(1);
+                            agricultureContainer.setItem(emptySlot, inserted);
+                            onAgricultureSlotChanged();
+                            if (isServer) {
+                                saveTerminalData();
+                                broadcastFullSync();
+                                broadcastChanges();
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+            this.activeRightFarmType = ft;
+            this.activeModule = ModuleType.NONE;
+            this.workstationPanelOpen = true;
+        } else {
+            this.activeRightFarmType = null;
+        }
+        updateSlotPositions();
+        if (isServer) {
+            sendAllDataToRemote();
+            broadcastChanges();
+            broadcastFullSync();
+        }
+    }
+
+    public FarmType getActiveFarmType() {
+        if (this.activeRightFarmType != null) {
+            return this.activeRightFarmType;
+        }
+        if (hasModularHarvestCard()) {
+            for (int i = 0; i < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT; i++) {
+                ItemStack stack = agricultureContainer.getItem(i);
+                if (!stack.isEmpty() && stack.getItem() instanceof FarmChipItem fc) {
+                    return fc.getFarmType();
+                }
+            }
+        }
+        return null;
+    }
+
+    public java.util.Set<FarmType> getActiveFarmTypes() {
+        java.util.Set<FarmType> set = new java.util.HashSet<>();
+        if (hasModularHarvestCard()) {
+            for (int i = 0; i < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT; i++) {
+                ItemStack stack = agricultureContainer.getItem(i);
+                if (!stack.isEmpty() && stack.getItem() instanceof FarmChipItem fci) {
+                    set.add(fci.getFarmType());
+                }
+            }
+        }
+        return set;
+    }
+
+    public boolean hasActiveFarmType(FarmType type) {
+        if (type == null) return false;
+        return getActiveFarmTypes().contains(type);
+    }
+
+    public SimpleContainer getAgricultureContainer() {
+        return agricultureContainer;
+    }
+
+    public void onAgricultureSlotChanged() {
+        if (this.isLoading) return;
+        if (isServer) {
+            if (this.blockEntity != null) {
+                this.blockEntity.setChanged();
+            }
+            saveTerminalData();
+            broadcastFullSync();
+            broadcastChanges();
+        }
+    }
+
+    public SimpleContainer getFarmGridContainer(FarmType ft) {
+        if (ft == null) ft = getActiveFarmType();
+        if (ft == null) ft = FarmType.WHEAT;
+        if (this.blockEntity != null) {
+            return this.blockEntity.getFarmGridContainer(ft);
+        }
+        return clientFarmGridContainers.get(ft);
+    }
+
+    public int[] getFarmGrowthStages(FarmType ft) {
+        if (ft == null) ft = getActiveFarmType();
+        if (ft == null) ft = FarmType.WHEAT;
+        if (isServer && this.blockEntity != null) {
+            return this.blockEntity.getFarmGrowthStages(ft);
+        }
+        return clientFarmGrowthStagesMap.get(ft);
+    }
+
+    public int getFarmGrowthStage(FarmType ft, int slot) {
+        if (slot < 0 || slot >= TerminalBlockEntity.FARM_GRID_SIZE) return 0;
+        return getFarmGrowthStages(ft)[slot];
+    }
+
+    public int getFarmGrowthStage(int slot) {
+        FarmType ft = (activeRightFarmType != null) ? activeRightFarmType : getActiveFarmType();
+        return getFarmGrowthStage(ft, slot);
+    }
+
+    public int[] getFarmGrowthStages() {
+        FarmType ft = (activeRightFarmType != null) ? activeRightFarmType : getActiveFarmType();
+        return getFarmGrowthStages(ft);
+    }
+
+    public boolean isFarmHydrated(FarmType ft) {
+        ItemStack water = getFarmGridContainer(ft).getItem(TerminalBlockEntity.WATER_SLOT_INDEX);
+        return !water.isEmpty() && water.is(Items.WATER_BUCKET);
+    }
+
+    public boolean isFarmHydrated() {
+        FarmType ft = (activeRightFarmType != null) ? activeRightFarmType : getActiveFarmType();
+        return isFarmHydrated(ft);
+    }
+
+    public SimpleContainer getFarmChipContainer() {
+        return farmChipContainer;
+    }
+
+    public SimpleContainer getFarmBoneMealContainer() {
+        return farmBoneMealContainer;
+    }
+
+    public SimpleContainer getFarmGridContainer() {
+        return farmGridContainer;
+    }
+
+    public void onFarmChipChanged() {
+        if (!hasModularHarvestCard()) {
+            if (isServer) {
+                for (int i = 0; i < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT; i++) {
+                    ItemStack agChip = agricultureContainer.getItem(i);
+                    if (!agChip.isEmpty()) {
+                        ItemStack agCopy = agChip.copy();
+                        agricultureContainer.setItem(i, ItemStack.EMPTY);
+                        if (!player.getInventory().add(agCopy)) {
+                            player.drop(agCopy, false);
+                        }
+                    }
+                }
+            }
+            if (activeLeftPanel == LeftPanel.FARM) {
+                activeLeftPanel = LeftPanel.NONE;
+            }
+            if (activeRightFarmType != null) {
+                activeRightFarmType = null;
+            }
+            updateSlotPositions();
+        }
+        if (isServer) {
+            saveTerminalData();
+            broadcastFullSync();
+            broadcastChanges();
+        }
+    }
+
+    public SimpleContainer getTradingHallContainer() {
+        return tradingHallContainer;
+    }
+
+    public SimpleContainer getVillagerPodContainer() {
+        return villagerPodContainer;
+    }
+
+    public String getSyncedVillagerProfession() {
+        return syncedVillagerProfession;
+    }
+
+    public int getSyncedVillagerLevel() {
+        return syncedVillagerLevel;
+    }
+
+    public int getSyncedVillagerXp() {
+        return syncedVillagerXp;
+    }
+
+    public int getSyncedVillagerMaxXp() {
+        return syncedVillagerMaxXp;
+    }
+
+    public boolean isSyncedVillagerStationLinked() {
+        return syncedVillagerStationLinked;
+    }
+
+    public List<SyncedTradeOffer> getSyncedTradeOffers() {
+        return syncedTradeOffers;
+    }
+
+    private void onTradingHallSlotChanged() {
+        if (!hasTradingHallChip() && activeLeftPanel == LeftPanel.TRADING_HALL) {
+            activeLeftPanel = LeftPanel.NONE;
+            updateSlotPositions();
+        }
+        if (isServer) {
+            saveTerminalData();
+            broadcastFullSync();
+            broadcastChanges();
+        }
+    }
+
+    private void onVillagerPodChanged() {
+        if (isServer) {
+            refreshActiveVillager();
+            saveTerminalData();
+            broadcastFullSync();
+            broadcastChanges();
+        }
+    }
+
+    public int getActiveTradingStallIndex() {
+        return activeTradingStallIndex;
+    }
+
+    public void setActiveTradingStallIndex(int stallIndex) {
+        if (this.activeTradingStallIndex != stallIndex) {
+            if (isServer) {
+                saveActiveVillagerToCapsule();
+            }
+            this.activeTradingStallIndex = (stallIndex >= -1 && stallIndex < STALL_COUNT) ? stallIndex : -1;
+            updateSlotPositions();
+            if (isServer) {
+                refreshActiveVillager();
+                saveTerminalData();
+                broadcastFullSync();
+                broadcastChanges();
+            }
+        }
+    }
+
+    private void refreshActiveVillager() {
+        if (!isServer || !(player.level() instanceof ServerLevel sl)) return;
+
+        if (activeTradingStallIndex < 0 || activeTradingStallIndex >= STALL_COUNT) {
+            activeVillagerEntity = null;
+            return;
+        }
+
+        int capSlot = activeTradingStallIndex * 2;
+        int wsSlot = capSlot + 1;
+
+        if (activeTradingStallIndex == 13) {
+            // Piglin Barter Stall
+            activeVillagerEntity = null;
+            ItemStack capStack = villagerPodContainer.getItem(capSlot);
+            ItemStack wsStack = villagerPodContainer.getItem(wsSlot);
+            if (!isCapsuleAllowedInStall(capStack, 13)) {
+                syncedVillagerProfession = "";
+                syncedVillagerStationLinked = false;
+                syncedTradeOffers.clear();
+                return;
+            }
+            syncedVillagerProfession = "Piglin Barterer";
+            syncedVillagerLevel = 1;
+            syncedVillagerXp = 0;
+            syncedVillagerMaxXp = 0;
+            syncedVillagerStationLinked = isWorkstationAllowedInStall(wsStack, 13);
+            syncedTradeOffers.clear();
+            return;
+        }
+
+        ItemStack villagerStack = villagerPodContainer.getItem(capSlot);
+        if (villagerStack.isEmpty() || !isCapsuleAllowedInStall(villagerStack, activeTradingStallIndex)) {
+            activeVillagerEntity = null;
+            syncedVillagerProfession = "";
+            syncedVillagerStationLinked = false;
+            syncedTradeOffers.clear();
+            return;
+        }
+
+        if (activeVillagerEntity == null) {
+            activeVillagerEntity = EntityType.VILLAGER.create(sl, EntitySpawnReason.TRIGGERED);
+        }
+        if (activeVillagerEntity == null) return;
+
+        CompoundTag vTag = VillagerCapsuleItem.getVillagerTag(villagerStack);
+        if (!vTag.isEmpty()) {
+            ValueInput in = TagValueInput.create(ProblemReporter.DISCARDING, sl.registryAccess(), vTag);
+            activeVillagerEntity.load(in);
+        }
+
+        // Check workstation
+        ItemStack wsStack = villagerPodContainer.getItem(wsSlot);
+        if (!wsStack.isEmpty() && isWorkstationAllowedInStall(wsStack, activeTradingStallIndex)) {
+            ResourceKey<VillagerProfession> targetProf = WORKSTATION_PROFESSIONS.get(wsStack.getItem());
+            if (targetProf != null) {
+                VillagerData curData = activeVillagerEntity.getVillagerData();
+                boolean isNone = curData.profession().is(VillagerProfession.NONE);
+                if (isNone || (curData.level() == 1 && activeVillagerEntity.getVillagerXp() == 0 && activeVillagerEntity.getOffers().isEmpty())) {
+                    Optional<Holder.Reference<VillagerProfession>> profHolder = sl.registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION).get(targetProf);
+                    if (profHolder.isPresent()) {
+                        activeVillagerEntity.setVillagerData(curData.withProfession(profHolder.get()));
+                        try {
+                            java.lang.reflect.Method m = Villager.class.getDeclaredMethod("updateTrades", ServerLevel.class);
+                            m.setAccessible(true);
+                            m.invoke(activeVillagerEntity, sl);
+                        } catch (Throwable t) {
+                            com.cosmicchew.terminalmod.TerminalMod.LOGGER.error("Failed to update trades", t);
+                        }
+                    }
+                } else if (curData.profession().is(targetProf)) {
+                    // Matching workstation present! If out of stock, restock!
+                    boolean needsRestock = false;
+                    for (MerchantOffer o : activeVillagerEntity.getOffers()) {
+                        if (o.isOutOfStock()) {
+                            needsRestock = true;
+                            break;
+                        }
+                    }
+                    if (needsRestock) {
+                        activeVillagerEntity.restock();
+                    }
+                }
+            }
+        }
+        saveActiveVillagerToCapsule();
+    }
+
+    private void saveActiveVillagerToCapsule() {
+        if (!isServer || activeVillagerEntity == null || !(player.level() instanceof ServerLevel sl)) return;
+        if (activeTradingStallIndex < 0 || activeTradingStallIndex >= STALL_COUNT || activeTradingStallIndex == 13) return;
+
+        int capSlot = activeTradingStallIndex * 2;
+        ItemStack vStack = villagerPodContainer.getItem(capSlot);
+        if (vStack.isEmpty() || !(vStack.getItem() instanceof VillagerCapsuleItem)) return;
+
+        TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, sl.registryAccess());
+        activeVillagerEntity.saveWithoutId(out);
+        CompoundTag tag = out.buildResult();
+
+        VillagerData vd = activeVillagerEntity.getVillagerData();
+        String prof = vd.profession().unwrapKey().map(k -> k.identifier().getPath()).orElse("unemployed");
+        VillagerCapsuleItem.setVillagerTag(vStack, tag, prof, vd.level(), activeVillagerEntity.getVillagerXp());
+    }
+
+    public static boolean matchesTradeCost(ItemStack stack, ItemStack target) {
+        if (stack.isEmpty() || target.isEmpty()) return false;
+        if (target.is(Items.GOLD_INGOT) && stack.is(Items.GOLD_INGOT)) return true;
+        return ItemStack.isSameItemSameComponents(stack, target);
+    }
+
+    public long countStoredItems(ItemStack target) {
+        if (target.isEmpty()) return 0;
+        long total = 0;
+        synchronized (syncLock) {
+            for (StoredEntry entry : activeEntries) {
+                if (!entry.isFluid && entry.count > 0 && matchesTradeCost(entry.itemPrototype, target)) {
+                    total += entry.count;
+                }
+            }
+        }
+        return total;
+    }
+
+    public int countPlayerInvItems(ItemStack target) {
+        if (target.isEmpty()) return 0;
+        int count = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (!stack.isEmpty() && matchesTradeCost(stack, target)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    public long extractItemFromStorage(ItemStack target, long amountToExtract) {
+        if (!isServer || target.isEmpty() || amountToExtract <= 0) return 0;
+        long totalExtracted = 0;
+        synchronized (syncLock) {
+            for (int i = activeEntries.size() - 1; i >= 0 && totalExtracted < amountToExtract; i--) {
+                StoredEntry entry = activeEntries.get(i);
+                if (!entry.isFluid && entry.count > 0 && matchesTradeCost(entry.itemPrototype, target)) {
+                    int toTake = (int) Math.min(amountToExtract - totalExtracted, entry.count);
+                    ItemStack pulled = extractItemFromUnifiedStorage(entry, toTake);
+                    totalExtracted += pulled.getCount();
+                }
+            }
+            if (totalExtracted > 0) {
+                rebuildMetadata();
+                saveAllDrives();
+                broadcastFullSync();
+            }
+        }
+        return totalExtracted;
+    }
+
+    public void executeTrade(int offerIndex) {
+        if (!isServer || activeVillagerEntity == null || !(player.level() instanceof ServerLevel sl)) return;
+        MerchantOffers offers = activeVillagerEntity.getOffers();
+        if (offerIndex < 0 || offerIndex >= offers.size()) return;
+
+        MerchantOffer offer = offers.get(offerIndex);
+        if (offer.isOutOfStock()) return;
+
+        ItemStack costA = offer.getCostA();
+        ItemStack costB = offer.getCostB();
+
+        int countA = costA.getCount();
+        long availAStorage = countStoredItems(costA);
+        int availAInv = countPlayerInvItems(costA);
+        if (availAStorage + availAInv < countA) {
+            return;
+        }
+
+        int countB = costB.isEmpty() ? 0 : costB.getCount();
+        if (countB > 0) {
+            long availBStorage = countStoredItems(costB);
+            int availBInv = countPlayerInvItems(costB);
+            if (availBStorage + availBInv < countB) {
+                return;
+            }
+        }
+
+        consumeTradeCost(costA, countA);
+        if (countB > 0) {
+            consumeTradeCost(costB, countB);
+        }
+
+        ItemStack result = offer.assemble();
+        boolean deposited = depositItemToStorage(result);
+        if (!deposited) {
+            if (!player.getInventory().add(result)) {
+                player.drop(result, false);
+            }
+        }
+
+        offer.increaseUses();
+        int xpReward = offer.getXp();
+        activeVillagerEntity.setVillagerXp(activeVillagerEntity.getVillagerXp() + xpReward);
+
+        VillagerData vd = activeVillagerEntity.getVillagerData();
+        int curLvl = vd.level();
+        if (curLvl < 5 && activeVillagerEntity.getVillagerXp() >= VillagerData.getMaxXpPerLevel(curLvl)) {
+            activeVillagerEntity.setVillagerData(vd.withLevel(curLvl + 1));
+            try {
+                java.lang.reflect.Method m = Villager.class.getDeclaredMethod("updateTrades", ServerLevel.class);
+                m.setAccessible(true);
+                m.invoke(activeVillagerEntity, sl);
+            } catch (Throwable ignored) {}
+            sl.playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.75F, 1.2F);
+        }
+
+        sl.playSound(null, player.blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 1.0F);
+
+        saveActiveVillagerToCapsule();
+        saveTerminalData();
+        broadcastFullSync();
+        broadcastChanges();
+    }
+
+    private void consumeTradeCost(ItemStack target, int requiredCount) {
+        int needed = requiredCount;
+        long fromStorage = extractItemFromStorage(target, needed);
+        needed -= fromStorage;
+        if (needed > 0) {
+            for (int i = 0; i < player.getInventory().getContainerSize() && needed > 0; i++) {
+                ItemStack s = player.getInventory().getItem(i);
+                if (!s.isEmpty() && matchesTradeCost(s, target)) {
+                    int take = Math.min(needed, s.getCount());
+                    s.shrink(take);
+                    needed -= take;
+                    if (s.isEmpty()) {
+                        player.getInventory().setItem(i, ItemStack.EMPTY);
+                    }
+                }
+            }
+        }
+    }
+
+    public void extractVillager() {
+        if (!isServer) return;
+        if (activeTradingStallIndex < 0 || activeTradingStallIndex >= STALL_COUNT) return;
+
+        int capSlot = activeTradingStallIndex * 2;
+        ItemStack vStack = villagerPodContainer.getItem(capSlot);
+        if (!vStack.isEmpty()) {
+            saveActiveVillagerToCapsule();
+            ItemStack toExtract = villagerPodContainer.getItem(capSlot).copy();
+            villagerPodContainer.setItem(capSlot, ItemStack.EMPTY);
+            activeVillagerEntity = null;
+            if (!player.getInventory().add(toExtract)) {
+                player.drop(toExtract, false);
+            }
+            player.level().playSound(null, player.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 1.0F, 1.0F);
+            saveTerminalData();
+            broadcastFullSync();
+            broadcastChanges();
+        }
+    }
+
+    public void executePiglinBarter(int count) {
+        if (!isServer || !(player.level() instanceof ServerLevel sl)) return;
+        if (activeLeftPanel != LeftPanel.TRADING_HALL || activeTradingStallIndex != 13) return;
+
+        int capSlot = 13 * 2;
+        int wsSlot = capSlot + 1;
+        ItemStack capStack = villagerPodContainer.getItem(capSlot);
+        if (capStack.isEmpty()) return;
+
+        ItemStack wsStack = villagerPodContainer.getItem(wsSlot);
+        boolean hasAnchor = !wsStack.isEmpty() && (wsStack.is(Items.GOLD_BLOCK) || wsStack.is(Items.RAW_GOLD_BLOCK) || wsStack.is(Items.GILDED_BLACKSTONE) || wsStack.is(Items.CRYING_OBSIDIAN) || wsStack.is(Items.GOLD_INGOT));
+        if (!hasAnchor) return;
+
+        ItemStack gold = new ItemStack(Items.GOLD_INGOT);
+        long availableStorage = countStoredItems(gold);
+        int availableInv = countPlayerInvItems(gold);
+        long totalGold = availableStorage + availableInv;
+        if (totalGold <= 0) return;
+
+        int requested = Math.max(1, Math.min(count, 64));
+        int toTrade = (int) Math.min(requested, totalGold);
+        if (toTrade <= 0) return;
+
+        LootTable lootTable = sl.getServer().reloadableRegistries().getLootTable(BuiltInLootTables.PIGLIN_BARTERING);
+
+        for (int i = 0; i < toTrade; i++) {
+            consumeTradeCost(gold, 1);
+
+            List<ItemStack> drops = lootTable.getRandomItems(new LootParams.Builder(sl).create(LootContextParamSets.EMPTY));
+            for (ItemStack drop : drops) {
+                if (drop.isEmpty()) continue;
+                ItemStack toDeposit = drop.copy();
+                depositItemToStorage(toDeposit);
+                if (!toDeposit.isEmpty()) {
+                    if (!player.getInventory().add(toDeposit)) {
+                        player.drop(toDeposit, false);
+                    }
+                }
+            }
+        }
+
+        sl.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PIGLIN_ADMIRING_ITEM, SoundSource.PLAYERS, 1.0F, 1.0F);
+        sl.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.3F, 1.2F);
+        saveTerminalData();
+        broadcastFullSync();
+        this.broadcastChanges();
+    }
+
+    public boolean canAffordTrade(SyncedTradeOffer offer) {
+        if (offer == null || offer.outOfStock()) return false;
+        if (!offer.costA().isEmpty()) {
+            int needA = offer.costA().getCount();
+            long hasA = countStoredItems(offer.costA()) + countPlayerInvItems(offer.costA());
+            if (hasA < needA) return false;
+        }
+        if (!offer.costB().isEmpty()) {
+            int needB = offer.costB().getCount();
+            long hasB = countStoredItems(offer.costB()) + countPlayerInvItems(offer.costB());
+            if (hasB < needB) return false;
+        }
+        return true;
+    }
+
+    @Override
+    public boolean stillValid(Player p) {
+        if (!this.menuOpen) return false;
+        if (this.blockEntity != null) {
+            return this.blockEntity.stillValid(p);
+        }
+        return true;
+    }
+}

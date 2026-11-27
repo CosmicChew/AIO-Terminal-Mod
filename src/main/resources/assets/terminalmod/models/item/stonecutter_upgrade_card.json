@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "terminalmod:item/stonecutter_upgrade_card"
+  }
+}

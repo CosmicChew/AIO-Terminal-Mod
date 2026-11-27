@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "terminalmod:item/trading_hall_upgrade_card"
+  }
+}

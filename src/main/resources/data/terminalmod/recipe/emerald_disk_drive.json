@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "minecraft:stone",
+    "P": "minecraft:paper",
+    "I": "minecraft:iron_ingot",
+    "T": "minecraft:emerald",
+    "R": "minecraft:redstone",
+    "C": "minecraft:clay_ball",
+    "L": "minecraft:leather"
+  },
+  "pattern": [
+    "SPS",
+    "ITR",
+    "CLC"
+  ],
+  "result": {
+    "id": "terminalmod:emerald_disk_drive"
+  }
+}

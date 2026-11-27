@@ -1,0 +1,6 @@
+{
+    "model":  {
+                  "model":  "terminalmod:item/mangrove_forest_chip",
+                  "type":  "minecraft:model"
+              }
+}

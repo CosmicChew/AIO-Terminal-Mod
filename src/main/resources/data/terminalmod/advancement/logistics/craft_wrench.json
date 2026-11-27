@@ -1,0 +1,36 @@
+{
+  "parent": "terminalmod:logistics/craft_pipe",
+  "display": {
+    "icon": {
+      "id": "terminalmod:wrench"
+    },
+    "title": {
+      "translate": "advancements.terminalmod.craft_wrench.title"
+    },
+    "description": {
+      "translate": "advancements.terminalmod.craft_wrench.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_wrench": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "terminalmod:wrench"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_wrench"
+    ]
+  ],
+  "sends_telemetry_event": true
+}
