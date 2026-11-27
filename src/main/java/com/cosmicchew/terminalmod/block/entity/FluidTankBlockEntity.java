@@ -328,7 +328,9 @@ public class FluidTankBlockEntity extends BlockEntity {
         Fluid f = (ctrl != null) ? ctrl.getLockedFluid() : this.lockedFluid;
         long a = (ctrl != null) ? ctrl.getStoredAmount() : this.storedAmount;
 
-        if (level != null && f != Fluids.EMPTY && a > 0) {
+        if (f != Fluids.EMPTY && a > 0) {
+            stack.set(com.cosmicchew.terminalmod.init.ModDataComponents.STORED_FLUID.get(),
+                    new FluidStack(f, (int) Math.min(a, Integer.MAX_VALUE)));
             CompoundTag tag = new CompoundTag();
             tag.putString("LockedFluid", BuiltInRegistries.FLUID.getKey(f).toString());
             tag.putLong("StoredAmount", a);
@@ -340,7 +342,9 @@ public class FluidTankBlockEntity extends BlockEntity {
 
     public ItemStack createItemWithSpecificFluid(Block block, Fluid fluid, long amount) {
         ItemStack stack = new ItemStack(block);
-        if (level != null && fluid != Fluids.EMPTY && amount > 0) {
+        if (fluid != Fluids.EMPTY && amount > 0) {
+            stack.set(com.cosmicchew.terminalmod.init.ModDataComponents.STORED_FLUID.get(),
+                    new FluidStack(fluid, (int) Math.min(amount, Integer.MAX_VALUE)));
             CompoundTag tag = new CompoundTag();
             tag.putString("LockedFluid", BuiltInRegistries.FLUID.getKey(fluid).toString());
             tag.putLong("StoredAmount", amount);
@@ -348,6 +352,51 @@ public class FluidTankBlockEntity extends BlockEntity {
                     net.minecraft.world.item.component.CustomData.of(tag));
         }
         return stack;
+    }
+
+    @Override
+    protected void collectImplicitComponents(net.minecraft.core.component.DataComponentMap.Builder builder) {
+        super.collectImplicitComponents(builder);
+        FluidTankBlockEntity ctrl = getController();
+        Fluid f = (ctrl != null) ? ctrl.getLockedFluid() : this.lockedFluid;
+        long a = (ctrl != null) ? ctrl.getStoredAmount() : this.storedAmount;
+        if (f != Fluids.EMPTY && a > 0) {
+            builder.set(com.cosmicchew.terminalmod.init.ModDataComponents.STORED_FLUID.get(),
+                    new FluidStack(f, (int) Math.min(a, Integer.MAX_VALUE)));
+            CompoundTag tag = new CompoundTag();
+            tag.putString("LockedFluid", BuiltInRegistries.FLUID.getKey(f).toString());
+            tag.putLong("StoredAmount", a);
+            builder.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                    net.minecraft.world.item.component.CustomData.of(tag));
+        }
+    }
+
+    @Override
+    protected void applyImplicitComponents(net.minecraft.core.component.DataComponentGetter input) {
+        super.applyImplicitComponents(input);
+        FluidStack fs = input.get(com.cosmicchew.terminalmod.init.ModDataComponents.STORED_FLUID.get());
+        if (fs != null && !fs.isEmpty()) {
+            this.lockedFluid = fs.getFluid();
+            this.storedAmount = fs.getAmount();
+            setChanged();
+            return;
+        }
+        net.minecraft.world.item.component.CustomData customData = input.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        if (customData != null) {
+            CompoundTag tag = customData.copyTag();
+            String fluidId = tag.getStringOr("LockedFluid", "");
+            if (!fluidId.isEmpty()) {
+                Fluid f = BuiltInRegistries.FLUID.get(Identifier.parse(fluidId))
+                        .map(net.minecraft.core.Holder::value)
+                        .orElse(Fluids.EMPTY);
+                long amt = tag.getLongOr("StoredAmount", 0L);
+                if (f != Fluids.EMPTY && amt > 0) {
+                    this.lockedFluid = f;
+                    this.storedAmount = amt;
+                    setChanged();
+                }
+            }
+        }
     }
 
     public void loadFromItem(ItemStack stack) {

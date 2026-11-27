@@ -247,7 +247,25 @@ public class FluidTankBlock extends Block implements EntityBlock {
 
     @Override
     protected List<ItemStack> getDrops(BlockState state, net.minecraft.world.level.storage.loot.LootParams.Builder params) {
+        List<ItemStack> drops = super.getDrops(state, params);
+        if (!drops.isEmpty()) {
+            return drops;
+        }
+        BlockEntity be = params.getOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY);
+        if (be instanceof FluidTankBlockEntity tankBe) {
+            return List.of(tankBe.createItemWithData(this));
+        }
         return List.of(new ItemStack(this));
+    }
+
+    @Override
+    public ItemStack getCloneItemStack(net.minecraft.world.level.LevelReader level, BlockPos pos, BlockState state, boolean includeData) {
+        if (level.getBlockEntity(pos) instanceof FluidTankBlockEntity tankBe) {
+            if (includeData) {
+                return tankBe.createItemWithData(this);
+            }
+        }
+        return super.getCloneItemStack(level, pos, state, includeData);
     }
 
     @Override

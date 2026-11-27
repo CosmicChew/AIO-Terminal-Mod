@@ -24,6 +24,7 @@ public class ModCreativeTabs {
                         }
 
                         // Handheld Devices
+                        output.accept(ModItems.TERMINAL_GUIDEBOOK.get());
                         output.accept(ModItems.TERMINAL.get());
                         output.accept(ModItems.CREATIVE_TERMINAL.get());
 

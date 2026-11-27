@@ -45,6 +45,13 @@ public class ModItems {
             p -> p.stacksTo(1)
     );
 
+    // Guidebook Manual
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.GuidebookItem> TERMINAL_GUIDEBOOK = ITEMS.registerItem(
+            "terminal_guidebook",
+            com.cosmicchew.terminalmod.item.GuidebookItem::new,
+            p -> p.stacksTo(1)
+    );
+
     // Creative Terminal (No Recipe, Operator / JEI / Creative only)
     public static final DeferredItem<CreativeTerminalItem> CREATIVE_TERMINAL = ITEMS.registerItem(
             "creative_terminal",
@@ -322,9 +329,9 @@ public class ModItems {
     );
 
     // Logistics Block Items
-    public static final DeferredItem<BlockItem> FLUID_TANK_ITEM = ITEMS.registerSimpleBlockItem(
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FluidTankItem> FLUID_TANK_ITEM = ITEMS.registerItem(
             "fluid_tank",
-            ModBlocks.FLUID_TANK
+            p -> new com.cosmicchew.terminalmod.item.FluidTankItem(ModBlocks.FLUID_TANK.get(), p)
     );
 
     public static final DeferredItem<BlockItem> FLUID_PIPE_ITEM = ITEMS.registerSimpleBlockItem(

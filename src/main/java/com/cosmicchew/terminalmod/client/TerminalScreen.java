@@ -2,6 +2,7 @@ package com.cosmicchew.terminalmod.client;
 
 import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity;
+import com.cosmicchew.terminalmod.client.gui.GuidebookScreen;
 import com.cosmicchew.terminalmod.init.ModItems;
 import com.cosmicchew.terminalmod.item.FarmType;
 import com.cosmicchew.terminalmod.item.UpgradeType;
@@ -13,6 +14,8 @@ import com.cosmicchew.terminalmod.menu.TerminalMenu;
 import com.cosmicchew.terminalmod.network.*;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -893,7 +896,13 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             return true;
         }
 
-        // 2. Right Rail: Workstations Radio Button & Height Toggle Button
+        // 2. Right Rail: Manual / Help Button, Workstations Radio Button & Height Toggle Button
+        if (event.button() == 0 && insideManualHelpButton(event.x(), event.y())) {
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            GuidebookScreen.open(this);
+            return true;
+        }
+
         if (event.button() == 0 && insideWorkstationsRadioButton(event.x(), event.y())) {
             if (this.menu.isWorkstationPanelOpen() && (this.menu.getActiveRightFarmType() != null || this.rightDashboardTab == RightDashboardTab.FARM_MODULES)) {
                 this.rightDashboardTab = RightDashboardTab.WORKSTATIONS;
@@ -1241,7 +1250,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         boolean inLeftTabs = mouseX >= guiLeft - SIDE_TAB_WIDTH && mouseX < guiLeft
                 && mouseY >= guiTop + 18 && mouseY < guiTop + 106;
         boolean inRightTabs = mouseX >= guiLeft + CHASSIS_WIDTH && mouseX < guiLeft + CHASSIS_WIDTH + SIDE_TAB_WIDTH
-                && mouseY >= guiTop + 18 && mouseY < guiTop + 68;
+                && mouseY >= guiTop + 1 && mouseY < guiTop + 68;
         boolean inLeftPanel = this.menu.getActiveLeftPanel() != LeftPanel.NONE
                 && mouseX >= getLeftPanelX() && mouseX < getLeftPanelX() + SIDE_PANEL_WIDTH
                 && mouseY >= guiTop && mouseY < guiTop + getCurrentScreenHeight();
@@ -1500,6 +1509,12 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         return mouseX >= fsx && mouseX < fsx + 18 && mouseY >= fsy && mouseY < fsy + 18;
     }
 
+    public boolean insideManualHelpButton(double mouseX, double mouseY) {
+        int hpx = this.leftPos + CHASSIS_WIDTH + 2;
+        int hpy = this.topPos + 2;
+        return mouseX >= hpx && mouseX < hpx + 18 && mouseY >= hpy && mouseY < hpy + 18;
+    }
+
     public boolean insideWorkstationsRadioButton(double mouseX, double mouseY) {
         int wbx = this.leftPos + CHASSIS_WIDTH + 2;
         int wby = this.topPos + 22;
@@ -1575,10 +1590,10 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         graphics.fill(x - SIDE_TAB_WIDTH + 1, y + 21, x + 1, y + 125, 0xFF3A4450);
         graphics.fill(x - SIDE_TAB_WIDTH + 2, y + 22, x + 1, y + 124, 0xFF4A5562);
 
-        // External Right Tab Strip casing (Workstations Button & Height button: y + 20 to y + 66)
-        graphics.fill(x + w - 1, y + 20, x + w + SIDE_TAB_WIDTH, y + 66, 0xFF161B22);
-        graphics.fill(x + w - 1, y + 21, x + w + SIDE_TAB_WIDTH - 1, y + 65, 0xFF3A4450);
-        graphics.fill(x + w - 1, y + 22, x + w + SIDE_TAB_WIDTH - 2, y + 64, 0xFF4A5562);
+        // External Right Tab Strip casing (Help button, Workstations button & Height button: y + 1 to y + 66)
+        graphics.fill(x + w - 1, y + 1, x + w + SIDE_TAB_WIDTH, y + 66, 0xFF161B22);
+        graphics.fill(x + w - 1, y + 2, x + w + SIDE_TAB_WIDTH - 1, y + 65, 0xFF3A4450);
+        graphics.fill(x + w - 1, y + 3, x + w + SIDE_TAB_WIDTH - 2, y + 64, 0xFF4A5562);
     }
 
     // Clean Side Panel Chassis (192px wide, matches terminal height dynamically)
@@ -1899,6 +1914,15 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         for (int c = 0; c < 9; ++c) {
             drawTechSlot(graphics, this.leftPos + 10 + c * 18, this.topPos + 234 + offsetY);
         }
+
+        // External Right Rail: 0. Manual / Guidebook Help Button (x: CHASSIS_WIDTH + 2, y: topPos + 2, w: 18, h: 18)
+        int hpx = this.leftPos + CHASSIS_WIDTH + 2;
+        int hpy = this.topPos + 2;
+        boolean hpHovered = insideManualHelpButton(mouseX, mouseY);
+        graphics.fill(hpx, hpy, hpx + 18, hpy + 18, hpHovered ? 0xFF2A3644 : 0xFF1E2833);
+        graphics.fill(hpx + 1, hpy + 1, hpx + 17, hpy + 17, hpHovered ? 0xFF3A4858 : 0xFF242F3D);
+        drawBoxOutline(graphics, hpx, hpy, 18, 18, hpHovered ? 0xFF00E5FF : 0xFF3A4450);
+        drawFlatCenteredText(graphics, Component.literal("?").withStyle(ChatFormatting.BOLD), hpx + 9, hpy + 5, hpHovered ? 0xFF00E5FF : 0xFF4FC3F7);
 
         // External Right Rail: 1. Workstations Radio Button (x: CHASSIS_WIDTH + 2, y: 22, w: 18, h: 18)
         int wbx = this.leftPos + CHASSIS_WIDTH + 2;
@@ -2263,19 +2287,50 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
                 // Title (short name)
                 String shortName = ft.getDisplayName().replace(" Farm Chip", "").replace(" Forest Chip", "");
                 int titleCol = isActive ? 0xFF4ADE80 : (inInv ? 0xFFFFFFFF : 0xFF94A3B8);
-                drawFlatText(graphics, shortName, cardX + 24, cardY + 5, titleCol);
 
-                // Substrate badge
-                drawFlatText(graphics, ft.getSubstrate().getDisplayName(), cardX + 24, cardY + 16, ft.getSubstrate().getColor());
+                // Available text width: card width minus icon (20px), left margin (4px), and right padding (3px) = 68px
+                int textStartX = cardX + 24;
+                int maxTextWidth = cardW - 27;
+
+                // Ensure card content never renders outside card bounds
+                graphics.enableScissor(cardX, cardY, cardX + cardW, cardY + cardH);
+
+                // Render title cleanly truncated if it ever exceeds card width
+                if (this.font.width(shortName) > maxTextWidth) {
+                    shortName = this.font.plainSubstrByWidth(shortName, maxTextWidth - this.font.width("...")) + "...";
+                }
+                drawFlatText(graphics, shortName, textStartX, cardY + 5, titleCol);
+
+                // Substrate badge: scale down slightly (0.82f) and truncate with ellipsis if still overflowing
+                String fullSubstrate = ft.getSubstrate().getDisplayName();
+                float subScale = 0.82f;
+                int rawSubWidth = this.font.width(fullSubstrate);
+                int scaledSubWidth = (int) (rawSubWidth * subScale);
+
+                String displaySubstrate = fullSubstrate;
+                if (scaledSubWidth > maxTextWidth) {
+                    int targetUnscaledWidth = (int) (maxTextWidth / subScale);
+                    int ellipsisWidth = this.font.width("...");
+                    String trimmed = this.font.plainSubstrByWidth(fullSubstrate, targetUnscaledWidth - ellipsisWidth);
+                    displaySubstrate = trimmed + "...";
+                }
+
+                graphics.pose().pushMatrix();
+                graphics.pose().translate((float) textStartX, (float) (cardY + 16));
+                graphics.pose().scale(subScale, subScale);
+                graphics.text(this.font, displaySubstrate, 0, 0, ft.getSubstrate().getColor(), false);
+                graphics.pose().popMatrix();
 
                 // Status
                 if (isActive) {
-                    drawFlatText(graphics, "\u2022 ACTIVE", cardX + 24, cardY + 27, 0xFF2ECC71);
+                    drawFlatText(graphics, "\u2022 ACTIVE", textStartX, cardY + 27, 0xFF2ECC71);
                 } else if (inInv) {
-                    drawFlatText(graphics, "\u2022 READY", cardX + 24, cardY + 27, 0xFF00E5FF);
+                    drawFlatText(graphics, "\u2022 READY", textStartX, cardY + 27, 0xFF00E5FF);
                 } else {
-                    drawFlatText(graphics, "\u2022 STANDBY", cardX + 24, cardY + 27, 0xFF64748B);
+                    drawFlatText(graphics, "\u2022 STANDBY", textStartX, cardY + 27, 0xFF64748B);
                 }
+
+                graphics.disableScissor();
             }
         }
 
@@ -3912,6 +3967,15 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
                 }
             }
             tooltip.add(Component.literal("\u2022 Click to toggle mode").withStyle(ChatFormatting.YELLOW));
+            graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+            return;
+        }
+
+        // Manual / Guidebook Help Button Tooltip
+        if (insideManualHelpButton(mouseX, mouseY)) {
+            List<Component> tooltip = new ArrayList<>();
+            tooltip.add(Component.literal("Open AIO Terminal Manual").withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD));
+            tooltip.add(Component.literal("\u2022 Click to view guides for storage, power, fluid tanks, and modules").withStyle(ChatFormatting.GRAY));
             graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
             return;
         }

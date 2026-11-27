@@ -28,12 +28,23 @@ public class ClientModEvents {
         event.register(ModMenuTypes.FLUID_GENERATOR_MENU.get(), FluidGeneratorScreen::new);
         event.register(ModMenuTypes.UNIVERSAL_CABLE_MENU.get(), UniversalCableScreen::new);
         event.register(ModMenuTypes.ENERGY_CELL_MENU.get(), EnergyCellScreen::new);
+
+        // Guidebook opener connection
+        com.cosmicchew.terminalmod.item.GuidebookItem.clientOpener = com.cosmicchew.terminalmod.client.gui.GuidebookScreen::open;
     }
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ModBlockEntities.FLUID_TANK_BLOCK_ENTITY.get(), FluidTankRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.FLUID_GENERATOR_BLOCK_ENTITY.get(), FluidGeneratorRenderer::new);
+    }
+
+    @SubscribeEvent
+    public static void registerSpecialModelRenderers(net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent event) {
+        event.register(
+                net.minecraft.resources.Identifier.fromNamespaceAndPath(TerminalMod.MODID, "fluid_tank"),
+                com.cosmicchew.terminalmod.client.render.FluidTankItemRenderer.Unbaked.MAP_CODEC
+        );
     }
 
     @SubscribeEvent
