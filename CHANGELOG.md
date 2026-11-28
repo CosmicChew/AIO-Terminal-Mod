@@ -25,7 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [1.0.5]
+## [1.0.5] - 2026-11-27
 
 ### Added
 - **AIO Terminal Manual (In-Game Guidebook):** Added a craftable, zero-dependency in-game manual with 5 chapters covering Getting Started, Power & Universal Cables, Multiblock Fluid Tanks, Farm & Forest Modules, and Upgrades & Controls.
@@ -43,7 +43,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [1.0.4]
+## [1.0.4] - 2026-11-27
 *Target Platform: Minecraft 26.1.2 | NeoForge 26.1.2 | Java 25*
 
 ### Added
@@ -90,7 +90,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [1.0.2]
+## [1.0.2] - 2026-11-19
 
 ### Added
 - **Forge Energy (FE) & AE2 Power Integration:**
@@ -115,7 +115,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [1.0.1]
+## [1.0.1] - 2026-11-16
 
 ### Added
 - Added Fluid Tank, Fluid Pipes, Wrench, and hopper support on the Terminal Block.
@@ -127,7 +127,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [1.0.0]
+## [1.0.0] - 2026-11-03
 
 ### Added
 - Initial release.
