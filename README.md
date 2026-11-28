@@ -44,3 +44,10 @@ An all-in-one logistics, storage, fluid, energy, and modular agriculture mod bui
 
 3. Built release artifact:
    - Output JAR: `build/libs/terminalmod-1.0.6.jar`
+
+---
+
+## Changelog
+
+Detailed release notes and version history are documented in [CHANGELOG.md](CHANGELOG.md). Technical build metadata and checksums can be found in [BUILD_HISTORY.md](BUILD_HISTORY.md).
+
