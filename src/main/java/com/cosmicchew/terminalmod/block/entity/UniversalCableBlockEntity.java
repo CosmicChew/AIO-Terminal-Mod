@@ -193,6 +193,11 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
         return this.itemChannelEnabled && getSideMode(side) != CableSideMode.DISABLED;
     }
 
+    @Override
+    public boolean canIndexSideAsStorage(Direction side) {
+        return this.itemChannelEnabled && getSideMode(side) == CableSideMode.NORMAL;
+    }
+
     public boolean isItemChannelEnabled() {
         return itemChannelEnabled;
     }

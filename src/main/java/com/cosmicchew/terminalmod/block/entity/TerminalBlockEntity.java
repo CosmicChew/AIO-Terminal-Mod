@@ -1,5 +1,10 @@
 package com.cosmicchew.terminalmod.block.entity;
 
+import com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
 import com.cosmicchew.terminalmod.init.ModBlockEntities;
 import com.cosmicchew.terminalmod.item.FarmChipItem;
 import com.cosmicchew.terminalmod.item.FarmType;
@@ -12,6 +17,10 @@ import com.cosmicchew.terminalmod.item.WirelessCardItem;
 import com.cosmicchew.terminalmod.menu.LeftPanel;
 import com.cosmicchew.terminalmod.menu.TerminalHeight;
 import com.cosmicchew.terminalmod.menu.TerminalMenu;
+import com.cosmicchew.terminalmod.security.AccessEntry;
+import com.cosmicchew.terminalmod.security.AccessRole;
+import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
+import com.cosmicchew.terminalmod.security.SecurityMode;
 import com.cosmicchew.terminalmod.storage.StoredItemStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -55,6 +64,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -88,11 +98,110 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         return lastWirelessChargeRate;
     }
 
+    public boolean isCreative() {
+        if (this.level == null) return false;
+        Block block = getBlockState().getBlock();
+        return block instanceof com.cosmicchew.terminalmod.block.CreativeTerminalBlock
+                || (com.cosmicchew.terminalmod.init.ModBlocks.CREATIVE_TERMINAL != null && getBlockState().is(com.cosmicchew.terminalmod.init.ModBlocks.CREATIVE_TERMINAL.get()));
+    }
+
+    public void ensureCreativeDefaults() {
+        if (!isCreative()) return;
+
+        // 1. Storage Drives
+        if (driveContainer.getItem(0).isEmpty()) {
+            driveContainer.setItem(0, new ItemStack(com.cosmicchew.terminalmod.init.ModItems.CREATIVE_ITEM_DRIVE.get()));
+        }
+        if (driveContainer.getItem(1).isEmpty()) {
+            driveContainer.setItem(1, new ItemStack(com.cosmicchew.terminalmod.init.ModItems.CREATIVE_FLUID_DRIVE.get()));
+        }
+
+        // 2. Core Module & Expansion Cards
+        if (modularCardContainer.getItem(0).isEmpty()) {
+            modularCardContainer.setItem(0, new ItemStack(com.cosmicchew.terminalmod.init.ModItems.MODULAR_CARD.get()));
+        }
+        if (tradingHallContainer.getItem(0).isEmpty()) {
+            tradingHallContainer.setItem(0, new ItemStack(com.cosmicchew.terminalmod.init.ModItems.TRADING_HALL_CARD.get()));
+        }
+        if (farmChipContainer.getItem(0).isEmpty()) {
+            farmChipContainer.setItem(0, new ItemStack(com.cosmicchew.terminalmod.init.ModItems.MODULAR_HARVEST_CARD.get()));
+        }
+        if (ranchCardContainer.getItem(0).isEmpty()) {
+            ranchCardContainer.setItem(0, new ItemStack(com.cosmicchew.terminalmod.init.ModItems.MODULAR_RANCHING_CARD.get()));
+        }
+        if (wirelessSlot.getItem(0).isEmpty()) {
+            wirelessSlot.setItem(0, new ItemStack(com.cosmicchew.terminalmod.init.ModItems.WIRELESS_UPGRADE_CARD.get()));
+        }
+
+        // 3. Workstation & System Upgrades (12 slots)
+        net.minecraft.world.item.Item[] upgradeCards = new net.minecraft.world.item.Item[] {
+                com.cosmicchew.terminalmod.init.ModItems.SMELTER_UPGRADE_CARD.get(),
+                com.cosmicchew.terminalmod.init.ModItems.BREWING_UPGRADE_CARD.get(),
+                com.cosmicchew.terminalmod.init.ModItems.ANVIL_UPGRADE_CARD.get(),
+                com.cosmicchew.terminalmod.init.ModItems.STONECUTTER_UPGRADE_CARD.get(),
+                com.cosmicchew.terminalmod.init.ModItems.ENCHANTING_UPGRADE_CARD.get(),
+                com.cosmicchew.terminalmod.init.ModItems.AUTOCRAFTING_UPGRADE_CARD.get(),
+                com.cosmicchew.terminalmod.init.ModItems.CARTOGRAPHY_UPGRADE_CARD.get(),
+                com.cosmicchew.terminalmod.init.ModItems.MAGNET_UPGRADE_CARD.get(),
+                com.cosmicchew.terminalmod.init.ModItems.BLOCK_MAGNET_UPGRADE_CARD.get(),
+                com.cosmicchew.terminalmod.init.ModItems.GRINDSTONE_UPGRADE_CARD.get(),
+                com.cosmicchew.terminalmod.init.ModItems.SMITHING_UPGRADE_CARD.get(),
+                com.cosmicchew.terminalmod.init.ModItems.WIRELESS_UPGRADE_CARD.get()
+        };
+        for (int i = 0; i < Math.min(12, upgradeCards.length); i++) {
+            if (upgradeContainer.getItem(i).isEmpty()) {
+                upgradeContainer.setItem(i, new ItemStack(upgradeCards[i]));
+            }
+        }
+
+        // 4. All 28 Agriculture Farm & Forest Chips
+        net.minecraft.world.item.Item[] farmChips = new net.minecraft.world.item.Item[] {
+                com.cosmicchew.terminalmod.init.ModItems.WHEAT_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.CARROT_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.POTATO_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.PUMPKIN_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.WATERMELON_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.BEETROOT_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.SUGAR_CANE_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.CACTUS_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.BAMBOO_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.SWEET_BERRY_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.COCOA_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.KELP_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.GLOW_BERRY_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.TORCHFLOWER_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.NETHER_WART_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.RED_MUSHROOM_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.BROWN_MUSHROOM_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.CRIMSON_FUNGUS_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.WARPED_FUNGUS_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.OAK_FOREST_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.BIRCH_FOREST_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.SPRUCE_FOREST_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.JUNGLE_FOREST_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.ACACIA_FOREST_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.DARK_OAK_FOREST_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.CHERRY_FOREST_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.MANGROVE_FOREST_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.PALE_OAK_FOREST_CHIP.get()
+        };
+        for (int i = 0; i < Math.min(AGRICULTURE_SLOTS_COUNT, farmChips.length); i++) {
+            if (agricultureContainer.getItem(i).isEmpty()) {
+                agricultureContainer.setItem(i, new ItemStack(farmChips[i]));
+            }
+        }
+
+        this.storedEnergy = getMaxEnergy();
+        setChanged();
+    }
+
     public int getStoredEnergy() {
+        if (isCreative()) return getMaxEnergy();
         return storedEnergy;
     }
 
     public void setStoredEnergy(int energy) {
+        if (isCreative()) return;
         this.storedEnergy = Math.max(0, Math.min(getMaxEnergy(), energy));
         setChanged();
         if (level != null && !level.isClientSide()) {
@@ -101,15 +210,119 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
     }
 
     public int getMaxEnergy() {
+        if (isCreative()) return 100_000_000;
         return com.cosmicchew.terminalmod.config.ServerConfig.getTerminalMaxEnergy();
     }
 
+    // AE2-Style Global Tag Blocking & External Diversion
+    private boolean globalTagBlockEnabled = false;
+    private boolean globalBlockUnstackableNbt = false;
+    private final Set<String> globalBlockedTags = new java.util.LinkedHashSet<>();
+
+    public boolean isGlobalTagBlockEnabled() {
+        return globalTagBlockEnabled;
+    }
+
+    public void setGlobalTagBlockEnabled(boolean enabled) {
+        this.globalTagBlockEnabled = enabled;
+        setChanged();
+        if (level != null && !level.isClientSide()) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
+    }
+
+    public boolean isGlobalBlockUnstackableNbt() {
+        return globalBlockUnstackableNbt;
+    }
+
+    public void setGlobalBlockUnstackableNbt(boolean block) {
+        this.globalBlockUnstackableNbt = block;
+        setChanged();
+        if (level != null && !level.isClientSide()) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
+    }
+
+    public Set<String> getGlobalBlockedTags() {
+        return Collections.unmodifiableSet(globalBlockedTags);
+    }
+
+    public boolean toggleGlobalTag(String tag) {
+        if (tag == null || tag.isBlank()) return false;
+        String clean = tag.trim();
+        boolean active;
+        if (globalBlockedTags.contains(clean)) {
+            globalBlockedTags.remove(clean);
+            active = false;
+        } else {
+            globalBlockedTags.add(clean);
+            active = true;
+        }
+        setChanged();
+        if (level != null && !level.isClientSide()) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
+        return active;
+    }
+
+    public void setGlobalTag(String tag, boolean active) {
+        if (tag == null || tag.isBlank()) return;
+        String clean = tag.trim();
+        if (active) {
+            globalBlockedTags.add(clean);
+        } else {
+            globalBlockedTags.remove(clean);
+        }
+        setChanged();
+        if (level != null && !level.isClientSide()) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
+    }
+
+    public boolean isGlobalTagBlocked(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (!globalTagBlockEnabled) return false;
+
+        if (globalBlockUnstackableNbt && ItemDiskDriveItem.isUnstackableOrNbtHeavy(stack)) {
+            return true;
+        }
+        for (String tag : globalBlockedTags) {
+            if (ItemDiskDriveItem.matchesTag(stack, tag)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public ItemStack divertToAdjacentInventories(ItemStack stack, boolean simulate) {
+        if (stack.isEmpty() || level == null) return stack;
+        ItemStack remaining = stack.copy();
+
+        for (Direction dir : Direction.values()) {
+            BlockPos neighborPos = worldPosition.relative(dir);
+            var resHandler = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, neighborPos, dir.getOpposite());
+            net.neoforged.neoforge.items.IItemHandler handler = (resHandler != null) ? net.neoforged.neoforge.items.IItemHandler.of(resHandler) : null;
+            if (handler == null && level.getBlockEntity(neighborPos) instanceof Container c) {
+                handler = new net.neoforged.neoforge.items.wrapper.InvWrapper(c);
+            }
+            if (handler != null) {
+                remaining = net.neoforged.neoforge.items.ItemHandlerHelper.insertItem(handler, remaining, simulate);
+                if (remaining.isEmpty()) {
+                    break;
+                }
+            }
+        }
+        return remaining;
+    }
+
     public boolean hasPower() {
+        if (isCreative()) return true;
         if (!com.cosmicchew.terminalmod.config.ServerConfig.isRequirePower()) return true;
         return storedEnergy > 0;
     }
 
     public void consumeEnergy(int amount) {
+        if (isCreative()) return;
         if (!com.cosmicchew.terminalmod.config.ServerConfig.isRequirePower() || amount <= 0) return;
         this.storedEnergy = Math.max(0, this.storedEnergy - amount);
         setChanged();
@@ -119,11 +332,12 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
     }
 
     public void consumeOperationEnergy() {
+        if (isCreative()) return;
         consumeEnergy(com.cosmicchew.terminalmod.config.ServerConfig.getTerminalOperationCost());
     }
 
     public void receiveEnergy(int amount) {
-        if (amount <= 0) return;
+        if (amount <= 0 || isCreative()) return;
         this.storedEnergy = Math.min(getMaxEnergy(), this.storedEnergy + amount);
         setChanged();
     }
@@ -131,6 +345,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
     private final net.neoforged.neoforge.transfer.energy.EnergyHandler energyHandler = new net.neoforged.neoforge.transfer.energy.EnergyHandler() {
         @Override
         public long getAmountAsLong() {
+            if (isCreative()) return getMaxEnergy();
             return storedEnergy;
         }
 
@@ -142,6 +357,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         @Override
         public int insert(int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
             if (amount <= 0) return 0;
+            if (isCreative()) return amount;
             int space = getMaxEnergy() - storedEnergy;
             int toInsert = Math.min(amount, space);
             if (toInsert <= 0) return 0;
@@ -158,7 +374,9 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
         @Override
         public int extract(int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
-            if (amount <= 0 || storedEnergy <= 0) return 0;
+            if (amount <= 0) return 0;
+            if (isCreative()) return amount;
+            if (storedEnergy <= 0) return 0;
             int toExtract = Math.min(amount, Math.min(storedEnergy, MAX_EXTRACT));
             if (toExtract <= 0) return 0;
 
@@ -180,6 +398,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
     private final net.neoforged.neoforge.energy.IEnergyStorage energyStorage = new net.neoforged.neoforge.energy.IEnergyStorage() {
         @Override
         public int receiveEnergy(int maxReceive, boolean simulate) {
+            if (isCreative()) return maxReceive;
             if (maxReceive <= 0) return 0;
             int space = MAX_ENERGY - storedEnergy;
             int toReceive = Math.min(maxReceive, space);
@@ -195,7 +414,9 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
         @Override
         public int extractEnergy(int maxExtract, boolean simulate) {
-            if (maxExtract <= 0 || storedEnergy <= 0) return 0;
+            if (maxExtract <= 0) return 0;
+            if (isCreative()) return maxExtract;
+            if (storedEnergy <= 0) return 0;
             int toExtract = Math.min(maxExtract, Math.min(storedEnergy, MAX_EXTRACT));
             if (!simulate && toExtract > 0) {
                 storedEnergy -= toExtract;
@@ -209,11 +430,13 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
         @Override
         public int getEnergyStored() {
+            if (isCreative()) return getMaxEnergyStored();
             return storedEnergy;
         }
 
         @Override
         public int getMaxEnergyStored() {
+            if (isCreative()) return 100_000_000;
             return MAX_ENERGY;
         }
 
@@ -224,7 +447,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
         @Override
         public boolean canReceive() {
-            return true;
+            return !isCreative();
         }
     };
 
@@ -252,11 +475,101 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         storageNetwork.invalidateTopology();
     }
 
+    public record AvailableDrive(
+            ItemStack drive,
+            int priority,
+            java.util.function.Consumer<ItemStack> saver,
+            Runnable markDirty,
+            boolean isBay,
+            @Nullable DriveBayBlockEntity ownerBay
+    ) {}
+
+    public List<AvailableDrive> getAllStorageDrives() {
+        List<AvailableDrive> list = new ArrayList<>();
+        // 1. Internal drives (Priority 0)
+        ItemStack bay0 = driveContainer.getItem(0);
+        if (!bay0.isEmpty()) {
+            list.add(new AvailableDrive(bay0, 0, st -> driveContainer.setItem(0, st), this::setChanged, false, null));
+        }
+        ItemStack bay1 = driveContainer.getItem(1);
+        if (!bay1.isEmpty()) {
+            list.add(new AvailableDrive(bay1, 0, st -> driveContainer.setItem(1, st), this::setChanged, false, null));
+        }
+
+        // 2. Connected Drive Bays
+        if (level != null && !level.isClientSide()) {
+            storageNetwork.updateTopology(level, worldPosition);
+            for (DriveBayBlockEntity bay : storageNetwork.getConnectedDriveBays(level)) {
+                for (int s = 0; s < DriveBayBlockEntity.TOTAL_SLOTS; s++) {
+                    ItemStack stack = bay.getItem(s);
+                    if (!stack.isEmpty()) {
+                        final int slotIdx = s;
+                        list.add(new AvailableDrive(
+                                stack,
+                                bay.getPriority(),
+                                st -> bay.setItem(slotIdx, st),
+                                bay::setChanged,
+                                true,
+                                bay
+                        ));
+                    }
+                }
+            }
+        }
+        return list;
+    }
+
+    public List<AvailableDrive> getAllItemDrives() {
+        List<AvailableDrive> all = getAllStorageDrives();
+        List<AvailableDrive> items = new ArrayList<>();
+        for (AvailableDrive d : all) {
+            if (d.drive().getItem() instanceof ItemDiskDriveItem) {
+                items.add(d);
+            }
+        }
+        items.sort((a, b) -> Integer.compare(b.priority(), a.priority()));
+        return items;
+    }
+
+    public List<AvailableDrive> getAllFluidDrives() {
+        List<AvailableDrive> all = getAllStorageDrives();
+        List<AvailableDrive> fluids = new ArrayList<>();
+        for (AvailableDrive d : all) {
+            if (d.drive().getItem() instanceof FluidDiskDriveItem) {
+                fluids.add(d);
+            }
+        }
+        fluids.sort((a, b) -> Integer.compare(b.priority(), a.priority()));
+        return fluids;
+    }
+
+    public boolean hasNetworkItemDrive() {
+        return !getAllItemDrives().isEmpty();
+    }
+
+    public boolean hasNetworkFluidDrive() {
+        return !getAllFluidDrives().isEmpty();
+    }
+
+    public boolean hasAnyStorageDrive() {
+        return hasNetworkItemDrive() || hasNetworkFluidDrive();
+    }
+
+    public boolean hasConnectedItemDrive() {
+        return hasNetworkItemDrive();
+    }
+
+    public boolean hasConnectedFluidDrive() {
+        return hasNetworkFluidDrive();
+    }
+
     public boolean hasStorageAvailable() {
         for (int i = 0; i < 2; i++) {
             if (!driveContainer.getItem(i).isEmpty()) return true;
         }
-        return storageNetwork.hasAttachedInventories();
+        if (storageNetwork.hasAttachedInventories()) return true;
+        if (storageNetwork.hasConnectedDrives(level)) return true;
+        return false;
     }
     // 12 Upgrade card sockets
     private final SimpleContainer upgradeContainer = new SimpleContainer(12) {
@@ -364,10 +677,158 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         }
     }
 
+    // Modular Ranching & Husbandry System (1 card slot, 4 capsule sockets)
+    public static final int RANCH_SOCKETS_COUNT = 4;
+    private final SimpleContainer ranchCardContainer = new SimpleContainer(1) {
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            TerminalBlockEntity.this.setChanged();
+        }
+    };
+    private final SimpleContainer ranchCapsuleContainer = new SimpleContainer(RANCH_SOCKETS_COUNT) {
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            TerminalBlockEntity.this.setChanged();
+        }
+    };
+    private int ranchProgress = 0;
+    private final int[] beeHoneyLevels = new int[RANCH_SOCKETS_COUNT];
+    private final int[] beeTickProgress = new int[RANCH_SOCKETS_COUNT];
+
     private LeftPanel activeLeftPanel = LeftPanel.NONE;
     private TerminalHeight terminalHeight = TerminalHeight.SMALL;
     private int blockMagnetMode = 0; // 0 = Enabled (Vaccum to Terminal Storage), 1 = Disabled
     private int craftMultiplier = 64;
+
+    // Security & Granular Access Control
+    private UUID ownerUuid = null;
+    private String ownerName = "";
+    private SecurityMode securityMode = SecurityMode.PUBLIC;
+    private UUID lockedTeamId = null;
+    private String lockedTeamName = "";
+    private AccessRole teamMemberRole = AccessRole.FULL_ACCESS;
+    private AccessRole allyRole = AccessRole.READ_ONLY;
+    private boolean respectFtbClaims = true;
+    private boolean allowExternalAutomation = false;
+    private final Map<UUID, AccessEntry> whitelist = new LinkedHashMap<>();
+
+    public UUID getOwnerUuid() { return ownerUuid; }
+    public String getOwnerName() { return ownerName; }
+    public void setOwner(UUID uuid, String name) {
+        this.ownerUuid = uuid;
+        this.ownerName = name != null ? name : "";
+        setChanged();
+    }
+
+    public SecurityMode getSecurityMode() { return securityMode; }
+    public void setSecurityMode(SecurityMode mode) {
+        this.securityMode = mode != null ? mode : SecurityMode.PUBLIC;
+        setChanged();
+    }
+
+    public UUID getLockedTeamId() { return lockedTeamId; }
+    public String getLockedTeamName() { return lockedTeamName; }
+    public void setLockedTeam(UUID id, String name) {
+        this.lockedTeamId = id;
+        this.lockedTeamName = name != null ? name : "";
+        setChanged();
+    }
+
+    public AccessRole getTeamMemberRole() { return teamMemberRole; }
+    public void setTeamMemberRole(AccessRole role) {
+        this.teamMemberRole = role != null ? role : AccessRole.FULL_ACCESS;
+        setChanged();
+    }
+
+    public AccessRole getAllyRole() { return allyRole; }
+    public void setAllyRole(AccessRole role) {
+        this.allyRole = role != null ? role : AccessRole.READ_ONLY;
+        setChanged();
+    }
+
+    public boolean isRespectFtbClaims() { return respectFtbClaims; }
+    public void setRespectFtbClaims(boolean respect) {
+        this.respectFtbClaims = respect;
+        setChanged();
+    }
+
+    public boolean isAllowExternalAutomation() {
+        return allowExternalAutomation;
+    }
+
+    public void setAllowExternalAutomation(boolean allow) {
+        this.allowExternalAutomation = allow;
+        setChanged();
+        if (level != null && !level.isClientSide()) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
+    }
+
+    public boolean isExternalAutomationAllowed() {
+        if (securityMode == SecurityMode.PUBLIC) {
+            return true;
+        }
+        return allowExternalAutomation;
+    }
+
+    public Map<UUID, AccessEntry> getWhitelist() { return Collections.unmodifiableMap(whitelist); }
+    public void addWhitelistEntry(AccessEntry entry) {
+        if (entry != null && entry.playerUuid() != null) {
+            this.whitelist.put(entry.playerUuid(), entry);
+            setChanged();
+        }
+    }
+    public void removeWhitelistEntry(UUID uuid) {
+        if (uuid != null) {
+            this.whitelist.remove(uuid);
+            setChanged();
+        }
+    }
+
+    public AccessRole getAccessRole(@Nullable Player player) {
+        if (player == null) return AccessRole.NONE;
+        if (ownerUuid != null && ownerUuid.equals(player.getUUID())) {
+            return AccessRole.OWNER;
+        }
+        if (NetworkSecurityHelper.isOp(player)) {
+            return AccessRole.OWNER;
+        }
+        if (ownerUuid == null) {
+            return AccessRole.OWNER;
+        }
+        if (securityMode == SecurityMode.PUBLIC) {
+            return AccessRole.FULL_ACCESS;
+        }
+        if (securityMode == SecurityMode.PRIVATE) {
+            return AccessRole.NONE;
+        }
+        if (securityMode == SecurityMode.WHITELIST) {
+            AccessEntry entry = whitelist.get(player.getUUID());
+            return entry != null ? entry.role() : AccessRole.NONE;
+        }
+        if (securityMode == SecurityMode.FTB_TEAM) {
+            if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer && lockedTeamId != null) {
+                if (FtbSecurityCompat.isTeamMember(lockedTeamId, serverPlayer)) {
+                    return teamMemberRole;
+                }
+                if (FtbSecurityCompat.isTeamAlly(lockedTeamId, serverPlayer)) {
+                    if (respectFtbClaims && FtbSecurityCompat.isFtbChunksLoaded()) {
+                        if (FtbSecurityCompat.canInteractInClaim(serverPlayer, getBlockPos())) {
+                            return allyRole;
+                        } else {
+                            return AccessRole.NONE;
+                        }
+                    }
+                    return allyRole;
+                }
+            }
+            AccessEntry entry = whitelist.get(player.getUUID());
+            return entry != null ? entry.role() : AccessRole.NONE;
+        }
+        return AccessRole.NONE;
+    }
 
     // Background Processing Timers
     private int smelterCookTime = 0;
@@ -471,6 +932,46 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
     }
     public boolean hasFarmChip() {
         return hasModularHarvestCard();
+    }
+    public SimpleContainer getRanchCardContainer() { return ranchCardContainer; }
+    public SimpleContainer getRanchCapsuleContainer() { return ranchCapsuleContainer; }
+    public boolean hasModularRanchingCard() {
+        ItemStack card = ranchCardContainer.getItem(0);
+        return !card.isEmpty() && card.is(com.cosmicchew.terminalmod.init.ModItems.MODULAR_RANCHING_CARD.get());
+    }
+    public boolean hasAnyRanchAnimal() {
+        for (int i = 0; i < RANCH_SOCKETS_COUNT; i++) {
+            ItemStack cap = ranchCapsuleContainer.getItem(i);
+            if (!cap.isEmpty() && com.cosmicchew.terminalmod.item.AnimalCaptureCapsuleItem.hasAnimal(cap)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    public int getRanchProgress() { return ranchProgress; }
+    public void setRanchProgress(int progress) {
+        this.ranchProgress = progress;
+        setChanged();
+    }
+    public int getBeeHoneyLevel(int bay) {
+        if (bay >= 0 && bay < RANCH_SOCKETS_COUNT) return beeHoneyLevels[bay];
+        return 0;
+    }
+    public void setBeeHoneyLevel(int bay, int level) {
+        if (bay >= 0 && bay < RANCH_SOCKETS_COUNT) {
+            beeHoneyLevels[bay] = Math.clamp(level, 0, 5);
+            setChanged();
+        }
+    }
+    public int getBeeTickProgress(int bay) {
+        if (bay >= 0 && bay < RANCH_SOCKETS_COUNT) return beeTickProgress[bay];
+        return 0;
+    }
+    public void setBeeTickProgress(int bay, int progress) {
+        if (bay >= 0 && bay < RANCH_SOCKETS_COUNT) {
+            beeTickProgress[bay] = Math.max(0, progress);
+            setChanged();
+        }
     }
     public @Nullable FarmType getActiveFarmType() {
         if (hasModularHarvestCard()) {
@@ -636,7 +1137,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
     public void openMenu(Player player) {
         if (player instanceof net.neoforged.neoforge.common.extensions.IPlayerExtension neoforgePlayer) {
-            CompoundTag syncTag = createFullSyncTag(player.level().registryAccess());
+            CompoundTag syncTag = createFullSyncTag(player.level().registryAccess(), player);
             neoforgePlayer.openMenu(
                     this,
                     buffer -> buffer.writeNbt(syncTag)
@@ -645,6 +1146,10 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
     }
 
     public CompoundTag createFullSyncTag(HolderLookup.Provider registries) {
+        return createFullSyncTag(registries, null);
+    }
+
+    public CompoundTag createFullSyncTag(HolderLookup.Provider registries, @Nullable Player viewer) {
         CompoundTag tag = new CompoundTag();
         tag.putBoolean("IsBlock", true);
         tag.putLong("BlockPos", getBlockPos().asLong());
@@ -655,6 +1160,47 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         tag.putBoolean("WirelessLinked", isWirelessLinked());
         tag.putInt("Energy", storedEnergy);
         tag.putInt("MaxEnergy", MAX_ENERGY);
+
+        // Security State
+        if (ownerUuid != null) {
+            tag.putString("OwnerUUID", ownerUuid.toString());
+        }
+        tag.putString("OwnerName", ownerName != null ? ownerName : "");
+        tag.putInt("SecurityMode", securityMode.ordinal());
+        if (lockedTeamId != null) {
+            tag.putString("LockedTeamId", lockedTeamId.toString());
+        }
+        tag.putString("LockedTeamName", lockedTeamName != null ? lockedTeamName : "");
+        tag.putInt("TeamMemberRole", teamMemberRole.ordinal());
+        tag.putInt("AllyRole", allyRole.ordinal());
+        tag.putBoolean("RespectFtbClaims", respectFtbClaims);
+        tag.putBoolean("AllowExternalAutomation", allowExternalAutomation);
+        tag.putBoolean("FtbTeamsLoaded", FtbSecurityCompat.isFtbTeamsLoaded());
+        tag.putBoolean("FtbChunksLoaded", FtbSecurityCompat.isFtbChunksLoaded());
+        if (viewer != null) {
+            tag.putInt("ViewerAccessRole", getAccessRole(viewer).getId());
+        } else {
+            tag.putInt("ViewerAccessRole", AccessRole.FULL_ACCESS.getId());
+        }
+
+        ListTag wlTag = new ListTag();
+        for (AccessEntry e : whitelist.values()) {
+            CompoundTag et = new CompoundTag();
+            et.putString("UUID", e.playerUuid().toString());
+            et.putString("Name", e.playerName());
+            et.putInt("Role", e.role().ordinal());
+            wlTag.add(et);
+        }
+        tag.put("Whitelist", wlTag);
+
+        // Global Tag Blocking & Diversion
+        tag.putBoolean("GlobalTagBlockEnabled", globalTagBlockEnabled);
+        tag.putBoolean("GlobalBlockUnstackableNbt", globalBlockUnstackableNbt);
+        ListTag gTags = new ListTag();
+        for (String t : globalBlockedTags) {
+            gTags.add(net.minecraft.nbt.StringTag.valueOf(t));
+        }
+        tag.put("GlobalBlockedTags", gTags);
 
         // Drives
         ListTag drivesList = new ListTag();
@@ -790,6 +1336,28 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         tag.put("FarmGrid", fgList);
         tag.putIntArray("FarmGrowthStages", getFarmGrowthStages());
 
+        // Modular Ranching & Husbandry
+        ItemStack ranchCard = this.ranchCardContainer.getItem(0);
+        if (!ranchCard.isEmpty()) {
+            CompoundTag rcTag = new CompoundTag();
+            TerminalItem.saveItem(rcTag, "Card", ranchCard, registries);
+            tag.put("RanchCard", rcTag);
+        }
+        ListTag rCapsList = new ListTag();
+        for (int i = 0; i < RANCH_SOCKETS_COUNT; i++) {
+            ItemStack cap = this.ranchCapsuleContainer.getItem(i);
+            if (!cap.isEmpty()) {
+                CompoundTag itemTag = new CompoundTag();
+                itemTag.putInt("Slot", i);
+                TerminalItem.saveItem(itemTag, "Item", cap, registries);
+                rCapsList.add(itemTag);
+            }
+        }
+        tag.put("RanchCapsules", rCapsList);
+        tag.putInt("RanchProgress", ranchProgress);
+        tag.putIntArray("BeeHoneyLevels", beeHoneyLevels);
+        tag.putIntArray("BeeTickProgress", beeTickProgress);
+
         // Active entries capacity calculation
         int totalCap = 0;
         for (int i = 0; i < 2; i++) {
@@ -820,7 +1388,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         if (level.isClientSide() || !(level instanceof ServerLevel serverLevel)) return;
 
         // 1. Continuous passive idle drain
-        if (com.cosmicchew.terminalmod.config.ServerConfig.isRequirePower() && com.cosmicchew.terminalmod.config.ServerConfig.getTerminalBaseIdleDrain() > 0) {
+        if (!isCreative() && com.cosmicchew.terminalmod.config.ServerConfig.isRequirePower() && com.cosmicchew.terminalmod.config.ServerConfig.getTerminalBaseIdleDrain() > 0) {
             consumeEnergy(com.cosmicchew.terminalmod.config.ServerConfig.getTerminalBaseIdleDrain());
         }
 
@@ -855,6 +1423,11 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         // Background Modular Farm & Forest
         if (hasFarmChip()) {
             tickFarm(serverLevel);
+        }
+
+        // Background Modular Husbandry & Ranching
+        if (hasModularRanchingCard()) {
+            tickRanching(serverLevel);
         }
 
         // Background Attached Inventory & Topology Sync (near-zero idle overhead)
@@ -996,6 +1569,163 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         } else if (brewingTime > 0) {
             brewingTime = 0;
             setChanged();
+        }
+    }
+
+    private void tickRanching(ServerLevel sl) {
+        if (!hasModularRanchingCard() || !hasAnyRanchAnimal()) {
+            if (ranchProgress > 0) {
+                ranchProgress = 0;
+                setChanged();
+            }
+            return;
+        }
+
+        int standardAnimalsCount = 0;
+        int activeBeesCount = 0;
+        for (int i = 0; i < RANCH_SOCKETS_COUNT; i++) {
+            ItemStack cap = ranchCapsuleContainer.getItem(i);
+            if (!cap.isEmpty() && com.cosmicchew.terminalmod.item.AnimalCaptureCapsuleItem.hasAnimal(cap)) {
+                com.cosmicchew.terminalmod.item.RanchAnimalType type = com.cosmicchew.terminalmod.item.AnimalCaptureCapsuleItem.getAnimalType(cap);
+                if (type == com.cosmicchew.terminalmod.item.RanchAnimalType.BEE) {
+                    activeBeesCount++;
+                } else if (type != null) {
+                    standardAnimalsCount++;
+                }
+            } else {
+                if (beeHoneyLevels[i] != 0 || beeTickProgress[i] != 0) {
+                    beeHoneyLevels[i] = 0;
+                    beeTickProgress[i] = 0;
+                    setChanged();
+                }
+            }
+        }
+
+        if (standardAnimalsCount == 0 && activeBeesCount == 0) {
+            if (ranchProgress > 0) {
+                ranchProgress = 0;
+                setChanged();
+            }
+            return;
+        }
+
+        int energyPerCycle = com.cosmicchew.terminalmod.config.ServerConfig.getRanchingEnergyPerCycle();
+        int cycleTicks = Math.max(1, com.cosmicchew.terminalmod.config.ServerConfig.getRanchingCycleTicks());
+        int beeStageTicks = Math.max(1, com.cosmicchew.terminalmod.config.ServerConfig.getBeeStageTicks());
+
+        int standardFePerTick = (standardAnimalsCount > 0) ? Math.max(1, (energyPerCycle + cycleTicks - 1) / cycleTicks) : 0;
+        int beeFePerTick = (activeBeesCount > 0) ? Math.max(1, (energyPerCycle + beeStageTicks - 1) / beeStageTicks) : 0;
+        int totalFePerTick = standardFePerTick + (activeBeesCount * beeFePerTick);
+
+        if (!hasPower() || (!isCreative() && com.cosmicchew.terminalmod.config.ServerConfig.isRequirePower() && storedEnergy < totalFePerTick)) {
+            // Gracefully pause without resetting progress
+            return;
+        }
+
+        if (com.cosmicchew.terminalmod.config.ServerConfig.isRequirePower() && totalFePerTick > 0) {
+            consumeEnergy(totalFePerTick);
+        }
+
+        boolean anyHarvested = false;
+
+        // 1. Standard Animal Progression (30-second / 600-tick cycle)
+        if (standardAnimalsCount > 0) {
+            ranchProgress++;
+            if (ranchProgress >= cycleTicks) {
+                ranchProgress = 0;
+
+                for (int i = 0; i < RANCH_SOCKETS_COUNT; i++) {
+                    ItemStack cap = ranchCapsuleContainer.getItem(i);
+                    if (cap.isEmpty() || !com.cosmicchew.terminalmod.item.AnimalCaptureCapsuleItem.hasAnimal(cap)) {
+                        continue;
+                    }
+
+                    try {
+                        com.cosmicchew.terminalmod.item.RanchAnimalType type = com.cosmicchew.terminalmod.item.AnimalCaptureCapsuleItem.getAnimalType(cap);
+                        if (type == null || type == com.cosmicchew.terminalmod.item.RanchAnimalType.BEE) continue;
+
+                        var customData = cap.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY);
+                        CompoundTag tag = customData.copyTag();
+                        List<ItemStack> drops = type.getDrops(tag);
+
+                        boolean canFitAll = true;
+                        for (ItemStack drop : drops) {
+                            if (!canDepositItem(drop)) {
+                                canFitAll = false;
+                                break;
+                            }
+                        }
+                        if (!canFitAll) {
+                            continue;
+                        }
+
+                        for (ItemStack drop : drops) {
+                            depositItemToDrives(drop.copy());
+                            anyHarvested = true;
+                        }
+
+                        if (type == com.cosmicchew.terminalmod.item.RanchAnimalType.COW) {
+                            if (hasNetworkFluidDrive()) {
+                                if (fluidHandler != null && net.neoforged.neoforge.common.NeoForgeMod.MILK.isBound()) {
+                                    fluidHandler.fill(new net.neoforged.neoforge.fluids.FluidStack(net.neoforged.neoforge.common.NeoForgeMod.MILK.get(), 1000), net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+                                    anyHarvested = true;
+                                }
+                            }
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            }
+        } else {
+            ranchProgress = 0;
+        }
+
+        // 2. Vanilla-Accurate Bee Progression (2400 ticks / 2 min per honeyLevel stage up to 5/5)
+        if (activeBeesCount > 0) {
+            for (int i = 0; i < RANCH_SOCKETS_COUNT; i++) {
+                ItemStack cap = ranchCapsuleContainer.getItem(i);
+                if (cap.isEmpty() || !com.cosmicchew.terminalmod.item.AnimalCaptureCapsuleItem.hasAnimal(cap)) continue;
+                com.cosmicchew.terminalmod.item.RanchAnimalType type = com.cosmicchew.terminalmod.item.AnimalCaptureCapsuleItem.getAnimalType(cap);
+                if (type != com.cosmicchew.terminalmod.item.RanchAnimalType.BEE) continue;
+
+                // If already at 5/5, attempt harvest
+                if (beeHoneyLevels[i] >= 5) {
+                    ItemStack honeycomb = new ItemStack(Items.HONEYCOMB, 3);
+                    ItemStack honeyBottle = new ItemStack(Items.HONEY_BOTTLE, 1);
+                    if (canDepositItem(honeycomb) && canDepositItem(honeyBottle)) {
+                        depositItemToDrives(honeycomb);
+                        depositItemToDrives(honeyBottle);
+                        beeHoneyLevels[i] = 0;
+                        beeTickProgress[i] = 0;
+                        anyHarvested = true;
+                        setChanged();
+                    }
+                    continue;
+                }
+
+                beeTickProgress[i]++;
+                if (beeTickProgress[i] >= beeStageTicks) {
+                    beeTickProgress[i] = 0;
+                    beeHoneyLevels[i]++;
+                    setChanged();
+
+                    // If reached 5/5, harvest
+                    if (beeHoneyLevels[i] >= 5) {
+                        ItemStack honeycomb = new ItemStack(Items.HONEYCOMB, 3);
+                        ItemStack honeyBottle = new ItemStack(Items.HONEY_BOTTLE, 1);
+                        if (canDepositItem(honeycomb) && canDepositItem(honeyBottle)) {
+                            depositItemToDrives(honeycomb);
+                            depositItemToDrives(honeyBottle);
+                            beeHoneyLevels[i] = 0;
+                            anyHarvested = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (anyHarvested) {
+            setChanged();
+            syncAllOpenMenus(null);
         }
     }
 
@@ -1334,67 +2064,242 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                 }
             }
         }
+
+        List<AvailableDrive> itemDrives = getAllItemDrives();
+        boolean anyDriveAccepts = false;
+        for (AvailableDrive d : itemDrives) {
+            if (ItemDiskDriveItem.canAcceptItem(d.drive(), stack)) {
+                anyDriveAccepts = true;
+                break;
+            }
+        }
+        boolean globalBlocked = isGlobalTagBlocked(stack);
+
+        if (globalBlocked || (!itemDrives.isEmpty() && !anyDriveAccepts)) {
+            ItemStack simDivert = divertToAdjacentInventories(stack, true);
+            return simDivert.getCount() < stack.getCount();
+        }
+
         storageNetwork.updateTopology(level, worldPosition);
         ItemStack simRemaining = storageNetwork.insertItemToAttached(level, stack.copy(), true);
         if (simRemaining.isEmpty()) return true;
 
-        ItemStack drive = driveContainer.getItem(0);
-        if (drive.isEmpty() || !(drive.getItem() instanceof ItemDiskDriveItem itemDrive)) {
-            return false;
+        if (itemDrives.isEmpty()) return false;
+        for (AvailableDrive d : itemDrives) {
+            if (!(d.drive().getItem() instanceof ItemDiskDriveItem itemDrive)) continue;
+            if (!ItemDiskDriveItem.canAcceptItem(d.drive(), simRemaining)) continue;
+            List<StoredItemStack> storedItems = ItemDiskDriveItem.loadItems(level.registryAccess(), d.drive());
+            for (StoredItemStack entry : storedItems) {
+                if (ItemStack.isSameItemSameComponents(entry.getPrototype(), simRemaining)) {
+                    return true;
+                }
+            }
+            if (storedItems.size() < itemDrive.getMaxStorageSlots()) {
+                return true;
+            }
         }
-        List<StoredItemStack> storedItems = ItemDiskDriveItem.loadItems(level.registryAccess(), drive);
+        return false;
+    }
+
+    /**
+     * Deposits item directly into the installed Item Disk Drive (Bay 0) or connected Drive Bays.
+     * Used by hoppers, pipes, and magnet vacuum.
+     * When players are viewing the block, delegates to the open menu for instant live synchronization!
+     */
+    public boolean depositItemToDrives(ItemStack stack) {
+        if (stack.isEmpty() || level == null) return false;
+        int accepted = insertItemInternal(stack, false, false);
+        return accepted > 0;
+    }
+
+    public int insertItemToDrives(ItemStack stack, boolean simulate) {
+        return insertItemInternal(stack, simulate, false);
+    }
+
+    public ItemStack insertItemToDrivesAndReturnRemainder(ItemStack stack) {
+        if (stack.isEmpty()) return ItemStack.EMPTY;
+        ItemStack working = stack.copy();
+        insertItemInternal(working, false, false);
+        return working;
+    }
+
+    public int insertItemInternal(ItemStack stack, boolean simulate) {
+        return insertItemInternal(stack, simulate, true);
+    }
+
+    public int insertItemInternal(ItemStack stack, boolean simulate, boolean allowExternalRouting) {
+        if (stack.isEmpty() || level == null) return 0;
+        int originalCount = stack.getCount();
+
+        if (!simulate) {
+            synchronized (openMenus) {
+                if (!openMenus.isEmpty()) {
+                    for (TerminalMenu menu : openMenus) {
+                        if (menu.isMenuOpen()) {
+                            ItemStack toDeposit = stack.copy();
+                            boolean result = menu.depositItemFromExternal(toDeposit, allowExternalRouting);
+                            if (result) {
+                                int accepted = originalCount - toDeposit.getCount();
+                                stack.setCount(toDeposit.getCount());
+                                return accepted;
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            synchronized (openMenus) {
+                if (!openMenus.isEmpty()) {
+                    for (TerminalMenu menu : openMenus) {
+                        if (menu.isMenuOpen() && menu.canAcceptItem(stack, allowExternalRouting)) {
+                            return originalCount;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 1. Check Global Tag Block or Item Drive partition / blacklist rejection across all available drives
+        boolean globalBlocked = isGlobalTagBlocked(stack);
+        List<AvailableDrive> itemDrives = getAllItemDrives();
+
+        boolean anyDriveAccepts = false;
+        for (AvailableDrive d : itemDrives) {
+            if (ItemDiskDriveItem.canAcceptItem(d.drive(), stack)) {
+                anyDriveAccepts = true;
+                break;
+            }
+        }
+
+        if (globalBlocked || (!itemDrives.isEmpty() && !anyDriveAccepts)) {
+            if (!allowExternalRouting) return 0;
+            ItemStack simDivert = divertToAdjacentInventories(stack, simulate);
+            int diverted = originalCount - simDivert.getCount();
+            if (!simulate) {
+                stack.setCount(simDivert.getCount());
+                if (diverted > 0) {
+                    setChanged();
+                    syncAllOpenMenus(null);
+                }
+            }
+            return diverted;
+        }
+
+        // Fallback when no menu is open:
+        // 1. Try attached leaf inventories first (AE2 Storage-bus behavior)
+        ItemStack working = stack;
+        if (allowExternalRouting) {
+            storageNetwork.updateTopology(level, worldPosition);
+            working = storageNetwork.insertItemToAttached(level, stack, simulate);
+            if (working.isEmpty()) {
+                if (!simulate) {
+                    stack.setCount(0);
+                    setChanged();
+                    syncAllOpenMenus(null);
+                }
+                return originalCount;
+            }
+        }
+
+        if (itemDrives.isEmpty()) {
+            int accepted = originalCount - working.getCount();
+            if (!simulate) {
+                stack.setCount(working.getCount());
+                if (accepted > 0) {
+                    setChanged();
+                    syncAllOpenMenus(null);
+                }
+            }
+            return accepted;
+        }
+
+        // 2. Try Item Disk Drives across the network with 3-pass insertion order:
+        // Pass 1: Whitelist (Partition) drives matching this item, sorted by priority descending
+        for (AvailableDrive d : itemDrives) {
+            if (ItemDiskDriveItem.getFilterMode(d.drive()) == ItemDiskDriveItem.FilterMode.WHITELIST
+                    && ItemDiskDriveItem.canAcceptItem(d.drive(), working)) {
+                if (canDriveAcceptStack(d, working)) {
+                    if (!simulate) {
+                        insertStackIntoItemDrive(d, working);
+                        stack.setCount(working.getCount());
+                        setChanged();
+                        syncAllOpenMenus(null);
+                    }
+                    return originalCount;
+                }
+            }
+        }
+
+        // Pass 2: Drives that already contain this item (if not blocked), sorted by priority descending
+        for (AvailableDrive d : itemDrives) {
+            if (ItemDiskDriveItem.canAcceptItem(d.drive(), working)) {
+                List<StoredItemStack> stored = ItemDiskDriveItem.loadItems(level.registryAccess(), d.drive());
+                boolean hasItem = false;
+                for (StoredItemStack s : stored) {
+                    if (ItemStack.isSameItemSameComponents(s.getPrototype(), working)) {
+                        hasItem = true;
+                        break;
+                    }
+                }
+                if (hasItem && canDriveAcceptStack(d, working)) {
+                    if (!simulate) {
+                        insertStackIntoItemDrive(d, working);
+                        stack.setCount(working.getCount());
+                        setChanged();
+                        syncAllOpenMenus(null);
+                    }
+                    return originalCount;
+                }
+            }
+        }
+
+        // Pass 3: Any remaining non-full, non-blocked drives, sorted by priority descending
+        for (AvailableDrive d : itemDrives) {
+            if (ItemDiskDriveItem.canAcceptItem(d.drive(), working)) {
+                if (canDriveAcceptStack(d, working)) {
+                    if (!simulate) {
+                        insertStackIntoItemDrive(d, working);
+                        stack.setCount(working.getCount());
+                        setChanged();
+                        syncAllOpenMenus(null);
+                    }
+                    return originalCount;
+                }
+            }
+        }
+
+        int accepted = originalCount - working.getCount();
+        if (!simulate) {
+            stack.setCount(working.getCount());
+            if (accepted > 0) {
+                setChanged();
+                syncAllOpenMenus(null);
+            }
+        }
+        return accepted;
+    }
+
+    private boolean canDriveAcceptStack(AvailableDrive d, ItemStack stack) {
+        if (stack.isEmpty() || level == null || !(d.drive().getItem() instanceof ItemDiskDriveItem itemDrive)) return false;
+        List<StoredItemStack> storedItems = ItemDiskDriveItem.loadItems(level.registryAccess(), d.drive());
         for (StoredItemStack entry : storedItems) {
-            if (ItemStack.isSameItemSameComponents(entry.getPrototype(), simRemaining)) {
+            if (ItemStack.isSameItemSameComponents(entry.getPrototype(), stack)) {
                 return true;
             }
         }
         return storedItems.size() < itemDrive.getMaxStorageSlots();
     }
 
-    /**
-     * Deposits item directly into the installed Item Disk Drive (Bay 0).
-     * Used by hoppers and magnet vacuum.
-     * When players are viewing the block, delegates to the open menu for instant live synchronization!
-     */
-    public boolean depositItemToDrives(ItemStack stack) {
-        if (stack.isEmpty() || level == null) return false;
+    public ItemStack insertItemAndReturnRemainder(ItemStack stack) {
+        if (stack.isEmpty()) return ItemStack.EMPTY;
+        ItemStack working = stack.copy();
+        insertItemInternal(working, false);
+        return working;
+    }
 
-        // If a player has the terminal block UI open, deposit through the open menu
-        // so in-memory activeEntries and client screen update in real time!
-        synchronized (openMenus) {
-            if (!openMenus.isEmpty()) {
-                for (TerminalMenu menu : openMenus) {
-                    if (menu.isMenuOpen()) {
-                        boolean result = menu.depositItemFromExternal(stack);
-                        if (result) return true;
-                    }
-                }
-            }
-        }
-
-        // Fallback when no menu is open:
-        // 1. Try attached leaf inventories first (AE2 Storage-bus behavior)
-        storageNetwork.updateTopology(level, worldPosition);
-        int originalCount = stack.getCount();
-        stack = storageNetwork.insertItemToAttached(level, stack, false);
-        if (stack.isEmpty()) {
-            setChanged();
-            syncAllOpenMenus(null);
-            return true;
-        }
-
-        // 2. Try Item Disk Drive in Bay 0
-        ItemStack drive = driveContainer.getItem(0);
-        if (drive.isEmpty() || !(drive.getItem() instanceof ItemDiskDriveItem itemDrive)) {
-            if (stack.getCount() < originalCount) {
-                setChanged();
-                syncAllOpenMenus(null);
-                return true;
-            }
-            return false;
-        }
-
-        List<StoredItemStack> storedItems = new ArrayList<>(ItemDiskDriveItem.loadItems(level.registryAccess(), drive));
+    private boolean insertStackIntoItemDrive(AvailableDrive d, ItemStack stack) {
+        if (stack.isEmpty() || !(d.drive().getItem() instanceof ItemDiskDriveItem itemDrive)) return false;
+        List<StoredItemStack> storedItems = new ArrayList<>(ItemDiskDriveItem.loadItems(level.registryAccess(), d.drive()));
         boolean merged = false;
 
         for (StoredItemStack entry : storedItems) {
@@ -1413,22 +2318,25 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         }
 
         if (merged) {
-            ItemDiskDriveItem.saveItems(level.registryAccess(), drive, storedItems);
-            setChanged();
-            syncAllOpenMenus(null);
+            ItemDiskDriveItem.saveItems(level.registryAccess(), d.drive(), storedItems);
+            d.saver().accept(d.drive());
+            d.markDirty().run();
             return true;
         }
-
-        return stack.getCount() < originalCount;
+        return false;
     }
 
     public ItemStack extractItemFromDrives(ItemStack prototype, int count) {
+        return extractItemFromDrives(prototype, count, true);
+    }
+
+    public ItemStack extractItemFromDrives(ItemStack prototype, int count, boolean matchComponents) {
         if (prototype.isEmpty() || count <= 0 || level == null) return ItemStack.EMPTY;
 
         synchronized (openMenus) {
             for (TerminalMenu menu : openMenus) {
                 if (menu.isMenuOpen()) {
-                    return menu.extractItemFromExternal(prototype, count);
+                    return menu.extractItemFromExternal(prototype, count, matchComponents);
                 }
             }
         }
@@ -1439,7 +2347,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         ItemStack totalExtracted = ItemStack.EMPTY;
 
         // 1. Try extracting from attached leaf inventories first
-        ItemStack fromAttached = storageNetwork.extractItemFromAttached(level, prototype, needed, false);
+        ItemStack fromAttached = storageNetwork.extractItemFromAttached(level, prototype, needed, false, matchComponents);
         if (!fromAttached.isEmpty()) {
             totalExtracted = fromAttached.copy();
             needed -= fromAttached.getCount();
@@ -1451,13 +2359,18 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
             return totalExtracted;
         }
 
-        // 2. Try Item Disk Drive in Bay 0
-        ItemStack drive = driveContainer.getItem(0);
-        if (!drive.isEmpty() && drive.getItem() instanceof ItemDiskDriveItem) {
-            List<StoredItemStack> items = new ArrayList<>(ItemDiskDriveItem.loadItems(level.registryAccess(), drive));
+        // 2. Try Item Disk Drives across the network
+        List<AvailableDrive> itemDrives = getAllItemDrives();
+        for (AvailableDrive d : itemDrives) {
+            if (needed <= 0) break;
+            List<StoredItemStack> items = new ArrayList<>(ItemDiskDriveItem.loadItems(level.registryAccess(), d.drive()));
+            boolean modified = false;
             for (int i = 0; i < items.size(); i++) {
                 StoredItemStack entry = items.get(i);
-                if (ItemStack.isSameItemSameComponents(entry.getPrototype(), prototype)) {
+                boolean match = matchComponents
+                        ? ItemStack.isSameItemSameComponents(entry.getPrototype(), prototype)
+                        : ItemStack.isSameItem(entry.getPrototype(), prototype);
+                if (match) {
                     int extracted = (int) Math.min((long) needed, entry.getCount());
                     entry.setCount(entry.getCount() - extracted);
                     if (totalExtracted.isEmpty()) {
@@ -1465,13 +2378,18 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                     } else {
                         totalExtracted.grow(extracted);
                     }
+                    needed -= extracted;
                     if (entry.getCount() <= 0) {
                         items.remove(i);
                     }
-                    ItemDiskDriveItem.saveItems(level.registryAccess(), drive, items);
-                    setChanged();
+                    modified = true;
                     break;
                 }
+            }
+            if (modified) {
+                ItemDiskDriveItem.saveItems(level.registryAccess(), d.drive(), items);
+                d.saver().accept(d.drive());
+                d.markDirty().run();
             }
         }
 
@@ -1480,30 +2398,61 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
     }
 
     public int getStoredItemCount(ItemStack prototype) {
+        return getStoredItemCount(prototype, true);
+    }
+
+    public int getStoredItemCount(ItemStack prototype, boolean matchComponents) {
         if (prototype.isEmpty() || level == null) return 0;
 
         synchronized (openMenus) {
             for (TerminalMenu menu : openMenus) {
                 if (menu.isMenuOpen()) {
-                    return menu.getStoredItemCount(prototype);
+                    return menu.getStoredItemCount(prototype, matchComponents);
                 }
             }
         }
 
         storageNetwork.updateTopology(level, worldPosition);
-        int total = storageNetwork.getAttachedItemCount(level, prototype);
+        int total = storageNetwork.getAttachedItemCount(level, prototype, matchComponents);
 
-        ItemStack drive = driveContainer.getItem(0);
-        if (!drive.isEmpty() && drive.getItem() instanceof ItemDiskDriveItem) {
-            List<StoredItemStack> items = ItemDiskDriveItem.loadItems(level.registryAccess(), drive);
+        for (AvailableDrive d : getAllItemDrives()) {
+            List<StoredItemStack> items = ItemDiskDriveItem.loadItems(level.registryAccess(), d.drive());
             for (StoredItemStack entry : items) {
-                if (ItemStack.isSameItemSameComponents(entry.getPrototype(), prototype)) {
+                boolean match = matchComponents
+                        ? ItemStack.isSameItemSameComponents(entry.getPrototype(), prototype)
+                        : ItemStack.isSameItem(entry.getPrototype(), prototype);
+                if (match) {
                     total += (int) Math.min((long) Integer.MAX_VALUE - total, entry.getCount());
                     break;
                 }
             }
         }
         return total;
+    }
+
+    public List<ItemStack> getDistinctStoredItemPrototypes() {
+        if (level == null) return Collections.emptyList();
+        synchronized (openMenus) {
+            for (TerminalMenu menu : openMenus) {
+                if (menu.isMenuOpen()) {
+                    return menu.getDistinctItemPrototypes();
+                }
+            }
+        }
+        List<ItemStack> list = new ArrayList<>();
+        Set<net.minecraft.world.item.Item> seen = new HashSet<>();
+        var registries = level.registryAccess();
+        for (AvailableDrive d : getAllItemDrives()) {
+            List<StoredItemStack> items = ItemDiskDriveItem.loadItems(registries, d.drive());
+            for (StoredItemStack s : items) {
+                if (s.getCount() > 0 && !s.getPrototype().isEmpty()) {
+                    if (seen.add(s.getPrototype().getItem())) {
+                        list.add(s.getPrototype().copy());
+                    }
+                }
+            }
+        }
+        return list;
     }
 
     public boolean canAcceptItem(ItemStack stack) {
@@ -1515,15 +2464,20 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
             return true;
         }
 
-        ItemStack drive = driveContainer.getItem(0);
-        if (drive.isEmpty() || !(drive.getItem() instanceof ItemDiskDriveItem itemDrive)) return false;
-        List<StoredItemStack> items = ItemDiskDriveItem.loadItems(level.registryAccess(), drive);
-        for (StoredItemStack entry : items) {
-            if (ItemStack.isSameItemSameComponents(entry.getPrototype(), stack)) {
+        for (AvailableDrive d : getAllItemDrives()) {
+            if (!(d.drive().getItem() instanceof ItemDiskDriveItem itemDrive)) continue;
+            if (!ItemDiskDriveItem.canAcceptItem(d.drive(), stack)) continue;
+            List<StoredItemStack> items = ItemDiskDriveItem.loadItems(level.registryAccess(), d.drive());
+            for (StoredItemStack entry : items) {
+                if (ItemStack.isSameItemSameComponents(entry.getPrototype(), stack)) {
+                    return true;
+                }
+            }
+            if (items.size() < itemDrive.getMaxStorageSlots()) {
                 return true;
             }
         }
-        return items.size() < itemDrive.getMaxStorageSlots();
+        return false;
     }
 
     public void dropContents(Level level, BlockPos pos) {
@@ -1561,24 +2515,150 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
     private final net.neoforged.neoforge.fluids.capability.IFluidHandler fluidHandler = new net.neoforged.neoforge.fluids.capability.IFluidHandler() {
         @Override
         public int getTanks() {
-            ItemStack drive = driveContainer.getItem(1);
-            if (!drive.isEmpty() && drive.getItem() instanceof FluidDiskDriveItem) {
-                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(drive);
-                return Math.max(1, fluids.size());
+            List<AvailableDrive> fluidDrives = getAllFluidDrives();
+            int total = 0;
+            for (AvailableDrive d : fluidDrives) {
+                total += FluidDiskDriveItem.loadFluids(d.drive()).size();
             }
-            return 1;
+            return Math.max(1, total);
         }
 
         @Override
         public net.neoforged.neoforge.fluids.FluidStack getFluidInTank(int tank) {
-            ItemStack drive = driveContainer.getItem(1);
-            if (!drive.isEmpty() && drive.getItem() instanceof FluidDiskDriveItem) {
-                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(drive);
-                if (tank >= 0 && tank < fluids.size()) {
-                    com.cosmicchew.terminalmod.storage.StoredFluidStack entry = fluids.get(tank);
+            List<AvailableDrive> fluidDrives = getAllFluidDrives();
+            int current = 0;
+            for (AvailableDrive d : fluidDrives) {
+                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
+                if (tank < current + fluids.size()) {
+                    var entry = fluids.get(tank - current);
                     if (!entry.isEmpty() && entry.getAmount() > 0) {
                         int amount = (int) Math.min(entry.getAmount(), Integer.MAX_VALUE);
                         return new net.neoforged.neoforge.fluids.FluidStack(entry.getFluid(), amount);
+                    }
+                    return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
+                }
+                current += fluids.size();
+            }
+            return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
+        }
+
+        @Override
+        public int getTankCapacity(int tank) {
+            List<AvailableDrive> fluidDrives = getAllFluidDrives();
+            int current = 0;
+            for (AvailableDrive d : fluidDrives) {
+                if (d.drive().getItem() instanceof FluidDiskDriveItem fluidDrive) {
+                    List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
+                    if (tank < current + fluids.size()) {
+                        return (int) Math.min(fluidDrive.getTotalBytes() * 1000L, Integer.MAX_VALUE);
+                    }
+                    current += fluids.size();
+                }
+            }
+            return 0;
+        }
+
+        @Override
+        public boolean isFluidValid(int tank, net.neoforged.neoforge.fluids.FluidStack stack) {
+            return !getAllFluidDrives().isEmpty();
+        }
+
+        @Override
+        public int fill(net.neoforged.neoforge.fluids.FluidStack resource, FluidAction action) {
+            if (!hasPower() || resource == null || resource.isEmpty() || resource.getAmount() <= 0) return 0;
+            List<AvailableDrive> fluidDrives = getAllFluidDrives();
+            if (fluidDrives.isEmpty()) return 0;
+
+            // Pass 1: Try drive that already holds this fluid (sorted by priority descending)
+            for (AvailableDrive d : fluidDrives) {
+                if (!(d.drive().getItem() instanceof FluidDiskDriveItem fluidDrive)) continue;
+                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
+                long totalCap = fluidDrive.getTotalBytes() * 1000L;
+                long used = 0;
+                com.cosmicchew.terminalmod.storage.StoredFluidStack matching = null;
+                for (var f : fluids) {
+                    used += f.getAmount();
+                    if (matching == null && f.getFluid() == resource.getFluid()) {
+                        matching = f;
+                    }
+                }
+                if (matching != null) {
+                    long space = Math.max(0, totalCap - used);
+                    int toInsert = (int) Math.min((long) resource.getAmount(), space);
+                    if (toInsert > 0) {
+                        if (action.execute()) {
+                            consumeOperationEnergy();
+                            matching.grow(toInsert);
+                            FluidDiskDriveItem.saveFluids(d.drive(), fluids);
+                            d.saver().accept(d.drive());
+                            d.markDirty().run();
+                            setChanged();
+                            syncAllOpenMenus(null);
+                        }
+                        return toInsert;
+                    }
+                }
+            }
+
+            // Pass 2: Try empty / available drive with slot space (sorted by priority descending)
+            for (AvailableDrive d : fluidDrives) {
+                if (!(d.drive().getItem() instanceof FluidDiskDriveItem fluidDrive)) continue;
+                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
+                long totalCap = fluidDrive.getTotalBytes() * 1000L;
+                long used = 0;
+                for (var f : fluids) used += f.getAmount();
+                if (fluids.size() < fluidDrive.getMaxStorageSlots()) {
+                    long space = Math.max(0, totalCap - used);
+                    int toInsert = (int) Math.min((long) resource.getAmount(), space);
+                    if (toInsert > 0) {
+                        if (action.execute()) {
+                            consumeOperationEnergy();
+                            int nextSlot = fluids.size();
+                            fluids.add(new com.cosmicchew.terminalmod.storage.StoredFluidStack(nextSlot, resource.getFluid(), toInsert));
+                            FluidDiskDriveItem.saveFluids(d.drive(), fluids);
+                            d.saver().accept(d.drive());
+                            d.markDirty().run();
+                            setChanged();
+                            syncAllOpenMenus(null);
+                        }
+                        return toInsert;
+                    }
+                }
+            }
+            return 0;
+        }
+
+        @Override
+        public net.neoforged.neoforge.fluids.FluidStack drain(net.neoforged.neoforge.fluids.FluidStack resource, FluidAction action) {
+            if (!isExternalAutomationAllowed()) {
+                return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
+            }
+            if (!hasPower() || resource == null || resource.isEmpty() || resource.getAmount() <= 0) {
+                return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
+            }
+            List<AvailableDrive> fluidDrives = getAllFluidDrives();
+            for (AvailableDrive d : fluidDrives) {
+                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
+                for (int i = 0; i < fluids.size(); i++) {
+                    var f = fluids.get(i);
+                    if (f.getFluid() == resource.getFluid() && f.getAmount() > 0) {
+                        int toDrain = (int) Math.min((long) resource.getAmount(), f.getAmount());
+                        if (toDrain > 0) {
+                            var drained = new net.neoforged.neoforge.fluids.FluidStack(f.getFluid(), toDrain);
+                            if (action.execute()) {
+                                consumeOperationEnergy();
+                                f.shrink(toDrain);
+                                if (f.getAmount() <= 0) {
+                                    fluids.remove(i);
+                                }
+                                FluidDiskDriveItem.saveFluids(d.drive(), fluids);
+                                d.saver().accept(d.drive());
+                                d.markDirty().run();
+                                setChanged();
+                                syncAllOpenMenus(null);
+                            }
+                            return drained;
+                        }
                     }
                 }
             }
@@ -1586,166 +2666,40 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         }
 
         @Override
-        public int getTankCapacity(int tank) {
-            ItemStack drive = driveContainer.getItem(1);
-            if (!drive.isEmpty() && drive.getItem() instanceof FluidDiskDriveItem fluidDrive) {
-                return (int) Math.min(fluidDrive.getTotalBytes() * 1000L, Integer.MAX_VALUE);
-            }
-            return 0;
-        }
-
-        @Override
-        public boolean isFluidValid(int tank, net.neoforged.neoforge.fluids.FluidStack stack) {
-            ItemStack drive = driveContainer.getItem(1);
-            return !drive.isEmpty() && drive.getItem() instanceof FluidDiskDriveItem;
-        }
-
-        @Override
-        public int fill(net.neoforged.neoforge.fluids.FluidStack resource, FluidAction action) {
-            if (!hasPower() || resource == null || resource.isEmpty() || resource.getAmount() <= 0) return 0;
-            ItemStack drive = driveContainer.getItem(1);
-            if (drive.isEmpty() || !(drive.getItem() instanceof FluidDiskDriveItem fluidDrive)) return 0;
-
-            long totalCap = fluidDrive.getTotalBytes() * 1000L;
-            List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(drive);
-            long used = 0;
-            com.cosmicchew.terminalmod.storage.StoredFluidStack matching = null;
-            for (com.cosmicchew.terminalmod.storage.StoredFluidStack f : fluids) {
-                used += f.getAmount();
-                if (matching == null && f.getFluid() == resource.getFluid()) {
-                    matching = f;
-                }
-            }
-            long space = Math.max(0, totalCap - used);
-            if (matching == null && fluids.size() >= fluidDrive.getMaxStorageSlots()) {
-                return 0; // Drive bay slots full
-            }
-            int toInsert = (int) Math.min((long) resource.getAmount(), space);
-            if (toInsert <= 0) return 0;
-
-            if (action.execute()) {
-                consumeOperationEnergy();
-                if (matching != null) {
-                    matching.grow(toInsert);
-                } else {
-                    int nextSlot = fluids.size();
-                    fluids.add(new com.cosmicchew.terminalmod.storage.StoredFluidStack(nextSlot, resource.getFluid(), toInsert));
-                }
-                FluidDiskDriveItem.saveFluids(drive, fluids);
-                setChanged();
-                syncAllOpenMenus(null);
-                if (level != null && !level.isClientSide()) {
-                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-                }
-            }
-            return toInsert;
-        }
-
-        @Override
-        public net.neoforged.neoforge.fluids.FluidStack drain(net.neoforged.neoforge.fluids.FluidStack resource, FluidAction action) {
-            if (!hasPower() || resource == null || resource.isEmpty() || resource.getAmount() <= 0) {
-                return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-            }
-            ItemStack drive = driveContainer.getItem(1);
-            if (drive.isEmpty() || !(drive.getItem() instanceof FluidDiskDriveItem)) {
-                return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-            }
-
-            List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(drive);
-            if (fluids.isEmpty()) {
-                return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-            }
-
-            com.cosmicchew.terminalmod.storage.StoredFluidStack match = null;
-            int matchIndex = -1;
-            for (int i = 0; i < fluids.size(); i++) {
-                com.cosmicchew.terminalmod.storage.StoredFluidStack f = fluids.get(i);
-                if (f.isEmpty() || f.getAmount() <= 0) continue;
-                net.neoforged.neoforge.fluids.FluidStack storedStack =
-                        new net.neoforged.neoforge.fluids.FluidStack(f.getFluid(), (int) Math.min(f.getAmount(), Integer.MAX_VALUE));
-                if (net.neoforged.neoforge.fluids.FluidStack.isSameFluidSameComponents(storedStack, resource)) {
-                    match = f;
-                    matchIndex = i;
-                    break;
-                }
-            }
-
-            if (match == null || match.getAmount() <= 0) {
-                return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-            }
-
-            int toDrain = (int) Math.min((long) resource.getAmount(), match.getAmount());
-            if (toDrain <= 0) {
-                return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-            }
-
-            net.neoforged.neoforge.fluids.FluidStack drained = new net.neoforged.neoforge.fluids.FluidStack(match.getFluid(), toDrain);
-            if (action.execute()) {
-                consumeOperationEnergy();
-                match.shrink(toDrain);
-                if (match.isEmpty() || match.getAmount() <= 0) {
-                    fluids.remove(matchIndex);
-                }
-                FluidDiskDriveItem.saveFluids(drive, fluids);
-                setChanged();
-                syncAllOpenMenus(null);
-                if (level != null && !level.isClientSide()) {
-                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-                }
-            }
-            return drained;
-        }
-
-        @Override
         public net.neoforged.neoforge.fluids.FluidStack drain(int maxDrain, FluidAction action) {
+            if (!isExternalAutomationAllowed()) {
+                return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
+            }
             if (!hasPower() || maxDrain <= 0) {
                 return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
             }
-            ItemStack drive = driveContainer.getItem(1);
-            if (drive.isEmpty() || !(drive.getItem() instanceof FluidDiskDriveItem)) {
-                return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-            }
-
-            List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(drive);
-            if (fluids.isEmpty()) {
-                return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-            }
-
-            com.cosmicchew.terminalmod.storage.StoredFluidStack first = null;
-            int firstIndex = -1;
-            for (int i = 0; i < fluids.size(); i++) {
-                com.cosmicchew.terminalmod.storage.StoredFluidStack f = fluids.get(i);
-                if (!f.isEmpty() && f.getAmount() > 0) {
-                    first = f;
-                    firstIndex = i;
-                    break;
+            List<AvailableDrive> fluidDrives = getAllFluidDrives();
+            for (AvailableDrive d : fluidDrives) {
+                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
+                for (int i = 0; i < fluids.size(); i++) {
+                    var f = fluids.get(i);
+                    if (!f.isEmpty() && f.getAmount() > 0) {
+                        int toDrain = (int) Math.min((long) maxDrain, f.getAmount());
+                        if (toDrain > 0) {
+                            var drained = new net.neoforged.neoforge.fluids.FluidStack(f.getFluid(), toDrain);
+                            if (action.execute()) {
+                                consumeOperationEnergy();
+                                f.shrink(toDrain);
+                                if (f.getAmount() <= 0) {
+                                    fluids.remove(i);
+                                }
+                                FluidDiskDriveItem.saveFluids(d.drive(), fluids);
+                                d.saver().accept(d.drive());
+                                d.markDirty().run();
+                                setChanged();
+                                syncAllOpenMenus(null);
+                            }
+                            return drained;
+                        }
+                    }
                 }
             }
-
-            if (first == null || first.getAmount() <= 0) {
-                return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-            }
-
-            int toDrain = (int) Math.min((long) maxDrain, first.getAmount());
-            if (toDrain <= 0) {
-                return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-            }
-
-            net.neoforged.neoforge.fluids.FluidStack drained = new net.neoforged.neoforge.fluids.FluidStack(first.getFluid(), toDrain);
-            if (action.execute()) {
-                consumeOperationEnergy();
-                first.shrink(toDrain);
-                if (first.isEmpty() || first.getAmount() <= 0) {
-                    fluids.remove(firstIndex);
-                }
-                FluidDiskDriveItem.saveFluids(drive, fluids);
-                setChanged();
-                syncAllOpenMenus(null);
-                if (level != null && !level.isClientSide()) {
-                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-                }
-            }
-            return drained;
+            return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
         }
     };
 
@@ -1756,131 +2710,94 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
     private final net.neoforged.neoforge.transfer.ResourceHandler<net.neoforged.neoforge.transfer.fluid.FluidResource> fluidResourceHandler = new net.neoforged.neoforge.transfer.ResourceHandler<>() {
         @Override
         public int size() {
-            ItemStack drive = driveContainer.getItem(1);
-            if (!drive.isEmpty() && drive.getItem() instanceof FluidDiskDriveItem) {
-                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(drive);
-                return Math.max(1, fluids.size() + 1);
+            List<AvailableDrive> drives = getAllFluidDrives();
+            int total = 0;
+            for (AvailableDrive d : drives) {
+                total += FluidDiskDriveItem.loadFluids(d.drive()).size();
             }
-            return 1;
+            return Math.max(1, total + 1);
         }
 
         @Override
         public net.neoforged.neoforge.transfer.fluid.FluidResource getResource(int index) {
-            ItemStack drive = driveContainer.getItem(1);
-            if (!drive.isEmpty() && drive.getItem() instanceof FluidDiskDriveItem) {
-                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(drive);
-                if (index >= 0 && index < fluids.size()) {
-                    return net.neoforged.neoforge.transfer.fluid.FluidResource.of(fluids.get(index).getFluid());
+            List<AvailableDrive> drives = getAllFluidDrives();
+            int cur = 0;
+            for (AvailableDrive d : drives) {
+                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
+                if (index >= cur && index < cur + fluids.size()) {
+                    return net.neoforged.neoforge.transfer.fluid.FluidResource.of(fluids.get(index - cur).getFluid());
                 }
+                cur += fluids.size();
             }
             return net.neoforged.neoforge.transfer.fluid.FluidResource.EMPTY;
         }
 
         @Override
         public long getAmountAsLong(int index) {
-            ItemStack drive = driveContainer.getItem(1);
-            if (!drive.isEmpty() && drive.getItem() instanceof FluidDiskDriveItem) {
-                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(drive);
-                if (index >= 0 && index < fluids.size()) {
-                    return fluids.get(index).getAmount();
+            List<AvailableDrive> drives = getAllFluidDrives();
+            int cur = 0;
+            for (AvailableDrive d : drives) {
+                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
+                if (index >= cur && index < cur + fluids.size()) {
+                    return fluids.get(index - cur).getAmount();
                 }
+                cur += fluids.size();
             }
             return 0L;
         }
 
         @Override
         public long getCapacityAsLong(int index, net.neoforged.neoforge.transfer.fluid.FluidResource resource) {
-            ItemStack drive = driveContainer.getItem(1);
-            if (!drive.isEmpty() && drive.getItem() instanceof FluidDiskDriveItem fluidDrive) {
-                return fluidDrive.getTotalBytes() * 1000L;
+            long total = 0L;
+            for (AvailableDrive d : getAllFluidDrives()) {
+                if (d.drive().getItem() instanceof FluidDiskDriveItem fluidDrive) {
+                    total += fluidDrive.getTotalBytes() * 1000L;
+                }
             }
-            return 0L;
+            return total;
         }
 
         @Override
         public boolean isValid(int index, net.neoforged.neoforge.transfer.fluid.FluidResource resource) {
-            ItemStack drive = driveContainer.getItem(1);
-            return !drive.isEmpty() && drive.getItem() instanceof FluidDiskDriveItem;
+            return hasNetworkFluidDrive();
         }
 
         @Override
         public int insert(int index, net.neoforged.neoforge.transfer.fluid.FluidResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
-            if (!hasPower() || resource.isEmpty() || amount <= 0) return 0;
-            ItemStack drive = driveContainer.getItem(1);
-            if (drive.isEmpty() || !(drive.getItem() instanceof FluidDiskDriveItem fluidDrive)) return 0;
-
-            long totalCap = fluidDrive.getTotalBytes() * 1000L;
-            List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(drive);
-            long used = 0;
-            for (com.cosmicchew.terminalmod.storage.StoredFluidStack f : fluids) used += f.getAmount();
-            long space = Math.max(0, totalCap - used);
-            int toInsert = (int) Math.min(amount, space);
-            if (toInsert <= 0) return 0;
+            if (!hasPower() || resource.isEmpty() || amount <= 0 || !hasNetworkFluidDrive()) return 0;
+            net.neoforged.neoforge.fluids.FluidStack stack = new net.neoforged.neoforge.fluids.FluidStack(resource.getFluid(), amount);
+            int sim = fluidHandler.fill(stack, net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE);
+            if (sim <= 0) return 0;
 
             new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
                 if (level != null && !level.isClientSide()) {
                     consumeOperationEnergy();
-                    List<com.cosmicchew.terminalmod.storage.StoredFluidStack> currentFluids = FluidDiskDriveItem.loadFluids(drive);
-                    com.cosmicchew.terminalmod.storage.StoredFluidStack match = null;
-                    for (com.cosmicchew.terminalmod.storage.StoredFluidStack f : currentFluids) {
-                        if (f.getFluid() == resource.getFluid()) {
-                            match = f;
-                            break;
-                        }
-                    }
-                    if (match != null) {
-                        match.grow(toInsert);
-                    } else {
-                        currentFluids.add(new com.cosmicchew.terminalmod.storage.StoredFluidStack(currentFluids.size(), resource.getFluid(), toInsert));
-                    }
-                    FluidDiskDriveItem.saveFluids(drive, currentFluids);
-                    setChanged();
+                    fluidHandler.fill(new net.neoforged.neoforge.fluids.FluidStack(resource.getFluid(), sim), net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
                     syncAllOpenMenus(null);
                     level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
                 }
             }).updateSnapshots(transaction);
-            return toInsert;
+            return sim;
         }
 
         @Override
         public int extract(int index, net.neoforged.neoforge.transfer.fluid.FluidResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
-            if (!hasPower() || resource.isEmpty() || amount <= 0) return 0;
-            ItemStack drive = driveContainer.getItem(1);
-            if (drive.isEmpty() || !(drive.getItem() instanceof FluidDiskDriveItem)) return 0;
+            if (!isExternalAutomationAllowed()) return 0;
+            if (!hasPower() || resource.isEmpty() || amount <= 0 || !hasNetworkFluidDrive()) return 0;
+            net.neoforged.neoforge.fluids.FluidStack stack = new net.neoforged.neoforge.fluids.FluidStack(resource.getFluid(), amount);
+            net.neoforged.neoforge.fluids.FluidStack drainedSim = fluidHandler.drain(stack, net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE);
+            if (drainedSim.isEmpty() || drainedSim.getAmount() <= 0) return 0;
 
-            List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(drive);
-            com.cosmicchew.terminalmod.storage.StoredFluidStack match = null;
-            for (com.cosmicchew.terminalmod.storage.StoredFluidStack f : fluids) {
-                if (f.getFluid() == resource.getFluid()) {
-                    match = f;
-                    break;
-                }
-            }
-            if (match == null) return 0;
-            int toExtract = (int) Math.min(amount, match.getAmount());
-            if (toExtract <= 0) return 0;
-
+            int toDrain = drainedSim.getAmount();
             new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
                 if (level != null && !level.isClientSide()) {
                     consumeOperationEnergy();
-                    List<com.cosmicchew.terminalmod.storage.StoredFluidStack> currentFluids = FluidDiskDriveItem.loadFluids(drive);
-                    for (int i = 0; i < currentFluids.size(); i++) {
-                        com.cosmicchew.terminalmod.storage.StoredFluidStack s = currentFluids.get(i);
-                        if (s.getFluid() == resource.getFluid()) {
-                            s.shrink(toExtract);
-                            if (s.isEmpty()) {
-                                currentFluids.remove(i);
-                            }
-                            break;
-                        }
-                    }
-                    FluidDiskDriveItem.saveFluids(drive, currentFluids);
-                    setChanged();
+                    fluidHandler.drain(new net.neoforged.neoforge.fluids.FluidStack(resource.getFluid(), toDrain), net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
                     syncAllOpenMenus(null);
                     level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
                 }
             }).updateSnapshots(transaction);
-            return toExtract;
+            return toDrain;
         }
 
         @Override
@@ -1901,48 +2818,51 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
     private final net.neoforged.neoforge.transfer.ResourceHandler<net.neoforged.neoforge.transfer.item.ItemResource> itemResourceHandler = new net.neoforged.neoforge.transfer.ResourceHandler<>() {
         @Override
         public int size() {
-            ItemStack drive = driveContainer.getItem(0);
-            if (!drive.isEmpty() && drive.getItem() instanceof ItemDiskDriveItem) {
-                var registries = level != null ? level.registryAccess() : null;
-                List<StoredItemStack> items = ItemDiskDriveItem.loadItems(registries, drive);
-                return Math.max(1, items.size() + 1);
+            int total = 0;
+            var registries = level != null ? level.registryAccess() : null;
+            for (AvailableDrive d : getAllItemDrives()) {
+                total += ItemDiskDriveItem.loadItems(registries, d.drive()).size();
             }
-            return 1;
+            return Math.max(1, total + 1);
         }
 
         @Override
         public net.neoforged.neoforge.transfer.item.ItemResource getResource(int index) {
-            ItemStack drive = driveContainer.getItem(0);
-            if (!drive.isEmpty() && drive.getItem() instanceof ItemDiskDriveItem) {
-                var registries = level != null ? level.registryAccess() : null;
-                List<StoredItemStack> items = ItemDiskDriveItem.loadItems(registries, drive);
-                if (index >= 0 && index < items.size()) {
-                    return net.neoforged.neoforge.transfer.item.ItemResource.of(items.get(index).getPrototype());
+            var registries = level != null ? level.registryAccess() : null;
+            int cur = 0;
+            for (AvailableDrive d : getAllItemDrives()) {
+                List<StoredItemStack> items = ItemDiskDriveItem.loadItems(registries, d.drive());
+                if (index < cur + items.size()) {
+                    return net.neoforged.neoforge.transfer.item.ItemResource.of(items.get(index - cur).getPrototype());
                 }
+                cur += items.size();
             }
             return net.neoforged.neoforge.transfer.item.ItemResource.EMPTY;
         }
 
         @Override
         public long getAmountAsLong(int index) {
-            ItemStack drive = driveContainer.getItem(0);
-            if (!drive.isEmpty() && drive.getItem() instanceof ItemDiskDriveItem) {
-                var registries = level != null ? level.registryAccess() : null;
-                List<StoredItemStack> items = ItemDiskDriveItem.loadItems(registries, drive);
-                if (index >= 0 && index < items.size()) {
-                    return items.get(index).getCount();
+            var registries = level != null ? level.registryAccess() : null;
+            int cur = 0;
+            for (AvailableDrive d : getAllItemDrives()) {
+                List<StoredItemStack> items = ItemDiskDriveItem.loadItems(registries, d.drive());
+                if (index < cur + items.size()) {
+                    return items.get(index - cur).getCount();
                 }
+                cur += items.size();
             }
             return 0L;
         }
 
         @Override
         public long getCapacityAsLong(int index, net.neoforged.neoforge.transfer.item.ItemResource resource) {
-            ItemStack drive = driveContainer.getItem(0);
-            if (!drive.isEmpty() && drive.getItem() instanceof ItemDiskDriveItem diskDrive) {
-                return (long) diskDrive.getMaxStorageSlots() * 64L;
+            long total = 0L;
+            for (AvailableDrive d : getAllItemDrives()) {
+                if (d.drive().getItem() instanceof ItemDiskDriveItem diskDrive) {
+                    total += (long) diskDrive.getMaxStorageSlots() * 64L;
+                }
             }
-            return 0L;
+            return total;
         }
 
         @Override
@@ -1952,24 +2872,28 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
         @Override
         public int insert(int index, net.neoforged.neoforge.transfer.item.ItemResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
+            if (!isExternalAutomationAllowed()) return 0;
             if (!hasPower() || resource.isEmpty() || amount <= 0 || !hasStorageAvailable()) return 0;
 
-            ItemStack toDeposit = resource.toStack(amount);
-            int beforeCount = toDeposit.getCount();
+            ItemStack query = resource.toStack(amount);
+            int accepted = insertItemInternal(query, true);
+            if (accepted <= 0) return 0;
 
             new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
                 if (level != null && !level.isClientSide()) {
                     consumeOperationEnergy();
-                    depositItemToDrives(toDeposit);
+                    ItemStack real = resource.toStack(accepted);
+                    insertItemInternal(real, false);
                     syncAllOpenMenus(null);
                 }
             }).updateSnapshots(transaction);
 
-            return beforeCount - toDeposit.getCount();
+            return accepted;
         }
 
         @Override
         public int extract(int index, net.neoforged.neoforge.transfer.item.ItemResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
+            if (!isExternalAutomationAllowed()) return 0;
             if (!hasPower() || resource.isEmpty() || amount <= 0 || !hasStorageAvailable()) return 0;
 
             int stored = getStoredItemCount(resource.toStack(1));
@@ -2075,6 +2999,9 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
     @Override
     public boolean stillValid(Player player) {
+        if (getAccessRole(player) == AccessRole.NONE) {
+            return false;
+        }
         return Container.stillValidBlockEntity(this, player);
     }
 
@@ -2254,6 +3181,64 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                 java.util.Arrays.fill(wheatStages, 0);
             }
         }
+
+        // Load Modular Ranching
+        NonNullList<ItemStack> rcList = NonNullList.withSize(1, ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(input.childOrEmpty("RanchCard"), rcList);
+        ranchCardContainer.setItem(0, rcList.get(0));
+        if (ranchCardContainer.getItem(0).isEmpty() && this.activeLeftPanel == LeftPanel.RANCHING) {
+            this.activeLeftPanel = LeftPanel.NONE;
+        }
+
+        NonNullList<ItemStack> rCapsList = NonNullList.withSize(RANCH_SOCKETS_COUNT, ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(input.childOrEmpty("RanchCapsules"), rCapsList);
+        for (int i = 0; i < RANCH_SOCKETS_COUNT; i++) {
+            ranchCapsuleContainer.setItem(i, rCapsList.get(i));
+        }
+        this.ranchProgress = input.getIntOr("RanchProgress", 0);
+        int[] savedLevels = input.getIntArray("BeeHoneyLevels").orElse(new int[RANCH_SOCKETS_COUNT]);
+        System.arraycopy(savedLevels, 0, this.beeHoneyLevels, 0, Math.min(savedLevels.length, RANCH_SOCKETS_COUNT));
+        int[] savedProgress = input.getIntArray("BeeTickProgress").orElse(new int[RANCH_SOCKETS_COUNT]);
+        System.arraycopy(savedProgress, 0, this.beeTickProgress, 0, Math.min(savedProgress.length, RANCH_SOCKETS_COUNT));
+
+        // Load Global Tag Block & Diversion
+        this.globalTagBlockEnabled = input.getBooleanOr("GlobalTagBlockEnabled", false);
+        this.globalBlockUnstackableNbt = input.getBooleanOr("GlobalBlockUnstackableNbt", false);
+        this.globalBlockedTags.clear();
+        int gTagCount = input.getIntOr("GlobalBlockedTagsCount", 0);
+        for (int i = 0; i < gTagCount; i++) {
+            input.getString("GlobalBlockedTag_" + i).ifPresent(globalBlockedTags::add);
+        }
+
+        // Load Security
+        input.getString("OwnerUUID").ifPresent(s -> {
+            try { this.ownerUuid = UUID.fromString(s); } catch (Exception ignored) {}
+        });
+        this.ownerName = input.getStringOr("OwnerName", "");
+        this.securityMode = SecurityMode.byId(input.getIntOr("SecurityMode", 0));
+        input.getString("LockedTeamId").ifPresent(s -> {
+            try { this.lockedTeamId = UUID.fromString(s); } catch (Exception ignored) {}
+        });
+        this.lockedTeamName = input.getStringOr("LockedTeamName", "");
+        this.teamMemberRole = AccessRole.byId(input.getIntOr("TeamMemberRole", AccessRole.FULL_ACCESS.getId()));
+        this.allyRole = AccessRole.byId(input.getIntOr("AllyRole", AccessRole.READ_ONLY.getId()));
+        this.respectFtbClaims = input.getBooleanOr("RespectFtbClaims", true);
+        this.allowExternalAutomation = input.getBooleanOr("AllowExternalAutomation", false);
+
+        this.whitelist.clear();
+        int wlCount = input.getIntOr("WhitelistCount", 0);
+        for (int i = 0; i < wlCount; i++) {
+            String uStr = input.getStringOr("WL_UUID_" + i, "");
+            String pName = input.getStringOr("WL_Name_" + i, "");
+            int rId = input.getIntOr("WL_Role_" + i, AccessRole.FULL_ACCESS.getId());
+            if (!uStr.isEmpty()) {
+                try {
+                    UUID u = UUID.fromString(uStr);
+                    AccessRole role = AccessRole.byId(rId);
+                    this.whitelist.put(u, new AccessEntry(u, pName, role));
+                } catch (Exception ignored) {}
+            }
+        }
     }
 
     @Override
@@ -2270,6 +3255,16 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         output.putInt("SmelterBurnTime", smelterBurnTime);
         output.putInt("BrewingTime", brewingTime);
         output.putInt("BrewingFuel", brewingFuel);
+
+        // Save Global Tag Block & Diversion
+        output.putBoolean("GlobalTagBlockEnabled", globalTagBlockEnabled);
+        output.putBoolean("GlobalBlockUnstackableNbt", globalBlockUnstackableNbt);
+        output.putInt("GlobalBlockedTagsCount", globalBlockedTags.size());
+        int gIdx = 0;
+        for (String t : globalBlockedTags) {
+            output.putString("GlobalBlockedTag_" + gIdx, t);
+            gIdx++;
+        }
 
         // Save Drives
         NonNullList<ItemStack> driveList = NonNullList.withSize(2, ItemStack.EMPTY);
@@ -2369,6 +3364,44 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         ContainerHelper.saveAllItems(output.child("FarmGrid"), fgList);
 
         output.putIntArray("FarmGrowthStages", getFarmGrowthStages());
+
+        // Save Modular Ranching
+        NonNullList<ItemStack> rcList = NonNullList.withSize(1, ItemStack.EMPTY);
+        rcList.set(0, ranchCardContainer.getItem(0));
+        ContainerHelper.saveAllItems(output.child("RanchCard"), rcList);
+
+        NonNullList<ItemStack> rCapsList = NonNullList.withSize(RANCH_SOCKETS_COUNT, ItemStack.EMPTY);
+        for (int i = 0; i < RANCH_SOCKETS_COUNT; i++) {
+            rCapsList.set(i, ranchCapsuleContainer.getItem(i));
+        }
+        ContainerHelper.saveAllItems(output.child("RanchCapsules"), rCapsList);
+        output.putInt("RanchProgress", ranchProgress);
+        output.putIntArray("BeeHoneyLevels", beeHoneyLevels);
+        output.putIntArray("BeeTickProgress", beeTickProgress);
+
+        // Save Security
+        if (ownerUuid != null) {
+            output.putString("OwnerUUID", ownerUuid.toString());
+        }
+        output.putString("OwnerName", ownerName != null ? ownerName : "");
+        output.putInt("SecurityMode", securityMode.ordinal());
+        if (lockedTeamId != null) {
+            output.putString("LockedTeamId", lockedTeamId.toString());
+        }
+        output.putString("LockedTeamName", lockedTeamName != null ? lockedTeamName : "");
+        output.putInt("TeamMemberRole", teamMemberRole.getId());
+        output.putInt("AllyRole", allyRole.getId());
+        output.putBoolean("RespectFtbClaims", respectFtbClaims);
+        output.putBoolean("AllowExternalAutomation", allowExternalAutomation);
+
+        output.putInt("WhitelistCount", whitelist.size());
+        int wlIdx = 0;
+        for (AccessEntry entry : whitelist.values()) {
+            output.putString("WL_UUID_" + wlIdx, entry.playerUuid().toString());
+            output.putString("WL_Name_" + wlIdx, entry.playerName() != null ? entry.playerName() : "");
+            output.putInt("WL_Role_" + wlIdx, entry.role().getId());
+            wlIdx++;
+        }
     }
 
     @Override
@@ -2382,12 +3415,18 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
     @Override
     public Component getDisplayName() {
+        if (isCreative()) {
+            return Component.translatable("block.terminalmod.creative_terminal");
+        }
         return Component.translatable("gui.terminalmod.terminal_block");
     }
 
     @Nullable
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
+        if (isCreative()) {
+            ensureCreativeDefaults();
+        }
         return new TerminalMenu(containerId, playerInventory, this);
     }
 }

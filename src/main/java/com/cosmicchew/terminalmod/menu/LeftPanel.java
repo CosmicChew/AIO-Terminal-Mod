@@ -4,7 +4,9 @@ public enum LeftPanel {
     NONE,
     UPGRADES,
     TRADING_HALL,
-    FARM;
+    FARM,
+    RANCHING,
+    SECURITY;
 
     public static LeftPanel fromOrdinal(int ordinal) {
         if (ordinal >= 0 && ordinal < values().length) {

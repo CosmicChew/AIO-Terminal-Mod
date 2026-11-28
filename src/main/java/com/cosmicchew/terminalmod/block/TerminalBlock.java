@@ -59,6 +59,14 @@ public class TerminalBlock extends Block implements EntityBlock {
 
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hitResult) {
+        if (com.cosmicchew.terminalmod.security.NetworkSecurityHelper.isWrench(stack)) {
+            if (!com.cosmicchew.terminalmod.security.NetworkSecurityHelper.canDismantleOrRotate(level, pos, player)) {
+                if (!level.isClientSide()) {
+                    player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("Access Denied: Protected by Terminal Security.").withStyle(net.minecraft.ChatFormatting.RED));
+                }
+                return InteractionResult.FAIL;
+            }
+        }
         if (player.isShiftKeyDown() && (stack.is(net.minecraft.world.item.Items.BUCKET)
                 || stack.is(net.minecraft.world.item.Items.WATER_BUCKET)
                 || stack.is(net.minecraft.world.item.Items.LAVA_BUCKET)
@@ -110,10 +118,29 @@ public class TerminalBlock extends Block implements EntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (!level.isClientSide()) {
             if (level.getBlockEntity(pos) instanceof TerminalBlockEntity blockEntity) {
+                com.cosmicchew.terminalmod.security.AccessRole role = blockEntity.getAccessRole(player);
+                if (role == com.cosmicchew.terminalmod.security.AccessRole.NONE) {
+                    level.playSound(null, pos, net.minecraft.sounds.SoundEvents.CHEST_LOCKED, net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 1.0F);
+                    String ownerName = !blockEntity.getOwnerName().isEmpty() ? blockEntity.getOwnerName() : "another player";
+                    player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("Access Denied: This Terminal is locked by " + ownerName).withStyle(net.minecraft.ChatFormatting.RED));
+                    return InteractionResult.CONSUME;
+                }
                 blockEntity.openMenu(player);
             }
         }
         return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, ItemStack tool, boolean willHarvest, net.minecraft.world.level.material.FluidState fluid) {
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof TerminalBlockEntity be) {
+            com.cosmicchew.terminalmod.security.AccessRole role = be.getAccessRole(player);
+            if (role != com.cosmicchew.terminalmod.security.AccessRole.OWNER && !(player.level().getServer() != null && player.level().getServer().getPlayerList().isOp(player.nameAndId()))) {
+                player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("gui.terminalmod.security.break_denied", be.getOwnerName()).withStyle(net.minecraft.ChatFormatting.RED));
+                return false;
+            }
+        }
+        return super.onDestroyedByPlayer(state, level, pos, player, tool, willHarvest, fluid);
     }
 
     @Override
@@ -159,6 +186,9 @@ public class TerminalBlock extends Block implements EntityBlock {
         if (!level.isClientSide()) {
             if (level.getBlockEntity(pos) instanceof TerminalBlockEntity terminalBe) {
                 terminalBe.loadFromItem(stack);
+                if (placer instanceof Player player && terminalBe.getOwnerUuid() == null) {
+                    terminalBe.setOwner(player.getUUID(), player.getName().getString());
+                }
                 terminalBe.invalidateNetworkTopology();
             }
             level.invalidateCapabilities(pos);

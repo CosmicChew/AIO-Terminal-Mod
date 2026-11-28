@@ -22,11 +22,14 @@ public class ModCreativeTabs {
                         for (var coloredBlockItem : ModItems.COLORED_TERMINAL_BLOCK_ITEMS.values()) {
                             output.accept(coloredBlockItem.get());
                         }
+                        output.accept(ModItems.CREATIVE_TERMINAL.get());
 
                         // Handheld Devices
                         output.accept(ModItems.TERMINAL_GUIDEBOOK.get());
                         output.accept(ModItems.TERMINAL.get());
-                        output.accept(ModItems.CREATIVE_TERMINAL.get());
+                        ItemStack creativeHandheld = new ItemStack(ModItems.CREATIVE_HANDHELD_TERMINAL.get());
+                        com.cosmicchew.terminalmod.item.CreativeTerminalItem.ensureCreativeDefaults(creativeHandheld, parameters.holders());
+                        output.accept(creativeHandheld);
 
                         // 16 Colored Terminals
                         for (var coloredItem : ModItems.COLORED_TERMINALS.values()) {
@@ -50,6 +53,8 @@ public class ModCreativeTabs {
                         output.accept(ModItems.DIAMOND_FLUID_DRIVE.get());
                         output.accept(ModItems.NETHERITE_FLUID_DRIVE.get());
                         output.accept(ModItems.CREATIVE_FLUID_DRIVE.get());
+                        output.accept(ModItems.DISK_WORKBENCH.get());
+                        output.accept(ModItems.DRIVE_BAY.get());
 
                         // Upgrade Cards
                         output.accept(ModItems.SMELTER_UPGRADE_CARD.get());
@@ -70,6 +75,11 @@ public class ModCreativeTabs {
 
                         // Modular Farm & Forest Expansion Chips
                         output.accept(ModItems.MODULAR_HARVEST_CARD.get());
+
+                        // Modular Ranching / Husbandry System
+                        output.accept(ModItems.MODULAR_RANCHING_CARD.get());
+                        output.accept(ModItems.ANIMAL_CAPTURE_CAPSULE.get());
+                        output.accept(ModItems.ACCESS_CARD.get());
                         output.accept(ModItems.WHEAT_FARM_CHIP.get());
                         output.accept(ModItems.CARROT_FARM_CHIP.get());
                         output.accept(ModItems.POTATO_FARM_CHIP.get());

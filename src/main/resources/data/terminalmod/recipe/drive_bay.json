@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "C": "minecraft:chest",
+    "Q": "minecraft:quartz"
+  },
+  "pattern": [
+    "ICI",
+    "RQR",
+    "ICI"
+  ],
+  "result": {
+    "id": "terminalmod:drive_bay"
+  }
+}

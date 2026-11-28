@@ -30,4 +30,14 @@ public interface IItemConduit {
     default boolean shouldTransferItem(ItemStack stack) {
         return true;
     }
+
+    /**
+     * Whether this conduit side can be indexed as a passive external storage bus
+     * for the Terminal Storage network.
+     * When false (e.g. Extract, Request, or Insert mode on an Item Pipe), adjacent
+     * inventories are treated strictly as logistical endpoints, NOT virtual storage buses.
+     */
+    default boolean canIndexSideAsStorage(Direction direction) {
+        return true;
+    }
 }

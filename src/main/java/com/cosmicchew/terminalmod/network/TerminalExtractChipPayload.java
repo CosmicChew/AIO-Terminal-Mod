@@ -29,12 +29,17 @@ public record TerminalExtractChipPayload(int containerId, int chipType) implemen
         context.enqueueWork(() -> {
             Player player = context.player();
             if (player.containerMenu instanceof TerminalMenu menu && menu.containerId == payload.containerId()) {
+                if (!menu.getEffectiveAccessRole().canModifyModules()) {
+                    return;
+                }
                 if (payload.chipType() == 0) {
                     menu.extractModularCard();
                 } else if (payload.chipType() == 1) {
                     menu.extractTradingHallCard();
                 } else if (payload.chipType() == 2) {
                     menu.extractFarmChip();
+                } else if (payload.chipType() == 3) {
+                    menu.extractRanchingCard();
                 }
             }
         });

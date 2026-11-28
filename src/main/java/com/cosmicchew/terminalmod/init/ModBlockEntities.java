@@ -19,6 +19,7 @@ public class ModBlockEntities {
             BLOCK_ENTITIES.register("terminal_block", () -> {
                 List<Block> validBlocks = new ArrayList<>();
                 validBlocks.add(ModBlocks.TERMINAL_BLOCK.get());
+                validBlocks.add(ModBlocks.CREATIVE_TERMINAL.get());
                 for (var block : ModBlocks.COLORED_TERMINAL_BLOCKS.values()) {
                     validBlocks.add(block.get());
                 }
@@ -73,5 +74,15 @@ public class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.TankValveBlockEntity>> TANK_VALVE_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("tank_valve", () ->
                     new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.TankValveBlockEntity::new, ModBlocks.TANK_VALVE.get())
+            );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.DiskWorkbenchBlockEntity>> DISK_WORKBENCH_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("disk_workbench", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.DiskWorkbenchBlockEntity::new, ModBlocks.DISK_WORKBENCH.get())
+            );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.DriveBayBlockEntity>> DRIVE_BAY_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("drive_bay", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.DriveBayBlockEntity::new, ModBlocks.DRIVE_BAY.get())
             );
 }

@@ -3,6 +3,7 @@ package com.cosmicchew.terminalmod.client.gui;
 import com.cosmicchew.terminalmod.init.ModItems;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
@@ -70,6 +71,39 @@ public record GuidebookChapter(
                     )
             ),
             new GuidebookChapter(
+                    "ranching_modules",
+                    "guidebook.terminalmod.chapter.ranching_modules.title",
+                    () -> new ItemStack(ModItems.MODULAR_RANCHING_CARD.get()),
+                    List.of(
+                            "guidebook.terminalmod.chapter.ranching_modules.p1",
+                            "guidebook.terminalmod.chapter.ranching_modules.p2",
+                            "guidebook.terminalmod.chapter.ranching_modules.p3",
+                            "guidebook.terminalmod.chapter.ranching_modules.p4"
+                    )
+            ),
+            new GuidebookChapter(
+                    "disk_workbench",
+                    "guidebook.terminalmod.chapter.disk_workbench.title",
+                    () -> new ItemStack(ModItems.DISK_WORKBENCH.get()),
+                    List.of(
+                            "guidebook.terminalmod.chapter.disk_workbench.p1",
+                            "guidebook.terminalmod.chapter.disk_workbench.p2",
+                            "guidebook.terminalmod.chapter.disk_workbench.p3",
+                            "guidebook.terminalmod.chapter.disk_workbench.p4"
+                    )
+            ),
+            new GuidebookChapter(
+                    "drive_bay",
+                    "guidebook.terminalmod.chapter.drive_bay.title",
+                    () -> new ItemStack(ModItems.DRIVE_BAY.get()),
+                    List.of(
+                            "guidebook.terminalmod.chapter.drive_bay.p1",
+                            "guidebook.terminalmod.chapter.drive_bay.p2",
+                            "guidebook.terminalmod.chapter.drive_bay.p3",
+                            "guidebook.terminalmod.chapter.drive_bay.p4"
+                    )
+            ),
+            new GuidebookChapter(
                     "upgrades_controls",
                     "guidebook.terminalmod.chapter.upgrades_controls.title",
                     () -> new ItemStack(ModItems.AUTOCRAFTING_UPGRADE_CARD.get()),
@@ -78,6 +112,26 @@ public record GuidebookChapter(
                             "guidebook.terminalmod.chapter.upgrades_controls.p2",
                             "guidebook.terminalmod.chapter.upgrades_controls.p3",
                             "guidebook.terminalmod.chapter.upgrades_controls.p4"
+                    )
+            ),
+            new GuidebookChapter(
+                    "security_access",
+                    "guidebook.terminalmod.chapter.security_access.title",
+                    () -> new ItemStack(ModItems.ACCESS_CARD.get()),
+                    List.of(
+                            "guidebook.terminalmod.chapter.security_access.p1",
+                            "guidebook.terminalmod.chapter.security_access.p2",
+                            "guidebook.terminalmod.chapter.security_access.p3",
+                            "guidebook.terminalmod.chapter.security_access.p4"
+                    )
+            ),
+            new GuidebookChapter(
+                    "recipes",
+                    "guidebook.terminalmod.chapter.recipes.title",
+                    () -> new ItemStack(Items.CRAFTING_TABLE),
+                    List.of(
+                            "guidebook.terminalmod.chapter.recipes.p1",
+                            "guidebook.terminalmod.chapter.recipes.p2"
                     )
             )
     );

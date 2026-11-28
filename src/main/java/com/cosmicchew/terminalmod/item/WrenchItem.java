@@ -16,6 +16,7 @@ import com.cosmicchew.terminalmod.block.entity.PowerCableBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.UniversalCableBlockEntity;
 import com.cosmicchew.terminalmod.block.multiblock.FluidTankMultiblock;
+import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -68,11 +69,24 @@ public class WrenchItem extends Item {
 
         // 1. Sneaking (Shift + Right-Click): Instant Dismantle
         if (player != null && player.isShiftKeyDown()) {
+            if (!NetworkSecurityHelper.canDismantleOrRotate(level, pos, player)) {
+                if (!level.isClientSide()) {
+                    player.sendOverlayMessage(Component.literal("Access Denied: Only the Owner can dismantle this block.").withStyle(ChatFormatting.RED));
+                }
+                return InteractionResult.FAIL;
+            }
+
             ItemStack dropStack = ItemStack.EMPTY;
             BlockEntity be = level.getBlockEntity(pos);
 
             if (block instanceof TerminalBlock && be instanceof TerminalBlockEntity terminalBe) {
                 dropStack = terminalBe.createItemWithData(block);
+            } else if (block instanceof com.cosmicchew.terminalmod.block.DriveBayBlock && be instanceof com.cosmicchew.terminalmod.block.entity.DriveBayBlockEntity) {
+                dropStack = new ItemStack(block);
+            } else if (block instanceof com.cosmicchew.terminalmod.block.CreativeEnergyCellBlock) {
+                dropStack = new ItemStack(block);
+            } else if (block instanceof com.cosmicchew.terminalmod.block.DiskWorkbenchBlock) {
+                dropStack = new ItemStack(block);
             } else if ((block instanceof FluidTankBlock || block instanceof com.cosmicchew.terminalmod.block.TankValveBlock) && be instanceof FluidTankBlockEntity tankBe) {
                 if (level.isClientSide()) {
                     return InteractionResult.SUCCESS;
@@ -127,6 +141,22 @@ public class WrenchItem extends Item {
                     || block instanceof FluidPipeBlock
                     || block instanceof UniversalCableBlock
                     || block instanceof PowerCableBlock);
+
+            boolean isRotatable = (block instanceof TerminalBlock
+                    || block instanceof com.cosmicchew.terminalmod.block.DriveBayBlock
+                    || block instanceof SolidGeneratorBlock
+                    || block instanceof FluidGeneratorBlock
+                    || block instanceof com.cosmicchew.terminalmod.block.EnergyCellBlock
+                    || block instanceof com.cosmicchew.terminalmod.block.TankValveBlock);
+
+            if (isConduit || isRotatable) {
+                if (!NetworkSecurityHelper.canDismantleOrRotate(level, pos, player)) {
+                    if (!level.isClientSide()) {
+                        player.sendOverlayMessage(Component.literal("Access Denied: Only the Owner can rotate this block.").withStyle(ChatFormatting.RED));
+                    }
+                    return InteractionResult.FAIL;
+                }
+            }
 
             if (isConduit) {
                 Direction targetDir = getTargetDirection(pos, context.getClickLocation(), context.getClickedFace());
@@ -187,6 +217,24 @@ public class WrenchItem extends Item {
                 Direction currentFacing = state.getValue(TerminalBlock.FACING);
                 Direction nextFacing = currentFacing.getClockWise();
                 BlockState newState = state.setValue(TerminalBlock.FACING, nextFacing);
+                if (!level.isClientSide()) {
+                    level.setBlock(pos, newState, 3);
+                    level.sendBlockUpdated(pos, state, newState, 3);
+                    BlockEntity be = level.getBlockEntity(pos);
+                    if (be != null) be.setChanged();
+                    level.playSound(null, pos, SoundEvents.SPYGLASS_USE, SoundSource.BLOCKS, 1.0F, 1.5F);
+
+                    String facingName = nextFacing.getName().substring(0, 1).toUpperCase() + nextFacing.getName().substring(1);
+                    player.sendOverlayMessage(
+                            Component.literal("Facing: ").withStyle(ChatFormatting.GRAY)
+                                    .append(Component.literal(facingName).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
+                    );
+                }
+                return InteractionResult.SUCCESS;
+            } else if (block instanceof com.cosmicchew.terminalmod.block.DriveBayBlock) {
+                Direction currentFacing = state.getValue(com.cosmicchew.terminalmod.block.DriveBayBlock.FACING);
+                Direction nextFacing = currentFacing.getClockWise();
+                BlockState newState = state.setValue(com.cosmicchew.terminalmod.block.DriveBayBlock.FACING, nextFacing);
                 if (!level.isClientSide()) {
                     level.setBlock(pos, newState, 3);
                     level.sendBlockUpdated(pos, state, newState, 3);

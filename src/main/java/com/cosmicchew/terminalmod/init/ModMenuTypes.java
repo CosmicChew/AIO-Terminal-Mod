@@ -54,4 +54,16 @@ public class ModMenuTypes {
                 CompoundTag data = extraData.readNbt();
                 return new com.cosmicchew.terminalmod.menu.EnergyCellMenu(containerId, playerInv, data != null ? data : new CompoundTag());
             }));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.DiskWorkbenchMenu>> DISK_WORKBENCH_MENU =
+            MENUS.register("disk_workbench_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
+                CompoundTag data = extraData.readNbt();
+                return new com.cosmicchew.terminalmod.menu.DiskWorkbenchMenu(containerId, playerInv, data != null ? data : new CompoundTag());
+            }));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.DriveBayMenu>> DRIVE_BAY_MENU =
+            MENUS.register("drive_bay_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
+                CompoundTag data = extraData.readNbt();
+                return new com.cosmicchew.terminalmod.menu.DriveBayMenu(containerId, playerInv, data != null ? data : new CompoundTag());
+            }));
 }

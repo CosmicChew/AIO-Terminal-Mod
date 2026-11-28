@@ -34,9 +34,18 @@ import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import com.cosmicchew.terminalmod.security.AccessRole;
+import com.cosmicchew.terminalmod.security.SecurityMode;
+import com.cosmicchew.terminalmod.security.AccessEntry;
+import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
+import com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 public class TerminalItem extends Item {
@@ -165,8 +174,14 @@ public class TerminalItem extends Item {
         Player player = context.getPlayer();
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
-        if (player != null && player.isShiftKeyDown() && level.getBlockEntity(pos) instanceof com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity) {
+        if (player != null && player.isShiftKeyDown() && level.getBlockEntity(pos) instanceof com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity terminalBe) {
             if (!level.isClientSide()) {
+                com.cosmicchew.terminalmod.security.AccessRole role = terminalBe.getAccessRole(player);
+                if (role == com.cosmicchew.terminalmod.security.AccessRole.NONE) {
+                    player.sendOverlayMessage(Component.translatable("gui.terminalmod.security.link_denied").withStyle(ChatFormatting.RED));
+                    return InteractionResult.FAIL;
+                }
+
                 ItemStack stack = context.getItemInHand();
                 CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
                 CompoundTag tag = customData.copyTag();
@@ -204,15 +219,58 @@ public class TerminalItem extends Item {
         ItemStack heldItem = player.getItemInHand(hand);
 
         if (!level.isClientSide()) {
-            openTerminal(player, heldItem);
+            if (!openTerminal(player, heldItem)) {
+                return InteractionResult.CONSUME;
+            }
         }
 
         return InteractionResult.SUCCESS;
     }
 
-    public void openTerminal(Player player, ItemStack stack) {
+    public boolean openTerminal(Player player, ItemStack stack) {
+        if (!player.level().isClientSide()) {
+            CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+            CompoundTag tag = customData.copyTag();
+            BlockPos linkedPos = null;
+            ResourceKey<Level> linkedDim = null;
+            if (tag.contains("WirelessCard")) {
+                CompoundTag wTag = tag.getCompound("WirelessCard").orElse(new CompoundTag());
+                ItemStack card = loadItem(wTag, "Item", player.registryAccess());
+                if (!card.isEmpty() && WirelessCardItem.isLinked(card)) {
+                    linkedPos = WirelessCardItem.getLinkedPos(card);
+                    linkedDim = WirelessCardItem.getLinkedDimension(card);
+                }
+            }
+            if (linkedPos == null && tag.contains("LinkedBlockPos") && tag.contains("LinkedDimension")) {
+                linkedPos = BlockPos.of(tag.getLongOr("LinkedBlockPos", 0L));
+                String dimStr = tag.getStringOr("LinkedDimension", "");
+                if (!dimStr.isEmpty()) {
+                    linkedDim = ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, Identifier.parse(dimStr));
+                }
+            }
+            if (linkedPos != null && player.level().getServer() != null) {
+                ServerLevel targetLevel = linkedDim != null ? player.level().getServer().getLevel(linkedDim) : (ServerLevel) player.level();
+                if (targetLevel != null && targetLevel.isLoaded(linkedPos) && targetLevel.getBlockEntity(linkedPos) instanceof com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity be) {
+                    com.cosmicchew.terminalmod.security.AccessRole role = be.getAccessRole(player);
+                    if (role == com.cosmicchew.terminalmod.security.AccessRole.NONE) {
+                        String ownerName = !be.getOwnerName().isEmpty() ? be.getOwnerName() : "another player";
+                        player.sendOverlayMessage(Component.literal("Access Denied: This Terminal is locked by " + ownerName).withStyle(ChatFormatting.RED));
+                        return false;
+                    }
+                }
+            } else {
+                com.cosmicchew.terminalmod.security.AccessRole role = getStandaloneAccessRole(stack, player);
+                if (role == com.cosmicchew.terminalmod.security.AccessRole.NONE) {
+                    String ownerName = getStandaloneOwnerName(stack);
+                    if (ownerName.isEmpty()) ownerName = "another player";
+                    player.sendOverlayMessage(Component.literal("Access Denied: This Handheld Terminal is locked by " + ownerName).withStyle(ChatFormatting.RED));
+                    return false;
+                }
+            }
+        }
+
         if (player instanceof net.neoforged.neoforge.common.extensions.IPlayerExtension neoforgePlayer) {
-            CompoundTag syncTag = TerminalMenu.createFullSyncTag(player.level(), stack);
+            CompoundTag syncTag = TerminalMenu.createFullSyncTag(player.level(), stack, player);
             neoforgePlayer.openMenu(
                     new SimpleMenuProvider(
                             (containerId, playerInventory, p) -> new TerminalMenu(containerId, playerInventory, stack),
@@ -222,7 +280,9 @@ public class TerminalItem extends Item {
                         buffer.writeNbt(syncTag);
                     }
             );
+            return true;
         }
+        return false;
     }
 
     @Override
@@ -540,6 +600,259 @@ public class TerminalItem extends Item {
         }
     }
 
+    // ==================== Standalone Handheld Terminal Security ====================
+
+    public static boolean hasStandaloneOwner(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        if (tag.contains("OwnerUUID")) {
+            String uuidStr = tag.getStringOr("OwnerUUID", "");
+            if (!uuidStr.isEmpty()) return true;
+        }
+        String name = tag.getStringOr("OwnerName", "");
+        return !name.isEmpty() && !"Unclaimed".equalsIgnoreCase(name);
+    }
+
+    @Nullable
+    public static UUID getStandaloneOwnerUuid(ItemStack stack) {
+        if (stack.isEmpty()) return null;
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        if (tag.contains("OwnerUUID")) {
+            try {
+                return UUID.fromString(tag.getStringOr("OwnerUUID", ""));
+            } catch (Exception ignored) {}
+        }
+        return null;
+    }
+
+    public static String getStandaloneOwnerName(ItemStack stack) {
+        if (stack.isEmpty()) return "";
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        return tag.getStringOr("OwnerName", "");
+    }
+
+    public static boolean claimStandaloneOwnership(ItemStack stack, ServerPlayer player) {
+        if (stack.isEmpty() || player == null) return false;
+        if (hasStandaloneOwner(stack)) return false;
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        tag.putString("OwnerUUID", player.getUUID().toString());
+        tag.putString("OwnerName", player.getName().getString());
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        return true;
+    }
+
+    public static void setStandaloneOwner(ItemStack stack, @Nullable UUID ownerUuid, String ownerName) {
+        if (stack.isEmpty()) return;
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        if (ownerUuid != null) {
+            tag.putString("OwnerUUID", ownerUuid.toString());
+        } else {
+            tag.remove("OwnerUUID");
+        }
+        tag.putString("OwnerName", ownerName != null ? ownerName : "");
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    public static void transferStandaloneOwnership(ItemStack stack, UUID targetUuid, String targetName) {
+        if (stack.isEmpty() || targetUuid == null) return;
+        UUID oldOwnerUuid = getStandaloneOwnerUuid(stack);
+        String oldOwnerName = getStandaloneOwnerName(stack);
+        setStandaloneOwner(stack, targetUuid, targetName);
+        if (oldOwnerUuid != null && !oldOwnerUuid.equals(targetUuid)) {
+            addStandaloneWhitelistEntry(stack, new AccessEntry(oldOwnerUuid, (oldOwnerName != null && !oldOwnerName.isEmpty()) ? oldOwnerName : "Owner", AccessRole.FULL_ACCESS));
+        }
+    }
+
+    public static SecurityMode getStandaloneSecurityMode(ItemStack stack) {
+        if (stack.isEmpty()) return SecurityMode.PUBLIC;
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        return SecurityMode.byId(tag.getIntOr("SecurityMode", 0));
+    }
+
+    public static void setStandaloneSecurityMode(ItemStack stack, SecurityMode mode) {
+        if (stack.isEmpty()) return;
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        tag.putInt("SecurityMode", mode != null ? mode.ordinal() : 0);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    public static Map<UUID, AccessEntry> getStandaloneWhitelist(ItemStack stack) {
+        Map<UUID, AccessEntry> map = new LinkedHashMap<>();
+        if (stack.isEmpty()) return map;
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        tag.getList("Whitelist").ifPresent(list -> {
+            for (int i = 0; i < list.size(); i++) {
+                list.getCompound(i).ifPresent(et -> {
+                    String uStr = et.getStringOr("UUID", "");
+                    String name = et.getStringOr("Name", "");
+                    int roleId = et.getIntOr("Role", AccessRole.FULL_ACCESS.getId());
+                    if (!uStr.isEmpty()) {
+                        try {
+                            UUID u = UUID.fromString(uStr);
+                            map.put(u, new AccessEntry(u, name, AccessRole.byId(roleId)));
+                        } catch (Exception ignored) {}
+                    }
+                });
+            }
+        });
+        return map;
+    }
+
+    public static void addStandaloneWhitelistEntry(ItemStack stack, AccessEntry entry) {
+        if (stack.isEmpty() || entry == null || entry.playerUuid() == null) return;
+        Map<UUID, AccessEntry> map = getStandaloneWhitelist(stack);
+        map.put(entry.playerUuid(), entry);
+        saveStandaloneWhitelist(stack, map);
+    }
+
+    public static void removeStandaloneWhitelistEntry(ItemStack stack, UUID playerUuid) {
+        if (stack.isEmpty() || playerUuid == null) return;
+        Map<UUID, AccessEntry> map = getStandaloneWhitelist(stack);
+        map.remove(playerUuid);
+        saveStandaloneWhitelist(stack, map);
+    }
+
+    public static void saveStandaloneWhitelist(ItemStack stack, Map<UUID, AccessEntry> map) {
+        if (stack.isEmpty()) return;
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        ListTag list = new ListTag();
+        for (AccessEntry e : map.values()) {
+            CompoundTag et = new CompoundTag();
+            et.putString("UUID", e.playerUuid().toString());
+            et.putString("Name", e.playerName());
+            et.putInt("Role", e.role().getId());
+            list.add(et);
+        }
+        tag.put("Whitelist", list);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    @Nullable
+    public static UUID getStandaloneLockedTeamId(ItemStack stack) {
+        if (stack.isEmpty()) return null;
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        if (tag.contains("LockedTeamId")) {
+            try {
+                return UUID.fromString(tag.getStringOr("LockedTeamId", ""));
+            } catch (Exception ignored) {}
+        }
+        return null;
+    }
+
+    public static String getStandaloneLockedTeamName(ItemStack stack) {
+        if (stack.isEmpty()) return "";
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        return tag.getStringOr("LockedTeamName", "");
+    }
+
+    public static void setStandaloneLockedTeam(ItemStack stack, @Nullable UUID teamId, String teamName) {
+        if (stack.isEmpty()) return;
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        if (teamId != null) {
+            tag.putString("LockedTeamId", teamId.toString());
+        } else {
+            tag.remove("LockedTeamId");
+        }
+        tag.putString("LockedTeamName", teamName != null ? teamName : "");
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    public static AccessRole getStandaloneTeamMemberRole(ItemStack stack) {
+        if (stack.isEmpty()) return AccessRole.FULL_ACCESS;
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        return AccessRole.byId(tag.getIntOr("TeamMemberRole", AccessRole.FULL_ACCESS.getId()));
+    }
+
+    public static void setStandaloneTeamMemberRole(ItemStack stack, AccessRole role) {
+        if (stack.isEmpty()) return;
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        tag.putInt("TeamMemberRole", role != null ? role.getId() : AccessRole.FULL_ACCESS.getId());
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    public static AccessRole getStandaloneAllyRole(ItemStack stack) {
+        if (stack.isEmpty()) return AccessRole.READ_ONLY;
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        return AccessRole.byId(tag.getIntOr("AllyRole", AccessRole.READ_ONLY.getId()));
+    }
+
+    public static void setStandaloneAllyRole(ItemStack stack, AccessRole role) {
+        if (stack.isEmpty()) return;
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        tag.putInt("AllyRole", role != null ? role.getId() : AccessRole.READ_ONLY.getId());
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    public static boolean isStandaloneRespectFtbClaims(ItemStack stack) {
+        if (stack.isEmpty()) return true;
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        return tag.getBooleanOr("RespectFtbClaims", true);
+    }
+
+    public static void setStandaloneRespectFtbClaims(ItemStack stack, boolean respect) {
+        if (stack.isEmpty()) return;
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        tag.putBoolean("RespectFtbClaims", respect);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    public static AccessRole getStandaloneAccessRole(ItemStack stack, @Nullable Player player) {
+        if (player == null || stack.isEmpty()) return AccessRole.NONE;
+        UUID ownerUuid = getStandaloneOwnerUuid(stack);
+        if (ownerUuid != null && ownerUuid.equals(player.getUUID())) {
+            return AccessRole.OWNER;
+        }
+        if (NetworkSecurityHelper.isOp(player)) {
+            return AccessRole.OWNER;
+        }
+        if (ownerUuid == null) {
+            return AccessRole.OWNER; // Unclaimed handheld: full access until claimed
+        }
+        SecurityMode securityMode = getStandaloneSecurityMode(stack);
+        if (securityMode == SecurityMode.PUBLIC) {
+            return AccessRole.FULL_ACCESS;
+        }
+        if (securityMode == SecurityMode.PRIVATE) {
+            return AccessRole.NONE;
+        }
+        if (securityMode == SecurityMode.WHITELIST) {
+            AccessEntry entry = getStandaloneWhitelist(stack).get(player.getUUID());
+            return entry != null ? entry.role() : AccessRole.NONE;
+        }
+        if (securityMode == SecurityMode.FTB_TEAM) {
+            UUID lockedTeamId = getStandaloneLockedTeamId(stack);
+            if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer && lockedTeamId != null) {
+                if (FtbSecurityCompat.isTeamMember(lockedTeamId, serverPlayer)) {
+                    return getStandaloneTeamMemberRole(stack);
+                }
+                if (FtbSecurityCompat.isTeamAlly(lockedTeamId, serverPlayer)) {
+                    return getStandaloneAllyRole(stack);
+                }
+            }
+            AccessEntry entry = getStandaloneWhitelist(stack).get(player.getUUID());
+            return entry != null ? entry.role() : AccessRole.NONE;
+        }
+        return AccessRole.NONE;
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltipAdder, TooltipFlag tooltipFlag) {
         super.appendHoverText(stack, context, display, tooltipAdder, tooltipFlag);
@@ -578,6 +891,18 @@ public class TerminalItem extends Item {
                 linkedDim = ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, Identifier.parse(dimStr));
             }
         }
+
+        if (hasStandaloneOwner(stack)) {
+            String ownerName = getStandaloneOwnerName(stack);
+            SecurityMode mode = getStandaloneSecurityMode(stack);
+            tooltipAdder.accept(Component.literal("• Owner: ")
+                    .withStyle(ChatFormatting.GRAY)
+                    .append(Component.literal(ownerName).withStyle(ChatFormatting.YELLOW)));
+            tooltipAdder.accept(Component.literal("• Security: ")
+                    .withStyle(ChatFormatting.GRAY)
+                    .append(mode.getFormattedComponent()));
+        }
+
         if (linkedPos != null) {
             tooltipAdder.accept(Component.literal("• Wireless Link: ")
                     .withStyle(ChatFormatting.GRAY)

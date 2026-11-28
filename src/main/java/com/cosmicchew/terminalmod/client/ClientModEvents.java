@@ -28,6 +28,8 @@ public class ClientModEvents {
         event.register(ModMenuTypes.FLUID_GENERATOR_MENU.get(), FluidGeneratorScreen::new);
         event.register(ModMenuTypes.UNIVERSAL_CABLE_MENU.get(), UniversalCableScreen::new);
         event.register(ModMenuTypes.ENERGY_CELL_MENU.get(), EnergyCellScreen::new);
+        event.register(ModMenuTypes.DISK_WORKBENCH_MENU.get(), DiskWorkbenchScreen::new);
+        event.register(ModMenuTypes.DRIVE_BAY_MENU.get(), DriveBayScreen::new);
 
         // Guidebook opener connection
         com.cosmicchew.terminalmod.item.GuidebookItem.clientOpener = com.cosmicchew.terminalmod.client.gui.GuidebookScreen::open;

@@ -118,6 +118,16 @@ public class FluidDiskDriveItem extends Item {
         driveStack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
     }
 
+    public static boolean canAcceptFluid(ItemStack driveStack, net.neoforged.neoforge.fluids.FluidStack incoming) {
+        if (incoming == null || incoming.isEmpty()) return true;
+        if (driveStack.isEmpty() || !(driveStack.getItem() instanceof FluidDiskDriveItem driveItem)) return false;
+        List<StoredFluidStack> stored = loadFluids(driveStack);
+        for (StoredFluidStack s : stored) {
+            if (s.getFluid() == incoming.getFluid()) return true;
+        }
+        return stored.size() < driveItem.getMaxStorageSlots();
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltipAdder, TooltipFlag tooltipFlag) {
         super.appendHoverText(stack, context, display, tooltipAdder, tooltipFlag);

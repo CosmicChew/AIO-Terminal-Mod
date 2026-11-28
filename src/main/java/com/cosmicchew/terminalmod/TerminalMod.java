@@ -93,6 +93,10 @@ public class TerminalMod {
             registrar.playToServer(com.cosmicchew.terminalmod.network.TerminalExtractChipPayload.TYPE, com.cosmicchew.terminalmod.network.TerminalExtractChipPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.TerminalExtractChipPayload::handle);
             registrar.playToServer(com.cosmicchew.terminalmod.network.PipeConfigPayload.TYPE, com.cosmicchew.terminalmod.network.PipeConfigPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.PipeConfigPayload::handle);
             registrar.playToServer(com.cosmicchew.terminalmod.network.UniversalCableConfigPayload.TYPE, com.cosmicchew.terminalmod.network.UniversalCableConfigPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.UniversalCableConfigPayload::handle);
+            registrar.playToServer(com.cosmicchew.terminalmod.network.DiskWorkbenchActionPayload.TYPE, com.cosmicchew.terminalmod.network.DiskWorkbenchActionPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.DiskWorkbenchActionPayload::handle);
+            registrar.playToServer(com.cosmicchew.terminalmod.network.TerminalGlobalTagBlockPayload.TYPE, com.cosmicchew.terminalmod.network.TerminalGlobalTagBlockPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.TerminalGlobalTagBlockPayload::handle);
+            registrar.playToServer(com.cosmicchew.terminalmod.network.DriveBayPriorityPayload.TYPE, com.cosmicchew.terminalmod.network.DriveBayPriorityPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.DriveBayPriorityPayload::handle);
+            registrar.playToServer(com.cosmicchew.terminalmod.network.TerminalSecurityActionPayload.TYPE, com.cosmicchew.terminalmod.network.TerminalSecurityActionPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.TerminalSecurityActionPayload::handle);
             registrar.playToClient(TerminalSyncPayload.TYPE, TerminalSyncPayload.STREAM_CODEC, TerminalSyncPayload::handle);
         });
 
@@ -114,11 +118,16 @@ public class TerminalMod {
                     ModBlockEntities.TERMINAL_BLOCK_ENTITY.get(),
                     (be, side) -> be.getItemResourceHandler(side)
             );
+            event.registerBlockEntity(
+                    net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
+                    ModBlockEntities.DRIVE_BAY_BLOCK_ENTITY.get(),
+                    (be, side) -> null
+            );
 
             // Handheld Terminal Energy Capability
             java.util.List<net.minecraft.world.item.Item> terminalItems = new java.util.ArrayList<>();
             terminalItems.add(ModItems.TERMINAL.get());
-            terminalItems.add(ModItems.CREATIVE_TERMINAL.get());
+            terminalItems.add(ModItems.CREATIVE_HANDHELD_TERMINAL.get());
             for (var colTerm : ModItems.COLORED_TERMINALS.values()) {
                 terminalItems.add(colTerm.get());
             }
@@ -243,6 +252,78 @@ public class TerminalMod {
         // Register Brigadier Admin & Diagnostic Command Tree (/terminalmod and /aioterminal)
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.RegisterCommandsEvent.class, event -> {
             com.cosmicchew.terminalmod.command.ModCommands.register(event.getDispatcher(), event.getBuildContext());
+        });
+
+        // Network-wide security enforcement: prevent unauthorized breaking of blocks connected to protected Terminal networks
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.level.block.BreakBlockEvent.class, event -> {
+            if (event.getLevel() instanceof net.minecraft.world.level.Level level && !level.isClientSide()) {
+                net.minecraft.core.BlockPos pos = event.getPos();
+                net.minecraft.world.entity.player.Player player = event.getPlayer();
+                net.minecraft.world.level.block.state.BlockState state = event.getState();
+                if (player != null && com.cosmicchew.terminalmod.security.NetworkSecurityHelper.isTerminalNetworkBlock(state.getBlock())) {
+                    if (!com.cosmicchew.terminalmod.security.NetworkSecurityHelper.canBreakNetworkBlock(level, pos, player)) {
+                        event.setCanceled(true);
+                        com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity terminal = com.cosmicchew.terminalmod.security.NetworkSecurityHelper.getNetworkTerminal(level, pos);
+                        String owner = terminal != null && !terminal.getOwnerName().isEmpty() ? terminal.getOwnerName() : "Owner";
+                        player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("gui.terminalmod.security.break_denied", owner).withStyle(net.minecraft.ChatFormatting.RED));
+                    }
+                }
+            }
+        });
+
+        // Network-wide security enforcement: prevent unauthorized attachment of automation blocks (hoppers, pipes, etc.) to protected Terminal networks
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent.class, event -> {
+            if (event.getLevel() instanceof net.minecraft.world.level.Level level && !level.isClientSide()) {
+                if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+                    net.minecraft.core.BlockPos pos = event.getPos();
+                    net.minecraft.world.level.block.state.BlockState placedState = event.getPlacedBlock();
+                    if (com.cosmicchew.terminalmod.security.NetworkSecurityHelper.isAutomationBlock(level, pos, placedState)) {
+                        for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.values()) {
+                            net.minecraft.core.BlockPos neighborPos = pos.relative(dir);
+                            net.minecraft.world.level.block.state.BlockState neighborState = level.getBlockState(neighborPos);
+                            if (neighborState.isAir()) continue;
+
+                            if (com.cosmicchew.terminalmod.security.NetworkSecurityHelper.isConduitOrNetworkDevice(level, neighborPos, neighborState.getBlock())
+                                     || neighborState.getBlock() instanceof com.cosmicchew.terminalmod.block.TerminalBlock) {
+                                if (!com.cosmicchew.terminalmod.security.NetworkSecurityHelper.canAttachAutomation(level, neighborPos, player)) {
+                                    event.setCanceled(true);
+                                    player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("Access Denied: Cannot attach automation to a protected Terminal network.").withStyle(net.minecraft.ChatFormatting.RED));
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // Network-wide security enforcement: prevent unauthorized dismantling or rotating with third-party or modded wrenches
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock.class, event -> {
+            net.minecraft.world.level.Level level = event.getLevel();
+            net.minecraft.core.BlockPos pos = event.getPos();
+            net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+            net.minecraft.world.level.block.Block block = state.getBlock();
+            net.minecraft.world.entity.player.Player player = event.getEntity();
+            if (player == null) return;
+
+            boolean isTerminalBlock = block instanceof com.cosmicchew.terminalmod.block.TerminalBlock;
+            boolean isNetworkDevice = com.cosmicchew.terminalmod.security.NetworkSecurityHelper.isTerminalNetworkBlock(block)
+                    || com.cosmicchew.terminalmod.security.NetworkSecurityHelper.isConduitOrNetworkDevice(level, pos, block);
+
+            if (isTerminalBlock || isNetworkDevice) {
+                net.minecraft.world.item.ItemStack held = event.getItemStack();
+                boolean isWrench = com.cosmicchew.terminalmod.security.NetworkSecurityHelper.isWrench(held)
+                        || (player.isSecondaryUseActive() && !held.isEmpty() && !(held.getItem() instanceof net.minecraft.world.item.BlockItem) && !(held.getItem() instanceof net.minecraft.world.item.BucketItem));
+                if (isWrench) {
+                    if (!com.cosmicchew.terminalmod.security.NetworkSecurityHelper.canDismantleOrRotate(level, pos, player)) {
+                        event.setCanceled(true);
+                        event.setCancellationResult(net.minecraft.world.InteractionResult.FAIL);
+                        if (!level.isClientSide()) {
+                            player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("Access Denied: Protected by Terminal Security.").withStyle(net.minecraft.ChatFormatting.RED));
+                        }
+                    }
+                }
+            }
         });
 
         // Start background metadata sanity synchronization engine

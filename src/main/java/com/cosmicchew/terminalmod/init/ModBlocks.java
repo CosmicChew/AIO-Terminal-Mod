@@ -30,6 +30,17 @@ public class ModBlocks {
                     .noOcclusion()
     );
 
+    // Creative Terminal Block (Infinite Energy, Pre-installed Modules, Creative Only)
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.CreativeTerminalBlock> CREATIVE_TERMINAL = BLOCKS.registerBlock(
+            "creative_terminal",
+            com.cosmicchew.terminalmod.block.CreativeTerminalBlock::new,
+            p -> p.mapColor(MapColor.COLOR_MAGENTA)
+                    .strength(33.33F, 1200.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .noOcclusion()
+    );
+
     public static final Map<String, DeferredBlock<TerminalBlock>> COLORED_TERMINAL_BLOCKS = new LinkedHashMap<>();
 
     static {
@@ -144,5 +155,23 @@ public class ModBlocks {
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.NETHERITE_BLOCK)
                     .noOcclusion()
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.DiskWorkbenchBlock> DISK_WORKBENCH = BLOCKS.registerBlock(
+            "disk_workbench",
+            com.cosmicchew.terminalmod.block.DiskWorkbenchBlock::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(3.5F, 12.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHERITE_BLOCK)
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.DriveBayBlock> DRIVE_BAY = BLOCKS.registerBlock(
+            "drive_bay",
+            com.cosmicchew.terminalmod.block.DriveBayBlock::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(3.5F, 12.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHERITE_BLOCK)
     );
 }

@@ -78,7 +78,7 @@ public class EnergyCellScreen extends AbstractContainerScreen<EnergyCellMenu> {
         drawFlatCenteredText(graphics, "Charge", chargeSlotX + 8, y + 21, 0xFF8899A6);
         drawFlatCenteredText(graphics, "⚡↓", chargeSlotX + 8, y + 33, 0xFF00E5FF);
         drawTechSlot(graphics, chargeSlotX, chargeSlotY);
-        boolean chargeHover = insideRect(mouseX, mouseY, chargeSlotX, y + 20, 18, 45);
+        boolean chargeHover = insideRect(mouseX, mouseY, chargeSlotX, y + 20, 18, 25);
 
         // 5. Discharge Slot Section (x: 96, y: 47)
         int dischargeSlotX = x + 96;
@@ -86,7 +86,7 @@ public class EnergyCellScreen extends AbstractContainerScreen<EnergyCellMenu> {
         drawFlatCenteredText(graphics, "Drain", dischargeSlotX + 8, y + 21, 0xFF8899A6);
         drawFlatCenteredText(graphics, "⚡↑", dischargeSlotX + 8, y + 33, 0xFFFF9900);
         drawTechSlot(graphics, dischargeSlotX, dischargeSlotY);
-        boolean dischargeHover = insideRect(mouseX, mouseY, dischargeSlotX, y + 20, 18, 45);
+        boolean dischargeHover = insideRect(mouseX, mouseY, dischargeSlotX, y + 20, 18, 25);
 
         // 6. I/O Transfer Rate Badge (x: 124, y: 24, w: 44, h: 48)
         int rateBoxX = x + 124;
@@ -153,6 +153,27 @@ public class EnergyCellScreen extends AbstractContainerScreen<EnergyCellMenu> {
                     Component.literal("Net: " + netStr + " FE/t").withStyle(netRate >= 0 ? ChatFormatting.AQUA : ChatFormatting.RED),
                     Component.literal("Auto-pushes to adjacent blocks on all faces").withStyle(ChatFormatting.GRAY)
             ), mouseX, mouseY);
+        }
+    }
+
+    @Override
+    protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        super.extractTooltip(graphics, mouseX, mouseY);
+
+        if (this.hoveredSlot != null && !this.hoveredSlot.hasItem() && this.menu.getCarried().isEmpty()) {
+            if (this.hoveredSlot.index == EnergyCellMenu.SLOT_CHARGE) {
+                graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                        Component.translatable("gui.terminalmod.energy_cell.charge_slot.title").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                        Component.translatable("gui.terminalmod.energy_cell.charge_slot.desc").withStyle(ChatFormatting.GRAY),
+                        Component.translatable("gui.terminalmod.energy_cell.charge_slot.accepts").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC)
+                ), mouseX, mouseY);
+            } else if (this.hoveredSlot.index == EnergyCellMenu.SLOT_DISCHARGE) {
+                graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                        Component.translatable("gui.terminalmod.energy_cell.drain_slot.title").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                        Component.translatable("gui.terminalmod.energy_cell.drain_slot.desc").withStyle(ChatFormatting.GRAY),
+                        Component.translatable("gui.terminalmod.energy_cell.drain_slot.accepts").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC)
+                ), mouseX, mouseY);
+            }
         }
     }
 

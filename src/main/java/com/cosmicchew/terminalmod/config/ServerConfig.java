@@ -51,6 +51,11 @@ public class ServerConfig {
     private static final ModConfigSpec.IntValue PUMP_SCAN_RADIUS;
     private static final ModConfigSpec.IntValue PUMP_FE_COST_PER_BLOCK;
 
+    // [husbandry]
+    private static final ModConfigSpec.IntValue RANCHING_ENERGY_PER_CYCLE;
+    private static final ModConfigSpec.IntValue RANCHING_CYCLE_TICKS;
+    private static final ModConfigSpec.IntValue BEE_STAGE_TICKS;
+
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
@@ -180,6 +185,19 @@ public class ServerConfig {
         PUMP_FE_COST_PER_BLOCK = builder
                 .comment("Optional FE energy cost consumed per pumped fluid source block (0 for free pumping)")
                 .defineInRange("pumpFeCostPerBlock", 0, 0, 100000);
+        builder.pop();
+
+        // [husbandry]
+        builder.comment("Modular Husbandry & Animal Ranching configuration").push("husbandry");
+        RANCHING_ENERGY_PER_CYCLE = builder
+                .comment("FE consumed per animal production cycle in the Modular Ranching system")
+                .defineInRange("ranchingEnergyPerCycle", 200, 0, 1000000);
+        RANCHING_CYCLE_TICKS = builder
+                .comment("Duration in ticks for one complete animal ranching production cycle (20 ticks = 1 second; default 600 = 30s)")
+                .defineInRange("ranchingCycleTicks", 600, 20, 72000);
+        BEE_STAGE_TICKS = builder
+                .comment("Duration in ticks for one bee hive honey level stage (0 to 5) (20 ticks = 1s; default 2400 = 2 minutes, 12000 total = 10 minutes)")
+                .defineInRange("beeStageTicks", 2400, 20, 72000);
         builder.pop();
 
         SPEC = builder.build();
@@ -436,5 +454,26 @@ public class ServerConfig {
             if (SPEC.isLoaded()) return PUMP_FE_COST_PER_BLOCK.get();
         } catch (Exception ignored) {}
         return 0;
+    }
+
+    public static int getRanchingEnergyPerCycle() {
+        try {
+            if (SPEC.isLoaded()) return RANCHING_ENERGY_PER_CYCLE.get();
+        } catch (Exception ignored) {}
+        return 200;
+    }
+
+    public static int getRanchingCycleTicks() {
+        try {
+            if (SPEC.isLoaded()) return RANCHING_CYCLE_TICKS.get();
+        } catch (Exception ignored) {}
+        return 600;
+    }
+
+    public static int getBeeStageTicks() {
+        try {
+            if (SPEC.isLoaded()) return BEE_STAGE_TICKS.get();
+        } catch (Exception ignored) {}
+        return 2400;
     }
 }

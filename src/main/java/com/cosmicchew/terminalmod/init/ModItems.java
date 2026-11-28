@@ -52,11 +52,19 @@ public class ModItems {
             p -> p.stacksTo(1)
     );
 
-    // Creative Terminal (No Recipe, Operator / JEI / Creative only)
-    public static final DeferredItem<CreativeTerminalItem> CREATIVE_TERMINAL = ITEMS.registerItem(
+    // Creative Terminal Block Item (No Recipe, Operator / JEI / Creative only)
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.CreativeTerminalBlockItem> CREATIVE_TERMINAL = ITEMS.registerItem(
             "creative_terminal",
+            p -> new com.cosmicchew.terminalmod.item.CreativeTerminalBlockItem(ModBlocks.CREATIVE_TERMINAL.get(), p),
+            p -> p.rarity(net.minecraft.world.item.Rarity.EPIC).stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.CreativeTerminalBlockItem> CREATIVE_TERMINAL_BLOCK_ITEM = CREATIVE_TERMINAL;
+
+    // Creative Handheld Terminal (No Recipe, Operator / JEI / Creative only)
+    public static final DeferredItem<CreativeTerminalItem> CREATIVE_HANDHELD_TERMINAL = ITEMS.registerItem(
+            "creative_handheld_terminal",
             CreativeTerminalItem::new,
-            p -> p.stacksTo(1)
+            p -> p.rarity(net.minecraft.world.item.Rarity.EPIC).stacksTo(1)
     );
 
     // 16 Colored Handheld Terminals (Matching Stained Glass Pane recipes)
@@ -112,6 +120,20 @@ public class ModItems {
             p -> p.stacksTo(64)
     );
 
+    // Master Husbandry & Ranching Card
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.ModularRanchingCardItem> MODULAR_RANCHING_CARD = ITEMS.registerItem(
+            "modular_ranching_card",
+            com.cosmicchew.terminalmod.item.ModularRanchingCardItem::new,
+            p -> p.stacksTo(1)
+    );
+
+    // Security Access Card
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.AccessCardItem> ACCESS_CARD = ITEMS.registerItem(
+            "access_card",
+            com.cosmicchew.terminalmod.item.AccessCardItem::new,
+            p -> p.stacksTo(1)
+    );
+
     // Terminal Upgrade Cards
     public static final DeferredItem<UpgradeCardItem> SMELTER_UPGRADE_CARD = registerUpgradeCard("smelter_upgrade_card", UpgradeType.SMELTER);
     public static final DeferredItem<UpgradeCardItem> BREWING_UPGRADE_CARD = registerUpgradeCard("brewing_upgrade_card", UpgradeType.BREWING);
@@ -142,6 +164,12 @@ public class ModItems {
     public static final DeferredItem<com.cosmicchew.terminalmod.item.VillagerCapsuleItem> VILLAGER_CAPSULE = ITEMS.registerItem(
             "villager_capsule",
             com.cosmicchew.terminalmod.item.VillagerCapsuleItem::new,
+            p -> p.stacksTo(1)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.AnimalCaptureCapsuleItem> ANIMAL_CAPTURE_CAPSULE = ITEMS.registerItem(
+            "animal_capture_capsule",
+            com.cosmicchew.terminalmod.item.AnimalCaptureCapsuleItem::new,
             p -> p.stacksTo(1)
     );
 
@@ -380,6 +408,16 @@ public class ModItems {
     public static final DeferredItem<com.cosmicchew.terminalmod.item.TankValveItem> TANK_VALVE_ITEM = ITEMS.registerItem(
             "tank_valve",
             p -> new com.cosmicchew.terminalmod.item.TankValveItem(ModBlocks.TANK_VALVE.get(), p)
+    );
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> DISK_WORKBENCH = ITEMS.registerSimpleBlockItem(
+            "disk_workbench",
+            ModBlocks.DISK_WORKBENCH
+    );
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> DRIVE_BAY = ITEMS.registerSimpleBlockItem(
+            "drive_bay",
+            ModBlocks.DRIVE_BAY
     );
 
     private static DeferredItem<UpgradeCardItem> registerUpgradeCard(String name, UpgradeType type) {

@@ -49,12 +49,12 @@ public class EnergyCellMenu extends AbstractContainerMenu {
         this.addSlot(new Slot(container, SLOT_CHARGE, 60, 47) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                if (stack.getItem() instanceof TerminalItem) return true;
-                if (!stack.isEmpty()) {
-                    var itemAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack);
-                    return itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM) != null;
-                }
-                return false;
+                return EnergyCellBlockEntity.isValidChargeItem(stack);
+            }
+
+            @Override
+            public int getMaxStackSize() {
+                return 1;
             }
         });
 
@@ -62,12 +62,12 @@ public class EnergyCellMenu extends AbstractContainerMenu {
         this.addSlot(new Slot(container, SLOT_DISCHARGE, 96, 47) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                if (stack.getItem() instanceof TerminalItem) return true;
-                if (!stack.isEmpty()) {
-                    var itemAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack);
-                    return itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM) != null;
-                }
-                return false;
+                return EnergyCellBlockEntity.isValidDrainItem(stack);
+            }
+
+            @Override
+            public int getMaxStackSize() {
+                return 1;
             }
         });
 
@@ -131,12 +131,19 @@ public class EnergyCellMenu extends AbstractContainerMenu {
                 }
                 slot.onQuickCraft(slotStack, itemstack);
             } else {
-                // Moving from player inventory to cell slots
-                boolean isEnergyItem = slotStack.getItem() instanceof TerminalItem
-                        || (!slotStack.isEmpty() && net.neoforged.neoforge.transfer.access.ItemAccess.forStack(slotStack).getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM) != null);
-
-                if (isEnergyItem) {
-                    if (!this.moveItemStackTo(slotStack, SLOT_CHARGE, SLOT_DISCHARGE + 1, false)) {
+                // Moving from player inventory to cell slots or between inv/hotbar
+                if (EnergyCellBlockEntity.isValidChargeItem(slotStack)) {
+                    if (!this.moveItemStackTo(slotStack, SLOT_CHARGE, SLOT_CHARGE + 1, false)) {
+                        if (EnergyCellBlockEntity.isValidDrainItem(slotStack)) {
+                            if (!this.moveItemStackTo(slotStack, SLOT_DISCHARGE, SLOT_DISCHARGE + 1, false)) {
+                                return ItemStack.EMPTY;
+                            }
+                        } else {
+                            return ItemStack.EMPTY;
+                        }
+                    }
+                } else if (EnergyCellBlockEntity.isValidDrainItem(slotStack)) {
+                    if (!this.moveItemStackTo(slotStack, SLOT_DISCHARGE, SLOT_DISCHARGE + 1, false)) {
                         return ItemStack.EMPTY;
                     }
                 } else if (index >= INV_START && index < INV_END) {

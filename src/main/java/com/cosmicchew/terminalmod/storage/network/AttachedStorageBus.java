@@ -46,6 +46,16 @@ public class AttachedStorageBus {
         return conduit;
     }
 
+    public @Nullable IItemConduit getConduit(@Nullable Level level) {
+        if (level != null && pipePos != null && level.isLoaded(pipePos)) {
+            BlockEntity be = level.getBlockEntity(pipePos);
+            if (be instanceof IItemConduit c) {
+                return c;
+            }
+        }
+        return conduit;
+    }
+
     public @Nullable ItemPipeBlockEntity getPipeBe() {
         return conduit instanceof ItemPipeBlockEntity p ? p : null;
     }
@@ -80,13 +90,26 @@ public class AttachedStorageBus {
     }
 
     public boolean shouldTransfer(ItemStack stack) {
-        if (conduit != null) {
-            return conduit.shouldTransferItem(stack);
+        return shouldTransfer(stack, null);
+    }
+
+    public boolean shouldTransfer(ItemStack stack, @Nullable Level level) {
+        IItemConduit c = getConduit(level);
+        if (c != null) {
+            return c.shouldTransferItem(stack);
         }
         return true;
     }
 
     public boolean checkAndUpdateHash(Level level) {
+        IItemConduit c = getConduit(level);
+        if (c != null && (!c.canConductItems() || !c.canConnectItemSide(targetSide.getOpposite()) || !c.canIndexSideAsStorage(targetSide.getOpposite()))) {
+            if (valid) {
+                valid = false;
+                return true;
+            }
+            return false;
+        }
         IItemHandler handler = getHandler(level);
         if (handler == null) {
             if (valid) {

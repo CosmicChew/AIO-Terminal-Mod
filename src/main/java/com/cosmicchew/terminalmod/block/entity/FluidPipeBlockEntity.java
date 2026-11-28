@@ -381,6 +381,7 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
         }
 
         BlockEntity be = level.getBlockEntity(pos);
+        if (be instanceof DriveBayBlockEntity) return null;
         if (be instanceof FluidTankBlockEntity tankBe) {
             return tankBe.getFluidHandler(side);
         }

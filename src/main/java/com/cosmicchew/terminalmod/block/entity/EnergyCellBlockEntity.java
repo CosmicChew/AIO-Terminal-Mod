@@ -407,18 +407,49 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
         return SLOTS_SIDES;
     }
 
+    public static boolean isValidChargeItem(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (stack.getItem() instanceof TerminalItem) return true;
+        var itemAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack);
+        EnergyHandler itemEnergy = itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM);
+        if (itemEnergy == null || itemEnergy.getCapacityAsLong() <= 0) return false;
+        if (itemEnergy.getAmountAsLong() < itemEnergy.getCapacityAsLong()) {
+            try (net.neoforged.neoforge.transfer.transaction.Transaction tx = net.neoforged.neoforge.transfer.transaction.Transaction.open(null)) {
+                return itemEnergy.insert(1, tx) > 0;
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static boolean isValidDrainItem(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (stack.getItem() instanceof TerminalItem) return true;
+        var itemAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack);
+        EnergyHandler itemEnergy = itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM);
+        if (itemEnergy == null || itemEnergy.getCapacityAsLong() <= 0) return false;
+        if (itemEnergy.getAmountAsLong() > 0) {
+            try (net.neoforged.neoforge.transfer.transaction.Transaction tx = net.neoforged.neoforge.transfer.transaction.Transaction.open(null)) {
+                return itemEnergy.extract(1, tx) > 0;
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public boolean canPlaceItem(int slot, ItemStack stack) {
+        if (slot == SLOT_CHARGE) return isValidChargeItem(stack);
+        if (slot == SLOT_DISCHARGE) return isValidDrainItem(stack);
+        return false;
+    }
+
     @Override
     public boolean canPlaceItemThroughFace(int slot, ItemStack stack, @Nullable Direction side) {
-        if (stack.isEmpty()) return false;
-        if (slot == SLOT_DISCHARGE) {
-            if (stack.getItem() instanceof TerminalItem) return true;
-            var itemAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack);
-            return itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM) != null;
-        } else if (slot == SLOT_CHARGE) {
-            if (stack.getItem() instanceof TerminalItem) return true;
-            var itemAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack);
-            return itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM) != null;
-        }
+        if (slot == SLOT_CHARGE) return isValidChargeItem(stack);
+        if (slot == SLOT_DISCHARGE) return isValidDrainItem(stack);
         return false;
     }
 

@@ -101,6 +101,7 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
 
     public void setSideMode(Direction direction, CableSideMode mode) {
         sideModes[direction.get3DDataValue()] = mode;
+        invalidateTopology();
         setChanged();
         if (level != null && !level.isClientSide()) {
             ItemPipeBlock.notifyConnectedTerminals(level, worldPosition);
@@ -116,6 +117,7 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
             case DISABLED -> CableSideMode.NORMAL;
         };
         sideModes[side.get3DDataValue()] = next;
+        invalidateTopology();
         setChanged();
 
         if (level != null && !level.isClientSide()) {
@@ -138,7 +140,14 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
         super.setChanged();
         if (level != null && !level.isClientSide()) {
             ItemPipeBlock.notifyConnectedTerminals(level, worldPosition);
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
+    }
+
+    @Nullable
+    public TerminalBlockEntity getConnectedTerminal(Level level) {
+        if (level == null) return null;
+        return findConnectedTerminal(level, worldPosition);
     }
 
     public void invalidateTopology() {
@@ -163,6 +172,9 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
         this.mode = mode;
         invalidateTopology();
         setChanged();
+        if (level != null && !level.isClientSide()) {
+            ItemPipeBlock.notifyConnectedTerminals(level, worldPosition);
+        }
     }
 
     public boolean isBlacklist() {
@@ -276,6 +288,12 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
     @Override
     public boolean canConnectItemSide(Direction side) {
         return getSideMode(side) != CableSideMode.DISABLED;
+    }
+
+    @Override
+    public boolean canIndexSideAsStorage(Direction side) {
+        if (getSideMode(side) != CableSideMode.NORMAL) return false;
+        return this.mode == PipeMode.PASSIVE;
     }
 
     @Override
@@ -418,7 +436,7 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
 
             for (Direction dir : Direction.values()) {
                 BlockPos neighborPos = current.relative(dir);
-                if (visited.contains(neighborPos)) continue;
+                if (visited.contains(neighborPos) || !level.isLoaded(neighborPos)) continue;
 
                 BlockState neighborState = level.getBlockState(neighborPos);
                 Block block = neighborState.getBlock();
@@ -444,7 +462,7 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
             return null;
         }
         BlockEntity be = level.getBlockEntity(pos);
-        if (be instanceof IItemConduit) return null;
+        if (be instanceof IItemConduit || be instanceof DriveBayBlockEntity) return null;
 
         ResourceHandler<ItemResource> resHandler = level.getCapability(Capabilities.Item.BLOCK, pos, side);
         if (resHandler != null) {
@@ -576,20 +594,16 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
         }
         if (localSources.isEmpty()) return;
 
-        // 2. Candidate destinations across the whole physically connected network
-        List<AttachedItemEndpoint> destinations = new ArrayList<>();
-        for (AttachedItemEndpoint ep : this.cachedEndpoints) {
-            if (ep.pipePos().equals(this.worldPosition) && getSideMode(ep.handlerSide().getOpposite()) == CableSideMode.DISABLED) {
-                continue;
-            }
-            destinations.add(ep);
+        TerminalBlockEntity terminal = getConnectedTerminal(level);
+
+        // Security check: if connected to a Terminal, respect automation permissions
+        if (terminal != null && !terminal.isExternalAutomationAllowed()) {
+            return;
         }
-        if (destinations.isEmpty()) return;
 
         int stackUpgrades = getStackUpgradeCount();
         int bonusPerCard = com.cosmicchew.terminalmod.config.ServerConfig.getItemPipeStackUpgradeBonus();
         int effectiveTransfer = Math.min(64, this.transferAmount + stackUpgrades * bonusPerCard);
-        int numDests = destinations.size();
 
         for (AttachedItemEndpoint srcEp : localSources) {
             IItemHandler srcHandler = srcEp.getHandler(level);
@@ -606,51 +620,78 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
                 ItemStack simExtracted = srcHandler.extractItem(slot, toPull, true);
                 if (simExtracted.isEmpty()) continue;
 
-                // Find physically connected destination that can accept this stack
-                int startOffset = this.roundRobin ? Math.floorMod(this.roundRobinIndex, numDests) : 0;
-                for (int step = 0; step < numDests; step++) {
-                    int destIndex = (startOffset + step) % numDests;
-                    AttachedItemEndpoint destEp = destinations.get(destIndex);
-                    if (destEp.handlerPos().equals(srcEp.handlerPos())) {
-                        continue; // Do not push back into same container
-                    }
-
-                    IItemHandler destHandler = destEp.getHandler(level);
-                    if (destHandler == null) continue;
-
-                    ItemStack simRemainder = simExtracted.copy();
-                    for (int ds = 0; ds < destHandler.getSlots(); ds++) {
-                        simRemainder = destHandler.insertItem(ds, simRemainder, true);
-                        if (simRemainder.isEmpty()) break;
-                    }
-
-                    int accepted = simExtracted.getCount() - simRemainder.getCount();
-                    if (accepted <= 0) continue;
-
-                    // Execute real extract from source
-                    ItemStack realExtracted = srcHandler.extractItem(slot, accepted, false);
-                    if (realExtracted.isEmpty()) continue;
-
-                    // Execute real insert into destination
-                    ItemStack realRemainder = realExtracted.copy();
-                    for (int ds = 0; ds < destHandler.getSlots(); ds++) {
-                        realRemainder = destHandler.insertItem(ds, realRemainder, false);
-                        if (realRemainder.isEmpty()) break;
-                    }
-
-                    // Anti-voiding refund
-                    if (!realRemainder.isEmpty()) {
-                        for (int s = 0; s < srcHandler.getSlots(); s++) {
-                            realRemainder = srcHandler.insertItem(s, realRemainder, false);
-                            if (realRemainder.isEmpty()) break;
+                // Priority 1: If connected to a Terminal network, insert into the Terminal (drives & bays)
+                if (terminal != null) {
+                    int accepted = terminal.insertItemToDrives(simExtracted, true);
+                    if (accepted > 0) {
+                        ItemStack realExtracted = srcHandler.extractItem(slot, accepted, false);
+                        if (!realExtracted.isEmpty()) {
+                            ItemStack realRemainder = terminal.insertItemToDrivesAndReturnRemainder(realExtracted);
+                            // Anti-voiding refund if any
+                            if (!realRemainder.isEmpty()) {
+                                for (int s = 0; s < srcHandler.getSlots(); s++) {
+                                    realRemainder = srcHandler.insertItem(s, realRemainder, false);
+                                    if (realRemainder.isEmpty()) break;
+                                }
+                            }
+                            terminal.consumeOperationEnergy();
+                            setChanged();
+                            return; // Transferred 1 batch this cycle
                         }
                     }
+                }
 
-                    if (this.roundRobin) {
-                        this.roundRobinIndex = (destIndex + 1) % numDests;
+                // Priority 2: Fallback to physically connected destination chests across the network
+                List<AttachedItemEndpoint> destinations = new ArrayList<>();
+                for (AttachedItemEndpoint ep : this.cachedEndpoints) {
+                    if (ep.pipePos().equals(this.worldPosition) && getSideMode(ep.handlerSide().getOpposite()) == CableSideMode.DISABLED) {
+                        continue;
                     }
-                    setChanged();
-                    return; // Transferred 1 batch this cycle
+                    if (!ep.handlerPos().equals(srcEp.handlerPos())) {
+                        destinations.add(ep);
+                    }
+                }
+
+                if (!destinations.isEmpty()) {
+                    int numDests = destinations.size();
+                    int startOffset = this.roundRobin ? Math.floorMod(this.roundRobinIndex, numDests) : 0;
+                    for (int step = 0; step < numDests; step++) {
+                        int destIndex = (startOffset + step) % numDests;
+                        AttachedItemEndpoint destEp = destinations.get(destIndex);
+                        IItemHandler destHandler = destEp.getHandler(level);
+                        if (destHandler == null) continue;
+
+                        ItemStack simRemainder = simExtracted.copy();
+                        for (int ds = 0; ds < destHandler.getSlots(); ds++) {
+                            simRemainder = destHandler.insertItem(ds, simRemainder, true);
+                            if (simRemainder.isEmpty()) break;
+                        }
+
+                        int accepted = simExtracted.getCount() - simRemainder.getCount();
+                        if (accepted <= 0) continue;
+
+                        ItemStack realExtracted = srcHandler.extractItem(slot, accepted, false);
+                        if (realExtracted.isEmpty()) continue;
+
+                        ItemStack realRemainder = realExtracted.copy();
+                        for (int ds = 0; ds < destHandler.getSlots(); ds++) {
+                            realRemainder = destHandler.insertItem(ds, realRemainder, false);
+                            if (realRemainder.isEmpty()) break;
+                        }
+
+                        if (!realRemainder.isEmpty()) {
+                            for (int s = 0; s < srcHandler.getSlots(); s++) {
+                                realRemainder = srcHandler.insertItem(s, realRemainder, false);
+                                if (realRemainder.isEmpty()) break;
+                            }
+                        }
+
+                        if (this.roundRobin) {
+                            this.roundRobinIndex = (destIndex + 1) % numDests;
+                        }
+                        setChanged();
+                        return;
+                    }
                 }
             }
         }
@@ -669,36 +710,117 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
         }
         if (localDests.isEmpty()) return;
 
-        // 2. Candidate sources across the whole physically connected network
-        List<AttachedItemEndpoint> networkSources = new ArrayList<>();
-        for (AttachedItemEndpoint ep : this.cachedEndpoints) {
-            if (ep.pipePos().equals(this.worldPosition) && getSideMode(ep.handlerSide().getOpposite()) == CableSideMode.DISABLED) {
-                continue;
-            }
-            networkSources.add(ep);
+        TerminalBlockEntity terminal = getConnectedTerminal(level);
+
+        // Security check: if connected to a Terminal, respect automation permissions
+        if (terminal != null && !terminal.isExternalAutomationAllowed()) {
+            return;
         }
+
+        int stackUpgrades = getStackUpgradeCount();
+        int bonusPerCard = com.cosmicchew.terminalmod.config.ServerConfig.getItemPipeStackUpgradeBonus();
+        int effectiveTransfer = Math.min(64, this.transferAmount + stackUpgrades * bonusPerCard);
 
         for (AttachedItemEndpoint destEp : localDests) {
             IItemHandler destHandler = destEp.getHandler(level);
             if (destHandler == null) continue;
 
-            boolean hasFilter = hasFilter();
-            if (hasFilter) {
+            // Collect candidate prototypes to request
+            List<ItemStack> candidates = new ArrayList<>();
+            if (hasFilter() && !this.blacklist) {
+                // Whitelist mode with filter items: request only the specified items
                 for (int f = 0; f < filterContainer.getContainerSize(); f++) {
-                    ItemStack filterProto = filterContainer.getItem(f);
-                    if (filterProto.isEmpty() || !shouldTransfer(filterProto)) continue;
-
-                    if (tryRequestItem(level, filterProto, destHandler, destEp, networkSources)) {
-                        setChanged();
-                        return;
+                    ItemStack fp = filterContainer.getItem(f);
+                    if (!fp.isEmpty() && shouldTransfer(fp)) {
+                        candidates.add(fp);
                     }
                 }
             } else {
+                // Blacklist mode or empty filter:
+                // 1. Items already in the chest that are not full
                 for (int ds = 0; ds < destHandler.getSlots(); ds++) {
                     ItemStack inDest = destHandler.getStackInSlot(ds);
-                    if (inDest.isEmpty() || !shouldTransfer(inDest)) continue;
+                    if (!inDest.isEmpty() && inDest.getCount() < inDest.getMaxStackSize() && shouldTransfer(inDest)) {
+                        boolean exists = false;
+                        for (ItemStack c : candidates) {
+                            if (ItemStack.isSameItem(c, inDest)) { exists = true; break; }
+                        }
+                        if (!exists) candidates.add(inDest);
+                    }
+                }
+                // 2. If chest has empty slots, items available in Terminal
+                boolean hasEmptySlot = false;
+                for (int ds = 0; ds < destHandler.getSlots(); ds++) {
+                    if (destHandler.getStackInSlot(ds).isEmpty()) { hasEmptySlot = true; break; }
+                }
+                if (hasEmptySlot && terminal != null) {
+                    for (ItemStack proto : terminal.getDistinctStoredItemPrototypes()) {
+                        if (shouldTransfer(proto)) {
+                            boolean exists = false;
+                            for (ItemStack c : candidates) {
+                                if (ItemStack.isSameItem(c, proto)) { exists = true; break; }
+                            }
+                            if (!exists) candidates.add(proto);
+                        }
+                    }
+                }
+            }
 
-                    if (tryRequestItem(level, inDest, destHandler, destEp, networkSources)) {
+            // Priority 1: If connected to a Terminal network, request from Terminal
+            if (terminal != null) {
+                for (ItemStack proto : candidates) {
+                    int maxToRequest = Math.min(effectiveTransfer, proto.getMaxStackSize());
+                    ItemStack queryStack = proto.copyWithCount(maxToRequest);
+
+                    // Simulate insert into destination chest
+                    ItemStack simRemainder = queryStack.copy();
+                    for (int ds = 0; ds < destHandler.getSlots(); ds++) {
+                        simRemainder = destHandler.insertItem(ds, simRemainder, true);
+                        if (simRemainder.isEmpty()) break;
+                    }
+                    int accepted = queryStack.getCount() - simRemainder.getCount();
+                    if (accepted <= 0) continue;
+
+                    // Check availability in Terminal drives and bays
+                    int stored = terminal.getStoredItemCount(proto, this.matchNbt);
+                    if (stored <= 0) continue;
+
+                    int toExtract = Math.min(accepted, stored);
+                    if (toExtract <= 0) continue;
+
+                    ItemStack extracted = terminal.extractItemFromDrives(proto, toExtract, this.matchNbt);
+                    if (extracted.isEmpty()) continue;
+
+                    ItemStack realRemainder = extracted.copy();
+                    for (int ds = 0; ds < destHandler.getSlots(); ds++) {
+                        realRemainder = destHandler.insertItem(ds, realRemainder, false);
+                        if (realRemainder.isEmpty()) break;
+                    }
+
+                    if (!realRemainder.isEmpty()) {
+                        terminal.insertItemToDrives(realRemainder, false);
+                    }
+
+                    terminal.consumeOperationEnergy();
+                    setChanged();
+                    return; // Transferred 1 batch this cycle
+                }
+            }
+
+            // Priority 2: Fallback to candidate source chests across the network
+            List<AttachedItemEndpoint> networkSources = new ArrayList<>();
+            for (AttachedItemEndpoint ep : this.cachedEndpoints) {
+                if (ep.pipePos().equals(this.worldPosition) && getSideMode(ep.handlerSide().getOpposite()) == CableSideMode.DISABLED) {
+                    continue;
+                }
+                if (!ep.handlerPos().equals(destEp.handlerPos())) {
+                    networkSources.add(ep);
+                }
+            }
+
+            if (!networkSources.isEmpty()) {
+                for (ItemStack proto : candidates) {
+                    if (tryRequestItem(level, proto, destHandler, destEp, networkSources)) {
                         setChanged();
                         return;
                     }
@@ -732,7 +854,15 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
             for (int ss = 0; ss < srcHandler.getSlots(); ss++) {
                 ItemStack inSrc = srcHandler.getStackInSlot(ss);
                 if (inSrc.isEmpty()) continue;
-                if (this.matchNbt ? !ItemStack.isSameItemSameComponents(inSrc, prototype) : !ItemStack.isSameItem(inSrc, prototype)) continue;
+                boolean match = false;
+                if (this.matchTag && prototype.typeHolder().tags().anyMatch(inSrc::is)) {
+                    match = true;
+                } else if (this.matchNbt) {
+                    match = ItemStack.isSameItemSameComponents(inSrc, prototype);
+                } else {
+                    match = ItemStack.isSameItem(inSrc, prototype);
+                }
+                if (!match) continue;
 
                 int toPull = Math.min(accepted, inSrc.getCount());
                 ItemStack extracted = srcHandler.extractItem(ss, toPull, false);

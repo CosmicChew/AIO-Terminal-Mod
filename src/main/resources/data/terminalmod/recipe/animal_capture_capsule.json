@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "minecraft:glass",
+    "L": "minecraft:lead",
+    "I": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    " I ",
+    "GLG",
+    " I "
+  ],
+  "result": {
+    "id": "terminalmod:animal_capture_capsule",
+    "count": 1
+  }
+}

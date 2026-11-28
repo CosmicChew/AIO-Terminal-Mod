@@ -112,8 +112,8 @@ public class TerminalJeiPlugin implements IModPlugin {
                 int left = screen.getScreenLeftPos();
                 int top = screen.getScreenTopPos();
 
-                // External Left Tab Strip (Upgrades, Trading Hall, Farm, Sort, JEI Sync)
-                areas.add(new Rect2i(left - TerminalScreen.SIDE_TAB_WIDTH, top + 20, TerminalScreen.SIDE_TAB_WIDTH, 106));
+                // External Left Tab Strip (Upgrades, Trading Hall, Farm, Ranching, Sort, JEI Sync)
+                areas.add(new Rect2i(left - TerminalScreen.SIDE_TAB_WIDTH, top + 20, TerminalScreen.SIDE_TAB_WIDTH, 135));
 
                 // External Right Tab Strip (Workstations toggle + Height toggle)
                 areas.add(new Rect2i(left + TerminalScreen.CHASSIS_WIDTH, top + 20, TerminalScreen.SIDE_TAB_WIDTH, 48));
@@ -123,8 +123,8 @@ public class TerminalJeiPlugin implements IModPlugin {
                     areas.add(new Rect2i(screen.getLeftPanelX(), top, TerminalScreen.SIDE_PANEL_WIDTH, screen.getMenu().getTerminalHeight().getScreenHeight()));
                 }
 
-                // Expanded Workstation Side Panel chassis (220px wide) so JEI never covers workstations or dashboard
-                if (screen.getMenu().isWorkstationPanelOpen()) {
+                // Expanded Workstation Side Panel chassis (220px wide) so JEI never covers workstations, dashboard, or ranching
+                if (screen.getMenu().isWorkstationPanelOpen() || screen.getMenu().getActiveLeftPanel() == LeftPanel.RANCHING) {
                     areas.add(new Rect2i(screen.getRightPanelX(), top, TerminalScreen.SIDE_PANEL_WIDTH, screen.getMenu().getTerminalHeight().getScreenHeight()));
                 }
 

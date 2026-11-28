@@ -4,9 +4,14 @@ import com.cosmicchew.terminalmod.storage.StoredItemStack;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -17,11 +22,28 @@ import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
+import org.jetbrains.annotations.Nullable;
 
 public class ItemDiskDriveItem extends Item {
+    public enum FilterMode {
+        NONE,
+        WHITELIST,
+        BLACKLIST;
+
+        public static FilterMode fromString(String str) {
+            if (str != null) {
+                for (FilterMode m : values()) {
+                    if (m.name().equalsIgnoreCase(str)) return m;
+                }
+            }
+            return NONE;
+        }
+    }
+
     private final DriveTier tier;
 
     public ItemDiskDriveItem(Properties properties, DriveTier tier) {
@@ -119,6 +141,247 @@ public class ItemDiskDriveItem extends Item {
         driveStack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
     }
 
+    public static FilterMode getFilterMode(ItemStack driveStack) {
+        if (driveStack.isEmpty() || !(driveStack.getItem() instanceof ItemDiskDriveItem)) {
+            return FilterMode.NONE;
+        }
+        CustomData customData = driveStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        return FilterMode.fromString(tag.getStringOr("FilterMode", "NONE"));
+    }
+
+    public static void setFilterMode(ItemStack driveStack, FilterMode mode) {
+        if (driveStack.isEmpty() || !(driveStack.getItem() instanceof ItemDiskDriveItem)) {
+            return;
+        }
+        getOrCreateUUID(driveStack);
+        CustomData customData = driveStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        tag.putString("FilterMode", mode != null ? mode.name() : FilterMode.NONE.name());
+        driveStack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    public static List<String> getTagFilters(ItemStack driveStack) {
+        List<String> tags = new ArrayList<>();
+        if (driveStack.isEmpty() || !(driveStack.getItem() instanceof ItemDiskDriveItem)) {
+            return tags;
+        }
+        CustomData customData = driveStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        tag.getList("TagFilters").ifPresent(list -> {
+            for (int i = 0; i < list.size(); i++) {
+                list.getString(i).ifPresent(tags::add);
+            }
+        });
+        return tags;
+    }
+
+    public static void setTagFilters(ItemStack driveStack, List<String> tags) {
+        if (driveStack.isEmpty() || !(driveStack.getItem() instanceof ItemDiskDriveItem)) {
+            return;
+        }
+        getOrCreateUUID(driveStack);
+        CustomData customData = driveStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        ListTag list = new ListTag();
+        if (tags != null) {
+            for (String t : tags) {
+                if (t != null && !t.isBlank()) {
+                    list.add(StringTag.valueOf(t.trim()));
+                }
+            }
+        }
+        tag.put("TagFilters", list);
+        driveStack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    public static List<String> getModFilters(ItemStack driveStack) {
+        List<String> mods = new ArrayList<>();
+        if (driveStack.isEmpty() || !(driveStack.getItem() instanceof ItemDiskDriveItem)) {
+            return mods;
+        }
+        CustomData customData = driveStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        tag.getList("ModFilters").ifPresent(list -> {
+            for (int i = 0; i < list.size(); i++) {
+                list.getString(i).ifPresent(mods::add);
+            }
+        });
+        return mods;
+    }
+
+    public static void setModFilters(ItemStack driveStack, List<String> mods) {
+        if (driveStack.isEmpty() || !(driveStack.getItem() instanceof ItemDiskDriveItem)) {
+            return;
+        }
+        getOrCreateUUID(driveStack);
+        CustomData customData = driveStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        ListTag list = new ListTag();
+        if (mods != null) {
+            for (String m : mods) {
+                if (m != null && !m.isBlank()) {
+                    list.add(StringTag.valueOf(m.trim()));
+                }
+            }
+        }
+        tag.put("ModFilters", list);
+        driveStack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    public static boolean isBlockUnstackableNbt(ItemStack driveStack) {
+        if (driveStack.isEmpty() || !(driveStack.getItem() instanceof ItemDiskDriveItem)) {
+            return false;
+        }
+        CustomData customData = driveStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        return tag.getBooleanOr("BlockUnstackableNbt", false);
+    }
+
+    public static void setBlockUnstackableNbt(ItemStack driveStack, boolean block) {
+        if (driveStack.isEmpty() || !(driveStack.getItem() instanceof ItemDiskDriveItem)) {
+            return;
+        }
+        getOrCreateUUID(driveStack);
+        CustomData customData = driveStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        tag.putBoolean("BlockUnstackableNbt", block);
+        driveStack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    public static boolean isUnstackableOrNbtHeavy(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (stack.getMaxStackSize() == 1) return true;
+        if (stack.isDamaged() || stack.isEnchanted()) return true;
+        if (stack.has(DataComponents.CUSTOM_DATA)) return true;
+        return false;
+    }
+
+    private static final Set<String> KNOWN_TAGS = Set.of(
+            "c:ores", "c:ingots", "c:gems", "c:raw_materials", "c:tools", "c:armor",
+            "c:foods", "c:food", "c:enchantables", "c:crops", "c:seeds", "c:dusts",
+            "c:storage_blocks", "minecraft:logs", "minecraft:planks"
+    );
+
+    public static boolean isKnownItemTag(String tagStr) {
+        if (tagStr == null) return false;
+        String clean = tagStr.startsWith("#") ? tagStr.substring(1).trim() : tagStr.trim();
+        return KNOWN_TAGS.contains(clean);
+    }
+
+    public static boolean isValidRule(String rule, @Nullable HolderLookup.Provider registries) {
+        if (rule == null || rule.isBlank()) return false;
+        String clean = rule.trim();
+        if (clean.contains(" ")) return false;
+
+        // Mod ID: must start with @ and match loaded mod ID
+        if (clean.startsWith("@")) {
+            String modId = clean.substring(1).trim().toLowerCase();
+            if (modId.isEmpty() || modId.contains(" ")) return false;
+            return net.neoforged.fml.ModList.get().isLoaded(modId);
+        }
+
+        // Item Tag: must start with #, be valid Identifier, and exist in item tag registry or known tags
+        if (clean.startsWith("#")) {
+            String tagStr = clean.substring(1).trim();
+            if (tagStr.isEmpty() || tagStr.contains(" ")) return false;
+            Identifier id = Identifier.tryParse(tagStr);
+            if (id == null) return false;
+            TagKey<Item> tagKey = TagKey.create(Registries.ITEM, id);
+            if (registries != null) {
+                var lookup = registries.lookup(Registries.ITEM);
+                if (lookup.isPresent() && lookup.get().get(tagKey).isPresent()) return true;
+            }
+            if (BuiltInRegistries.ITEM.get(tagKey).isPresent()) return true;
+            if (BuiltInRegistries.ITEM.getTagOrEmpty(tagKey).iterator().hasNext()) return true;
+            return isKnownItemTag(tagStr);
+        }
+
+        // Item ID: must be valid Identifier, exist in BuiltInRegistries.ITEM, and not be minecraft:air
+        Identifier id = Identifier.tryParse(clean);
+        if (id == null) return false;
+        if (id.getNamespace().equals("minecraft") && id.getPath().equals("air")) return false;
+        if (registries != null) {
+            var lookup = registries.lookup(Registries.ITEM);
+            if (lookup.isPresent() && lookup.get().get(net.minecraft.resources.ResourceKey.create(Registries.ITEM, id)).isPresent()) {
+                return true;
+            }
+        }
+        return BuiltInRegistries.ITEM.containsKey(id);
+    }
+
+    public static boolean matchesTag(ItemStack stack, String tagStr) {
+        if (stack.isEmpty() || tagStr == null || tagStr.isBlank()) return false;
+        String clean = tagStr.trim();
+        if (clean.startsWith("#")) {
+            clean = clean.substring(1);
+            Identifier id = Identifier.tryParse(clean);
+            if (id == null) return false;
+            TagKey<Item> tagKey = TagKey.create(Registries.ITEM, id);
+            if (stack.is(tagKey)) return true;
+            if (clean.equals("c:foods")) {
+                TagKey<Item> alt = TagKey.create(Registries.ITEM, Identifier.tryParse("c:food"));
+                if (stack.is(alt)) return true;
+            } else if (clean.equals("c:food")) {
+                TagKey<Item> alt = TagKey.create(Registries.ITEM, Identifier.tryParse("c:foods"));
+                if (stack.is(alt)) return true;
+            }
+            return false;
+        }
+        Identifier id = Identifier.tryParse(clean);
+        if (id == null) return false;
+        TagKey<Item> tagKey = TagKey.create(Registries.ITEM, id);
+        if (stack.is(tagKey)) return true;
+        return BuiltInRegistries.ITEM.get(id).map(stack::is).orElse(false);
+    }
+
+    public static boolean matchesMod(ItemStack stack, String modStr) {
+        if (stack.isEmpty() || modStr == null || modStr.isBlank()) return false;
+        String clean = modStr.trim();
+        if (clean.startsWith("@")) clean = clean.substring(1);
+        Identifier itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        return itemId != null && itemId.getNamespace().equalsIgnoreCase(clean);
+    }
+
+    public static boolean canAcceptItem(ItemStack driveStack, ItemStack incoming) {
+        if (incoming.isEmpty()) return true;
+        if (driveStack.isEmpty() || !(driveStack.getItem() instanceof ItemDiskDriveItem)) return false;
+
+        if (isBlockUnstackableNbt(driveStack) && isUnstackableOrNbtHeavy(incoming)) {
+            return false;
+        }
+
+        FilterMode mode = getFilterMode(driveStack);
+        if (mode == FilterMode.NONE) {
+            return true;
+        }
+
+        List<String> tags = getTagFilters(driveStack);
+        List<String> mods = getModFilters(driveStack);
+
+        if (mode == FilterMode.WHITELIST) {
+            if (tags.isEmpty() && mods.isEmpty()) {
+                return false;
+            }
+            for (String tag : tags) {
+                if (matchesTag(incoming, tag)) return true;
+            }
+            for (String mod : mods) {
+                if (matchesMod(incoming, mod)) return true;
+            }
+            return false;
+        } else if (mode == FilterMode.BLACKLIST) {
+            for (String tag : tags) {
+                if (matchesTag(incoming, tag)) return false;
+            }
+            for (String mod : mods) {
+                if (matchesMod(incoming, mod)) return false;
+            }
+            return true;
+        }
+        return true;
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltipAdder, TooltipFlag tooltipFlag) {
         super.appendHoverText(stack, context, display, tooltipAdder, tooltipFlag);
@@ -186,6 +449,36 @@ public class ItemDiskDriveItem extends Item {
 
         tooltipAdder.accept(Component.literal("• 8 Items per Byte").withStyle(ChatFormatting.DARK_GRAY));
         tooltipAdder.accept(Component.literal("• Strict NBT / Component differentiation").withStyle(ChatFormatting.DARK_GRAY));
+
+        FilterMode mode = getFilterMode(stack);
+        List<String> tags = getTagFilters(stack);
+        List<String> mods = getModFilters(stack);
+        boolean blockNbt = isBlockUnstackableNbt(stack);
+        int ruleCount = tags.size() + mods.size();
+
+        if (mode == FilterMode.WHITELIST) {
+            tooltipAdder.accept(Component.literal("Partitioned: WHITELIST (" + ruleCount + " rules)")
+                    .withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+        } else if (mode == FilterMode.BLACKLIST) {
+            tooltipAdder.accept(Component.literal("Tag Block: BLACKLIST (" + ruleCount + " rules)")
+                    .withStyle(ChatFormatting.RED).withStyle(ChatFormatting.BOLD));
+        }
+
+        if (blockNbt) {
+            tooltipAdder.accept(Component.literal("• Blocking Unstackable / NBT-Heavy")
+                    .withStyle(ChatFormatting.YELLOW));
+        }
+
+        if (mode != FilterMode.NONE && ruleCount > 0) {
+            for (String t : tags) {
+                tooltipAdder.accept(Component.literal("  #" + (t.startsWith("#") ? t.substring(1) : t))
+                        .withStyle(ChatFormatting.DARK_GRAY));
+            }
+            for (String mod : mods) {
+                tooltipAdder.accept(Component.literal("  @" + (mod.startsWith("@") ? mod.substring(1) : mod))
+                        .withStyle(ChatFormatting.DARK_GRAY));
+            }
+        }
     }
 
     private static String formatBytes(long bytes) {

@@ -1,6 +1,3 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "terminalmod:item/creative_terminal"
-  }
+  "parent": "terminalmod:block/creative_terminal"
 }

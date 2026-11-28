@@ -17,6 +17,7 @@
     "terminalmod:green_terminal",
     "terminalmod:red_terminal",
     "terminalmod:black_terminal",
-    "terminalmod:creative_terminal"
+    "terminalmod:creative_terminal",
+    "terminalmod:creative_handheld_terminal"
   ]
 }
