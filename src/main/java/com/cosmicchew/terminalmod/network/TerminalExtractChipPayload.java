@@ -40,6 +40,10 @@ public record TerminalExtractChipPayload(int containerId, int chipType) implemen
                     menu.extractFarmChip();
                 } else if (payload.chipType() == 3) {
                     menu.extractRanchingCard();
+                } else if (payload.chipType() == 4) {
+                    menu.extractMobGrindModule();
+                } else if (payload.chipType() == 5) {
+                    menu.extractMobCanister();
                 }
             }
         });

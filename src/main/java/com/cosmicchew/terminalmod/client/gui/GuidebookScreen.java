@@ -37,7 +37,7 @@ public class GuidebookScreen extends Screen {
     @org.jspecify.annotations.Nullable
     private final Screen parentScreen;
 
-    private final int guiW = 340;
+    private final int guiW = 420;
     private final int guiH = 220;
     private int guiLeft;
     private int guiTop;
@@ -45,7 +45,7 @@ public class GuidebookScreen extends Screen {
     // Sidebar dimensions
     private int sideX;
     private int sideY;
-    private final int sideW = 104;
+    private final int sideW = 180;
     private int sideH;
     private double sideScrollAmount = 0.0;
     private double maxSideScroll = 0.0;
@@ -112,9 +112,9 @@ public class GuidebookScreen extends Screen {
         this.sideY = this.guiTop + 28;
         this.sideH = this.guiH - 34;
 
-        this.panelX = this.guiLeft + 114;
+        this.panelX = this.sideX + this.sideW + 4;
         this.panelY = this.guiTop + 28;
-        this.panelW = this.guiW - 120;
+        this.panelW = this.guiLeft + this.guiW - 6 - this.panelX;
         this.panelH = this.guiH - 34;
 
         this.viewX = this.panelX + 8;
@@ -492,9 +492,9 @@ public class GuidebookScreen extends Screen {
         }
 
         // Crafting Matrix Rendering (3x3 grid + arrow + output slot)
-        int gridStartX = this.panelX + 34;
-        int gridStartY = this.panelY + 54;
         int slotPitch = 19;
+        int gridStartX = this.panelX + (this.panelW - (3 * slotPitch + 62)) / 2;
+        int gridStartY = this.panelY + 54;
 
         // Background chassis for crafting table
         graphics.fill(gridStartX - 4, gridStartY - 4, gridStartX + 3 * slotPitch + 62, gridStartY + 3 * slotPitch + 4, 0xFF10141C);

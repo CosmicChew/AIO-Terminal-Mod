@@ -1,12 +1,16 @@
 package com.cosmicchew.terminalmod.compat.jei;
 
 import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.client.BasicCrusherScreen;
 import com.cosmicchew.terminalmod.client.TerminalScreen;
+import com.cosmicchew.terminalmod.init.ModBlocks;
 import com.cosmicchew.terminalmod.init.ModItems;
 import com.cosmicchew.terminalmod.init.ModMenuTypes;
+import com.cosmicchew.terminalmod.init.ModRecipeTypes;
 import com.cosmicchew.terminalmod.menu.LeftPanel;
 import com.cosmicchew.terminalmod.menu.ModuleType;
 import com.cosmicchew.terminalmod.menu.TerminalMenu;
+import com.cosmicchew.terminalmod.recipe.CrushingRecipe;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.RecipeTypes;
@@ -15,13 +19,19 @@ import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
 import mezz.jei.api.gui.handlers.IGuiClickableArea;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.ingredients.ITypedIngredient;
+import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
+import mezz.jei.api.registration.IRecipeCategoryRegistration;
+import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
 import mezz.jei.api.runtime.IClickableIngredient;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -33,7 +43,47 @@ public class TerminalJeiPlugin implements IModPlugin {
     public static final Identifier PLUGIN_UID =
             Identifier.fromNamespaceAndPath(TerminalMod.MODID, "jei_plugin");
 
+    public static final RecipeType<CrushingRecipe> CRUSHING_TYPE =
+            RecipeType.create(TerminalMod.MODID, "crushing", CrushingRecipe.class);
+
     private static mezz.jei.api.runtime.IJeiRuntime jeiRuntime = null;
+
+    @Override
+    public void registerCategories(IRecipeCategoryRegistration registration) {
+        registration.addRecipeCategories(new CrushingRecipeCategory(registration.getJeiHelpers().getGuiHelper()));
+    }
+
+    @Override
+    public void registerRecipes(IRecipeRegistration registration) {
+        List<CrushingRecipe> recipes = new ArrayList<>();
+        try {
+            net.minecraft.world.item.crafting.RecipeMap recipeMap = mezz.jei.common.Internal.getClientSyncedRecipes();
+            if (recipeMap != null && !recipeMap.values().isEmpty()) {
+                recipes.addAll(recipeMap.byType(ModRecipeTypes.CRUSHING.get())
+                        .stream()
+                        .map(RecipeHolder::value)
+                        .toList());
+            }
+        } catch (Throwable ignored) {}
+
+        if (recipes.isEmpty()) {
+            try {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.getSingleplayerServer() != null && mc.getSingleplayerServer().getRecipeManager() != null) {
+                    recipes.addAll(mc.getSingleplayerServer().getRecipeManager()
+                            .getRecipes()
+                            .stream()
+                            .map(RecipeHolder::value)
+                            .filter(CrushingRecipe.class::isInstance)
+                            .map(CrushingRecipe.class::cast)
+                            .toList());
+                }
+            } catch (Throwable ignored) {}
+        }
+        if (!recipes.isEmpty()) {
+            registration.addRecipes(CRUSHING_TYPE, recipes);
+        }
+    }
 
     @Override
     public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime runtime) {
@@ -76,6 +126,12 @@ public class TerminalJeiPlugin implements IModPlugin {
         registration.addCraftingStation(RecipeTypes.BREWING, terminalBlock);
         registration.addCraftingStation(RecipeTypes.STONECUTTING, terminalBlock);
         registration.addCraftingStation(RecipeTypes.ANVIL, terminalBlock);
+
+        // Basic Crusher & Induction Crusher
+        ItemStack basicCrusher = new ItemStack(ModItems.BASIC_CRUSHER_BLOCK_ITEM.get());
+        ItemStack inductionCrusher = new ItemStack(ModItems.INDUCTION_CRUSHER_BLOCK_ITEM.get());
+        registration.addCraftingStation(CRUSHING_TYPE, basicCrusher);
+        registration.addCraftingStation(CRUSHING_TYPE, inductionCrusher);
     }
 
     @Override
@@ -171,5 +227,9 @@ public class TerminalJeiPlugin implements IModPlugin {
             @Override
             public void onComplete() {}
         });
+
+        // Basic Crusher & Induction Crusher Progress Arrow Recipe Click Area
+        registration.addRecipeClickArea(BasicCrusherScreen.class, 119, 34, 24, 16, CRUSHING_TYPE);
+        registration.addRecipeClickArea(com.cosmicchew.terminalmod.client.InductionCrusherScreen.class, 119, 34, 24, 16, CRUSHING_TYPE);
     }
 }

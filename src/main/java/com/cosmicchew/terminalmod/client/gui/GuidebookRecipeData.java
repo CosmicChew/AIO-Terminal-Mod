@@ -26,7 +26,9 @@ public class GuidebookRecipeData {
         DisplaySlot[] grid
     ) {
         public ItemStack createResultStack() {
-            Item item = BuiltInRegistries.ITEM.get(Identifier.parse(resultId)).map(Holder::value).orElse(Items.AIR);
+            Identifier id = Identifier.tryParse(resultId);
+            if (id == null) return ItemStack.EMPTY;
+            Item item = BuiltInRegistries.ITEM.get(id).map(Holder::value).orElse(Items.AIR);
             return new ItemStack(item, resultCount);
         }
     }
@@ -47,6 +49,30 @@ public class GuidebookRecipeData {
 
     public static String getSpecialAcquisitionNote(Item item) {
         String id = BuiltInRegistries.ITEM.getKey(item).toString();
+        if (id.endsWith("_essence")) {
+            return "§aMob Essence Harvesting§r\nLow chance drop when slaying this mob in combat. Looting increases the drop rate.";
+        }
+        if (id.endsWith("_core")) {
+            return "§dEssence Chamber Infusion§r\nCrafted in the Essence Chamber by infusing Mob Essence with the mob's signature drop and player XP.";
+        }
+        if (id.endsWith("_canister") && !id.equals("terminalmod:empty_canister")) {
+            return "§6Compression Machine§r\nCompressed in the Compression Machine by inserting this mob's Core and an Empty Canister.";
+        }
+        if (id.equals("terminalmod:iron_dust")) {
+            return "§aCrushing Recipe§r\nObtained by crushing Raw Iron or Iron Ore in the Basic Crusher (yields 2x dust). Smelts 1:1 into Iron Ingot.";
+        }
+        if (id.equals("terminalmod:copper_dust")) {
+            return "§aCrushing Recipe§r\nObtained by crushing Raw Copper (yields 2x dust) or Copper Ore (yields 6x dust) in the Basic Crusher. Smelts 1:1 into Copper Ingot.";
+        }
+        if (id.equals("terminalmod:basic_crusher")) {
+            return "§6Steam-Powered Machine§r\nEarly-game crusher using solid fuel and water to generate pressure for ore doubling.";
+        }
+        if (id.equals("terminalmod:induction_crusher")) {
+            return "§bElectric Crusher§r\nAdvanced machine using FE + Water to crush ores at 2x speed.";
+        }
+        if (id.equals("terminalmod:tin_dust")) {
+            return "§aCrushing Recipe§r\nObtained by crushing Raw Tin (yields 2x dust) or Tin Ore in the Crusher. Smelts 1:1 into Tin Ingot.";
+        }
         return switch (id) {
             case "terminalmod:creative_terminal" -> "§eCreative Mode Only§r\nAccessible via Creative Inventory (Terminal Storage tab) or operator commands.";
             case "terminalmod:creative_disk_drive" -> "§eCreative Mode Only§r\nInfinite item storage disk with unmetered read and write capacity.";
@@ -204,6 +230,12 @@ public class GuidebookRecipeData {
         addRecipe("terminalmod:yellow_terminal", 1, false, new String[]{"minecraft:iron_ingot", "minecraft:yellow_stained_glass_pane", "minecraft:iron_ingot", "minecraft:repeater", "minecraft:chest", "minecraft:comparator", "minecraft:smooth_stone", "minecraft:stone_button", "minecraft:smooth_stone"});
         addRecipe("terminalmod:yellow_terminal_block", 1, false, new String[]{"minecraft:iron_block", "terminalmod:yellow_terminal", "minecraft:iron_block", "minecraft:iron_block", "minecraft:comparator", "minecraft:iron_block", "minecraft:smooth_stone", "minecraft:smooth_stone", "minecraft:smooth_stone"});
         addRecipe("terminalmod:yellow_terminal", 1, true, new String[]{"terminalmod:terminal|terminalmod:white_terminal|terminalmod:orange_terminal|terminalmod:magenta_terminal|terminalmod:light_blue_terminal|terminalmod:yellow_terminal|terminalmod:lime_terminal|terminalmod:pink_terminal|terminalmod:gray_terminal|terminalmod:light_gray_terminal|terminalmod:cyan_terminal|terminalmod:purple_terminal|terminalmod:blue_terminal|terminalmod:brown_terminal|terminalmod:green_terminal|terminalmod:red_terminal|terminalmod:black_terminal", "minecraft:yellow_stained_glass_pane", "", "", "", "", "", "", ""});
+        addRecipe("terminalmod:empty_canister", 2, false, new String[]{"", "minecraft:iron_ingot", "", "minecraft:glass_pane", "minecraft:copper_ingot", "minecraft:glass_pane", "", "minecraft:iron_ingot", ""});
+        addRecipe("terminalmod:mob_grind_module", 1, false, new String[]{"minecraft:redstone", "minecraft:gold_ingot", "minecraft:redstone", "terminalmod:empty_canister", "terminalmod:basic_chip", "minecraft:diamond", "minecraft:redstone", "minecraft:gold_ingot", "minecraft:redstone"});
+        addRecipe("terminalmod:essence_chamber", 1, false, new String[]{"minecraft:iron_ingot", "minecraft:glass", "minecraft:iron_ingot", "minecraft:amethyst_shard", "terminalmod:basic_chip", "minecraft:amethyst_shard", "minecraft:smooth_stone", "minecraft:iron_ingot", "minecraft:smooth_stone"});
+        addRecipe("terminalmod:compression_machine", 1, false, new String[]{"minecraft:iron_ingot", "minecraft:piston", "minecraft:iron_ingot", "minecraft:iron_ingot", "terminalmod:basic_chip", "minecraft:iron_ingot", "minecraft:obsidian", "minecraft:smooth_stone", "minecraft:obsidian"});
+        addRecipe("terminalmod:basic_crusher", 1, false, new String[]{"minecraft:iron_ingot", "minecraft:furnace", "minecraft:iron_ingot", "minecraft:copper_ingot", "minecraft:piston", "minecraft:copper_ingot", "minecraft:smooth_stone", "minecraft:smooth_stone", "minecraft:smooth_stone"});
+        addRecipe("terminalmod:induction_crusher", 1, false, new String[]{"terminalmod:tin_ingot", "minecraft:gold_ingot", "terminalmod:tin_ingot", "minecraft:redstone", "terminalmod:basic_crusher", "minecraft:redstone", "terminalmod:tin_ingot", "minecraft:gold_ingot", "terminalmod:tin_ingot"});
     }
 
     private static void init() {
@@ -223,12 +255,18 @@ public class GuidebookRecipeData {
             if (def.isEmpty()) {
                 grid[i] = new DisplaySlot(Collections.emptyList());
             } else {
-                String[] parts = def.split("\\\\|");
+                String[] parts = def.split("\\|");
                 List<ItemStack> list = new ArrayList<>();
                 for (String part : parts) {
-                    if (!part.isEmpty()) {
-                        Item it = BuiltInRegistries.ITEM.get(Identifier.parse(part)).map(Holder::value).orElse(Items.AIR);
-                        if (it != Items.AIR) list.add(new ItemStack(it));
+                    if (part != null) {
+                        String trimmed = part.trim();
+                        if (!trimmed.isEmpty()) {
+                            Identifier id = Identifier.tryParse(trimmed);
+                            if (id != null) {
+                                Item it = BuiltInRegistries.ITEM.get(id).map(Holder::value).orElse(Items.AIR);
+                                if (it != Items.AIR) list.add(new ItemStack(it));
+                            }
+                        }
                     }
                 }
                 grid[i] = new DisplaySlot(list);

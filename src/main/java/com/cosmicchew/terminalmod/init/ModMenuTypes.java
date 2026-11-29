@@ -66,4 +66,28 @@ public class ModMenuTypes {
                 CompoundTag data = extraData.readNbt();
                 return new com.cosmicchew.terminalmod.menu.DriveBayMenu(containerId, playerInv, data != null ? data : new CompoundTag());
             }));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.EssenceChamberMenu>> ESSENCE_CHAMBER_MENU =
+            MENUS.register("essence_chamber_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
+                CompoundTag data = extraData.readNbt();
+                return new com.cosmicchew.terminalmod.menu.EssenceChamberMenu(containerId, playerInv, data != null ? data : new CompoundTag());
+            }));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.CompressionMachineMenu>> COMPRESSION_MACHINE_MENU =
+            MENUS.register("compression_machine_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
+                CompoundTag data = extraData.readNbt();
+                return new com.cosmicchew.terminalmod.menu.CompressionMachineMenu(containerId, playerInv, data != null ? data : new CompoundTag());
+            }));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.BasicCrusherMenu>> BASIC_CRUSHER_MENU =
+            MENUS.register("basic_crusher_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
+                CompoundTag data = extraData.readNbt();
+                return new com.cosmicchew.terminalmod.menu.BasicCrusherMenu(containerId, playerInv, data != null ? data : new CompoundTag());
+            }));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.InductionCrusherMenu>> INDUCTION_CRUSHER_MENU =
+            MENUS.register("induction_crusher_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
+                CompoundTag data = extraData.readNbt();
+                return new com.cosmicchew.terminalmod.menu.InductionCrusherMenu(containerId, playerInv, data != null ? data : new CompoundTag());
+            }));
 }

@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "terminalmod:tin_ore",
+    "terminalmod:deepslate_tin_ore"
+  ]
+}

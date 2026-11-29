@@ -6,6 +6,7 @@ public enum LeftPanel {
     TRADING_HALL,
     FARM,
     RANCHING,
+    MOB_GRINDER,
     SECURITY;
 
     public static LeftPanel fromOrdinal(int ordinal) {

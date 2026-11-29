@@ -1,5 +1,7 @@
 package com.cosmicchew.terminalmod.storage.network;
 
+import com.cosmicchew.terminalmod.block.entity.BasicCrusherBlockEntity;
+import com.cosmicchew.terminalmod.block.entity.InductionCrusherBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.ItemPipeBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -77,6 +79,12 @@ public class AttachedStorageBus {
         if (be instanceof TerminalBlockEntity || be instanceof IItemConduit) {
             // Safety: Skip self-referencing grid inventories and conduit nodes
             return null;
+        }
+
+        // Explicit handling for Basic Crusher and Induction Crusher:
+        // Terminal network ONLY interacts with the Output slot (read & extract only; reject deposits).
+        if (be instanceof BasicCrusherBlockEntity || be instanceof InductionCrusherBlockEntity) {
+            return new CrusherOutputItemHandler((Container) be, BasicCrusherBlockEntity.SLOT_OUTPUT);
         }
 
         ResourceHandler<ItemResource> resHandler = level.getCapability(Capabilities.Item.BLOCK, targetPos, targetSide);

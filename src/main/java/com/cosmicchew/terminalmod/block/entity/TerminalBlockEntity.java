@@ -36,6 +36,9 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.WorldlyContainer;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -697,6 +700,23 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
     private final int[] beeHoneyLevels = new int[RANCH_SOCKETS_COUNT];
     private final int[] beeTickProgress = new int[RANCH_SOCKETS_COUNT];
 
+    // Mob Grinding System (1 module slot, 1 canister socket)
+    private final SimpleContainer mobGrindModuleContainer = new SimpleContainer(1) {
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            TerminalBlockEntity.this.setChanged();
+        }
+    };
+    private final SimpleContainer mobCanisterContainer = new SimpleContainer(1) {
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            TerminalBlockEntity.this.setChanged();
+        }
+    };
+    private int mobGrinderProgress = 0;
+
     private LeftPanel activeLeftPanel = LeftPanel.NONE;
     private TerminalHeight terminalHeight = TerminalHeight.SMALL;
     private int blockMagnetMode = 0; // 0 = Enabled (Vaccum to Terminal Storage), 1 = Disabled
@@ -972,6 +992,30 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
             beeTickProgress[bay] = Math.max(0, progress);
             setChanged();
         }
+    }
+
+    public SimpleContainer getMobGrindModuleContainer() { return mobGrindModuleContainer; }
+    public SimpleContainer getMobCanisterContainer() { return mobCanisterContainer; }
+    public boolean hasMobGrindModule() {
+        ItemStack mod = mobGrindModuleContainer.getItem(0);
+        return !mod.isEmpty() && mod.getItem() instanceof com.cosmicchew.terminalmod.item.MobGrindModuleItem;
+    }
+    public boolean hasMobCanister() {
+        ItemStack can = mobCanisterContainer.getItem(0);
+        return !can.isEmpty() && can.getItem() instanceof com.cosmicchew.terminalmod.item.MobCanisterItem;
+    }
+    @Nullable
+    public com.cosmicchew.terminalmod.mobgrind.MobGrindType getActiveMobGrindType() {
+        ItemStack can = mobCanisterContainer.getItem(0);
+        if (can.getItem() instanceof com.cosmicchew.terminalmod.item.MobCanisterItem mci) {
+            return mci.getMobType();
+        }
+        return null;
+    }
+    public int getMobGrinderProgress() { return mobGrinderProgress; }
+    public void setMobGrinderProgress(int progress) {
+        this.mobGrinderProgress = progress;
+        setChanged();
     }
     public @Nullable FarmType getActiveFarmType() {
         if (hasModularHarvestCard()) {
@@ -1358,6 +1402,28 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         tag.putIntArray("BeeHoneyLevels", beeHoneyLevels);
         tag.putIntArray("BeeTickProgress", beeTickProgress);
 
+        // Mob Grinding System
+        ItemStack mobModule = this.mobGrindModuleContainer.getItem(0);
+        if (!mobModule.isEmpty()) {
+            CompoundTag mmTag = new CompoundTag();
+            TerminalItem.saveItem(mmTag, "Module", mobModule, registries);
+            tag.put("MobGrindModule", mmTag);
+        } else {
+            tag.remove("MobGrindModule");
+        }
+        ItemStack mobCan = this.mobCanisterContainer.getItem(0);
+        if (!mobCan.isEmpty()) {
+            CompoundTag mcTag = new CompoundTag();
+            TerminalItem.saveItem(mcTag, "Canister", mobCan, registries);
+            tag.put("MobCanister", mcTag);
+        } else {
+            tag.remove("MobCanister");
+        }
+        tag.putInt("MobGrinderProgress", mobGrinderProgress);
+        if (mobModule.isEmpty() && this.activeLeftPanel == LeftPanel.MOB_GRINDER) {
+            this.activeLeftPanel = LeftPanel.NONE;
+        }
+
         // Active entries capacity calculation
         int totalCap = 0;
         for (int i = 0; i < 2; i++) {
@@ -1428,6 +1494,11 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         // Background Modular Husbandry & Ranching
         if (hasModularRanchingCard()) {
             tickRanching(serverLevel);
+        }
+
+        // Background Mob Grinding System
+        if (hasMobGrindModule()) {
+            tickMobGrinder(serverLevel);
         }
 
         // Background Attached Inventory & Topology Sync (near-zero idle overhead)
@@ -1726,6 +1797,108 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         if (anyHarvested) {
             setChanged();
             syncAllOpenMenus(null);
+        }
+    }
+
+    private void tickMobGrinder(ServerLevel sl) {
+        if (!hasMobGrindModule() || !hasMobCanister()) {
+            if (mobGrinderProgress > 0) {
+                mobGrinderProgress = 0;
+                setChanged();
+            }
+            return;
+        }
+
+        com.cosmicchew.terminalmod.mobgrind.MobGrindType mobType = getActiveMobGrindType();
+        if (mobType == null) {
+            if (mobGrinderProgress > 0) {
+                mobGrinderProgress = 0;
+                setChanged();
+            }
+            return;
+        }
+
+        int energyPerCycle = com.cosmicchew.terminalmod.config.ServerConfig.getMobGrinderEnergyPerCycle();
+        int cycleTicks = Math.max(1, com.cosmicchew.terminalmod.config.ServerConfig.getMobGrinderCycleTicks());
+        int fePerTick = Math.max(1, (energyPerCycle + cycleTicks - 1) / cycleTicks);
+
+        if (!hasPower() || (!isCreative() && com.cosmicchew.terminalmod.config.ServerConfig.isRequirePower() && storedEnergy < fePerTick)) {
+            // Gracefully pause without resetting progress
+            return;
+        }
+
+        if (com.cosmicchew.terminalmod.config.ServerConfig.isRequirePower() && fePerTick > 0) {
+            consumeEnergy(fePerTick);
+        }
+
+        mobGrinderProgress++;
+        if (mobGrinderProgress >= cycleTicks) {
+            mobGrinderProgress = 0;
+
+            try {
+                // Generate drops via simulated player kill loot table
+                List<ItemStack> drops = new ArrayList<>();
+                java.util.Optional<ResourceKey<LootTable>> optLootKey = mobType.getEntityType().getDefaultLootTable();
+                LootTable lootTable = optLootKey.map(k -> sl.getServer().reloadableRegistries().getLootTable(k)).orElse(null);
+
+                net.neoforged.neoforge.common.util.FakePlayer fakePlayer =
+                        net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(sl);
+                DamageSource playerDamage = sl.damageSources().playerAttack(fakePlayer);
+
+                Entity dummy = null;
+                try {
+                    dummy = mobType.getEntityType().create(sl, net.minecraft.world.entity.EntitySpawnReason.NATURAL);
+                } catch (Throwable ignored) {}
+
+                LootParams.Builder builder = new LootParams.Builder(sl)
+                        .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(worldPosition))
+                        .withParameter(LootContextParams.DAMAGE_SOURCE, playerDamage)
+                        .withOptionalParameter(LootContextParams.ATTACKING_ENTITY, fakePlayer)
+                        .withOptionalParameter(LootContextParams.DIRECT_ATTACKING_ENTITY, fakePlayer)
+                        .withOptionalParameter(LootContextParams.LAST_DAMAGE_PLAYER, fakePlayer);
+
+                if (dummy != null) {
+                    builder.withParameter(LootContextParams.THIS_ENTITY, dummy);
+                }
+
+                if (lootTable != null) {
+                    try {
+                        drops = new ArrayList<>(lootTable.getRandomItems(builder.create(LootContextParamSets.ENTITY)));
+                    } catch (Throwable t) {
+                        try {
+                            drops = new ArrayList<>(lootTable.getRandomItems(builder.create(LootContextParamSets.EMPTY)));
+                        } catch (Throwable ignored) {}
+                    }
+                }
+
+                // If drops came back empty, provide signature mob drop
+                if (drops.isEmpty()) {
+                    Item signatureDrop = mobType.getSignatureDrop();
+                    if (signatureDrop != null && signatureDrop != Items.AIR) {
+                        drops.add(new ItemStack(signatureDrop, 1 + sl.getRandom().nextInt(2)));
+                    }
+                }
+
+                // Check if all drops can fit in Terminal storage
+                boolean canFitAll = true;
+                for (ItemStack drop : drops) {
+                    if (!drop.isEmpty() && !canDepositItem(drop)) {
+                        canFitAll = false;
+                        break;
+                    }
+                }
+
+                if (canFitAll) {
+                    for (ItemStack drop : drops) {
+                        if (!drop.isEmpty()) {
+                            depositItemToDrives(drop.copy());
+                        }
+                    }
+                    syncAllOpenMenus(null);
+                }
+            } catch (Throwable ignored) {}
+
+            setChanged();
         }
     }
 
@@ -3201,6 +3374,18 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         int[] savedProgress = input.getIntArray("BeeTickProgress").orElse(new int[RANCH_SOCKETS_COUNT]);
         System.arraycopy(savedProgress, 0, this.beeTickProgress, 0, Math.min(savedProgress.length, RANCH_SOCKETS_COUNT));
 
+        // Load Mob Grinding System
+        NonNullList<ItemStack> mmList = NonNullList.withSize(1, ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(input.childOrEmpty("MobGrindModule"), mmList);
+        mobGrindModuleContainer.setItem(0, mmList.get(0));
+        if (mobGrindModuleContainer.getItem(0).isEmpty() && this.activeLeftPanel == LeftPanel.MOB_GRINDER) {
+            this.activeLeftPanel = LeftPanel.NONE;
+        }
+        NonNullList<ItemStack> mcList = NonNullList.withSize(1, ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(input.childOrEmpty("MobCanister"), mcList);
+        mobCanisterContainer.setItem(0, mcList.get(0));
+        this.mobGrinderProgress = input.getIntOr("MobGrinderProgress", 0);
+
         // Load Global Tag Block & Diversion
         this.globalTagBlockEnabled = input.getBooleanOr("GlobalTagBlockEnabled", false);
         this.globalBlockUnstackableNbt = input.getBooleanOr("GlobalBlockUnstackableNbt", false);
@@ -3378,6 +3563,16 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         output.putInt("RanchProgress", ranchProgress);
         output.putIntArray("BeeHoneyLevels", beeHoneyLevels);
         output.putIntArray("BeeTickProgress", beeTickProgress);
+
+        // Save Mob Grinding System
+        NonNullList<ItemStack> mmList = NonNullList.withSize(1, ItemStack.EMPTY);
+        mmList.set(0, mobGrindModuleContainer.getItem(0));
+        ContainerHelper.saveAllItems(output.child("MobGrindModule"), mmList);
+
+        NonNullList<ItemStack> mcList = NonNullList.withSize(1, ItemStack.EMPTY);
+        mcList.set(0, mobCanisterContainer.getItem(0));
+        ContainerHelper.saveAllItems(output.child("MobCanister"), mcList);
+        output.putInt("MobGrinderProgress", mobGrinderProgress);
 
         // Save Security
         if (ownerUuid != null) {

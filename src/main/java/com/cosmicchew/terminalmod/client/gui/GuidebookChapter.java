@@ -126,6 +126,39 @@ public record GuidebookChapter(
                     )
             ),
             new GuidebookChapter(
+                    "mob_grinding",
+                    "guidebook.terminalmod.chapter.mob_grinding.title",
+                    () -> new ItemStack(ModItems.MOB_GRIND_MODULE.get()),
+                    List.of(
+                            "guidebook.terminalmod.chapter.mob_grinding.p1",
+                            "guidebook.terminalmod.chapter.mob_grinding.p2",
+                            "guidebook.terminalmod.chapter.mob_grinding.p3",
+                            "guidebook.terminalmod.chapter.mob_grinding.p4"
+                    )
+            ),
+            new GuidebookChapter(
+                    "basic_crusher",
+                    "guidebook.terminalmod.chapter.basic_crusher.title",
+                    () -> new ItemStack(ModItems.BASIC_CRUSHER_BLOCK_ITEM.get()),
+                    List.of(
+                            "guidebook.terminalmod.chapter.basic_crusher.p1",
+                            "guidebook.terminalmod.chapter.basic_crusher.p2",
+                            "guidebook.terminalmod.chapter.basic_crusher.p3",
+                            "guidebook.terminalmod.chapter.basic_crusher.p4"
+                    )
+            ),
+            new GuidebookChapter(
+                    "induction_crusher",
+                    "guidebook.terminalmod.chapter.induction_crusher.title",
+                    () -> new ItemStack(ModItems.INDUCTION_CRUSHER_BLOCK_ITEM.get()),
+                    List.of(
+                            "guidebook.terminalmod.chapter.induction_crusher.p1",
+                            "guidebook.terminalmod.chapter.induction_crusher.p2",
+                            "guidebook.terminalmod.chapter.induction_crusher.p3",
+                            "guidebook.terminalmod.chapter.induction_crusher.p4"
+                    )
+            ),
+            new GuidebookChapter(
                     "recipes",
                     "guidebook.terminalmod.chapter.recipes.title",
                     () -> new ItemStack(Items.CRAFTING_TABLE),

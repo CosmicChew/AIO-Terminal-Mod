@@ -2,6 +2,7 @@ package com.cosmicchew.terminalmod.init;
 
 import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.block.TerminalBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -173,5 +174,80 @@ public class ModBlocks {
                     .strength(3.5F, 12.0F)
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.NETHERITE_BLOCK)
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.EssenceChamberBlock> ESSENCE_CHAMBER = BLOCKS.registerBlock(
+            "essence_chamber",
+            com.cosmicchew.terminalmod.block.EssenceChamberBlock::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(3.5F, 12.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHERITE_BLOCK)
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.CompressionMachineBlock> COMPRESSION_MACHINE = BLOCKS.registerBlock(
+            "compression_machine",
+            com.cosmicchew.terminalmod.block.CompressionMachineBlock::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(4.0F, 15.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHERITE_BLOCK)
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.BasicCrusherBlock> BASIC_CRUSHER = BLOCKS.registerBlock(
+            "basic_crusher",
+            com.cosmicchew.terminalmod.block.BasicCrusherBlock::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(3.5F, 12.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .lightLevel(state -> state.getValue(com.cosmicchew.terminalmod.block.BasicCrusherBlock.LIT) ? 13 : 0)
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.InductionCrusherBlock> INDUCTION_CRUSHER = BLOCKS.registerBlock(
+            "induction_crusher",
+            com.cosmicchew.terminalmod.block.InductionCrusherBlock::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(4.0F, 15.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .lightLevel(state -> state.getValue(com.cosmicchew.terminalmod.block.InductionCrusherBlock.LIT) ? 13 : 0)
+    );
+
+    // Tin Ores and Metal Blocks
+    public static final DeferredBlock<Block> TIN_ORE = BLOCKS.registerBlock(
+            "tin_ore",
+            Block::new,
+            p -> p.mapColor(MapColor.STONE)
+                    .strength(3.0F, 3.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.STONE)
+    );
+
+    public static final DeferredBlock<Block> DEEPSLATE_TIN_ORE = BLOCKS.registerBlock(
+            "deepslate_tin_ore",
+            Block::new,
+            p -> p.mapColor(MapColor.DEEPSLATE)
+                    .strength(4.5F, 3.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.DEEPSLATE)
+    );
+
+    public static final DeferredBlock<Block> RAW_TIN_BLOCK = BLOCKS.registerBlock(
+            "raw_tin_block",
+            Block::new,
+            p -> p.mapColor(MapColor.RAW_IRON)
+                    .strength(5.0F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.STONE)
+    );
+
+    public static final DeferredBlock<Block> TIN_BLOCK = BLOCKS.registerBlock(
+            "tin_block",
+            Block::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(5.0F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.METAL)
     );
 }

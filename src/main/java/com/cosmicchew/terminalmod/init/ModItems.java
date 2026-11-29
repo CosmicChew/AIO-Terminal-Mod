@@ -420,6 +420,117 @@ public class ModItems {
             ModBlocks.DRIVE_BAY
     );
 
+    // Mob Grinding System
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.EmptyCanisterItem> EMPTY_CANISTER = ITEMS.registerItem(
+            "empty_canister",
+            com.cosmicchew.terminalmod.item.EmptyCanisterItem::new,
+            p -> p.stacksTo(64)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.MobGrindModuleItem> MOB_GRIND_MODULE = ITEMS.registerItem(
+            "mob_grind_module",
+            com.cosmicchew.terminalmod.item.MobGrindModuleItem::new,
+            p -> p.stacksTo(1)
+    );
+
+    // Basic Crusher & Ore Dusts
+    public static final DeferredItem<Item> IRON_DUST = ITEMS.registerItem(
+            "iron_dust",
+            Item::new,
+            p -> p.stacksTo(64)
+    );
+    public static final DeferredItem<Item> COPPER_DUST = ITEMS.registerItem(
+            "copper_dust",
+            Item::new,
+            p -> p.stacksTo(64)
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> BASIC_CRUSHER_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(
+            "basic_crusher",
+            ModBlocks.BASIC_CRUSHER
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> INDUCTION_CRUSHER_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(
+            "induction_crusher",
+            ModBlocks.INDUCTION_CRUSHER
+    );
+
+    // Tin Materials & Block Items
+    public static final DeferredItem<Item> RAW_TIN = ITEMS.registerItem(
+            "raw_tin",
+            Item::new,
+            p -> p.stacksTo(64)
+    );
+    public static final DeferredItem<Item> TIN_INGOT = ITEMS.registerItem(
+            "tin_ingot",
+            Item::new,
+            p -> p.stacksTo(64)
+    );
+    public static final DeferredItem<Item> TIN_DUST = ITEMS.registerItem(
+            "tin_dust",
+            Item::new,
+            p -> p.stacksTo(64)
+    );
+    public static final DeferredItem<Item> TIN_NUGGET = ITEMS.registerItem(
+            "tin_nugget",
+            Item::new,
+            p -> p.stacksTo(64)
+    );
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> TIN_ORE_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(
+            "tin_ore",
+            ModBlocks.TIN_ORE
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> DEEPSLATE_TIN_ORE_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(
+            "deepslate_tin_ore",
+            ModBlocks.DEEPSLATE_TIN_ORE
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> RAW_TIN_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(
+            "raw_tin_block",
+            ModBlocks.RAW_TIN_BLOCK
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> TIN_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(
+            "tin_block",
+            ModBlocks.TIN_BLOCK
+    );
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> ESSENCE_CHAMBER_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(
+            "essence_chamber",
+            ModBlocks.ESSENCE_CHAMBER
+    );
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> COMPRESSION_MACHINE_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(
+            "compression_machine",
+            ModBlocks.COMPRESSION_MACHINE
+    );
+
+    public static final Map<com.cosmicchew.terminalmod.mobgrind.MobGrindType, DeferredItem<com.cosmicchew.terminalmod.item.MobEssenceItem>> MOB_ESSENCES = new LinkedHashMap<>();
+    public static final Map<com.cosmicchew.terminalmod.mobgrind.MobGrindType, DeferredItem<com.cosmicchew.terminalmod.item.MobCoreItem>> MOB_CORES = new LinkedHashMap<>();
+    public static final Map<com.cosmicchew.terminalmod.mobgrind.MobGrindType, DeferredItem<com.cosmicchew.terminalmod.item.MobCanisterItem>> MOB_CANISTERS = new LinkedHashMap<>();
+
+    static {
+        for (com.cosmicchew.terminalmod.mobgrind.MobGrindType type : com.cosmicchew.terminalmod.mobgrind.MobGrindType.values()) {
+            DeferredItem<com.cosmicchew.terminalmod.item.MobEssenceItem> essence = ITEMS.registerItem(
+                    type.getId() + "_essence",
+                    p -> new com.cosmicchew.terminalmod.item.MobEssenceItem(type, p),
+                    p -> p.stacksTo(64)
+            );
+            MOB_ESSENCES.put(type, essence);
+
+            DeferredItem<com.cosmicchew.terminalmod.item.MobCoreItem> core = ITEMS.registerItem(
+                    type.getId() + "_core",
+                    p -> new com.cosmicchew.terminalmod.item.MobCoreItem(type, p),
+                    p -> p.stacksTo(64)
+            );
+            MOB_CORES.put(type, core);
+
+            DeferredItem<com.cosmicchew.terminalmod.item.MobCanisterItem> canister = ITEMS.registerItem(
+                    type.getId() + "_canister",
+                    p -> new com.cosmicchew.terminalmod.item.MobCanisterItem(type, p),
+                    p -> p.stacksTo(16)
+            );
+            MOB_CANISTERS.put(type, canister);
+        }
+    }
+
     private static DeferredItem<UpgradeCardItem> registerUpgradeCard(String name, UpgradeType type) {
         return ITEMS.registerItem(
                 name,

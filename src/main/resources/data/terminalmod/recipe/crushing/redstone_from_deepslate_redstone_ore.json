@@ -1,0 +1,10 @@
+{
+  "type": "terminalmod:crushing",
+  "ingredient": "minecraft:deepslate_redstone_ore",
+  "result": {
+    "count": 10,
+    "id": "minecraft:redstone"
+  },
+  "processing_time": 100,
+  "pressure_cost": 20
+}

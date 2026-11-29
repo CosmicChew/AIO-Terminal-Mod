@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "terminalmod:iron_dust",
+    "terminalmod:copper_dust",
+    "terminalmod:tin_dust",
+    "#c:dusts/iron",
+    "#c:dusts/copper",
+    "#c:dusts/tin"
+  ]
+}

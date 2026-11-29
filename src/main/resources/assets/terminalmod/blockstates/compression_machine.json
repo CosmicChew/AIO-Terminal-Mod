@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "terminalmod:block/compression_machine" },
+    "facing=east": { "model": "terminalmod:block/compression_machine", "y": 90 },
+    "facing=south": { "model": "terminalmod:block/compression_machine", "y": 180 },
+    "facing=west": { "model": "terminalmod:block/compression_machine", "y": 270 }
+  }
+}

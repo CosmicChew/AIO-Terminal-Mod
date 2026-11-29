@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "terminalmod:item/zombified_piglin_canister"
+  }
+}

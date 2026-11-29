@@ -1,0 +1,10 @@
+{
+  "type": "terminalmod:crushing",
+  "ingredient": "minecraft:deepslate_lapis_ore",
+  "result": {
+    "count": 12,
+    "id": "minecraft:lapis_lazuli"
+  },
+  "processing_time": 100,
+  "pressure_cost": 20
+}

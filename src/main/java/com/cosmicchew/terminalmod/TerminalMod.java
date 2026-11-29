@@ -63,6 +63,9 @@ public class TerminalMod {
         ModMenuTypes.MENUS.register(modEventBus);
         ModCreativeTabs.CREATIVE_MODE_TABS.register(modEventBus);
         com.cosmicchew.terminalmod.init.ModDataComponents.DATA_COMPONENTS.register(modEventBus);
+        com.cosmicchew.terminalmod.init.ModLootModifiers.LOOT_MODIFIERS.register(modEventBus);
+        com.cosmicchew.terminalmod.init.ModRecipeTypes.RECIPE_TYPES.register(modEventBus);
+        com.cosmicchew.terminalmod.init.ModRecipeSerializers.RECIPE_SERIALIZERS.register(modEventBus);
 
         // Data Generation
         modEventBus.addListener(net.neoforged.neoforge.data.event.GatherDataEvent.Client.class, com.cosmicchew.terminalmod.init.ModRecipes::onGatherData);
@@ -97,6 +100,7 @@ public class TerminalMod {
             registrar.playToServer(com.cosmicchew.terminalmod.network.TerminalGlobalTagBlockPayload.TYPE, com.cosmicchew.terminalmod.network.TerminalGlobalTagBlockPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.TerminalGlobalTagBlockPayload::handle);
             registrar.playToServer(com.cosmicchew.terminalmod.network.DriveBayPriorityPayload.TYPE, com.cosmicchew.terminalmod.network.DriveBayPriorityPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.DriveBayPriorityPayload::handle);
             registrar.playToServer(com.cosmicchew.terminalmod.network.TerminalSecurityActionPayload.TYPE, com.cosmicchew.terminalmod.network.TerminalSecurityActionPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.TerminalSecurityActionPayload::handle);
+            registrar.playToServer(com.cosmicchew.terminalmod.network.EssenceChamberCraftPayload.TYPE, com.cosmicchew.terminalmod.network.EssenceChamberCraftPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.EssenceChamberCraftPayload::handle);
             registrar.playToClient(TerminalSyncPayload.TYPE, TerminalSyncPayload.STREAM_CODEC, TerminalSyncPayload::handle);
         });
 
@@ -227,6 +231,35 @@ public class TerminalMod {
                     net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
                     ModBlockEntities.TANK_VALVE_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
+            );
+
+            // Basic Crusher Capabilities (Item, Fluid)
+            event.registerBlockEntity(
+                    net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
+                    ModBlockEntities.BASIC_CRUSHER_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getItemResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,
+                    ModBlockEntities.BASIC_CRUSHER_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getFluidResourceHandler(side)
+            );
+
+            // Induction Crusher Capabilities (Energy, Fluid, Item)
+            event.registerBlockEntity(
+                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    ModBlockEntities.INDUCTION_CRUSHER_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
+            event.registerBlockEntity(
+                    net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,
+                    ModBlockEntities.INDUCTION_CRUSHER_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getFluidResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
+                    ModBlockEntities.INDUCTION_CRUSHER_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getItemResourceHandler(side)
             );
         });
 

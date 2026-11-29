@@ -207,6 +207,13 @@ public class TerminalMenu extends AbstractContainerMenu {
     private final int[] beeHoneyLevels = new int[TerminalBlockEntity.RANCH_SOCKETS_COUNT];
     private final int[] beeTickProgress = new int[TerminalBlockEntity.RANCH_SOCKETS_COUNT];
 
+    // Mob Grinding System
+    private final SimpleContainer mobGrindModuleContainer;
+    private int mobGrindModuleSlotIndex = -1;
+    private final SimpleContainer mobCanisterContainer;
+    private int mobCanisterSlotIndex = -1;
+    private int mobGrinderProgress = 0;
+
     private final Map<FarmType, SimpleContainer> clientFarmGridContainers = new EnumMap<>(FarmType.class);
     private final Map<FarmType, int[]> clientFarmGrowthStagesMap = new EnumMap<>(FarmType.class);
     {
@@ -503,7 +510,9 @@ public class TerminalMenu extends AbstractContainerMenu {
                 || container == this.farmChipContainer
                 || container == this.ranchCardContainer
                 || container == this.agricultureContainer
-                || container == this.ranchCapsuleContainer;
+                || container == this.ranchCapsuleContainer
+                || container == this.mobGrindModuleContainer
+                || container == this.mobCanisterContainer;
     }
 
     // Autocrafting Target State & Queue State
@@ -690,6 +699,20 @@ public class TerminalMenu extends AbstractContainerMenu {
                 slotsChanged(this);
             }
         };
+        this.mobGrindModuleContainer = new SimpleContainer(1) {
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                slotsChanged(this);
+            }
+        };
+        this.mobCanisterContainer = new SimpleContainer(1) {
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                slotsChanged(this);
+            }
+        };
 
         if (initialData != null && !initialData.isEmpty()) {
             this.terminalHeight = TerminalHeight.fromOrdinal(initialData.getIntOr("TerminalHeight", 0));
@@ -783,6 +806,20 @@ public class TerminalMenu extends AbstractContainerMenu {
                 slotsChanged(this);
             }
         };
+        this.mobGrindModuleContainer = new SimpleContainer(1) {
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                slotsChanged(this);
+            }
+        };
+        this.mobCanisterContainer = new SimpleContainer(1) {
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                slotsChanged(this);
+            }
+        };
 
         loadTerminalData();
         checkWirelessConnection();
@@ -815,6 +852,8 @@ public class TerminalMenu extends AbstractContainerMenu {
         this.farmBoneMealContainer = (blockEntity != null) ? blockEntity.getFarmBoneMealContainer() : new SimpleContainer(1);
         this.ranchCardContainer = (blockEntity != null) ? blockEntity.getRanchCardContainer() : new SimpleContainer(1);
         this.ranchCapsuleContainer = (blockEntity != null) ? blockEntity.getRanchCapsuleContainer() : new SimpleContainer(TerminalBlockEntity.RANCH_SOCKETS_COUNT);
+        this.mobGrindModuleContainer = (blockEntity != null) ? blockEntity.getMobGrindModuleContainer() : new SimpleContainer(1);
+        this.mobCanisterContainer = (blockEntity != null) ? blockEntity.getMobCanisterContainer() : new SimpleContainer(1);
 
         if (this.blockEntity != null) {
             this.activeLeftPanel = blockEntity.getActiveLeftPanel();
@@ -1116,6 +1155,23 @@ public class TerminalMenu extends AbstractContainerMenu {
         if (this.ranchCardSlotIndex >= 0 && this.ranchCardSlotIndex < this.slots.size()) {
             Slot slot = this.slots.get(this.ranchCardSlotIndex);
             setSlotCoordinates(slot, -19, 88);
+        }
+
+        // Mob Grind Module slot (external left rail at x: -19, y: 110)
+        if (this.mobGrindModuleSlotIndex >= 0 && this.mobGrindModuleSlotIndex < this.slots.size()) {
+            Slot slot = this.slots.get(this.mobGrindModuleSlotIndex);
+            setSlotCoordinates(slot, -19, 110);
+        }
+
+        // Mob Canister slot (inside Mob Grinder Left-Rail UI at LEFT_PANEL_REL_X + 101, 68)
+        if (this.mobCanisterSlotIndex >= 0 && this.mobCanisterSlotIndex < this.slots.size()) {
+            Slot slot = this.slots.get(this.mobCanisterSlotIndex);
+            boolean grinderOpen = (this.activeLeftPanel == LeftPanel.MOB_GRINDER && hasMobGrindModule());
+            if (grinderOpen) {
+                setSlotCoordinates(slot, LEFT_PANEL_REL_X + 101, 68);
+            } else {
+                setSlotCoordinates(slot, -9999, -9999);
+            }
         }
 
         // Modular Husbandry Animal Capsule slots (4 bays on right rail when LeftPanel.RANCHING is active)
@@ -2458,12 +2514,65 @@ public class TerminalMenu extends AbstractContainerMenu {
             });
         }
 
+        // 18. Mob Grind Module Socket (Always at x: -19, y: 110 on left rail)
+        this.mobGrindModuleSlotIndex = this.slots.size();
+        this.addSlot(new Slot(this.mobGrindModuleContainer, 0, -19, 110) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return !stack.isEmpty() && stack.getItem() instanceof com.cosmicchew.terminalmod.item.MobGrindModuleItem;
+            }
+            @Override
+            public int getMaxStackSize() { return 1; }
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                onMobGrindModuleChanged();
+            }
+            @Override
+            public void onTake(Player p, ItemStack stack) {
+                super.onTake(p, stack);
+                onMobGrindModuleChanged();
+            }
+        });
+
+        // 19. Mob Canister Socket (Inside Mob Grinder Left-Rail UI at LEFT_PANEL_REL_X + 101, 68)
+        this.mobCanisterSlotIndex = this.slots.size();
+        boolean grinderOpenInitial = (this.activeLeftPanel == LeftPanel.MOB_GRINDER && hasMobGrindModule());
+        int canX = grinderOpenInitial ? (LEFT_PANEL_REL_X + 101) : -9999;
+        int canY = grinderOpenInitial ? 68 : -9999;
+        this.addSlot(new Slot(this.mobCanisterContainer, 0, canX, canY) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return !stack.isEmpty() && stack.getItem() instanceof com.cosmicchew.terminalmod.item.MobCanisterItem;
+            }
+            @Override
+            public int getMaxStackSize() { return 1; }
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                saveTerminalData();
+                updateSlotPositions();
+            }
+            @Override
+            public void onTake(Player p, ItemStack stack) {
+                super.onTake(p, stack);
+                saveTerminalData();
+                updateSlotPositions();
+            }
+        });
+
         // Data Slots for lightweight vanilla integer synchronization
         this.addDataSlot(new DataSlot() {
             @Override
             public int get() { return getRanchProgress(); }
             @Override
             public void set(int value) { ranchProgress = value; }
+        });
+        this.addDataSlot(new DataSlot() {
+            @Override
+            public int get() { return getMobGrinderProgress(); }
+            @Override
+            public void set(int value) { mobGrinderProgress = value; }
         });
         for (int i = 0; i < TerminalBlockEntity.RANCH_SOCKETS_COUNT; i++) {
             final int bayIdx = i;
@@ -3161,6 +3270,9 @@ public class TerminalMenu extends AbstractContainerMenu {
                     this.beeHoneyLevels[i] = blockEntity.getBeeHoneyLevel(i);
                     this.beeTickProgress[i] = blockEntity.getBeeTickProgress(i);
                 }
+                this.mobGrindModuleContainer.setItem(0, blockEntity.getMobGrindModuleContainer().getItem(0));
+                this.mobCanisterContainer.setItem(0, blockEntity.getMobCanisterContainer().getItem(0));
+                this.mobGrinderProgress = blockEntity.getMobGrinderProgress();
                 refreshActiveVillager();
                 updateCraftingResult();
                 updateCartographyResult();
@@ -3430,6 +3542,20 @@ public class TerminalMenu extends AbstractContainerMenu {
                 this.activeLeftPanel = LeftPanel.NONE;
             }
 
+            // Load Mob Grinding System
+            this.mobGrindModuleContainer.setItem(0, ItemStack.EMPTY);
+            tag.getCompound("MobGrindModule").ifPresent(cTag -> {
+                this.mobGrindModuleContainer.setItem(0, TerminalItem.loadItem(cTag, "Module", player.level().registryAccess()));
+            });
+            this.mobCanisterContainer.setItem(0, ItemStack.EMPTY);
+            tag.getCompound("MobCanister").ifPresent(cTag -> {
+                this.mobCanisterContainer.setItem(0, TerminalItem.loadItem(cTag, "Canister", player.level().registryAccess()));
+            });
+            this.mobGrinderProgress = tag.getIntOr("MobGrinderProgress", 0);
+            if (!hasMobGrindModule() && this.activeLeftPanel == LeftPanel.MOB_GRINDER) {
+                this.activeLeftPanel = LeftPanel.NONE;
+            }
+
             // Load Terminal Height & Magnet Option
             this.terminalHeight = TerminalHeight.fromOrdinal(tag.getIntOr("TerminalHeight", 0));
             this.blockMagnetMode = tag.getIntOr("BlockMagnetMode", 0);
@@ -3491,6 +3617,9 @@ public class TerminalMenu extends AbstractContainerMenu {
                 blockEntity.getRanchCapsuleContainer().setItem(i, this.ranchCapsuleContainer.getItem(i));
             }
             blockEntity.setRanchProgress(this.ranchProgress);
+            blockEntity.getMobGrindModuleContainer().setItem(0, this.mobGrindModuleContainer.getItem(0));
+            blockEntity.getMobCanisterContainer().setItem(0, this.mobCanisterContainer.getItem(0));
+            blockEntity.setMobGrinderProgress(this.mobGrinderProgress);
             blockEntity.setChanged();
             return;
         }
@@ -3760,6 +3889,25 @@ public class TerminalMenu extends AbstractContainerMenu {
         tag.putIntArray("BeeHoneyLevels", curLevels);
         tag.putIntArray("BeeTickProgress", curProgress);
 
+        // Save Mob Grinding System
+        ItemStack mobModule = mobGrindModuleContainer.getItem(0);
+        if (!mobModule.isEmpty()) {
+            CompoundTag mmTag = new CompoundTag();
+            TerminalItem.saveItem(mmTag, "Module", mobModule, player.level().registryAccess());
+            tag.put("MobGrindModule", mmTag);
+        } else {
+            tag.remove("MobGrindModule");
+        }
+        ItemStack mobCan = mobCanisterContainer.getItem(0);
+        if (!mobCan.isEmpty()) {
+            CompoundTag mcTag = new CompoundTag();
+            TerminalItem.saveItem(mcTag, "Canister", mobCan, player.level().registryAccess());
+            tag.put("MobCanister", mcTag);
+        } else {
+            tag.remove("MobCanister");
+        }
+        tag.putInt("MobGrinderProgress", getMobGrinderProgress());
+
         tag.putInt("CraftMultiplier", craftMultiplier);
         tag.putInt("TerminalHeight", terminalHeight.ordinal());
         if (!hasModularCard() && activeLeftPanel == LeftPanel.UPGRADES) {
@@ -3772,6 +3920,9 @@ public class TerminalMenu extends AbstractContainerMenu {
             activeLeftPanel = LeftPanel.NONE;
         }
         if (!hasModularRanchingCard() && activeLeftPanel == LeftPanel.RANCHING) {
+            activeLeftPanel = LeftPanel.NONE;
+        }
+        if (!hasMobGrindModule() && activeLeftPanel == LeftPanel.MOB_GRINDER) {
             activeLeftPanel = LeftPanel.NONE;
         }
         tag.putInt("ActiveLeftPanel", activeLeftPanel.ordinal());
@@ -5196,6 +5347,20 @@ public class TerminalMenu extends AbstractContainerMenu {
                 this.activeLeftPanel = LeftPanel.NONE;
             }
 
+            // Load Mob Grinding System
+            this.mobGrindModuleContainer.setItem(0, ItemStack.EMPTY);
+            tag.getCompound("MobGrindModule").ifPresent(cTag -> {
+                this.mobGrindModuleContainer.setItem(0, TerminalItem.loadItem(cTag, "Module", player.level().registryAccess()));
+            });
+            this.mobCanisterContainer.setItem(0, ItemStack.EMPTY);
+            tag.getCompound("MobCanister").ifPresent(cTag -> {
+                this.mobCanisterContainer.setItem(0, TerminalItem.loadItem(cTag, "Canister", player.level().registryAccess()));
+            });
+            this.mobGrinderProgress = tag.getIntOr("MobGrinderProgress", 0);
+            if (!hasMobGrindModule() && this.activeLeftPanel == LeftPanel.MOB_GRINDER) {
+                this.activeLeftPanel = LeftPanel.NONE;
+            }
+
             for (int i = 0; i < com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT; i++) {
                 this.agricultureContainer.setItem(i, ItemStack.EMPTY);
             }
@@ -5405,6 +5570,25 @@ public class TerminalMenu extends AbstractContainerMenu {
         tag.putIntArray("BeeHoneyLevels", curLevels);
         tag.putIntArray("BeeTickProgress", curProgress);
 
+        // Save Mob Grinding System
+        ItemStack mobModule = mobGrindModuleContainer.getItem(0);
+        if (!mobModule.isEmpty()) {
+            CompoundTag mmTag = new CompoundTag();
+            TerminalItem.saveItem(mmTag, "Module", mobModule, player.level().registryAccess());
+            tag.put("MobGrindModule", mmTag);
+        } else {
+            tag.remove("MobGrindModule");
+        }
+        ItemStack mobCan = mobCanisterContainer.getItem(0);
+        if (!mobCan.isEmpty()) {
+            CompoundTag mcTag = new CompoundTag();
+            TerminalItem.saveItem(mcTag, "Canister", mobCan, player.level().registryAccess());
+            tag.put("MobCanister", mcTag);
+        } else {
+            tag.remove("MobCanister");
+        }
+        tag.putInt("MobGrinderProgress", getMobGrinderProgress());
+
         tag.putInt("CraftMultiplier", craftMultiplier);
         tag.putInt("TerminalHeight", terminalHeight.ordinal());
         if (!hasModularCard() && activeLeftPanel == LeftPanel.UPGRADES) {
@@ -5417,6 +5601,9 @@ public class TerminalMenu extends AbstractContainerMenu {
             activeLeftPanel = LeftPanel.NONE;
         }
         if (!hasModularRanchingCard() && activeLeftPanel == LeftPanel.RANCHING) {
+            activeLeftPanel = LeftPanel.NONE;
+        }
+        if (!hasMobGrindModule() && activeLeftPanel == LeftPanel.MOB_GRINDER) {
             activeLeftPanel = LeftPanel.NONE;
         }
         tag.putInt("ActiveLeftPanel", activeLeftPanel.ordinal());
@@ -5825,6 +6012,14 @@ public class TerminalMenu extends AbstractContainerMenu {
                 onRanchCardChanged();
             } else if (container == this.ranchCapsuleContainer) {
                 onRanchCapsuleChanged();
+            } else if (container == this.mobGrindModuleContainer) {
+                onMobGrindModuleChanged();
+            } else if (container == this.mobCanisterContainer) {
+                if (isServer) {
+                    saveTerminalData();
+                    broadcastFullSync();
+                    broadcastChanges();
+                }
             } else if (container == this.farmBoneMealContainer || container == this.farmGridContainer) {
                 if (isServer) {
                     saveTerminalData();
@@ -6653,6 +6848,20 @@ public class TerminalMenu extends AbstractContainerMenu {
                     return ItemStack.EMPTY;
                 }
                 onRanchCardChanged();
+            } else if (index == mobGrindModuleSlotIndex) {
+                if (!this.moveItemStackTo(slotStack, playerInvStartIndex, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+                onMobGrindModuleChanged();
+            } else if (index == mobCanisterSlotIndex) {
+                if (!this.moveItemStackTo(slotStack, playerInvStartIndex, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+                if (isServer) {
+                    saveTerminalData();
+                    broadcastFullSync();
+                    broadcastChanges();
+                }
             } else if (farmBoneMealSlotIndex >= 0 && index == farmBoneMealSlotIndex) {
                 if (!this.moveItemStackTo(slotStack, playerInvStartIndex, invEnd, true)) {
                     return ItemStack.EMPTY;
@@ -6739,6 +6948,22 @@ public class TerminalMenu extends AbstractContainerMenu {
                 } else if (slotStack.is(com.cosmicchew.terminalmod.init.ModItems.MODULAR_RANCHING_CARD.get())) {
                     if (ranchCardContainer.getItem(0).isEmpty() && ranchCardSlotIndex >= 0 && ranchCardSlotIndex < this.slots.size() && this.moveItemStackTo(slotStack, ranchCardSlotIndex, ranchCardSlotIndex + 1, false)) {
                         onRanchCardChanged();
+                    } else {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (slotStack.getItem() instanceof com.cosmicchew.terminalmod.item.MobGrindModuleItem) {
+                    if (mobGrindModuleContainer.getItem(0).isEmpty() && mobGrindModuleSlotIndex >= 0 && mobGrindModuleSlotIndex < this.slots.size() && this.moveItemStackTo(slotStack, mobGrindModuleSlotIndex, mobGrindModuleSlotIndex + 1, false)) {
+                        onMobGrindModuleChanged();
+                    } else {
+                        return ItemStack.EMPTY;
+                    }
+                } else if (slotStack.getItem() instanceof com.cosmicchew.terminalmod.item.MobCanisterItem) {
+                    if (hasMobGrindModule() && mobCanisterContainer.getItem(0).isEmpty() && mobCanisterSlotIndex >= 0 && mobCanisterSlotIndex < this.slots.size() && this.moveItemStackTo(slotStack, mobCanisterSlotIndex, mobCanisterSlotIndex + 1, false)) {
+                        if (isServer) {
+                            saveTerminalData();
+                            broadcastFullSync();
+                            broadcastChanges();
+                        }
                     } else {
                         return ItemStack.EMPTY;
                     }
@@ -7396,6 +7621,84 @@ public class TerminalMenu extends AbstractContainerMenu {
             this.blockEntity.setBeeTickProgress(bay, progress);
         } else if (bay >= 0 && bay < TerminalBlockEntity.RANCH_SOCKETS_COUNT) {
             beeTickProgress[bay] = Math.max(0, progress);
+        }
+    }
+
+    public SimpleContainer getMobGrindModuleContainer() { return mobGrindModuleContainer; }
+    public SimpleContainer getMobCanisterContainer() { return mobCanisterContainer; }
+    public boolean hasMobGrindModule() {
+        ItemStack mod = mobGrindModuleContainer.getItem(0);
+        return !mod.isEmpty() && mod.getItem() instanceof com.cosmicchew.terminalmod.item.MobGrindModuleItem;
+    }
+    public boolean hasMobCanister() {
+        ItemStack can = mobCanisterContainer.getItem(0);
+        return !can.isEmpty() && can.getItem() instanceof com.cosmicchew.terminalmod.item.MobCanisterItem;
+    }
+    public ItemStack getMobCanister() {
+        return mobCanisterContainer.getItem(0);
+    }
+    public int getMobGrinderProgress() {
+        return (blockEntity != null) ? blockEntity.getMobGrinderProgress() : mobGrinderProgress;
+    }
+    public void setMobGrinderProgress(int progress) {
+        this.mobGrinderProgress = progress;
+        if (blockEntity != null) blockEntity.setMobGrinderProgress(progress);
+    }
+    public void onMobGrindModuleChanged() {
+        if (!hasMobGrindModule() && activeLeftPanel == LeftPanel.MOB_GRINDER) {
+            setActiveLeftPanel(LeftPanel.NONE);
+        }
+        updateSlotPositions();
+        if (isServer) {
+            saveTerminalData();
+            broadcastFullSync();
+            broadcastChanges();
+        }
+    }
+    public void extractMobGrindModule() {
+        if (!isServer) return;
+        ItemStack mod = mobGrindModuleContainer.getItem(0);
+        if (!mod.isEmpty()) {
+            ItemStack toExtract = mod.copy();
+            mobGrindModuleContainer.setItem(0, ItemStack.EMPTY);
+            if (!player.getInventory().add(toExtract)) {
+                player.drop(toExtract, false);
+            }
+            ItemStack can = mobCanisterContainer.getItem(0);
+            if (!can.isEmpty()) {
+                ItemStack canCopy = can.copy();
+                mobCanisterContainer.setItem(0, ItemStack.EMPTY);
+                if (!player.getInventory().add(canCopy)) {
+                    player.drop(canCopy, false);
+                }
+            }
+            this.mobGrinderProgress = 0;
+            if (blockEntity != null) blockEntity.setMobGrinderProgress(0);
+            player.level().playSound(null, player.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 1.0F, 1.0F);
+            if (activeLeftPanel == LeftPanel.MOB_GRINDER) {
+                setActiveLeftPanel(LeftPanel.NONE);
+            }
+            onMobGrindModuleChanged();
+            saveTerminalData();
+            broadcastFullSync();
+            broadcastChanges();
+        }
+    }
+    public void extractMobCanister() {
+        if (!isServer) return;
+        ItemStack can = mobCanisterContainer.getItem(0);
+        if (!can.isEmpty()) {
+            ItemStack canCopy = can.copy();
+            mobCanisterContainer.setItem(0, ItemStack.EMPTY);
+            this.mobGrinderProgress = 0;
+            if (blockEntity != null) blockEntity.setMobGrinderProgress(0);
+            if (!player.getInventory().add(canCopy)) {
+                player.drop(canCopy, false);
+            }
+            player.level().playSound(null, player.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 1.0F, 1.0F);
+            saveTerminalData();
+            broadcastFullSync();
+            broadcastChanges();
         }
     }
 

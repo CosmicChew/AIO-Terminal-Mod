@@ -110,6 +110,38 @@ public class ModCreativeTabs {
                         output.accept(ModItems.MANGROVE_FOREST_CHIP.get());
                         output.accept(ModItems.PALE_OAK_FOREST_CHIP.get());
 
+                        // Modular Mob Grinding System
+                        output.accept(ModItems.MOB_GRIND_MODULE.get());
+                        output.accept(ModItems.EMPTY_CANISTER.get());
+                        output.accept(ModItems.ESSENCE_CHAMBER_BLOCK_ITEM.get());
+                        output.accept(ModItems.COMPRESSION_MACHINE_BLOCK_ITEM.get());
+
+                        // Basic Crusher, Induction Crusher & Ore Dusts
+                        output.accept(ModItems.BASIC_CRUSHER_BLOCK_ITEM.get());
+                        output.accept(ModItems.INDUCTION_CRUSHER_BLOCK_ITEM.get());
+                        output.accept(ModItems.IRON_DUST.get());
+                        output.accept(ModItems.COPPER_DUST.get());
+
+                        // Tin Materials & Blocks
+                        output.accept(ModItems.RAW_TIN.get());
+                        output.accept(ModItems.TIN_INGOT.get());
+                        output.accept(ModItems.TIN_DUST.get());
+                        output.accept(ModItems.TIN_NUGGET.get());
+                        output.accept(ModItems.TIN_ORE_BLOCK_ITEM.get());
+                        output.accept(ModItems.DEEPSLATE_TIN_ORE_BLOCK_ITEM.get());
+                        output.accept(ModItems.RAW_TIN_BLOCK_ITEM.get());
+                        output.accept(ModItems.TIN_BLOCK_ITEM.get());
+
+                        // Mob Essences, Cores, and Canisters
+                        for (var type : com.cosmicchew.terminalmod.mobgrind.MobGrindType.values()) {
+                            var ess = ModItems.MOB_ESSENCES.get(type);
+                            if (ess != null) output.accept(ess.get());
+                            var cor = ModItems.MOB_CORES.get(type);
+                            if (cor != null) output.accept(cor.get());
+                            var can = ModItems.MOB_CANISTERS.get(type);
+                            if (can != null) output.accept(can.get());
+                        }
+
                         // Tools & Logistics
                         output.accept(ModItems.WRENCH.get());
                         output.accept(ModItems.SPEED_UPGRADE.get());

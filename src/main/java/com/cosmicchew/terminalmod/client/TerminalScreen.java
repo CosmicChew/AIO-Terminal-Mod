@@ -682,6 +682,22 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             }
         }
 
+        if (insideMobGrindSocket(event.x(), event.y())) {
+            if (hasShiftDown() || event.button() == 1) {
+                if (this.menu.hasMobGrindModule()) {
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalExtractChipPayload(this.menu.containerId, 4));
+                    return true;
+                }
+            } else if (event.button() == 0) {
+                if (this.menu.hasMobGrindModule() && this.menu.getCarried().isEmpty()) {
+                    LeftPanel next = (this.menu.getActiveLeftPanel() == LeftPanel.MOB_GRINDER) ? LeftPanel.NONE : LeftPanel.MOB_GRINDER;
+                    this.menu.setActiveLeftPanel(next);
+                    ClientPacketDistributor.sendToServer(new TerminalToggleLeftPanelPayload(this.menu.containerId, next.ordinal()));
+                    return true;
+                }
+            }
+        }
+
         // Left Panel Interactive Elements (Buttons inside expanded Left Panel)
         if (this.menu.getActiveLeftPanel() == LeftPanel.UPGRADES && event.button() == 0) {
             int panelX = getLeftPanelX();
@@ -811,6 +827,27 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             if (insideRect(event.x(), event.y(), ejX, ejY, 74, 14)) {
                 ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalExtractChipPayload(this.menu.containerId, 3));
                 return true;
+            }
+        }
+
+        if (this.menu.getActiveLeftPanel() == LeftPanel.MOB_GRINDER && this.menu.hasMobGrindModule() && event.button() == 0) {
+            int panelX = getLeftPanelX();
+            int panelY = this.topPos;
+            // Eject module button
+            int ejX = panelX + 73;
+            int ejY = panelY + 22;
+            if (insideRect(event.x(), event.y(), ejX, ejY, 74, 14)) {
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalExtractChipPayload(this.menu.containerId, 4));
+                return true;
+            }
+            // Eject canister button
+            if (this.menu.hasMobCanister()) {
+                int cEjX = panelX + 78;
+                int cEjY = panelY + 88;
+                if (insideRect(event.x(), event.y(), cEjX, cEjY, 64, 12)) {
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalExtractChipPayload(this.menu.containerId, 5));
+                    return true;
+                }
             }
         }
 
@@ -1542,8 +1579,14 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         return mouseX >= rsx && mouseX < rsx + 18 && mouseY >= rsy && mouseY < rsy + 18;
     }
 
+    private boolean insideMobGrindSocket(double mouseX, double mouseY) {
+        int msx = this.leftPos - 20;
+        int msy = this.topPos + 109;
+        return mouseX >= msx && mouseX < msx + 18 && mouseY >= msy && mouseY < msy + 18;
+    }
+
     private boolean insideJeiSyncButton(double mouseX, double mouseY) {
-        return insideRect(mouseX, mouseY, this.leftPos - 20, this.topPos + 129, 18, 14);
+        return insideRect(mouseX, mouseY, this.leftPos - 20, this.topPos + 151, 18, 14);
     }
 
     private boolean insideScrollbar(double mouseX, double mouseY) {
@@ -1562,7 +1605,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
     private boolean insideSortButton(double mouseX, double mouseY) {
         int x = this.leftPos - 20;
-        int y = this.topPos + 110;
+        int y = this.topPos + 132;
         return mouseX >= x && mouseX < x + 18 && mouseY >= y && mouseY < y + 16;
     }
 
@@ -1703,6 +1746,11 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         graphics.fill(x, y + h - 1, x + w, y + h, color);
         graphics.fill(x, y + 1, x + 1, y + h - 1, color);
         graphics.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
+    }
+
+    private void drawGroove(GuiGraphicsExtractor graphics, int x, int y, int w) {
+        graphics.fill(x, y, x + w, y + 1, 0xFF3A4450);
+        graphics.fill(x, y + 1, x + w, y + 2, 0xFF5A6674);
     }
 
     private void drawMicrochipIcon(GuiGraphicsExtractor graphics, int x, int y, boolean selected) {
@@ -2078,17 +2126,39 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             graphics.fill(rsx + 5, rsy + 5, rsx + 11, rsy + 11, 0x44F59E0B);
         }
 
-        // External Left Rail: 5. Sort Mode Button (x: -20, y: 110, w: 18, h: 16)
+        // External Left Rail: 5. Dedicated Mob Grind Module Socket (slot at -19, 110)
+        int msx = this.leftPos - 19;
+        int msy = this.topPos + 110;
+        boolean mHovered = insideMobGrindSocket(mouseX, mouseY);
+        boolean hasMobModule = this.menu.hasMobGrindModule();
+        boolean mSelected = (this.menu.getActiveLeftPanel() == LeftPanel.MOB_GRINDER);
+
+        drawTechSlot(graphics, msx, msy);
+        graphics.fill(msx - 3, msy + 4, msx - 1, msy + 12, mSelected ? 0xFF2ECC71 : (hasMobModule ? 0xFFFFD700 : 0xFF555555));
+
+        if (mSelected) {
+            drawBoxOutline(graphics, msx - 1, msy - 1, 18, 18, 0xFF2ECC71);
+        } else if (hasMobModule) {
+            drawBoxOutline(graphics, msx - 1, msy - 1, 18, 18, 0xFFFFD700);
+        } else {
+            if (mHovered) {
+                drawBoxOutline(graphics, msx - 1, msy - 1, 18, 18, 0xFF5A6E82);
+            }
+            // Draw faint ghost skull/red silhouette in empty socket
+            graphics.fill(msx + 5, msy + 5, msx + 11, msy + 11, 0x44E74C3C);
+        }
+
+        // External Left Rail: 6. Sort Mode Button (x: -20, y: 132, w: 18, h: 16)
         boolean sortHovered = insideSortButton(mouseX, mouseY);
         int sortX = this.leftPos - 20;
-        int sortY = this.topPos + 110;
+        int sortY = this.topPos + 132;
         graphics.fill(sortX, sortY, sortX + 18, sortY + 16, sortHovered ? 0xFF5D6D7E : 0xFF34495E);
         graphics.fill(sortX + 1, sortY + 1, sortX + 17, sortY + 15, sortHovered ? 0xFF4A5A6A : 0xFF2C3E50);
         drawFlatCenteredText(graphics, currentSort.getLabel(), sortX + 9, sortY + 4, 0xFFFFFFFF);
 
-        // External Left Rail: 6. JEI Sync Mode Button (x: -20, y: 129, w: 18, h: 14)
+        // External Left Rail: 7. JEI Sync Mode Button (x: -20, y: 151, w: 18, h: 14)
         int jbx = this.leftPos - 20;
-        int jby = this.topPos + 129;
+        int jby = this.topPos + 151;
         boolean jHovered = insideJeiSyncButton(mouseX, mouseY);
         graphics.fill(jbx, jby, jbx + 18, jby + 14, jHovered ? 0xFF2A3644 : 0xFF1C2228);
         drawBoxOutline(graphics, jbx, jby, 18, 14, jeiSyncMode.getColor());
@@ -2279,13 +2349,18 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         if (activeLeft == LeftPanel.RANCHING && !this.menu.hasModularRanchingCard()) {
             activeLeft = LeftPanel.NONE;
         }
+        if (activeLeft == LeftPanel.MOB_GRINDER && !this.menu.hasMobGrindModule()) {
+            activeLeft = LeftPanel.NONE;
+        }
         if (activeLeft != LeftPanel.NONE) {
             renderLeftPanel(graphics, activeLeft, mouseX, mouseY);
         }
 
-        // Render Expandable Workstation Side Panel if open, or Animal Farm Panel if Ranching active
+        // Render Expandable Workstation Side Panel if open, Animal Farm Panel if Ranching active, or Mob Grinder Panel if Mob Grinder active
         if (this.menu.getActiveLeftPanel() == LeftPanel.RANCHING) {
             renderAnimalFarmPanel(graphics, getRightPanelX(), this.topPos, mouseX, mouseY);
+        } else if (this.menu.getActiveLeftPanel() == LeftPanel.MOB_GRINDER) {
+            renderMobGrinderRightPanel(graphics, getRightPanelX(), this.topPos, mouseX, mouseY);
         } else if (this.menu.isWorkstationPanelOpen()) {
             if (this.menu.getActiveRightFarmType() != null) {
                 renderRightFarmPanel(graphics, getRightPanelX(), this.topPos, mouseX, mouseY);
@@ -2750,9 +2825,180 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             }
         } else if (panel == LeftPanel.RANCHING) {
             renderRanchingLeftPanel(graphics, panelX, panelY, mouseX, mouseY);
+        } else if (panel == LeftPanel.MOB_GRINDER) {
+            renderMobGrinderLeftPanel(graphics, panelX, panelY, mouseX, mouseY);
         } else if (panel == LeftPanel.SECURITY) {
             renderSecurityLeftPanel(graphics, panelX, panelY, mouseX, mouseY);
         }
+    }
+
+    private void renderMobGrinderLeftPanel(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        // Header Title
+        drawFlatCenteredText(graphics, "Mob Grinder Module", panelX + 110, panelY + 8, 0xFFFFFFFF);
+
+        // Eject Module button
+        if (this.menu.hasMobGrindModule()) {
+            int ejX = panelX + 73;
+            int ejY = panelY + 22;
+            boolean ejHover = insideRect(mouseX, mouseY, ejX, ejY, 74, 14);
+            graphics.fill(ejX, ejY, ejX + 74, ejY + 14, ejHover ? 0xFFC0392B : 0xFF8B2500);
+            drawBoxOutline(graphics, ejX, ejY, 74, 14, ejHover ? 0xFFFF5555 : 0xFFE74C3C);
+            drawFlatCenteredText(graphics, "EJECT MODULE", ejX + 37, ejY + 3, 0xFFFFFFFF);
+        }
+
+        // Subtitle
+        drawFlatCenteredText(graphics, "Canister Containment", panelX + 110, panelY + 40, 0xFFE74C3C);
+
+        // Canister Slot Frame at panelX + 101, panelY + 68
+        int slotX = panelX + 101;
+        int slotY = panelY + 68;
+        drawTechSlot(graphics, slotX, slotY);
+
+        ItemStack canister = this.menu.getMobCanister();
+        boolean hasCanister = !canister.isEmpty() && canister.getItem() instanceof com.cosmicchew.terminalmod.item.MobCanisterItem;
+
+        if (!hasCanister) {
+            // Draw ghost red canister silhouette
+            graphics.fill(slotX + 5, slotY + 4, slotX + 11, slotY + 12, 0x44E74C3C);
+            drawFlatCenteredText(graphics, "Insert [Mob] Canister", panelX + 110, panelY + 56, 0xFF8899A6);
+        } else {
+            com.cosmicchew.terminalmod.item.MobCanisterItem mci = (com.cosmicchew.terminalmod.item.MobCanisterItem) canister.getItem();
+            com.cosmicchew.terminalmod.mobgrind.MobGrindType mobType = mci.getMobType();
+            String mobName = mobType != null ? mobType.getDisplayName() : "Unknown";
+            drawFlatCenteredText(graphics, mobName + " Canister", panelX + 110, panelY + 56, 0xFFFFD700);
+
+            // Eject Canister Button
+            int cEjX = panelX + 78;
+            int cEjY = panelY + 88;
+            boolean cEjHover = insideRect(mouseX, mouseY, cEjX, cEjY, 64, 12);
+            graphics.fill(cEjX, cEjY, cEjX + 64, cEjY + 12, cEjHover ? 0xFFC0392B : 0xFF6C2B2B);
+            drawBoxOutline(graphics, cEjX, cEjY, 64, 12, cEjHover ? 0xFFFF5555 : 0xFF9E3D3D);
+            drawFlatCenteredText(graphics, "EJECT CANISTER", cEjX + 32, cEjY + 2, 0xFFFFFFFF);
+        }
+
+        // Status Card
+        int infoY = panelY + 104;
+        int infoH = Math.max(132, getCurrentScreenHeight() - (infoY - panelY) - 10);
+        graphics.fill(panelX + 12, infoY, panelX + 208, infoY + infoH, 0xFF141A22);
+        drawBoxOutline(graphics, panelX + 12, infoY, 196, infoH, 0xFF2A3440);
+
+        int boxX = panelX + 12;
+        int boxW = 196;
+        int pad = 6;
+        int innerX = boxX + pad;
+        int maxInnerWidth = boxW - (pad * 2);
+
+        int textY = infoY + 6;
+        textY = drawWrappedText(graphics, Component.literal("Containment: Single-Chamber Core"), innerX, textY, maxInnerWidth, 0xFFE74C3C, 1);
+        textY = drawWrappedText(graphics, Component.literal("Grinder: Right-Rail Station " + (hasCanister ? "Active" : "Awaiting Canister")), innerX, textY, maxInnerWidth, hasCanister ? 0xFF2ECC71 : 0xFFFFA000, 1);
+        textY = drawWrappedText(graphics, Component.literal("Energy / Cycle: " + com.cosmicchew.terminalmod.config.ServerConfig.getMobGrinderEnergyPerCycle() + " FE"), innerX, textY, maxInnerWidth, 0xFF00E5FF, 1);
+
+        int cycleTicks = com.cosmicchew.terminalmod.config.ServerConfig.getMobGrinderCycleTicks();
+        textY = drawWrappedText(graphics, Component.literal("Cycle Duration: " + (cycleTicks / 20) + "s (" + cycleTicks + "t)"), innerX, textY, maxInnerWidth, 0xFFAAAAAA, 1);
+        textY += 3;
+
+        textY = drawWrappedText(graphics, Component.literal("Progression Loop:"), innerX, textY, maxInnerWidth, 0xFFFFFFFF, 1);
+        textY = drawWrappedText(graphics, Component.literal("1. Hunt mobs to gather Mob Essence"), innerX + 4, textY, maxInnerWidth - 4, 0xFF94A3B8, 0);
+        textY = drawWrappedText(graphics, Component.literal("2. Synthesize Mob Core in Essence Chamber"), innerX + 4, textY, maxInnerWidth - 4, 0xFF94A3B8, 0);
+        textY = drawWrappedText(graphics, Component.literal("3. Compress Core into Empty Canister"), innerX + 4, textY, maxInnerWidth - 4, 0xFF94A3B8, 0);
+        textY = drawWrappedText(graphics, Component.literal("4. Insert Canister into slot above"), innerX + 4, textY, maxInnerWidth - 4, 0xFF94A3B8, 0);
+    }
+
+    private void renderMobGrinderRightPanel(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        int h = getCurrentScreenHeight();
+        drawSidePanelChassis(graphics, panelX, panelY, 220, h);
+
+        // Header Title
+        drawFlatCenteredText(graphics, "Terminal Mob Grinder", panelX + 110, panelY + 8, 0xFFFFFFFF);
+
+        ItemStack canister = this.menu.getMobCanister();
+        boolean hasCanister = !canister.isEmpty() && canister.getItem() instanceof com.cosmicchew.terminalmod.item.MobCanisterItem;
+
+        boolean hasPower = this.menu.hasPower();
+        int fePerCycle = com.cosmicchew.terminalmod.config.ServerConfig.getMobGrinderEnergyPerCycle();
+        int cycleTicks = Math.max(1, com.cosmicchew.terminalmod.config.ServerConfig.getMobGrinderCycleTicks());
+        int fePerTick = Math.max(1, (fePerCycle + cycleTicks - 1) / cycleTicks);
+
+        String upkeepText = (hasCanister && hasPower) ? "⚡ Active Upkeep: [" + fePerTick + " FE/t]" : (hasPower ? "⚡ Upkeep: 0 FE/t (Idle)" : "⚡ NO POWER");
+        int upkeepColor = (hasCanister && hasPower) ? 0xFF00E5FF : (hasPower ? 0xFF8899A6 : 0xFFFF3333);
+        drawFlatCenteredText(graphics, upkeepText, panelX + 110, panelY + 22, upkeepColor);
+
+        // Divider
+        drawGroove(graphics, panelX + 10, panelY + 34, 200);
+
+        if (!hasCanister) {
+            // Empty Canister Prompt
+            int emptyY = panelY + 70;
+            graphics.fill(panelX + 20, emptyY, panelX + 200, emptyY + 80, 0xFF141A22);
+            drawBoxOutline(graphics, panelX + 20, emptyY, 180, 80, 0xFF2A3440);
+            drawFlatCenteredText(graphics, "NO MOB CANISTER LOADED", panelX + 110, emptyY + 16, 0xFFFFA000);
+            drawFlatCenteredText(graphics, "Insert a [Mob] Canister", panelX + 110, emptyY + 34, 0xFFCBD5E1);
+            drawFlatCenteredText(graphics, "into Left Rail containment slot", panelX + 110, emptyY + 48, 0xFF8899A6);
+            return;
+        }
+
+        com.cosmicchew.terminalmod.item.MobCanisterItem mci = (com.cosmicchew.terminalmod.item.MobCanisterItem) canister.getItem();
+        com.cosmicchew.terminalmod.mobgrind.MobGrindType mobType = mci.getMobType();
+        String mobName = mobType != null ? mobType.getDisplayName() : "Unknown";
+
+        // Active Mob Information Plate (panelX + 12, panelY + 40, w: 196, h: 48)
+        graphics.fill(panelX + 12, panelY + 40, panelX + 208, panelY + 88, 0xFF141A22);
+        int borderCol = mobType != null ? (0xFF000000 | mobType.getPrimaryColor()) : 0xFFE74C3C;
+        drawBoxOutline(graphics, panelX + 12, panelY + 40, 196, 48, borderCol);
+
+        // Mob Name
+        drawFlatCenteredText(graphics, mobName.toUpperCase(), panelX + 110, panelY + 46, 0xFFFFD700);
+
+        // Mob Tagline / Loot description
+        drawFlatCenteredText(graphics, "● Automated Simulated Grinding", panelX + 110, panelY + 58, 0xFF2ECC71);
+        drawFlatCenteredText(graphics, "Vanilla RNG Player Loot Table", panelX + 110, panelY + 70, 0xFF8899A6);
+
+        // Simulation Progress Bar (panelX + 16, panelY + 98, w: 188, h: 16)
+        int barX = panelX + 16;
+        int barY = panelY + 98;
+        int barW = 188;
+        int barH = 16;
+
+        int progress = this.menu.getMobGrinderProgress();
+        float ratio = Math.clamp((float) progress / (float) cycleTicks, 0f, 1f);
+
+        graphics.fill(barX, barY, barX + barW, barY + barH, 0xFF10141A);
+        drawBoxOutline(graphics, barX, barY, barW, barH, 0xFF2A3440);
+
+        int fillW = (int) (ratio * (barW - 2));
+        if (fillW > 0) {
+            graphics.fill(barX + 1, barY + 1, barX + 1 + fillW, barY + barH - 1, 0xFFE74C3C);
+            graphics.fill(barX + fillW, barY + 1, barX + 1 + fillW, barY + barH - 1, 0xFFFF7675);
+        }
+
+        int pct = (int) (ratio * 100);
+        String progStr = pct + "% (" + (progress / 20) + "s / " + (cycleTicks / 20) + "s)";
+        drawFlatCenteredText(graphics, progStr, barX + barW / 2, barY + 4, 0xFFFFFFFF);
+
+        // Information / Signature Drop Showcase
+        int dropsY = panelY + 122;
+        int dropsH = Math.max(100, h - (dropsY - panelY) - 10);
+        graphics.fill(panelX + 12, dropsY, panelX + 208, dropsY + dropsH, 0xFF141A22);
+        drawBoxOutline(graphics, panelX + 12, dropsY, 196, dropsH, 0xFF2A3440);
+
+        int boxX = panelX + 12;
+        int boxW = 196;
+        int pad = 6;
+        int innerX = boxX + pad;
+        int maxInnerWidth = boxW - (pad * 2);
+
+        int textY = dropsY + 6;
+        textY = drawWrappedText(graphics, Component.literal("Loot Generation Details:"), innerX, textY, maxInnerWidth, 0xFFFFFFFF, 1);
+        textY = drawWrappedText(graphics, Component.literal("• Rolls vanilla loot table each cycle"), innerX + 4, textY, maxInnerWidth - 4, 0xFFCBD5E1, 0);
+        textY = drawWrappedText(graphics, Component.literal("• Simulates direct player kill"), innerX + 4, textY, maxInnerWidth - 4, 0xFFCBD5E1, 0);
+
+        if (mobType != null && mobType.getSignatureDrop() != null && mobType.getSignatureDrop() != net.minecraft.world.item.Items.AIR) {
+            String dropName = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(mobType.getSignatureDrop()).getPath().replace('_', ' ');
+            textY = drawWrappedText(graphics, Component.literal("• Primary Drop: " + dropName), innerX + 4, textY, maxInnerWidth - 4, 0xFFF1C40F, 0);
+        }
+
+        textY = drawWrappedText(graphics, Component.literal("• Auto-deposits into Terminal storage"), innerX + 4, textY, maxInnerWidth - 4, 0xFF00E5FF, 0);
+        textY = drawWrappedText(graphics, Component.literal("• Pauses safely if drives are full"), innerX + 4, textY, maxInnerWidth - 4, 0xFF2ECC71, 0);
     }
 
     private void renderRanchingLeftPanel(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
@@ -4319,6 +4565,48 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             return;
         }
 
+        // Mob Grind Socket Tooltip
+        if (insideMobGrindSocket(mouseX, mouseY)) {
+            List<Component> tooltip = new ArrayList<>();
+            if (this.menu.hasMobGrindModule()) {
+                tooltip.add(Component.literal("Mob Grind Module Installed").withStyle(ChatFormatting.RED).withStyle(ChatFormatting.BOLD));
+                tooltip.add(Component.literal("• Click with empty hand to toggle Mob Grinder").withStyle(ChatFormatting.GREEN));
+                tooltip.add(Component.literal("• Shift-click to extract module & canister").withStyle(ChatFormatting.GRAY));
+                tooltip.add(Component.literal("• Sockets: 1 Automated Containment Chamber").withStyle(ChatFormatting.AQUA));
+            } else {
+                tooltip.add(Component.literal("Mob Grind Module Socket").withStyle(ChatFormatting.RED).withStyle(ChatFormatting.BOLD));
+                tooltip.add(Component.literal("• Insert a Mob Grind Module to unlock mob grinding").withStyle(ChatFormatting.GRAY));
+            }
+            graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+            return;
+        }
+
+        // Left Panel: Mob Grinder Panel Eject Tooltips
+        if (this.menu.getActiveLeftPanel() == LeftPanel.MOB_GRINDER && this.menu.hasMobGrindModule()) {
+            int panelX = getLeftPanelX();
+            int panelY = this.topPos;
+            int ejX = panelX + 73;
+            int ejY = panelY + 22;
+            if (insideRect(mouseX, mouseY, ejX, ejY, 74, 14)) {
+                List<Component> tooltip = new ArrayList<>();
+                tooltip.add(Component.literal("Eject Mob Grind Module").withStyle(ChatFormatting.RED).withStyle(ChatFormatting.BOLD));
+                tooltip.add(Component.literal("Returns module and socketed canister to inventory").withStyle(ChatFormatting.GRAY));
+                graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+                return;
+            }
+            if (this.menu.hasMobCanister()) {
+                int cEjX = panelX + 78;
+                int cEjY = panelY + 88;
+                if (insideRect(mouseX, mouseY, cEjX, cEjY, 64, 12)) {
+                    List<Component> tooltip = new ArrayList<>();
+                    tooltip.add(Component.literal("Eject Mob Canister").withStyle(ChatFormatting.RED).withStyle(ChatFormatting.BOLD));
+                    tooltip.add(Component.literal("Safely ejects active canister to inventory").withStyle(ChatFormatting.GRAY));
+                    graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+                    return;
+                }
+            }
+        }
+
         // Left Panel: Ranching Panel Eject Tooltip
         if (this.menu.getActiveLeftPanel() == LeftPanel.RANCHING && this.menu.hasModularRanchingCard()) {
             int panelX = getLeftPanelX();
@@ -4437,6 +4725,48 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             }
             graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
             return;
+        }
+
+        // Mob Grind Socket Tooltip
+        if (insideMobGrindSocket(mouseX, mouseY)) {
+            List<Component> tooltip = new ArrayList<>();
+            if (this.menu.hasMobGrindModule()) {
+                tooltip.add(Component.literal("Mob Grind Module Installed").withStyle(ChatFormatting.RED).withStyle(ChatFormatting.BOLD));
+                tooltip.add(Component.literal("• Click with empty hand to toggle Mob Grinder").withStyle(ChatFormatting.GREEN));
+                tooltip.add(Component.literal("• Shift-click to extract module & canister").withStyle(ChatFormatting.GRAY));
+                tooltip.add(Component.literal("• Sockets: 1 Automated Containment Chamber").withStyle(ChatFormatting.AQUA));
+            } else {
+                tooltip.add(Component.literal("Mob Grind Module Socket").withStyle(ChatFormatting.RED).withStyle(ChatFormatting.BOLD));
+                tooltip.add(Component.literal("• Insert a Mob Grind Module to unlock mob grinding").withStyle(ChatFormatting.GRAY));
+            }
+            graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+            return;
+        }
+
+        // Left Panel: Mob Grinder Panel Eject Tooltips
+        if (this.menu.getActiveLeftPanel() == LeftPanel.MOB_GRINDER && this.menu.hasMobGrindModule()) {
+            int panelX = getLeftPanelX();
+            int panelY = this.topPos;
+            int ejX = panelX + 73;
+            int ejY = panelY + 22;
+            if (insideRect(mouseX, mouseY, ejX, ejY, 74, 14)) {
+                List<Component> tooltip = new ArrayList<>();
+                tooltip.add(Component.literal("Eject Mob Grind Module").withStyle(ChatFormatting.RED).withStyle(ChatFormatting.BOLD));
+                tooltip.add(Component.literal("Returns module and socketed canister to inventory").withStyle(ChatFormatting.GRAY));
+                graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+                return;
+            }
+            if (this.menu.hasMobCanister()) {
+                int cEjX = panelX + 78;
+                int cEjY = panelY + 88;
+                if (insideRect(mouseX, mouseY, cEjX, cEjY, 64, 12)) {
+                    List<Component> tooltip = new ArrayList<>();
+                    tooltip.add(Component.literal("Eject Mob Canister").withStyle(ChatFormatting.RED).withStyle(ChatFormatting.BOLD));
+                    tooltip.add(Component.literal("Safely ejects active canister to inventory").withStyle(ChatFormatting.GRAY));
+                    graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+                    return;
+                }
+            }
         }
 
         // Left Panel: Ranching Panel Eject Tooltip

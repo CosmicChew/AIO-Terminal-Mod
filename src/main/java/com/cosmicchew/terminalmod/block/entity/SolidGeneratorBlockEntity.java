@@ -12,6 +12,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.WorldlyContainer;
@@ -25,6 +26,7 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.FuelValues;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -238,10 +240,24 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
             return true;
         }
         if (level != null) {
-            if (level.fuelValues().isFuel(stack)) return true;
-            if (stack.getBurnTime(RecipeType.SMELTING, level.fuelValues()) > 0) return true;
+            FuelValues fv = level.fuelValues();
+            if (fv != null) {
+                if (fv.isFuel(stack)) return true;
+                try {
+                    if (stack.getBurnTime(RecipeType.SMELTING, fv) > 0) return true;
+                } catch (Throwable ignored) {}
+            }
+            return false;
         }
-        return stack.getBurnTime(RecipeType.SMELTING, null) > 0;
+        return stack.is(ItemTags.LOGS) || stack.is(ItemTags.PLANKS) ||
+                stack.is(ItemTags.WOODEN_SLABS) || stack.is(ItemTags.WOODEN_STAIRS) ||
+                stack.is(ItemTags.WOODEN_FENCES) || stack.is(ItemTags.WOODEN_DOORS) ||
+                stack.is(ItemTags.WOODEN_TRAPDOORS) || stack.is(ItemTags.WOODEN_PRESSURE_PLATES) ||
+                stack.is(ItemTags.WOODEN_BUTTONS) || stack.is(ItemTags.BOATS) ||
+                stack.is(ItemTags.CHEST_BOATS) || stack.is(ItemTags.SIGNS) ||
+                stack.is(ItemTags.HANGING_SIGNS) || stack.is(Items.STICK) ||
+                stack.is(Items.BAMBOO) || stack.is(Items.BAMBOO_BLOCK) ||
+                stack.is(Items.DRIED_KELP_BLOCK);
     }
 
     public boolean isFuel(ItemStack stack) {
@@ -251,16 +267,23 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
     public int getBurnDuration(ItemStack fuelStack) {
         if (fuelStack.isEmpty()) return 0;
         if (level != null) {
-            int duration = level.fuelValues().burnDuration(fuelStack);
-            if (duration > 0) return duration;
-            int neoBurn = fuelStack.getBurnTime(RecipeType.SMELTING, level.fuelValues());
-            if (neoBurn > 0) return neoBurn;
+            FuelValues fv = level.fuelValues();
+            if (fv != null) {
+                int duration = fv.burnDuration(fuelStack);
+                if (duration > 0) return duration;
+                try {
+                    int neoBurn = fuelStack.getBurnTime(RecipeType.SMELTING, fv);
+                    if (neoBurn > 0) return neoBurn;
+                } catch (Throwable ignored) {}
+            }
         }
         if (fuelStack.is(Items.LAVA_BUCKET)) return 20000;
         if (fuelStack.is(Items.COAL_BLOCK)) return 16000;
         if (fuelStack.is(Items.BLAZE_ROD)) return 2400;
         if (fuelStack.is(Items.COAL) || fuelStack.is(Items.CHARCOAL)) return 1600;
-        return fuelStack.getBurnTime(RecipeType.SMELTING, null);
+        if (fuelStack.is(Items.DRIED_KELP_BLOCK)) return 4000;
+        if (fuelStack.is(ItemTags.LOGS) || fuelStack.is(ItemTags.PLANKS)) return 300;
+        return 0;
     }
 
     public boolean isBurning() {

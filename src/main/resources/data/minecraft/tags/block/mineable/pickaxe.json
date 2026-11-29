@@ -20,6 +20,12 @@
     "terminalmod:black_terminal_block",
     "terminalmod:creative_terminal",
     "terminalmod:fluid_tank",
-    "terminalmod:fluid_pipe"
+    "terminalmod:fluid_pipe",
+    "terminalmod:basic_crusher",
+    "terminalmod:induction_crusher",
+    "terminalmod:tin_ore",
+    "terminalmod:deepslate_tin_ore",
+    "terminalmod:raw_tin_block",
+    "terminalmod:tin_block"
   ]
 }

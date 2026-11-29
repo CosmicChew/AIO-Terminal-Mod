@@ -1,0 +1,10 @@
+{
+  "type": "terminalmod:crushing",
+  "ingredient": "minecraft:copper_ore",
+  "result": {
+    "count": 6,
+    "id": "terminalmod:copper_dust"
+  },
+  "processing_time": 100,
+  "pressure_cost": 20
+}

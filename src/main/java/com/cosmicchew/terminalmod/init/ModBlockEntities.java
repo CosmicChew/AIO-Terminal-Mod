@@ -85,4 +85,24 @@ public class ModBlockEntities {
             BLOCK_ENTITIES.register("drive_bay", () ->
                     new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.DriveBayBlockEntity::new, ModBlocks.DRIVE_BAY.get())
             );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.EssenceChamberBlockEntity>> ESSENCE_CHAMBER_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("essence_chamber", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.EssenceChamberBlockEntity::new, ModBlocks.ESSENCE_CHAMBER.get())
+            );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.CompressionMachineBlockEntity>> COMPRESSION_MACHINE_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("compression_machine", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.CompressionMachineBlockEntity::new, ModBlocks.COMPRESSION_MACHINE.get())
+            );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.BasicCrusherBlockEntity>> BASIC_CRUSHER_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("basic_crusher", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.BasicCrusherBlockEntity::new, ModBlocks.BASIC_CRUSHER.get())
+            );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.InductionCrusherBlockEntity>> INDUCTION_CRUSHER_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("induction_crusher", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.InductionCrusherBlockEntity::new, ModBlocks.INDUCTION_CRUSHER.get())
+            );
 }

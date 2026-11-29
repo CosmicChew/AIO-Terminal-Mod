@@ -1,0 +1,10 @@
+{
+  "type": "terminalmod:crushing",
+  "ingredient": "minecraft:cobblestone",
+  "result": {
+    "count": 1,
+    "id": "minecraft:gravel"
+  },
+  "processing_time": 80,
+  "pressure_cost": 15
+}

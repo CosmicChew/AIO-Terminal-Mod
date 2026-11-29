@@ -4,7 +4,9 @@ import com.cosmicchew.terminalmod.block.DriveBayBlock;
 import com.cosmicchew.terminalmod.block.ItemPipeBlock;
 import com.cosmicchew.terminalmod.block.TerminalBlock;
 import com.cosmicchew.terminalmod.block.UniversalCableBlock;
+import com.cosmicchew.terminalmod.block.entity.BasicCrusherBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.DriveBayBlockEntity;
+import com.cosmicchew.terminalmod.block.entity.InductionCrusherBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -188,6 +190,7 @@ public class StorageNetwork {
         }
         BlockEntity be = level.getBlockEntity(pos);
         if (be instanceof TerminalBlockEntity || be instanceof IItemConduit || be instanceof DriveBayBlockEntity) return false;
+        if (be instanceof BasicCrusherBlockEntity || be instanceof InductionCrusherBlockEntity) return true;
         if (level.getCapability(Capabilities.Item.BLOCK, pos, side) != null) return true;
         return be instanceof Container;
     }
@@ -343,6 +346,10 @@ public class StorageNetwork {
         synchronized (this) {
             // Pass 1: Try merging into existing matching stacks in attached inventories
             for (AttachedStorageBus bus : buses) {
+                BlockEntity targetBe = level.getBlockEntity(bus.getTargetPos());
+                if (targetBe instanceof BasicCrusherBlockEntity || targetBe instanceof InductionCrusherBlockEntity) {
+                    continue; // Crushers only expose output to the network; never accept general storage deposits
+                }
                 IItemConduit c = bus.getConduit(level);
                 if (c != null && (!c.canConductItems() || !c.canConnectItemSide(bus.getTargetSide().getOpposite()) || !c.canIndexSideAsStorage(bus.getTargetSide().getOpposite()))) {
                     continue;
@@ -369,6 +376,10 @@ public class StorageNetwork {
 
             // Pass 2: Try inserting into empty slots in attached inventories
             for (AttachedStorageBus bus : buses) {
+                BlockEntity targetBe = level.getBlockEntity(bus.getTargetPos());
+                if (targetBe instanceof BasicCrusherBlockEntity || targetBe instanceof InductionCrusherBlockEntity) {
+                    continue; // Crushers only expose output to the network; never accept general storage deposits
+                }
                 IItemConduit c = bus.getConduit(level);
                 if (c != null && (!c.canConductItems() || !c.canConnectItemSide(bus.getTargetSide().getOpposite()) || !c.canIndexSideAsStorage(bus.getTargetSide().getOpposite()))) {
                     continue;

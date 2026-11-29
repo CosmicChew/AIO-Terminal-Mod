@@ -6,6 +6,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.0.7] - 2026-11-29
+
+### Added
+- **Modular Mob Grinding System (Hostile Mobs):**
+  - **Mob Essence Drops:** Killing vanilla hostile mobs has a 50% base chance (+10% per Looting level) to drop a unique `[Mob] Essence` vial. Rare/mini-boss mobs (Warden, Elder Guardian, Evoker, Ravager, Shulker) have a 100% drop chance yielding 2–4 essence per kill. Drop rates are configurable in `terminalmod-server.toml`.
+  - **Essence Chamber:** Combine 64x `[Mob] Essence`, 10x signature mob drops, and 15 XP Levels to craft a `[Mob] Core`.
+  - **Compression Machine:** Compress a `[Mob] Core` into an `Empty Canister` to produce a `[Mob] Canister`.
+  - **Terminal Integration:** Install the `Mob Grind Module` in the Terminal's Left Rail and slot a `[Mob] Canister` to unlock that mob's dedicated Right Rail Grinder, rolling its standard vanilla RNG loot table directly into Terminal storage.
+- **Tin Ore & World Generation:**
+  - Added Tin Ore, Deepslate Tin Ore, Raw Tin, Raw Tin Block, Tin Ingot, Tin Dust, Tin Nugget, and Tin Block with standard NeoForge common tags (`c:ores/tin`, `c:ingots/tin`, `c:dusts/tin`, etc.).
+  - Generates naturally in the Overworld using vanilla Iron Ore worldgen distribution.
+- **Basic Crusher & Induction Crusher:**
+  - **Basic Crusher:** Steam-pressure crusher powered by solid fuel and water (buckets or pipes), operating at a 650 PSI threshold with gradual decompression when fuel is not actively burning.
+  - **Induction Crusher:** Upgraded FE + water crusher with faster processing and no solid fuel or decompression penalties.
+  - **Ore Doubling & Block Crushing:** Crush Raw Iron, Raw Copper, and Raw Tin 1:2 into dusts (smelting 1:1 into ingots); crush Stone/Deepslate ore blocks for double normal yields (Iron: 2x Dust, Copper: 6x Dust, Tin: 2x Dust, Diamond: 2x, Emerald: 2x, Lapis: 12x, Redstone: 10x); convert Cobblestone → Gravel → Sand (1:1).
+- **JEI Crushing Integration:** Added an optional JEI recipe category for Crushing with Basic Crusher and Induction Crusher catalysts and clickable progress arrows in both machine GUIs.
+
+### Changed
+- **Tin Recipe Progression:** Updated Empty Canisters, the Induction Crusher, and core AIO Terminal machine recipes to incorporate `#c:ingots/tin`.
+- **Crusher Pipe I/O & Terminal Visibility:** Enabled omni-directional Item Pipe and Universal Pipe insertion (Input/Fuel) and extraction (Output) on both Crushers, and scoped attached Crusher visibility in the AIO Terminal strictly to the Output slot.
+- **Crusher UI/UX Overhaul:** Added animated water tank, PSI gauge, FE bar, burn flame, crushing progress arrow, ghost slot icons, and detailed hover tooltips.
+- **Guidebook Improvements:** Expanded the Guidebook UI horizontally so left-pane chapter titles no longer truncate, and removed inaccurate Substrate Requirements from the Farm Modules chapter.
+- **Documentation:** Updated `README.md` to version `1.0.7`.
+
+### Fixed
+- **Guidebook Crash:** Fixed an `IdentifierException` crash when clicking recipes in the Guidebook.
+- **Terminal Clear Grid & Shift-Click:** Fixed a `NullPointerException` in `BasicCrusherBlockEntity` fuel validation that prevented the Terminal's Clear Crafting Grid button and shift-clicking in the Basic Crusher from working.
+- **Missing Inventory Textures:** Fixed missing black-and-purple checkerboard item models for the Essence Chamber and Compression Machine in JEI and the Creative Menu.
+- **Essence Tooltips:** Fixed blank drop names in `[Mob] Essence` tooltips and updated them to show the `64x Essence + 10x Drop + 15 XP Levels` requirement.
+- **Crusher UI Layout:** Fixed the `H2O` label overlapping the `Inventory` text on the Basic Crusher screen.
+- **Datapack & Recipe Parsing:** Fixed NeoForge 26.1.2 recipe tag syntax and Global Loot Modifier loading errors.
+
+---
+
 ## [1.0.6] - 2026-11-28
 
 ### Added

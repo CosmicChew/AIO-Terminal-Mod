@@ -56,6 +56,16 @@ public class ServerConfig {
     private static final ModConfigSpec.IntValue RANCHING_CYCLE_TICKS;
     private static final ModConfigSpec.IntValue BEE_STAGE_TICKS;
 
+    // [mob_grinder]
+    private static final ModConfigSpec.DoubleValue ESSENCE_BASE_DROP_CHANCE;
+    private static final ModConfigSpec.DoubleValue ESSENCE_LOOTING_BONUS_PER_LEVEL;
+    private static final ModConfigSpec.IntValue RARE_MOB_ESSENCE_MIN;
+    private static final ModConfigSpec.IntValue RARE_MOB_ESSENCE_MAX;
+    private static final ModConfigSpec.IntValue ESSENCE_CHAMBER_XP_COST;
+    private static final ModConfigSpec.IntValue COMPRESSION_MACHINE_TICKS;
+    private static final ModConfigSpec.IntValue MOB_GRINDER_CYCLE_TICKS;
+    private static final ModConfigSpec.IntValue MOB_GRINDER_ENERGY_PER_CYCLE;
+
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
@@ -198,6 +208,34 @@ public class ServerConfig {
         BEE_STAGE_TICKS = builder
                 .comment("Duration in ticks for one bee hive honey level stage (0 to 5) (20 ticks = 1s; default 2400 = 2 minutes, 12000 total = 10 minutes)")
                 .defineInRange("beeStageTicks", 2400, 20, 72000);
+        builder.pop();
+
+        // [mob_grinder]
+        builder.comment("Modular Mob Grinding System configuration").push("mob_grinder");
+        ESSENCE_BASE_DROP_CHANCE = builder
+                .comment("Base drop chance (0.01 - 1.0) for 1x mob essence when a player kills a standard hostile mob (default: 0.50 = 50%)")
+                .defineInRange("essenceBaseDropChance", 0.50, 0.01, 1.0);
+        ESSENCE_LOOTING_BONUS_PER_LEVEL = builder
+                .comment("Bonus drop chance per Looting enchantment level for standard hostile mobs (e.g. Looting I = 60%, Looting II = 70%, Looting III = 80%) (default: 0.10 = +10% per level)")
+                .defineInRange("essenceLootingBonusPerLevel", 0.10, 0.0, 0.50);
+        RARE_MOB_ESSENCE_MIN = builder
+                .comment("Minimum essence dropped by rare/mini-boss hostile mobs (Warden, Elder Guardian, Evoker, Ravager, Shulker, Wither, Ender Dragon) (default: 2)")
+                .defineInRange("rareMobEssenceMin", 2, 1, 64);
+        RARE_MOB_ESSENCE_MAX = builder
+                .comment("Maximum base essence dropped by rare/mini-boss hostile mobs before Looting bonus (default: 4)")
+                .defineInRange("rareMobEssenceMax", 4, 1, 64);
+        ESSENCE_CHAMBER_XP_COST = builder
+                .comment("XP Level cost to synthesize a Mob Core in the Essence Chamber")
+                .defineInRange("essenceChamberXpCost", 15, 0, 100);
+        COMPRESSION_MACHINE_TICKS = builder
+                .comment("Ticks required for the Compression Machine to encapsulate a Mob Core (20 ticks = 1s; default 60 = 3s)")
+                .defineInRange("compressionMachineTicks", 60, 1, 72000);
+        MOB_GRINDER_CYCLE_TICKS = builder
+                .comment("Duration in ticks for one complete automated mob grind cycle in the Terminal (20 ticks = 1s; default 100 = 5s)")
+                .defineInRange("mobGrinderCycleTicks", 100, 10, 72000);
+        MOB_GRINDER_ENERGY_PER_CYCLE = builder
+                .comment("FE consumed per automated mob grind cycle in the Terminal")
+                .defineInRange("mobGrinderEnergyPerCycle", 250, 0, 1000000);
         builder.pop();
 
         SPEC = builder.build();
@@ -475,5 +513,69 @@ public class ServerConfig {
             if (SPEC.isLoaded()) return BEE_STAGE_TICKS.get();
         } catch (Exception ignored) {}
         return 2400;
+    }
+
+    public static double getEssenceBaseDropChance() {
+        try {
+            if (SPEC.isLoaded()) return ESSENCE_BASE_DROP_CHANCE.get();
+        } catch (Exception ignored) {}
+        return 0.50;
+    }
+
+    public static double getMobEssenceDropChance() {
+        return getEssenceBaseDropChance();
+    }
+
+    public static double getEssenceLootingBonusPerLevel() {
+        try {
+            if (SPEC.isLoaded()) return ESSENCE_LOOTING_BONUS_PER_LEVEL.get();
+        } catch (Exception ignored) {}
+        return 0.10;
+    }
+
+    public static double getMobEssenceLootingBonus() {
+        return getEssenceLootingBonusPerLevel();
+    }
+
+    public static int getRareMobEssenceMin() {
+        try {
+            if (SPEC.isLoaded()) return RARE_MOB_ESSENCE_MIN.get();
+        } catch (Exception ignored) {}
+        return 2;
+    }
+
+    public static int getRareMobEssenceMax() {
+        try {
+            if (SPEC.isLoaded()) return RARE_MOB_ESSENCE_MAX.get();
+        } catch (Exception ignored) {}
+        return 4;
+    }
+
+    public static int getEssenceChamberXpCost() {
+        try {
+            if (SPEC.isLoaded()) return ESSENCE_CHAMBER_XP_COST.get();
+        } catch (Exception ignored) {}
+        return 15;
+    }
+
+    public static int getCompressionMachineTicks() {
+        try {
+            if (SPEC.isLoaded()) return COMPRESSION_MACHINE_TICKS.get();
+        } catch (Exception ignored) {}
+        return 60;
+    }
+
+    public static int getMobGrinderCycleTicks() {
+        try {
+            if (SPEC.isLoaded()) return MOB_GRINDER_CYCLE_TICKS.get();
+        } catch (Exception ignored) {}
+        return 100;
+    }
+
+    public static int getMobGrinderEnergyPerCycle() {
+        try {
+            if (SPEC.isLoaded()) return MOB_GRINDER_ENERGY_PER_CYCLE.get();
+        } catch (Exception ignored) {}
+        return 250;
     }
 }
