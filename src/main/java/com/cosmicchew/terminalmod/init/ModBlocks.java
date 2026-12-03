@@ -25,8 +25,7 @@ public class ModBlocks {
             "terminal_block",
             TerminalBlock::new,
             p -> p.mapColor(MapColor.METAL)
-                    .strength(33.33F, 1200.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 1200.0F)
                     .sound(SoundType.NETHERITE_BLOCK)
                     .noOcclusion()
     );
@@ -36,8 +35,7 @@ public class ModBlocks {
             "creative_terminal",
             com.cosmicchew.terminalmod.block.CreativeTerminalBlock::new,
             p -> p.mapColor(MapColor.COLOR_MAGENTA)
-                    .strength(33.33F, 1200.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 1200.0F)
                     .sound(SoundType.NETHERITE_BLOCK)
                     .noOcclusion()
     );
@@ -50,8 +48,7 @@ public class ModBlocks {
                     color + "_terminal_block",
                     TerminalBlock::new,
                     p -> p.mapColor(MapColor.METAL)
-                            .strength(33.33F, 1200.0F)
-                            .requiresCorrectToolForDrops()
+                            .strength(1.0F, 1200.0F)
                             .sound(SoundType.NETHERITE_BLOCK)
                             .noOcclusion()
             ));
@@ -62,8 +59,7 @@ public class ModBlocks {
             "fluid_tank",
             p -> new com.cosmicchew.terminalmod.block.FluidTankBlock(p, com.cosmicchew.terminalmod.block.TankTier.BASIC),
             p -> p.mapColor(MapColor.METAL)
-                    .strength(3.0F, 6.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 6.0F)
                     .sound(SoundType.GLASS)
                     .noOcclusion()
     );
@@ -72,8 +68,7 @@ public class ModBlocks {
             "copper_fluid_tank",
             p -> new com.cosmicchew.terminalmod.block.FluidTankBlock(p, com.cosmicchew.terminalmod.block.TankTier.COPPER),
             p -> p.mapColor(MapColor.COLOR_ORANGE)
-                    .strength(3.2F, 6.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 6.0F)
                     .sound(SoundType.GLASS)
                     .noOcclusion()
     );
@@ -82,8 +77,7 @@ public class ModBlocks {
             "iron_fluid_tank",
             p -> new com.cosmicchew.terminalmod.block.FluidTankBlock(p, com.cosmicchew.terminalmod.block.TankTier.IRON),
             p -> p.mapColor(MapColor.METAL)
-                    .strength(3.5F, 8.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 8.0F)
                     .sound(SoundType.GLASS)
                     .noOcclusion()
     );
@@ -92,8 +86,7 @@ public class ModBlocks {
             "gold_fluid_tank",
             p -> new com.cosmicchew.terminalmod.block.FluidTankBlock(p, com.cosmicchew.terminalmod.block.TankTier.GOLD),
             p -> p.mapColor(MapColor.GOLD)
-                    .strength(3.5F, 8.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 8.0F)
                     .sound(SoundType.GLASS)
                     .noOcclusion()
     );
@@ -102,8 +95,7 @@ public class ModBlocks {
             "emerald_fluid_tank",
             p -> new com.cosmicchew.terminalmod.block.FluidTankBlock(p, com.cosmicchew.terminalmod.block.TankTier.EMERALD),
             p -> p.mapColor(MapColor.EMERALD)
-                    .strength(4.0F, 10.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 10.0F)
                     .sound(SoundType.GLASS)
                     .noOcclusion()
     );
@@ -112,8 +104,7 @@ public class ModBlocks {
             "diamond_fluid_tank",
             p -> new com.cosmicchew.terminalmod.block.FluidTankBlock(p, com.cosmicchew.terminalmod.block.TankTier.DIAMOND),
             p -> p.mapColor(MapColor.DIAMOND)
-                    .strength(5.0F, 12.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 12.0F)
                     .sound(SoundType.GLASS)
                     .noOcclusion()
     );
@@ -122,8 +113,7 @@ public class ModBlocks {
             "netherite_fluid_tank",
             p -> new com.cosmicchew.terminalmod.block.FluidTankBlock(p, com.cosmicchew.terminalmod.block.TankTier.NETHERITE),
             p -> p.mapColor(MapColor.COLOR_BLACK)
-                    .strength(6.0F, 1200.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 1200.0F)
                     .sound(SoundType.GLASS)
                     .noOcclusion()
     );
@@ -132,8 +122,7 @@ public class ModBlocks {
             "fluid_pipe",
             com.cosmicchew.terminalmod.block.FluidPipeBlock::new,
             p -> p.mapColor(MapColor.METAL)
-                    .strength(2.0F, 4.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 4.0F)
                     .sound(SoundType.COPPER)
                     .noOcclusion()
     );
@@ -142,8 +131,7 @@ public class ModBlocks {
             "item_pipe",
             com.cosmicchew.terminalmod.block.ItemPipeBlock::new,
             p -> p.mapColor(MapColor.METAL)
-                    .strength(2.0F, 4.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 4.0F)
                     .sound(SoundType.NETHERITE_BLOCK)
                     .noOcclusion()
     );
@@ -152,8 +140,7 @@ public class ModBlocks {
             "terminal_generator",
             com.cosmicchew.terminalmod.block.SolidGeneratorBlock::new,
             p -> p.mapColor(MapColor.METAL)
-                    .strength(3.5F, 12.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 12.0F)
                     .sound(SoundType.NETHERITE_BLOCK)
                     .lightLevel(state -> state.getValue(com.cosmicchew.terminalmod.block.SolidGeneratorBlock.LIT) ? 13 : 0)
     );
@@ -162,8 +149,7 @@ public class ModBlocks {
             "fluid_generator",
             p -> new com.cosmicchew.terminalmod.block.FluidGeneratorBlock(p, com.cosmicchew.terminalmod.block.GeneratorTier.BASIC_FLUID),
             p -> p.mapColor(MapColor.METAL)
-                    .strength(3.5F, 12.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 12.0F)
                     .sound(SoundType.NETHERITE_BLOCK)
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(com.cosmicchew.terminalmod.block.FluidGeneratorBlock.LIT) ? 13 : 0)
@@ -173,8 +159,7 @@ public class ModBlocks {
             "copper_generator",
             p -> new com.cosmicchew.terminalmod.block.FluidGeneratorBlock(p, com.cosmicchew.terminalmod.block.GeneratorTier.COPPER),
             p -> p.mapColor(MapColor.COLOR_ORANGE)
-                    .strength(3.5F, 12.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 12.0F)
                     .sound(SoundType.COPPER)
                     .lightLevel(state -> state.getValue(com.cosmicchew.terminalmod.block.FluidGeneratorBlock.LIT) ? 13 : 0)
     );
@@ -183,8 +168,7 @@ public class ModBlocks {
             "iron_generator",
             p -> new com.cosmicchew.terminalmod.block.FluidGeneratorBlock(p, com.cosmicchew.terminalmod.block.GeneratorTier.IRON),
             p -> p.mapColor(MapColor.METAL)
-                    .strength(4.0F, 15.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 15.0F)
                     .sound(SoundType.METAL)
                     .lightLevel(state -> state.getValue(com.cosmicchew.terminalmod.block.FluidGeneratorBlock.LIT) ? 13 : 0)
     );
@@ -193,8 +177,7 @@ public class ModBlocks {
             "gold_generator",
             p -> new com.cosmicchew.terminalmod.block.FluidGeneratorBlock(p, com.cosmicchew.terminalmod.block.GeneratorTier.GOLD),
             p -> p.mapColor(MapColor.GOLD)
-                    .strength(4.0F, 15.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 15.0F)
                     .sound(SoundType.METAL)
                     .lightLevel(state -> state.getValue(com.cosmicchew.terminalmod.block.FluidGeneratorBlock.LIT) ? 14 : 0)
     );
@@ -203,8 +186,7 @@ public class ModBlocks {
             "emerald_generator",
             p -> new com.cosmicchew.terminalmod.block.FluidGeneratorBlock(p, com.cosmicchew.terminalmod.block.GeneratorTier.EMERALD),
             p -> p.mapColor(MapColor.EMERALD)
-                    .strength(4.5F, 18.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 18.0F)
                     .sound(SoundType.METAL)
                     .lightLevel(state -> state.getValue(com.cosmicchew.terminalmod.block.FluidGeneratorBlock.LIT) ? 14 : 0)
     );
@@ -213,8 +195,7 @@ public class ModBlocks {
             "diamond_generator",
             p -> new com.cosmicchew.terminalmod.block.FluidGeneratorBlock(p, com.cosmicchew.terminalmod.block.GeneratorTier.DIAMOND),
             p -> p.mapColor(MapColor.DIAMOND)
-                    .strength(5.0F, 24.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 24.0F)
                     .sound(SoundType.METAL)
                     .lightLevel(state -> state.getValue(com.cosmicchew.terminalmod.block.FluidGeneratorBlock.LIT) ? 15 : 0)
     );
@@ -223,8 +204,7 @@ public class ModBlocks {
             "netherite_generator",
             p -> new com.cosmicchew.terminalmod.block.FluidGeneratorBlock(p, com.cosmicchew.terminalmod.block.GeneratorTier.NETHERITE),
             p -> p.mapColor(MapColor.COLOR_BLACK)
-                    .strength(6.0F, 1200.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 1200.0F)
                     .sound(SoundType.NETHERITE_BLOCK)
                     .lightLevel(state -> state.getValue(com.cosmicchew.terminalmod.block.FluidGeneratorBlock.LIT) ? 15 : 0)
     );
@@ -233,8 +213,7 @@ public class ModBlocks {
             "nether_star_generator",
             p -> new com.cosmicchew.terminalmod.block.SolidGeneratorBlock(p, com.cosmicchew.terminalmod.block.GeneratorTier.NETHER_STAR),
             p -> p.mapColor(MapColor.COLOR_PURPLE)
-                    .strength(8.0F, 1200.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 1200.0F)
                     .sound(SoundType.NETHERITE_BLOCK)
                     .lightLevel(state -> state.getValue(com.cosmicchew.terminalmod.block.SolidGeneratorBlock.LIT) ? 15 : 0)
     );
@@ -243,8 +222,7 @@ public class ModBlocks {
             "power_cable",
             com.cosmicchew.terminalmod.block.PowerCableBlock::new,
             p -> p.mapColor(MapColor.METAL)
-                    .strength(2.0F, 4.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 4.0F)
                     .sound(SoundType.NETHERITE_BLOCK)
                     .noOcclusion()
     );
@@ -253,8 +231,7 @@ public class ModBlocks {
             "universal_cable",
             com.cosmicchew.terminalmod.block.UniversalCableBlock::new,
             p -> p.mapColor(MapColor.METAL)
-                    .strength(2.5F, 6.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 6.0F)
                     .sound(SoundType.NETHERITE_BLOCK)
                     .noOcclusion()
     );
@@ -263,8 +240,7 @@ public class ModBlocks {
             "energy_cell",
             com.cosmicchew.terminalmod.block.EnergyCellBlock::new,
             p -> p.mapColor(MapColor.METAL)
-                    .strength(3.5F, 12.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 12.0F)
                     .sound(SoundType.NETHERITE_BLOCK)
                     .noOcclusion()
     );
@@ -282,8 +258,7 @@ public class ModBlocks {
             "tank_valve",
             com.cosmicchew.terminalmod.block.TankValveBlock::new,
             p -> p.mapColor(MapColor.METAL)
-                    .strength(3.0F, 6.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 6.0F)
                     .sound(SoundType.NETHERITE_BLOCK)
                     .noOcclusion()
     );
@@ -292,8 +267,7 @@ public class ModBlocks {
             "disk_workbench",
             com.cosmicchew.terminalmod.block.DiskWorkbenchBlock::new,
             p -> p.mapColor(MapColor.METAL)
-                    .strength(3.5F, 12.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 12.0F)
                     .sound(SoundType.NETHERITE_BLOCK)
     );
 
@@ -301,8 +275,7 @@ public class ModBlocks {
             "drive_bay",
             com.cosmicchew.terminalmod.block.DriveBayBlock::new,
             p -> p.mapColor(MapColor.METAL)
-                    .strength(3.5F, 12.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 12.0F)
                     .sound(SoundType.NETHERITE_BLOCK)
     );
 
@@ -310,8 +283,7 @@ public class ModBlocks {
             "essence_chamber",
             com.cosmicchew.terminalmod.block.EssenceChamberBlock::new,
             p -> p.mapColor(MapColor.METAL)
-                    .strength(3.5F, 12.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 12.0F)
                     .sound(SoundType.NETHERITE_BLOCK)
     );
 
@@ -319,8 +291,7 @@ public class ModBlocks {
             "compression_machine",
             com.cosmicchew.terminalmod.block.CompressionMachineBlock::new,
             p -> p.mapColor(MapColor.METAL)
-                    .strength(4.0F, 15.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 15.0F)
                     .sound(SoundType.NETHERITE_BLOCK)
     );
 
@@ -328,8 +299,7 @@ public class ModBlocks {
             "basic_crusher",
             com.cosmicchew.terminalmod.block.BasicCrusherBlock::new,
             p -> p.mapColor(MapColor.METAL)
-                    .strength(3.5F, 12.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 12.0F)
                     .sound(SoundType.NETHERITE_BLOCK)
                     .lightLevel(state -> state.getValue(com.cosmicchew.terminalmod.block.BasicCrusherBlock.LIT) ? 13 : 0)
     );
@@ -338,8 +308,7 @@ public class ModBlocks {
             "induction_crusher",
             com.cosmicchew.terminalmod.block.InductionCrusherBlock::new,
             p -> p.mapColor(MapColor.METAL)
-                    .strength(4.0F, 15.0F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.0F, 15.0F)
                     .sound(SoundType.NETHERITE_BLOCK)
                     .lightLevel(state -> state.getValue(com.cosmicchew.terminalmod.block.InductionCrusherBlock.LIT) ? 13 : 0)
     );
