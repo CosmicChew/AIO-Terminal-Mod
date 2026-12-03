@@ -39,6 +39,12 @@ public class PowerCableBlockEntity extends BlockEntity {
 
     private int storedEnergy = 0;
     private final CableSideMode[] sideModes = new CableSideMode[6];
+    private final long[] lastReceivedTick = new long[]{-100L, -100L, -100L, -100L, -100L, -100L};
+    private final long[] lastPushedToTick = new long[]{-100L, -100L, -100L, -100L, -100L, -100L};
+
+    private static int getEffectiveCapacity() {
+        return Math.max(MAX_CAPACITY, Math.max(getMaxTransfer(), EnergyCellBlockEntity.MAX_TRANSFER) * 4);
+    }
 
     public PowerCableBlockEntity(BlockPos pos, BlockState blockState) {
         super(ModBlockEntities.POWER_CABLE_BLOCK_ENTITY.get(), pos, blockState);
@@ -52,7 +58,7 @@ public class PowerCableBlockEntity extends BlockEntity {
     }
 
     public void setStoredEnergy(int energy) {
-        this.storedEnergy = Math.max(0, Math.min(MAX_CAPACITY, energy));
+        this.storedEnergy = Math.max(0, Math.min(getEffectiveCapacity(), energy));
         setChanged();
     }
 
@@ -84,6 +90,7 @@ public class PowerCableBlockEntity extends BlockEntity {
             level.sendBlockUpdated(worldPosition, state, newState, 3);
 
             // Notify adjacent neighbor so it updates its visual connection
+            level.invalidateCapabilities(worldPosition);
             BlockPos neighborPos = worldPosition.relative(side);
             level.updateNeighborsAt(worldPosition, state.getBlock());
             level.updateNeighborsAt(neighborPos, level.getBlockState(neighborPos).getBlock());
@@ -114,7 +121,7 @@ public class PowerCableBlockEntity extends BlockEntity {
 
             @Override
             public long getCapacityAsLong() {
-                return MAX_CAPACITY;
+                return getEffectiveCapacity();
             }
 
             @Override
@@ -124,12 +131,17 @@ public class PowerCableBlockEntity extends BlockEntity {
                     return 0; // INSERT mode only pushes out to neighbor, rejects external insert
                 }
 
-                int space = MAX_CAPACITY - storedEnergy;
-                int toInsert = Math.min(amount, Math.min(space, getMaxTransfer()));
+                int cap = getEffectiveCapacity();
+                int space = Math.max(0, cap - storedEnergy);
+                int maxIn = Math.max(getMaxTransfer(), com.cosmicchew.terminalmod.config.ServerConfig.getEnergyCellTransferRate());
+                int toInsert = Math.min(amount, Math.min(space, maxIn));
                 if (toInsert <= 0) return 0;
 
                 new RootCommitJournal(() -> {
-                    storedEnergy += toInsert;
+                    storedEnergy = Math.min(getEffectiveCapacity(), storedEnergy + toInsert);
+                    if (side != null && level != null) {
+                        lastReceivedTick[side.ordinal()] = level.getGameTime();
+                    }
                     setChanged();
                 }).updateSnapshots(transaction);
                 return toInsert;
@@ -142,11 +154,12 @@ public class PowerCableBlockEntity extends BlockEntity {
                     return 0; // EXTRACT mode only pulls in from neighbor, rejects external extract
                 }
 
-                int toExtract = Math.min(amount, Math.min(storedEnergy, getMaxTransfer()));
+                int maxOut = Math.max(getMaxTransfer(), com.cosmicchew.terminalmod.config.ServerConfig.getEnergyCellTransferRate());
+                int toExtract = Math.min(amount, Math.min(storedEnergy, maxOut));
                 if (toExtract <= 0) return 0;
 
                 new RootCommitJournal(() -> {
-                    storedEnergy -= toExtract;
+                    storedEnergy = Math.max(0, storedEnergy - toExtract);
                     setChanged();
                 }).updateSnapshots(transaction);
                 return toExtract;
@@ -156,14 +169,15 @@ public class PowerCableBlockEntity extends BlockEntity {
 
     public void serverTick(Level level, BlockPos pos, BlockState state) {
         if (level.isClientSide()) return;
-        int interval = Math.max(1, com.cosmicchew.terminalmod.config.ServerConfig.getCableTickInterval());
-        if (level.getGameTime() % interval != 0) return;
 
         boolean changed = false;
+        long now = level.getGameTime();
+        int cap = getEffectiveCapacity();
+        int maxTransfer = Math.max(getMaxTransfer(), com.cosmicchew.terminalmod.config.ServerConfig.getEnergyCellTransferRate());
         EnumSet<Direction> pulledFromThisTick = EnumSet.noneOf(Direction.class);
 
         // 1. EXTRACT PHASE:
-        // Pull FE from EXTRACT sides AND auto-pull from generators/producers in NORMAL mode
+        // Pull FE from EXTRACT sides AND auto-pull from generators & energy cells in NORMAL mode
         for (Direction dir : Direction.values()) {
             CableSideMode sideMode = getSideMode(dir);
             if (sideMode == CableSideMode.DISABLED || sideMode == CableSideMode.INSERT) {
@@ -182,8 +196,14 @@ public class PowerCableBlockEntity extends BlockEntity {
             if (source != null) {
                 boolean shouldPull = (sideMode == CableSideMode.EXTRACT);
                 if (!shouldPull && sideMode == CableSideMode.NORMAL) {
-                    // In NORMAL mode, auto-pull from generators and energy producers
-                    if (neighborBe instanceof SolidGeneratorBlockEntity || neighborBe instanceof FluidGeneratorBlockEntity) {
+                    // In NORMAL mode, auto-pull from generators and energy cells (unless we just pushed into it)
+                    if (neighborBe instanceof SolidGeneratorBlockEntity
+                            || neighborBe instanceof FluidGeneratorBlockEntity
+                            || neighborBe instanceof CreativeEnergyCellBlockEntity) {
+                        shouldPull = true;
+                    } else if (neighborBe instanceof EnergyCellBlockEntity
+                            && (now - lastPushedToTick[dir.ordinal()] > 2L)
+                            && pulledFromThisTick.isEmpty()) {
                         shouldPull = true;
                     } else {
                         try (Transaction testTx = Transaction.open(null)) {
@@ -197,10 +217,10 @@ public class PowerCableBlockEntity extends BlockEntity {
                 }
 
                 if (shouldPull) {
-                    int space = MAX_CAPACITY - storedEnergy;
+                    int space = Math.max(0, cap - storedEnergy);
                     if (space <= 0) break; // Buffer full
 
-                    int maxPull = Math.min(space, getMaxTransfer());
+                    int maxPull = Math.min(space, maxTransfer);
                     try (Transaction tx = Transaction.open(null)) {
                         int extracted = source.extract(maxPull, tx);
                         if (extracted > 0) {
@@ -215,7 +235,7 @@ public class PowerCableBlockEntity extends BlockEntity {
         }
 
         // 2. DISTRIBUTION PHASE:
-        // Push FE evenly/proportionally into connected consumers, never pushing back into the source it just pulled from in the same tick.
+        // Push FE evenly/proportionally into connected consumers, never pushing back into a face that supplied FE.
         if (this.storedEnergy > 0) {
             record TargetConsumer(Direction dir, EnergyHandler handler, int maxAcceptable) {}
             List<TargetConsumer> consumers = new ArrayList<>();
@@ -223,6 +243,7 @@ public class PowerCableBlockEntity extends BlockEntity {
 
             for (Direction dir : Direction.values()) {
                 if (pulledFromThisTick.contains(dir)) continue;
+                if (now - lastReceivedTick[dir.ordinal()] <= 2L) continue;
 
                 CableSideMode mode = getSideMode(dir);
                 if (mode != CableSideMode.INSERT && mode != CableSideMode.NORMAL) continue;
@@ -243,10 +264,10 @@ public class PowerCableBlockEntity extends BlockEntity {
                     continue;
                 }
 
-                // External energy consumer
+                // External energy consumer (Terminal, Drive Bay, Energy Cell, machines, etc.)
                 EnergyHandler target = level.getCapability(Capabilities.Energy.BLOCK, neighborPos, dir.getOpposite());
                 if (target != null) {
-                    int queryAmount = Math.min(this.storedEnergy, getMaxTransfer());
+                    int queryAmount = Math.min(this.storedEnergy, maxTransfer);
                     try (Transaction tx = Transaction.open(null)) {
                         int canAccept = target.insert(queryAmount, tx);
                         if (canAccept > 0) {
@@ -284,6 +305,7 @@ public class PowerCableBlockEntity extends BlockEntity {
                                 tx.commit();
                                 this.storedEnergy -= inserted;
                                 remainingToPush -= inserted;
+                                lastPushedToTick[c.dir().ordinal()] = now;
                                 changed = true;
                             }
                         }
@@ -300,12 +322,13 @@ public class PowerCableBlockEntity extends BlockEntity {
                     if (nBe instanceof PowerCableBlockEntity peerCable) {
                         if (this.storedEnergy > peerCable.storedEnergy) {
                             int diff = (this.storedEnergy - peerCable.storedEnergy) / 2;
-                            int toSend = Math.min(diff, Math.min(this.storedEnergy, getMaxTransfer()));
-                            int peerSpace = MAX_CAPACITY - peerCable.storedEnergy;
+                            int toSend = Math.min(diff, Math.min(this.storedEnergy, maxTransfer));
+                            int peerSpace = Math.max(0, cap - peerCable.storedEnergy);
                             toSend = Math.min(toSend, peerSpace);
                             if (toSend > 0) {
                                 this.storedEnergy -= toSend;
                                 peerCable.storedEnergy += toSend;
+                                peerCable.lastReceivedTick[dir.getOpposite().ordinal()] = now;
                                 peerCable.setChanged();
                                 changed = true;
                             }
@@ -313,7 +336,7 @@ public class PowerCableBlockEntity extends BlockEntity {
                     } else if (nBe instanceof UniversalCableBlockEntity peerUni && peerUni.isEnergyChannelEnabled()) {
                         if (this.storedEnergy > peerUni.getStoredEnergy()) {
                             int diff = (this.storedEnergy - peerUni.getStoredEnergy()) / 2;
-                            int toSend = Math.min(diff, Math.min(this.storedEnergy, getMaxTransfer()));
+                            int toSend = Math.min(diff, Math.min(this.storedEnergy, maxTransfer));
                             int peerSpace = UniversalCableBlockEntity.MAX_ENERGY - peerUni.getStoredEnergy();
                             toSend = Math.min(toSend, peerSpace);
                             if (toSend > 0) {
@@ -360,7 +383,7 @@ public class PowerCableBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        this.storedEnergy = Math.max(0, Math.min(MAX_CAPACITY, input.getIntOr("StoredEnergy", 0)));
+        this.storedEnergy = Math.max(0, Math.min(getEffectiveCapacity(), input.getIntOr("StoredEnergy", 0)));
         for (Direction dir : Direction.values()) {
             sideModes[dir.get3DDataValue()] = CableSideMode.fromOrdinal(input.getIntOr("Mode_" + dir.getName(), CableSideMode.NORMAL.ordinal()));
         }

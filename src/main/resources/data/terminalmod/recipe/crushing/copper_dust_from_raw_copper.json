@@ -1,6 +1,6 @@
 {
   "type": "terminalmod:crushing",
-  "ingredient": "minecraft:raw_copper",
+  "ingredient": "#c:raw_materials/copper",
   "result": {
     "count": 2,
     "id": "terminalmod:copper_dust"

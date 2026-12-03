@@ -1,6 +1,6 @@
 {
   "type": "terminalmod:crushing",
-  "ingredient": "minecraft:copper_ore",
+  "ingredient": "#c:ores/copper",
   "result": {
     "count": 6,
     "id": "terminalmod:copper_dust"

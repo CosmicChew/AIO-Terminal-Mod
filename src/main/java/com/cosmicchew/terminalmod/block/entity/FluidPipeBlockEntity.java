@@ -4,6 +4,7 @@ import com.cosmicchew.terminalmod.block.CableSideMode;
 import com.cosmicchew.terminalmod.block.FluidPipeBlock;
 import com.cosmicchew.terminalmod.block.TerminalBlock;
 import com.cosmicchew.terminalmod.block.UniversalCableBlock;
+import com.cosmicchew.terminalmod.config.ServerConfig;
 import com.cosmicchew.terminalmod.init.ModBlockEntities;
 import com.cosmicchew.terminalmod.menu.FluidPipeMenu;
 import net.minecraft.core.BlockPos;
@@ -15,6 +16,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -31,181 +33,375 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.extensions.IPlayerExtension;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
+import net.neoforged.neoforge.transfer.transaction.RootCommitJournal;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Queue;
 import java.util.Set;
 
 public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
-    public static final int BUFFER_CAPACITY = 1000;
+    public static final int BUFFER_CAPACITY = 20_000;
 
-    public record AttachedFluidEndpoint(BlockPos pipePos, BlockPos handlerPos, Direction handlerSide, boolean isConsumerOnly) {
-        @Nullable
-        public IFluidHandler getHandler(Level level) {
-            return FluidPipeBlockEntity.getFluidHandlerAt(level, handlerPos, handlerSide);
+    /**
+     * Independent configuration stored per pipe face (Direction).
+     * Default mode is PASSIVE ("Normal"), acting as a passive pass-through connection.
+     */
+    public static final class FaceConfig {
+        private PipeMode mode = PipeMode.PASSIVE;
+        private int transferAmount = 1000; // in mB (default 1000 mB = 1 bucket)
+        private Fluid filterFluid = Fluids.EMPTY;
+        private boolean roundRobin = false;
+        private int roundRobinIndex = 0;
+        private final SimpleContainer upgradeContainer;
+
+        FaceConfig(Runnable onDirty) {
+            this.upgradeContainer = new SimpleContainer(2) {
+                @Override
+                public void setChanged() {
+                    super.setChanged();
+                    onDirty.run();
+                }
+            };
+        }
+
+        public PipeMode getMode() {
+            return mode;
+        }
+
+        public void setMode(PipeMode mode) {
+            this.mode = mode != null ? mode : PipeMode.PASSIVE;
+        }
+
+        public int getTransferAmount() {
+            return transferAmount;
+        }
+
+        public void setTransferAmount(int amount) {
+            int max = ServerConfig.getFluidPipeTransferRate();
+            this.transferAmount = Math.max(100, Math.min(max, amount));
+        }
+
+        public Fluid getFilterFluid() {
+            return filterFluid;
+        }
+
+        public void setFilterFluid(Fluid filterFluid) {
+            this.filterFluid = filterFluid != null ? filterFluid : Fluids.EMPTY;
+        }
+
+        public boolean isRoundRobin() {
+            return roundRobin;
+        }
+
+        public void setRoundRobin(boolean roundRobin) {
+            this.roundRobin = roundRobin;
+        }
+
+        public int getRoundRobinIndex() {
+            return roundRobinIndex;
+        }
+
+        public void setRoundRobinIndex(int roundRobinIndex) {
+            this.roundRobinIndex = Math.max(0, roundRobinIndex);
+        }
+
+        public SimpleContainer getUpgradeContainer() {
+            return upgradeContainer;
+        }
+
+        public int getSpeedUpgradeCount() {
+            int count = 0;
+            for (int i = 0; i < upgradeContainer.getContainerSize(); i++) {
+                ItemStack stack = upgradeContainer.getItem(i);
+                if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.PipeUpgradeItem upg
+                        && upg.getType() == com.cosmicchew.terminalmod.item.PipeUpgradeItem.Type.SPEED) {
+                    count += stack.getCount();
+                }
+            }
+            return count;
+        }
+
+        public int getStackUpgradeCount() {
+            int count = 0;
+            for (int i = 0; i < upgradeContainer.getContainerSize(); i++) {
+                ItemStack stack = upgradeContainer.getItem(i);
+                if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.PipeUpgradeItem upg
+                        && upg.getType() == com.cosmicchew.terminalmod.item.PipeUpgradeItem.Type.STACK) {
+                    count += stack.getCount();
+                }
+            }
+            return count;
+        }
+
+        public int getEffectiveTransferAmount() {
+            int stackUpgrades = getStackUpgradeCount();
+            int bonusPerCard = ServerConfig.getFluidPipeStackUpgradeBonus();
+            long total = (long) this.transferAmount + (long) stackUpgrades * (long) bonusPerCard;
+            return (int) Math.min(Integer.MAX_VALUE / 2, Math.max(100L, total));
+        }
+
+        public boolean matchesFilter(FluidResource res) {
+            if (res.isEmpty()) return false;
+            return this.filterFluid == Fluids.EMPTY || res.getFluid().isSame(this.filterFluid);
+        }
+
+        public void save(ValueOutput out, boolean includeUpgrades) {
+            out.putInt("Mode", mode.ordinal());
+            out.putInt("TransferAmount", transferAmount);
+            out.putBoolean("RoundRobin", roundRobin);
+            out.putInt("RoundRobinIndex", roundRobinIndex);
+            if (filterFluid != Fluids.EMPTY) {
+                out.putString("FilterFluid", BuiltInRegistries.FLUID.getKey(filterFluid).toString());
+            } else {
+                out.putString("FilterFluid", "");
+            }
+            if (includeUpgrades) {
+                NonNullList<ItemStack> upgList = NonNullList.withSize(2, ItemStack.EMPTY);
+                for (int i = 0; i < 2; i++) {
+                    upgList.set(i, upgradeContainer.getItem(i));
+                }
+                net.minecraft.world.ContainerHelper.saveAllItems(out.child("Upgrades"), upgList);
+            }
+        }
+
+        public void load(ValueInput in) {
+            this.mode = PipeMode.fromOrdinal(in.getIntOr("Mode", PipeMode.PASSIVE.ordinal()));
+            int max = ServerConfig.getFluidPipeTransferRate();
+            this.transferAmount = Math.max(100, Math.min(max, in.getIntOr("TransferAmount", 1000)));
+            this.roundRobin = in.getBooleanOr("RoundRobin", false);
+            this.roundRobinIndex = in.getIntOr("RoundRobinIndex", 0);
+
+            String fluidId = in.getStringOr("FilterFluid", "");
+            if (!fluidId.isEmpty()) {
+                Identifier parsed = Identifier.tryParse(fluidId);
+                this.filterFluid = parsed != null
+                        ? BuiltInRegistries.FLUID.get(parsed).map(net.minecraft.core.Holder::value).orElse(Fluids.EMPTY)
+                        : Fluids.EMPTY;
+            } else {
+                this.filterFluid = Fluids.EMPTY;
+            }
+
+            NonNullList<ItemStack> upgList = NonNullList.withSize(2, ItemStack.EMPTY);
+            net.minecraft.world.ContainerHelper.loadAllItems(in.childOrEmpty("Upgrades"), upgList);
+            for (int i = 0; i < 2; i++) {
+                upgradeContainer.setItem(i, upgList.get(i));
+            }
+        }
+
+        public CompoundTag toSyncTag(BlockPos pipePos, Direction face) {
+            CompoundTag tag = new CompoundTag();
+            tag.putLong("PipePos", pipePos.asLong());
+            tag.putInt("Face", face.get3DDataValue());
+            tag.putInt("Mode", mode.ordinal());
+            tag.putInt("TransferAmount", transferAmount);
+            tag.putBoolean("RoundRobin", roundRobin);
+            if (filterFluid != Fluids.EMPTY) {
+                tag.putString("FilterFluid", BuiltInRegistries.FLUID.getKey(filterFluid).toString());
+            } else {
+                tag.putString("FilterFluid", "");
+            }
+            return tag;
         }
     }
 
-    private PipeMode mode = PipeMode.EXTRACT;
-    private int transferAmount = 1000; // in mB (default 1000 mB = 1 bucket)
-    private Fluid filterFluid = Fluids.EMPTY;
-    private boolean roundRobin = false;
-    private int roundRobinIndex = 0;
+    public record FluidEndpoint(
+            BlockPos pipePos,
+            Direction pipeFace,
+            PipeMode pipeFaceMode,
+            @Nullable FaceConfig pipeFaceConfig,
+            BlockPos handlerPos,
+            Direction handlerSide,
+            boolean isConsumerOnly,
+            boolean isTerminal
+    ) {
+        @Nullable
+        public ResourceHandler<FluidResource> getHandler(Level level) {
+            return FluidPipeBlockEntity.getFluidResourceHandlerAt(level, handlerPos, handlerSide);
+        }
+    }
 
-    private boolean topologyDirty = true;
-    private List<AttachedFluidEndpoint> cachedEndpoints = new ArrayList<>();
-    private Set<BlockPos> connectedPipes = new HashSet<>();
+    private record NetworkSnapshot(
+            Set<BlockPos> visitedPipes,
+            List<FluidEndpoint> endpoints,
+            Set<BlockPos> activeExtractSourcePositions,
+            @Nullable TerminalBlockEntity terminal
+    ) {}
 
-    private final SimpleContainer upgradeContainer = new net.minecraft.world.SimpleContainer(2) {
+    private final EnumMap<Direction, FaceConfig> faceConfigs = new EnumMap<>(Direction.class);
+
+    // Internal transit buffer (used when external pipes/pumps/Universal Cables push into this Fluid Pipe)
+    private FluidResource bufferedFluid = FluidResource.EMPTY;
+    private int bufferedAmount = 0;
+
+    private final ResourceHandler<FluidResource> pipeResourceHandler = new ResourceHandler<>() {
         @Override
-        public void setChanged() {
-            super.setChanged();
-            FluidPipeBlockEntity.this.setChanged();
+        public int size() {
+            return 1;
+        }
+
+        @Override
+        public FluidResource getResource(int index) {
+            return (index == 0 && bufferedAmount > 0) ? bufferedFluid : FluidResource.EMPTY;
+        }
+
+        @Override
+        public long getAmountAsLong(int index) {
+            return index == 0 ? bufferedAmount : 0L;
+        }
+
+        @Override
+        public long getCapacityAsLong(int index, FluidResource resource) {
+            return index == 0 ? getEffectiveBufferCapacity() : 0L;
+        }
+
+        @Override
+        public boolean isValid(int index, FluidResource resource) {
+            if (index != 0 || resource.isEmpty()) return false;
+            return bufferedFluid.isEmpty() || bufferedAmount <= 0 || bufferedFluid.equals(resource);
+        }
+
+        @Override
+        public int insert(int index, FluidResource resource, int amount, TransactionContext transaction) {
+            if (index != 0 || resource.isEmpty() || amount <= 0) return 0;
+            if (!bufferedFluid.isEmpty() && bufferedAmount > 0 && !bufferedFluid.equals(resource)) return 0;
+
+            int cap = getEffectiveBufferCapacity();
+            int space = Math.max(0, cap - bufferedAmount);
+            int toInsert = Math.min(amount, Math.min(space, cap));
+            if (toInsert <= 0) return 0;
+
+            new RootCommitJournal(() -> {
+                bufferedFluid = resource;
+                bufferedAmount += toInsert;
+                setChanged();
+            }).updateSnapshots(transaction);
+            return toInsert;
+        }
+
+        @Override
+        public int insert(FluidResource resource, int amount, TransactionContext transaction) {
+            return insert(0, resource, amount, transaction);
+        }
+
+        @Override
+        public int extract(int index, FluidResource resource, int amount, TransactionContext transaction) {
+            if (index != 0 || resource.isEmpty() || bufferedFluid.isEmpty() || bufferedAmount <= 0 || amount <= 0) return 0;
+            if (!bufferedFluid.equals(resource)) return 0;
+
+            int toExtract = Math.min(amount, bufferedAmount);
+            if (toExtract <= 0) return 0;
+
+            new RootCommitJournal(() -> {
+                bufferedAmount -= toExtract;
+                if (bufferedAmount <= 0) {
+                    bufferedAmount = 0;
+                    bufferedFluid = FluidResource.EMPTY;
+                }
+                setChanged();
+            }).updateSnapshots(transaction);
+            return toExtract;
+        }
+
+        @Override
+        public int extract(FluidResource resource, int amount, TransactionContext transaction) {
+            return extract(0, resource, amount, transaction);
         }
     };
-
-    private final FluidStacksResourceHandler buffer = new FluidStacksResourceHandler(1, BUFFER_CAPACITY) {
-        @Override
-        protected void onContentsChanged(int index, FluidStack previousContents) {
-            setChanged();
-        }
-    };
-
-    private final CableSideMode[] sideModes = new CableSideMode[6];
 
     public FluidPipeBlockEntity(BlockPos pos, BlockState blockState) {
         super(ModBlockEntities.FLUID_PIPE_BLOCK_ENTITY.get(), pos, blockState);
-        for (int i = 0; i < 6; i++) {
-            sideModes[i] = CableSideMode.NORMAL;
+        for (Direction dir : Direction.values()) {
+            faceConfigs.put(dir, new FaceConfig(this::setChanged));
         }
     }
 
-    public net.minecraft.world.SimpleContainer getUpgradeContainer() {
-        return upgradeContainer;
+    public FaceConfig getFaceConfig(Direction face) {
+        Direction safe = face != null ? face : Direction.NORTH;
+        return faceConfigs.computeIfAbsent(safe, d -> new FaceConfig(this::setChanged));
     }
 
-    public int getSpeedUpgradeCount() {
-        int count = 0;
-        for (int i = 0; i < upgradeContainer.getContainerSize(); i++) {
-            ItemStack stack = upgradeContainer.getItem(i);
-            if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.PipeUpgradeItem upg && upg.getType() == com.cosmicchew.terminalmod.item.PipeUpgradeItem.Type.SPEED) {
-                count += stack.getCount();
-            }
+    public SimpleContainer getUpgradeContainer(Direction face) {
+        return getFaceConfig(face).getUpgradeContainer();
+    }
+
+    public int getSpeedUpgradeCount(Direction face) {
+        return getFaceConfig(face).getSpeedUpgradeCount();
+    }
+
+    public int getStackUpgradeCount(Direction face) {
+        return getFaceConfig(face).getStackUpgradeCount();
+    }
+
+    public int getEffectiveTransferAmount(Direction face) {
+        return getFaceConfig(face).getEffectiveTransferAmount();
+    }
+
+    public int getEffectiveBufferCapacity() {
+        int max = Math.max(BUFFER_CAPACITY, ServerConfig.getFluidPipeTransferRate());
+        for (Direction dir : Direction.values()) {
+            max = Math.max(max, getFaceConfig(dir).getEffectiveTransferAmount());
         }
-        return count;
+        return max;
     }
 
-    public int getStackUpgradeCount() {
-        int count = 0;
-        for (int i = 0; i < upgradeContainer.getContainerSize(); i++) {
-            ItemStack stack = upgradeContainer.getItem(i);
-            if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.PipeUpgradeItem upg && upg.getType() == com.cosmicchew.terminalmod.item.PipeUpgradeItem.Type.STACK) {
-                count += stack.getCount();
-            }
-        }
-        return count;
+    public PipeMode getMode(Direction face) {
+        return getFaceConfig(face).getMode();
     }
 
-    public boolean isRoundRobin() {
-        return roundRobin;
-    }
-
-    public void setRoundRobin(boolean roundRobin) {
-        this.roundRobin = roundRobin;
+    public void setMode(Direction face, PipeMode mode) {
+        getFaceConfig(face).setMode(mode);
         setChanged();
     }
 
-    public CableSideMode getSideMode(Direction direction) {
-        return sideModes[direction.get3DDataValue()];
+    public int getTransferAmount(Direction face) {
+        return getFaceConfig(face).getTransferAmount();
     }
 
-    public void setSideMode(Direction direction, CableSideMode mode) {
-        sideModes[direction.get3DDataValue()] = mode;
+    public void setTransferAmount(Direction face, int amount) {
+        getFaceConfig(face).setTransferAmount(amount);
         setChanged();
-        if (level != null && !level.isClientSide()) {
-            FluidPipeBlock.notifyConnectedPipes(level, worldPosition);
-        }
     }
 
-    public CableSideMode cycleSideMode(Direction side) {
-        CableSideMode current = sideModes[side.get3DDataValue()];
-        CableSideMode next = switch (current) {
-            case NORMAL -> CableSideMode.EXTRACT;
-            case EXTRACT -> CableSideMode.INSERT;
-            case INSERT -> CableSideMode.DISABLED;
-            case DISABLED -> CableSideMode.NORMAL;
-        };
-        sideModes[side.get3DDataValue()] = next;
+    public Fluid getFilterFluid(Direction face) {
+        return getFaceConfig(face).getFilterFluid();
+    }
+
+    public void setFilterFluid(Direction face, Fluid fluid) {
+        getFaceConfig(face).setFilterFluid(fluid);
         setChanged();
+    }
 
-        if (level != null && !level.isClientSide()) {
-            BlockState state = getBlockState();
-            boolean shouldConnect = (next != CableSideMode.DISABLED) && FluidPipeBlock.canConnectTo(level, worldPosition, side);
-            BlockState newState = state.setValue(FluidPipeBlock.getPropertyForDirection(side), shouldConnect);
-            level.setBlock(worldPosition, newState, 3);
-            level.sendBlockUpdated(worldPosition, state, newState, 3);
+    public boolean isRoundRobin(Direction face) {
+        return getFaceConfig(face).isRoundRobin();
+    }
 
-            BlockPos neighborPos = worldPosition.relative(side);
-            level.updateNeighborsAt(worldPosition, state.getBlock());
-            level.updateNeighborsAt(neighborPos, level.getBlockState(neighborPos).getBlock());
-            FluidPipeBlock.notifyConnectedPipes(level, worldPosition);
+    public void setRoundRobin(Direction face, boolean roundRobin) {
+        getFaceConfig(face).setRoundRobin(roundRobin);
+        setChanged();
+    }
+
+    public void dropAllUpgrades(Level level, BlockPos pos) {
+        for (Direction dir : Direction.values()) {
+            SimpleContainer container = getFaceConfig(dir).getUpgradeContainer();
+            Containers.dropContents(level, pos, container);
         }
-        return next;
     }
 
     public void invalidateTopology() {
-        this.topologyDirty = true;
-    }
-
-    public void setCachedNetwork(Set<BlockPos> pipes, List<AttachedFluidEndpoint> endpoints) {
-        this.connectedPipes = pipes;
-        this.cachedEndpoints = endpoints;
-        this.topologyDirty = false;
-    }
-
-    public PipeMode getMode() {
-        return mode;
-    }
-
-    public void setMode(PipeMode mode) {
-        this.mode = mode;
-        invalidateTopology();
-        setChanged();
-    }
-
-    public int getTransferAmount() {
-        return transferAmount;
-    }
-
-    public void setTransferAmount(int amount) {
-        int max = com.cosmicchew.terminalmod.config.ServerConfig.getFluidPipeTransferRate();
-        this.transferAmount = Math.max(100, Math.min(max, amount));
-        invalidateTopology();
-        setChanged();
-    }
-
-    public Fluid getFilterFluid() {
-        return filterFluid;
-    }
-
-    public void setFilterFluid(Fluid fluid) {
-        this.filterFluid = fluid;
-        invalidateTopology();
-        setChanged();
+        // Live BFS discovery is used on each transfer tick so topology is never stale.
     }
 
     public ResourceHandler<FluidResource> getFluidResourceHandler(@Nullable Direction side) {
-        return this.buffer;
+        return this.pipeResourceHandler;
     }
 
     @Override
@@ -216,29 +412,41 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
     @Nullable
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
-        return new FluidPipeMenu(containerId, playerInventory, this);
+        return new FluidPipeMenu(containerId, playerInventory, this, Direction.NORTH);
     }
 
-    public void openMenu(Player player) {
+    public void openMenu(Player player, Direction face) {
+        Direction targetFace = face != null ? face : Direction.NORTH;
         if (player instanceof IPlayerExtension neoforgePlayer && !player.level().isClientSide()) {
-            CompoundTag syncTag = createFullSyncTag(player.level().registryAccess());
-            neoforgePlayer.openMenu(this, buffer -> buffer.writeNbt(syncTag));
+            CompoundTag syncTag = getFaceConfig(targetFace).toSyncTag(getBlockPos(), targetFace);
+            MenuProvider faceProvider = new MenuProvider() {
+                @Override
+                public Component getDisplayName() {
+                    return FluidPipeBlockEntity.this.getDisplayName();
+                }
+
+                @Override
+                public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player p) {
+                    return new FluidPipeMenu(containerId, playerInventory, FluidPipeBlockEntity.this, targetFace);
+                }
+            };
+            neoforgePlayer.openMenu(faceProvider, buffer -> buffer.writeNbt(syncTag));
         }
     }
 
     public CompoundTag createFullSyncTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putLong("PipePos", getBlockPos().asLong());
-        tag.putInt("Mode", mode.ordinal());
-        tag.putInt("TransferAmount", transferAmount);
-        tag.putBoolean("RoundRobin", roundRobin);
-        if (filterFluid != Fluids.EMPTY) {
-            tag.putString("FilterFluid", BuiltInRegistries.FLUID.getKey(filterFluid).toString());
-        } else {
-            tag.putString("FilterFluid", "");
-        }
         for (Direction dir : Direction.values()) {
-            tag.putInt("Mode_" + dir.getName(), sideModes[dir.get3DDataValue()].ordinal());
+            FaceConfig cfg = getFaceConfig(dir);
+            CompoundTag faceTag = new CompoundTag();
+            faceTag.putInt("Mode", cfg.getMode().ordinal());
+            faceTag.putInt("TransferAmount", cfg.getTransferAmount());
+            faceTag.putBoolean("RoundRobin", cfg.isRoundRobin());
+            faceTag.putString("FilterFluid", cfg.getFilterFluid() != Fluids.EMPTY
+                    ? BuiltInRegistries.FLUID.getKey(cfg.getFilterFluid()).toString()
+                    : "");
+            tag.put("Face_" + dir.getName(), faceTag);
         }
         return tag;
     }
@@ -256,49 +464,61 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        this.mode = PipeMode.fromOrdinal(input.getIntOr("Mode", 0));
-        int max = com.cosmicchew.terminalmod.config.ServerConfig.getFluidPipeTransferRate();
-        this.transferAmount = Math.max(100, Math.min(max, input.getIntOr("TransferAmount", 1000)));
-        this.roundRobin = input.getBooleanOr("RoundRobin", false);
-        this.roundRobinIndex = input.getIntOr("RoundRobinIndex", 0);
+
         for (Direction dir : Direction.values()) {
-            this.sideModes[dir.get3DDataValue()] = CableSideMode.fromOrdinal(input.getIntOr("Mode_" + dir.getName(), CableSideMode.NORMAL.ordinal()));
+            FaceConfig cfg = getFaceConfig(dir);
+            String key = "Face_" + dir.getName();
+            var childOpt = input.child(key);
+            if (childOpt.isPresent()) {
+                cfg.load(childOpt.get());
+            } else {
+                // Default to Normal (PASSIVE) if no per-face data is present
+                cfg.setMode(PipeMode.PASSIVE);
+                cfg.setTransferAmount(1000);
+                cfg.setRoundRobin(false);
+                cfg.setRoundRobinIndex(0);
+                cfg.setFilterFluid(Fluids.EMPTY);
+                for (int i = 0; i < 2; i++) {
+                    cfg.getUpgradeContainer().setItem(i, ItemStack.EMPTY);
+                }
+            }
         }
-        String fluidId = input.getStringOr("FilterFluid", "");
-        if (!fluidId.isEmpty()) {
-            this.filterFluid = BuiltInRegistries.FLUID.get(Identifier.parse(fluidId))
-                    .map(net.minecraft.core.Holder::value)
-                    .orElse(Fluids.EMPTY);
+
+        String bufId = input.getStringOr("BufferedFluid", "");
+        int bufAmt = input.getIntOr("BufferedAmount", 0);
+        if (!bufId.isEmpty() && bufAmt > 0) {
+            Identifier parsed = Identifier.tryParse(bufId);
+            Fluid f = parsed != null
+                    ? BuiltInRegistries.FLUID.get(parsed).map(net.minecraft.core.Holder::value).orElse(Fluids.EMPTY)
+                    : Fluids.EMPTY;
+            if (f != Fluids.EMPTY) {
+                this.bufferedFluid = FluidResource.of(f);
+                this.bufferedAmount = Math.min(bufAmt, getEffectiveBufferCapacity());
+            } else {
+                this.bufferedFluid = FluidResource.EMPTY;
+                this.bufferedAmount = 0;
+            }
         } else {
-            this.filterFluid = Fluids.EMPTY;
+            this.bufferedFluid = FluidResource.EMPTY;
+            this.bufferedAmount = 0;
         }
-
-        NonNullList<ItemStack> upgList = NonNullList.withSize(2, ItemStack.EMPTY);
-        net.minecraft.world.ContainerHelper.loadAllItems(input.childOrEmpty("Upgrades"), upgList);
-        for (int i = 0; i < 2; i++) upgradeContainer.setItem(i, upgList.get(i));
-
-        this.topologyDirty = true;
     }
 
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
-        output.putInt("Mode", mode.ordinal());
-        output.putInt("TransferAmount", transferAmount);
-        output.putBoolean("RoundRobin", roundRobin);
-        output.putInt("RoundRobinIndex", roundRobinIndex);
-        for (Direction dir : Direction.values()) {
-            output.putInt("Mode_" + dir.getName(), sideModes[dir.get3DDataValue()].ordinal());
+        saveAllFaces(output, true);
+        if (!bufferedFluid.isEmpty() && bufferedAmount > 0) {
+            output.putString("BufferedFluid", BuiltInRegistries.FLUID.getKey(bufferedFluid.getFluid()).toString());
+            output.putInt("BufferedAmount", bufferedAmount);
         }
-        if (filterFluid != Fluids.EMPTY) {
-            output.putString("FilterFluid", BuiltInRegistries.FLUID.getKey(filterFluid).toString());
-        } else {
-            output.putString("FilterFluid", "");
-        }
+    }
 
-        NonNullList<ItemStack> upgList = NonNullList.withSize(2, ItemStack.EMPTY);
-        for (int i = 0; i < 2; i++) upgList.set(i, upgradeContainer.getItem(i));
-        net.minecraft.world.ContainerHelper.saveAllItems(output.child("Upgrades"), upgList);
+    private void saveAllFaces(ValueOutput output, boolean includeUpgrades) {
+        for (Direction dir : Direction.values()) {
+            FaceConfig cfg = getFaceConfig(dir);
+            cfg.save(output.child("Face_" + dir.getName()), includeUpgrades);
+        }
     }
 
     public ItemStack createItemWithData(Block block) {
@@ -307,7 +527,8 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
             net.minecraft.util.ProblemReporter reporter = net.minecraft.util.ProblemReporter.DISCARDING;
             net.minecraft.world.level.storage.TagValueOutput out =
                     net.minecraft.world.level.storage.TagValueOutput.createWithContext(reporter, level.registryAccess());
-            this.saveAdditional(out);
+            // Upgrades are dropped separately by WrenchItem/block removal; persist all 6 per-face settings cleanly
+            saveAllFaces(out, false);
             CompoundTag tag = out.buildResult();
             stack.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
                     net.minecraft.world.item.component.CustomData.of(tag));
@@ -325,16 +546,12 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
             net.minecraft.world.level.storage.ValueInput in =
                     net.minecraft.world.level.storage.TagValueInput.create(reporter, level.registryAccess(), tag);
             this.loadAdditional(in);
-            for (Direction dir : Direction.values()) {
-                this.sideModes[dir.get3DDataValue()] = CableSideMode.fromOrdinal(tag.getIntOr("Mode_" + dir.getName(), CableSideMode.NORMAL.ordinal()));
-            }
-            this.topologyDirty = true;
             setChanged();
         }
     }
 
     /**
-     * Network BFS traversal: finds any Terminal Block connected through contiguous fluid pipes
+     * Network BFS traversal: finds any Terminal Block connected through contiguous fluid pipes / universal cables.
      */
     public static TerminalBlockEntity findConnectedTerminal(Level level, BlockPos startPos) {
         Set<BlockPos> visited = new HashSet<>();
@@ -342,12 +559,12 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
         queue.add(startPos);
         visited.add(startPos);
 
-        int maxSearch = 128;
+        int maxSearch = Math.max(128, ServerConfig.getMaxCableNetworkSize());
         while (!queue.isEmpty() && maxSearch-- > 0) {
             BlockPos current = queue.poll();
             for (Direction dir : Direction.values()) {
                 BlockPos neighbor = current.relative(dir);
-                if (visited.contains(neighbor)) continue;
+                if (visited.contains(neighbor) || !level.isLoaded(neighbor)) continue;
 
                 BlockState neighborState = level.getBlockState(neighbor);
                 Block block = neighborState.getBlock();
@@ -357,7 +574,7 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
                     if (be instanceof TerminalBlockEntity terminalBe) {
                         return terminalBe;
                     }
-                } else if (block instanceof FluidPipeBlock) {
+                } else if (block instanceof FluidPipeBlock || block instanceof UniversalCableBlock) {
                     visited.add(neighbor);
                     queue.add(neighbor);
                 }
@@ -366,157 +583,82 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
         return null;
     }
 
+    /**
+     * Universal Pipe style native NeoForge capability lookup (Capabilities.Fluid.BLOCK).
+     */
     @Nullable
-    public IFluidHandler getAdjacentFluidHandler(Level level, BlockPos pos, Direction dir) {
-        return getFluidHandlerAt(level, pos.relative(dir), dir.getOpposite());
-    }
-
-    @Nullable
-    public static IFluidHandler getFluidHandlerAt(Level level, BlockPos pos, @Nullable Direction side) {
+    public static ResourceHandler<FluidResource> getFluidResourceHandlerAt(Level level, BlockPos pos, @Nullable Direction side) {
         if (level == null || pos == null || !level.isLoaded(pos)) return null;
         BlockState state = level.getBlockState(pos);
         Block block = state.getBlock();
         if (block instanceof FluidPipeBlock || block instanceof UniversalCableBlock) {
             return null;
         }
-
         BlockEntity be = level.getBlockEntity(pos);
-        if (be instanceof DriveBayBlockEntity) return null;
-        if (be instanceof FluidTankBlockEntity tankBe) {
-            return tankBe.getFluidHandler(side);
+        if (be instanceof DriveBayBlockEntity) {
+            return null;
         }
-        if (be instanceof FluidGeneratorBlockEntity genBe) {
-            return genBe.getFluidHandler(side);
-        }
-        if (be instanceof TerminalBlockEntity termBe) {
-            return termBe.getFluidHandler(side);
-        }
-
-        ResourceHandler<FluidResource> resHandler = level.getCapability(Capabilities.Fluid.BLOCK, pos, side);
-        if (resHandler != null) {
-            return wrapResourceHandler(resHandler);
-        }
-        return null;
+        return level.getCapability(Capabilities.Fluid.BLOCK, pos, side);
     }
 
-    public static IFluidHandler wrapResourceHandler(ResourceHandler<FluidResource> resHandler) {
-        return new IFluidHandler() {
-            @Override
-            public int getTanks() {
-                return resHandler.size();
-            }
-
-            @Override
-            public FluidStack getFluidInTank(int tank) {
-                if (tank < 0 || tank >= resHandler.size()) return FluidStack.EMPTY;
-                FluidResource res = resHandler.getResource(tank);
-                if (res.isEmpty()) return FluidStack.EMPTY;
-                int amt = (int) Math.min(resHandler.getAmountAsLong(tank), Integer.MAX_VALUE);
-                return new FluidStack(res.getFluid(), amt);
-            }
-
-            @Override
-            public int getTankCapacity(int tank) {
-                if (tank < 0 || tank >= resHandler.size()) return 0;
-                return (int) Math.min(resHandler.getCapacityAsLong(tank, resHandler.getResource(tank)), Integer.MAX_VALUE);
-            }
-
-            @Override
-            public boolean isFluidValid(int tank, FluidStack stack) {
-                if (tank < 0 || tank >= resHandler.size()) return false;
-                return resHandler.isValid(tank, FluidResource.of(stack.getFluid()));
-            }
-
-            @Override
-            public int fill(FluidStack resource, FluidAction action) {
-                if (resource.isEmpty()) return 0;
-                FluidResource fr = FluidResource.of(resource.getFluid());
-                if (action.simulate()) {
-                    try (var tx = Transaction.openRoot()) {
-                        return resHandler.insert(fr, resource.getAmount(), tx);
-                    }
-                } else {
-                    try (var tx = Transaction.openRoot()) {
-                        int inserted = resHandler.insert(fr, resource.getAmount(), tx);
-                        if (inserted > 0) tx.commit();
-                        return inserted;
-                    }
-                }
-            }
-
-            @Override
-            public FluidStack drain(FluidStack resource, FluidAction action) {
-                if (resource.isEmpty()) return FluidStack.EMPTY;
-                FluidResource fr = FluidResource.of(resource.getFluid());
-                if (action.simulate()) {
-                    try (var tx = Transaction.openRoot()) {
-                        int extracted = resHandler.extract(fr, resource.getAmount(), tx);
-                        return extracted > 0 ? new FluidStack(resource.getFluid(), extracted) : FluidStack.EMPTY;
-                    }
-                } else {
-                    try (var tx = Transaction.openRoot()) {
-                        int extracted = resHandler.extract(fr, resource.getAmount(), tx);
-                        if (extracted > 0) {
-                            tx.commit();
-                            return new FluidStack(resource.getFluid(), extracted);
-                        }
-                        return FluidStack.EMPTY;
-                    }
-                }
-            }
-
-            @Override
-            public FluidStack drain(int maxDrain, FluidAction action) {
-                if (maxDrain <= 0) return FluidStack.EMPTY;
-                for (int s = 0; s < resHandler.size(); s++) {
-                    FluidResource res = resHandler.getResource(s);
-                    if (!res.isEmpty() && resHandler.getAmountAsLong(s) > 0) {
-                        return drain(new FluidStack(res.getFluid(), maxDrain), action);
-                    }
-                }
-                return FluidStack.EMPTY;
-            }
-        };
+    private static boolean isConsumerOnlyBlock(@Nullable BlockEntity be) {
+        return be instanceof FluidGeneratorBlockEntity
+                || be instanceof BasicCrusherBlockEntity
+                || be instanceof InductionCrusherBlockEntity;
     }
 
-    public void updateTopology(Level level) {
-        if (level == null || level.isClientSide()) return;
+    private static boolean isSameMultiblockTank(Level level, BlockPos a, BlockPos b) {
+        if (a.equals(b)) return true;
+        if (level.getBlockEntity(a) instanceof FluidTankBlockEntity tankA
+                && level.getBlockEntity(b) instanceof FluidTankBlockEntity tankB) {
+            return tankA.getControllerPos().equals(tankB.getControllerPos());
+        }
+        return false;
+    }
 
+    /**
+     * Live BFS across connected Fluid Pipes and Universal Cables (ordered nearest-first).
+     * Captures the per-face PipeMode of each Fluid Pipe face that touches an external fluid handler.
+     */
+    private NetworkSnapshot discoverNetwork(Level level, BlockPos startPos) {
         Set<BlockPos> visitedPipes = new HashSet<>();
         Queue<BlockPos> queue = new ArrayDeque<>();
-        List<AttachedFluidEndpoint> discoveredEndpoints = new ArrayList<>();
+        List<FluidEndpoint> discoveredEndpoints = new ArrayList<>();
         Set<Long> recordedEndpoints = new HashSet<>();
+        Set<BlockPos> activeExtractSources = new HashSet<>();
+        TerminalBlockEntity foundTerminal = null;
 
-        queue.add(worldPosition);
-        visitedPipes.add(worldPosition);
+        queue.add(startPos);
+        visitedPipes.add(startPos);
 
-        int maxNodes = 512;
+        int maxNodes = Math.max(256, ServerConfig.getMaxCableNetworkSize());
         while (!queue.isEmpty() && visitedPipes.size() < maxNodes) {
-            BlockPos currentPipe = queue.poll();
+            BlockPos currentPipePos = queue.poll();
+            BlockEntity currentBe = level.getBlockEntity(currentPipePos);
+            FluidPipeBlockEntity currentFluidPipe = (currentBe instanceof FluidPipeBlockEntity fp) ? fp : null;
+            UniversalCableBlockEntity currentUni = (currentBe instanceof UniversalCableBlockEntity uc) ? uc : null;
 
             for (Direction dir : Direction.values()) {
-                if (currentPipe.equals(this.worldPosition) && getSideMode(dir) == CableSideMode.DISABLED) {
+                if (currentUni != null && (!currentUni.isFluidChannelEnabled(dir) || currentUni.getSideMode(dir) == CableSideMode.DISABLED)) {
                     continue;
                 }
-                BlockPos neighborPos = currentPipe.relative(dir);
+                BlockPos neighborPos = currentPipePos.relative(dir);
                 if (!level.isLoaded(neighborPos)) continue;
 
                 BlockState neighborState = level.getBlockState(neighborPos);
                 Block neighborBlock = neighborState.getBlock();
 
-                // 1. Is neighbor another contiguous fluid pipe or universal cable?
+                // 1. Traverse across contiguous Fluid Pipes and fluid-enabled Universal Cables
                 if (neighborBlock instanceof FluidPipeBlock) {
-                    BlockEntity neighborBe = level.getBlockEntity(neighborPos);
-                    if (neighborBe instanceof FluidPipeBlockEntity nPipe && nPipe.getSideMode(dir.getOpposite()) == CableSideMode.DISABLED) {
-                        continue;
-                    }
                     if (visitedPipes.add(neighborPos)) {
                         queue.add(neighborPos);
                     }
                     continue;
                 } else if (neighborBlock instanceof UniversalCableBlock) {
                     BlockEntity neighborBe = level.getBlockEntity(neighborPos);
-                    if (neighborBe instanceof UniversalCableBlockEntity uce && uce.isFluidChannelEnabled() && uce.getSideMode(dir.getOpposite()) != CableSideMode.DISABLED) {
+                    if (neighborBe instanceof UniversalCableBlockEntity uce
+                            && uce.isFluidChannelEnabled(dir.getOpposite())
+                            && uce.getSideMode(dir.getOpposite()) != CableSideMode.DISABLED) {
                         if (visitedPipes.add(neighborPos)) {
                             queue.add(neighborPos);
                         }
@@ -524,50 +666,197 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
                     continue;
                 }
 
-                // 2. Neighbor is not a pipe/cable - check if it has a fluid handler
+                // 2. Non-conduit neighbor: check native Capabilities.Fluid.BLOCK
                 Direction handlerSide = dir.getOpposite();
+                ResourceHandler<FluidResource> handler = getFluidResourceHandlerAt(level, neighborPos, handlerSide);
+                if (handler == null) continue;
+
+                BlockEntity be = level.getBlockEntity(neighborPos);
+                boolean isConsumerOnly = isConsumerOnlyBlock(be);
+                boolean isTerminal = (be instanceof TerminalBlockEntity);
+                if (isTerminal && foundTerminal == null) {
+                    foundTerminal = (TerminalBlockEntity) be;
+                }
+
+                FaceConfig faceCfg = currentFluidPipe != null ? currentFluidPipe.getFaceConfig(dir) : null;
+                PipeMode faceMode;
+                if (faceCfg != null) {
+                    faceMode = faceCfg.getMode();
+                } else if (currentUni != null) {
+                    faceMode = switch (currentUni.getSideMode(dir)) {
+                        case EXTRACT -> PipeMode.EXTRACT;
+                        case INSERT -> PipeMode.REQUEST;
+                        default -> PipeMode.PASSIVE;
+                    };
+                } else {
+                    faceMode = PipeMode.PASSIVE;
+                }
+
+                // Any block whose touching pipe face is explicitly set to EXTRACT is an active source
+                if (faceMode == PipeMode.EXTRACT) {
+                    activeExtractSources.add(neighborPos);
+                    if (be instanceof FluidTankBlockEntity tankBe) {
+                        activeExtractSources.add(tankBe.getControllerPos());
+                    }
+                }
+
                 long endpointKey = neighborPos.asLong() ^ ((long) handlerSide.get3DDataValue() << 32);
-                if (!recordedEndpoints.add(endpointKey)) {
-                    continue;
-                }
-
-                IFluidHandler handler = getFluidHandlerAt(level, neighborPos, handlerSide);
-                if (handler != null) {
-                    BlockEntity be = level.getBlockEntity(neighborPos);
-                    boolean isConsumerOnly = (be instanceof FluidGeneratorBlockEntity);
-                    discoveredEndpoints.add(new AttachedFluidEndpoint(currentPipe, neighborPos, handlerSide, isConsumerOnly));
+                if (recordedEndpoints.add(endpointKey)) {
+                    discoveredEndpoints.add(new FluidEndpoint(
+                            currentPipePos,
+                            dir,
+                            faceMode,
+                            faceCfg,
+                            neighborPos,
+                            handlerSide,
+                            isConsumerOnly,
+                            isTerminal
+                    ));
                 }
             }
         }
 
-        // Share discovered network across all contiguous FluidPipeBlockEntity nodes
-        for (BlockPos p : visitedPipes) {
-            BlockEntity be = level.getBlockEntity(p);
-            if (be instanceof FluidPipeBlockEntity pipeBe) {
-                pipeBe.setCachedNetwork(visitedPipes, discoveredEndpoints);
+        return new NetworkSnapshot(visitedPipes, discoveredEndpoints, activeExtractSources, foundTerminal);
+    }
+
+    private boolean canAutomateEndpoint(Level level, BlockPos targetPos, @Nullable TerminalBlockEntity terminal) {
+        java.util.UUID ownerUuid = terminal != null ? terminal.getOwnerUuid() : null;
+        java.util.UUID teamId = terminal != null ? terminal.getLockedTeamId() : null;
+        return com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat.canAutomateAcrossPositions(
+                level, this.worldPosition, targetPos, ownerUuid, teamId);
+    }
+
+    private static boolean isBlockedActiveSource(Level level, BlockPos destPos, Set<BlockPos> activeExtractSources) {
+        if (activeExtractSources.contains(destPos)) return true;
+        if (level.getBlockEntity(destPos) instanceof FluidTankBlockEntity tankBe) {
+            return activeExtractSources.contains(tankBe.getControllerPos());
+        }
+        return false;
+    }
+
+    private List<FluidEndpoint> orderDestinations(List<FluidEndpoint> endpoints) {
+        List<FluidEndpoint> ordered = new ArrayList<>(endpoints.size());
+        // Tier 1: Faces explicitly in REQUEST mode or pure consumers (Fluid Generators, Crushers)
+        for (FluidEndpoint ep : endpoints) {
+            if (ep.pipeFaceMode() == PipeMode.REQUEST || ep.isConsumerOnly()) {
+                ordered.add(ep);
             }
         }
+        // Tier 2: Central storage (Terminal Blocks)
+        for (FluidEndpoint ep : endpoints) {
+            if (ep.pipeFaceMode() != PipeMode.REQUEST && !ep.isConsumerOnly() && ep.isTerminal()) {
+                ordered.add(ep);
+            }
+        }
+        // Tier 3: Other passive fluid tanks / modded containers
+        for (FluidEndpoint ep : endpoints) {
+            if (ep.pipeFaceMode() != PipeMode.REQUEST && !ep.isConsumerOnly() && !ep.isTerminal()) {
+                ordered.add(ep);
+            }
+        }
+        return ordered;
+    }
+
+    /**
+     * Fast pre-check before any extraction for a REQUEST face:
+     * returns false immediately if the adjacent destination has 0 remaining free space.
+     */
+    private static boolean hasAnyFreeSpace(Level level, BlockPos destPos, ResourceHandler<FluidResource> destHandler) {
+        BlockEntity destBe = level.getBlockEntity(destPos);
+        if (destBe instanceof FluidTankBlockEntity destTank) {
+            FluidTankBlockEntity ctrl = destTank.getController();
+            if (ctrl == null) ctrl = destTank;
+            return (ctrl.getCapacity() - ctrl.getStoredAmount()) > 0L;
+        }
+        if (destBe instanceof TerminalBlockEntity) {
+            return true; // Terminal capacity is aggregated across drives; checked per candidate fluid below
+        }
+        int slots = destHandler.size();
+        for (int i = 0; i < slots; i++) {
+            FluidResource existing = destHandler.getResource(i);
+            long cap = destHandler.getCapacityAsLong(i, existing);
+            long amt = destHandler.getAmountAsLong(i);
+            if (existing.isEmpty() || cap <= 0L || (cap - amt) > 0L) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Exact remaining free space (maxCapacity - currentAmount) in the destination for a specific fluid.
+     * Returns 0 if the destination is full or incompatible with candidateRes.
+     */
+    private static long computeExactFreeSpace(Level level, BlockPos destPos, ResourceHandler<FluidResource> destHandler, FluidResource candidateRes) {
+        if (candidateRes.isEmpty()) return 0L;
+
+        BlockEntity destBe = level.getBlockEntity(destPos);
+        if (destBe instanceof FluidTankBlockEntity destTank) {
+            FluidTankBlockEntity ctrl = destTank.getController();
+            if (ctrl == null) ctrl = destTank;
+            if (!destHandler.isValid(0, candidateRes)) {
+                return 0L;
+            }
+            return Math.max(0L, ctrl.getCapacity() - ctrl.getStoredAmount());
+        }
+
+        if (destBe instanceof TerminalBlockEntity) {
+            try (Transaction simTx = Transaction.open(null)) {
+                return Math.max(0L, destHandler.insert(candidateRes, Integer.MAX_VALUE / 2, simTx));
+            }
+        }
+
+        long totalFree = 0L;
+        int slots = destHandler.size();
+        for (int i = 0; i < slots; i++) {
+            if (!destHandler.isValid(i, candidateRes)) continue;
+            FluidResource existing = destHandler.getResource(i);
+            long amt = destHandler.getAmountAsLong(i);
+            if (!existing.isEmpty() && amt > 0L && !existing.equals(candidateRes)) continue;
+            long cap = destHandler.getCapacityAsLong(i, candidateRes);
+            if (cap > amt) {
+                totalFree += (cap - amt);
+            }
+        }
+        return totalFree;
     }
 
     private void flushInternalBuffer(Level level) {
-        if (this.buffer.getAmountAsLong(0) <= 0) return;
-        FluidResource res = this.buffer.getResource(0);
-        if (res.isEmpty()) return;
-        int amount = (int) Math.min(this.buffer.getAmountAsLong(0), transferAmount);
-        if (amount <= 0) return;
+        if (this.bufferedFluid.isEmpty() || this.bufferedAmount <= 0) return;
 
-        FluidStack stack = new FluidStack(res.getFluid(), amount);
-        for (AttachedFluidEndpoint ep : this.cachedEndpoints) {
-            IFluidHandler h = ep.getHandler(level);
-            if (h != null) {
-                int filled = h.fill(stack, IFluidHandler.FluidAction.EXECUTE);
-                if (filled > 0) {
-                    try (var tx = Transaction.openRoot()) {
-                        this.buffer.extract(res, filled, tx);
-                        tx.commit();
+        NetworkSnapshot snapshot = discoverNetwork(level, this.worldPosition);
+        if (snapshot.endpoints().isEmpty()) return;
+
+        List<FluidEndpoint> orderedDests = orderDestinations(snapshot.endpoints());
+        int budget = Math.min(this.bufferedAmount, getEffectiveBufferCapacity());
+
+        for (FluidEndpoint ep : orderedDests) {
+            if (budget <= 0 || this.bufferedAmount <= 0) break;
+            if (ep.pipeFaceMode() == PipeMode.EXTRACT) continue;
+            if (isBlockedActiveSource(level, ep.handlerPos(), snapshot.activeExtractSourcePositions())) continue;
+            if (!canAutomateEndpoint(level, ep.handlerPos(), snapshot.terminal())) continue;
+            if (ep.pipeFaceMode() == PipeMode.REQUEST && ep.pipeFaceConfig() != null && !ep.pipeFaceConfig().matchesFilter(this.bufferedFluid)) {
+                continue;
+            }
+
+            ResourceHandler<FluidResource> target = ep.getHandler(level);
+            if (target == null) continue;
+
+            long freeSpace = computeExactFreeSpace(level, ep.handlerPos(), target, this.bufferedFluid);
+            if (freeSpace <= 0L) continue;
+
+            int toInsert = (int) Math.min((long) budget, freeSpace);
+            try (Transaction tx = Transaction.open(null)) {
+                int inserted = target.insert(this.bufferedFluid, toInsert, tx);
+                if (inserted > 0) {
+                    tx.commit();
+                    this.bufferedAmount -= inserted;
+                    budget -= inserted;
+                    if (this.bufferedAmount <= 0) {
+                        this.bufferedAmount = 0;
+                        this.bufferedFluid = FluidResource.EMPTY;
                     }
                     setChanged();
-                    break;
                 }
             }
         }
@@ -575,199 +864,283 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
 
     public void serverTick(Level level, BlockPos pos, BlockState state) {
         if (level.isClientSide()) return;
-        int baseInterval = Math.max(1, com.cosmicchew.terminalmod.config.ServerConfig.getCableTickInterval());
-        int speedUpgrades = getSpeedUpgradeCount();
-        int interval = Math.max(1, baseInterval / (1 + speedUpgrades * 2));
-        if (level.getGameTime() % interval != 0) return; // Process logistics smoothly at configured interval
 
-        if (this.topologyDirty) {
-            updateTopology(level);
+        int baseInterval = Math.max(1, ServerConfig.getCableTickInterval());
+        long gameTime = level.getGameTime();
+
+        if (!this.bufferedFluid.isEmpty() && this.bufferedAmount > 0 && (gameTime % baseInterval == 0)) {
+            flushInternalBuffer(level);
         }
 
-        flushInternalBuffer(level);
+        // Execute each face strictly independently using its own Mode, Filter, Routing, Rate, and Upgrades
+        NetworkSnapshot sharedSnapshot = null;
+        for (Direction face : Direction.values()) {
+            FaceConfig cfg = getFaceConfig(face);
+            PipeMode faceMode = cfg.getMode();
+            if (faceMode == PipeMode.PASSIVE) {
+                continue; // Normal = passive pass-through only
+            }
 
-        if (mode == PipeMode.EXTRACT) {
-            tickExtract(level);
-        } else if (mode == PipeMode.REQUEST) {
-            tickRequest(level);
+            int speedUpgrades = cfg.getSpeedUpgradeCount();
+            int interval = Math.max(1, baseInterval / (1 + speedUpgrades * 2));
+            if (gameTime % interval != 0) {
+                continue;
+            }
+
+            int effectiveRate = cfg.getEffectiveTransferAmount();
+            if (faceMode == PipeMode.EXTRACT) {
+                if (sharedSnapshot == null) {
+                    sharedSnapshot = discoverNetwork(level, this.worldPosition);
+                }
+                tickExtractFace(level, face, cfg, effectiveRate, sharedSnapshot);
+            } else if (faceMode == PipeMode.REQUEST) {
+                if (sharedSnapshot == null) {
+                    sharedSnapshot = discoverNetwork(level, this.worldPosition);
+                }
+                tickRequestFace(level, face, cfg, effectiveRate, sharedSnapshot);
+            }
         }
     }
 
-    private void tickExtract(Level level) {
-        // 1. Find local adjacent sources (connected directly to THIS pipe, and NOT consumer-only)
-        List<AttachedFluidEndpoint> localSources = new ArrayList<>();
-        for (AttachedFluidEndpoint ep : this.cachedEndpoints) {
-            if (ep.pipePos().equals(this.worldPosition) && !ep.isConsumerOnly()) {
-                localSources.add(ep);
-            }
-        }
-        if (localSources.isEmpty()) return;
+    /**
+     * Strict per-face EXTRACT execution:
+     * Pulls ONLY from the adjacent block on `srcFace` and pushes into other connected pipes/destinations.
+     */
+    private void tickExtractFace(Level level, Direction srcFace, FaceConfig cfg, int effectiveRate, NetworkSnapshot snapshot) {
+        BlockPos srcPos = this.worldPosition.relative(srcFace);
+        if (!canAutomateEndpoint(level, srcPos, snapshot.terminal())) return;
+        Direction srcHandlerSide = srcFace.getOpposite();
+        ResourceHandler<FluidResource> srcHandler = getFluidResourceHandlerAt(level, srcPos, srcHandlerSide);
+        if (srcHandler == null) return;
 
-        // 2. Candidate destinations across the whole network (prioritizing consumer-only blocks like FluidGeneratorBlock)
-        List<AttachedFluidEndpoint> destinations = new ArrayList<>();
-        for (AttachedFluidEndpoint ep : this.cachedEndpoints) {
-            if (ep.isConsumerOnly()) {
-                destinations.add(ep);
-            }
-        }
-        for (AttachedFluidEndpoint ep : this.cachedEndpoints) {
-            if (!ep.isConsumerOnly()) {
-                destinations.add(ep);
-            }
-        }
+        List<FluidEndpoint> destinations = orderDestinations(snapshot.endpoints());
         if (destinations.isEmpty()) return;
 
-        int stackUpgrades = getStackUpgradeCount();
-        int bonusPerCard = com.cosmicchew.terminalmod.config.ServerConfig.getFluidPipeStackUpgradeBonus();
-        int effectiveTransfer = Math.min(32000, this.transferAmount + stackUpgrades * bonusPerCard);
         int numDests = destinations.size();
+        int remainingRateBudget = effectiveRate;
 
-        for (AttachedFluidEndpoint srcEp : localSources) {
-            IFluidHandler srcHandler = srcEp.getHandler(level);
-            if (srcHandler == null) continue;
+        for (int slot = 0; slot < srcHandler.size() && remainingRateBudget > 0; slot++) {
+            FluidResource res = srcHandler.getResource(slot);
+            if (res.isEmpty()) continue;
 
-            // Query source via SIMULATE drain to see what is ACTUALLY available
-            FluidStack availableStack;
-            if (filterFluid != Fluids.EMPTY) {
-                availableStack = srcHandler.drain(
-                        new FluidStack(filterFluid, effectiveTransfer),
-                        IFluidHandler.FluidAction.SIMULATE
-                );
-            } else {
-                availableStack = srcHandler.drain(effectiveTransfer, IFluidHandler.FluidAction.SIMULATE);
+            long availableInSlot = srcHandler.getAmountAsLong(slot);
+            if (availableInSlot <= 0L) continue;
+
+            if (!cfg.matchesFilter(res)) continue;
+
+            int maxPull = (int) Math.min(availableInSlot, remainingRateBudget);
+            if (maxPull <= 0) continue;
+
+            int simExtracted;
+            try (Transaction simTx = Transaction.open(null)) {
+                simExtracted = srcHandler.extract(slot, res, maxPull, simTx);
             }
+            if (simExtracted <= 0) continue;
 
-            if (availableStack.isEmpty() || availableStack.getAmount() <= 0) continue;
+            int slotBudget = simExtracted;
+            int totalMovedFromSlot = 0;
+            int startOffset = cfg.isRoundRobin() ? Math.floorMod(cfg.getRoundRobinIndex(), numDests) : 0;
 
-            int startOffset = this.roundRobin ? Math.floorMod(this.roundRobinIndex, numDests) : 0;
-            for (int step = 0; step < numDests; step++) {
+            for (int step = 0; step < numDests && slotBudget > 0; step++) {
                 int destIndex = (startOffset + step) % numDests;
-                AttachedFluidEndpoint destEp = destinations.get(destIndex);
-                if (destEp.handlerPos().equals(srcEp.handlerPos())) {
-                    continue; // Do not push back into the same block entity
+                FluidEndpoint destEp = destinations.get(destIndex);
+
+                // Never push back into the source block or any block of the same multiblock tank
+                if (isSameMultiblockTank(level, srcPos, destEp.handlerPos())) {
+                    continue;
+                }
+                // Never push into a face configured as EXTRACT or into an active EXTRACT source
+                if (destEp.pipeFaceMode() == PipeMode.EXTRACT) {
+                    continue;
+                }
+                if (isBlockedActiveSource(level, destEp.handlerPos(), snapshot.activeExtractSourcePositions())) {
+                    continue;
+                }
+                if (!canAutomateEndpoint(level, destEp.handlerPos(), snapshot.terminal())) {
+                    continue;
+                }
+                // If destination face is configured as REQUEST with a filter, respect its filter
+                if (destEp.pipeFaceMode() == PipeMode.REQUEST && destEp.pipeFaceConfig() != null && !destEp.pipeFaceConfig().matchesFilter(res)) {
+                    continue;
                 }
 
-                IFluidHandler destHandler = destEp.getHandler(level);
+                ResourceHandler<FluidResource> destHandler = destEp.getHandler(level);
                 if (destHandler == null) continue;
 
-                // Check space in destination via SIMULATE fill
-                int spaceInDest = destHandler.fill(availableStack, IFluidHandler.FluidAction.SIMULATE);
-                if (spaceInDest <= 0) continue;
+                long freeSpace = computeExactFreeSpace(level, destEp.handlerPos(), destHandler, res);
+                if (freeSpace <= 0L) continue;
 
-                // Cap transfer amount
-                int actualTransfer = Math.min(effectiveTransfer, Math.min(availableStack.getAmount(), spaceInDest));
-                if (actualTransfer <= 0) continue;
+                int clampedDesired = (int) Math.min((long) slotBudget, freeSpace);
+                if (clampedDesired <= 0) continue;
 
-                // Execute drain on source FIRST
-                FluidStack drainTarget = new FluidStack(availableStack.getFluid(), actualTransfer);
-                FluidStack extractedStack = srcHandler.drain(drainTarget, IFluidHandler.FluidAction.EXECUTE);
-                if (extractedStack.isEmpty() || extractedStack.getAmount() <= 0) continue;
+                int canAccept;
+                try (Transaction simTx = Transaction.open(null)) {
+                    canAccept = destHandler.insert(res, clampedDesired, simTx);
+                }
+                if (canAccept <= 0) continue;
 
-                // Pass actual returned FluidStack into destination
-                int filled = destHandler.fill(extractedStack, IFluidHandler.FluidAction.EXECUTE);
-                if (filled < extractedStack.getAmount()) {
-                    // Refund any excess back to source
-                    int leftover = extractedStack.getAmount() - filled;
-                    srcHandler.fill(new FluidStack(extractedStack.getFluid(), leftover), IFluidHandler.FluidAction.EXECUTE);
+                int toMove = Math.min(clampedDesired, canAccept);
+                int extracted;
+                try (Transaction extTx = Transaction.open(null)) {
+                    extracted = srcHandler.extract(slot, res, toMove, extTx);
+                    if (extracted > 0) {
+                        extTx.commit();
+                    }
+                }
+                if (extracted <= 0) break;
+
+                int inserted;
+                try (Transaction insTx = Transaction.open(null)) {
+                    inserted = destHandler.insert(res, extracted, insTx);
+                    if (inserted > 0) {
+                        insTx.commit();
+                    }
                 }
 
-                if (this.roundRobin) {
-                    this.roundRobinIndex = (destIndex + 1) % numDests;
+                if (inserted < extracted) {
+                    int leftover = extracted - inserted;
+                    try (Transaction refTx = Transaction.open(null)) {
+                        int refunded = srcHandler.insert(res, leftover, refTx);
+                        if (refunded > 0) {
+                            refTx.commit();
+                        }
+                    }
                 }
-                setChanged();
-                return;
-            }
-        }
-    }
 
-    private void tickRequest(Level level) {
-        // 1. Find local adjacent destinations (connected directly to THIS pipe)
-        List<AttachedFluidEndpoint> localDests = new ArrayList<>();
-        for (AttachedFluidEndpoint ep : this.cachedEndpoints) {
-            if (ep.pipePos().equals(this.worldPosition)) {
-                localDests.add(ep);
-            }
-        }
-        if (localDests.isEmpty()) return;
-
-        // 2. Candidate sources across the whole network (NOT consumer-only)
-        List<AttachedFluidEndpoint> networkSources = new ArrayList<>();
-        for (AttachedFluidEndpoint ep : this.cachedEndpoints) {
-            if (!ep.isConsumerOnly()) {
-                networkSources.add(ep);
-            }
-        }
-        if (networkSources.isEmpty()) return;
-
-        for (AttachedFluidEndpoint destEp : localDests) {
-            IFluidHandler destHandler = destEp.getHandler(level);
-            if (destHandler == null) continue;
-
-            // Determine target fluid
-            Fluid candidateFluid = filterFluid;
-            if (candidateFluid == Fluids.EMPTY) {
-                // Check if destination already holds a fluid in any tank
-                for (int t = 0; t < destHandler.getTanks(); t++) {
-                    FluidStack inTank = destHandler.getFluidInTank(t);
-                    if (!inTank.isEmpty() && inTank.getFluid() != Fluids.EMPTY) {
-                        candidateFluid = inTank.getFluid();
+                if (inserted > 0) {
+                    totalMovedFromSlot += inserted;
+                    slotBudget -= inserted;
+                    remainingRateBudget -= inserted;
+                    if (cfg.isRoundRobin()) {
+                        cfg.setRoundRobinIndex((destIndex + 1) % numDests);
                         break;
                     }
                 }
+            }
 
-                // If destination is empty, probe network sources for fluids accepted by destination
-                if (candidateFluid == Fluids.EMPTY) {
-                    for (AttachedFluidEndpoint srcEp : networkSources) {
-                        if (srcEp.handlerPos().equals(destEp.handlerPos())) continue;
-                        IFluidHandler srcHandler = srcEp.getHandler(level);
-                        if (srcHandler == null) continue;
-                        for (int t = 0; t < srcHandler.getTanks(); t++) {
-                            FluidStack inTank = srcHandler.getFluidInTank(t);
-                            if (!inTank.isEmpty() && inTank.getFluid() != Fluids.EMPTY) {
-                                if (destHandler.fill(new FluidStack(inTank.getFluid(), 1), IFluidHandler.FluidAction.SIMULATE) > 0) {
-                                    candidateFluid = inTank.getFluid();
-                                    break;
-                                }
-                            }
+            if (totalMovedFromSlot > 0) {
+                setChanged();
+                if (cfg.isRoundRobin()) {
+                    return;
+                }
+            }
+        }
+    }
+
+    /**
+     * Strict per-face REQUEST execution:
+     * 1. Targets ONLY the adjacent block on `destFace`.
+     * 2. Checks remaining free space FIRST — if full (remainingSpace == 0), returns immediately with zero extraction.
+     * 3. Strictly excludes `destPos` and its entire Multiblock Fluid Tank structure from source candidates.
+     * 4. Continuously pulls up to Math.min(effectiveRate, remainingSpace) every transfer tick until full.
+     */
+    private void tickRequestFace(Level level, Direction destFace, FaceConfig cfg, int effectiveRate, NetworkSnapshot snapshot) {
+        BlockPos destPos = this.worldPosition.relative(destFace);
+        if (!canAutomateEndpoint(level, destPos, snapshot.terminal())) return;
+        Direction destHandlerSide = destFace.getOpposite();
+        ResourceHandler<FluidResource> destHandler = getFluidResourceHandlerAt(level, destPos, destHandlerSide);
+        if (destHandler == null) return;
+
+        // Fast zero-space guard: if the adjacent tank is already full, do nothing
+        if (!hasAnyFreeSpace(level, destPos, destHandler)) {
+            return;
+        }
+
+        // Collect valid sources across the network, strictly excluding destination & its multiblock tank
+        List<FluidEndpoint> networkSources = new ArrayList<>();
+        for (FluidEndpoint ep : snapshot.endpoints()) {
+            if (ep.isConsumerOnly()) continue;
+            // Strict self / multiblock exclusion: never pull from the destination tank itself
+            if (isSameMultiblockTank(level, ep.handlerPos(), destPos)) continue;
+            // Never pull out of another face explicitly configured as REQUEST
+            if (ep.pipeFaceMode() == PipeMode.REQUEST) continue;
+            if (!canAutomateEndpoint(level, ep.handlerPos(), snapshot.terminal())) continue;
+            networkSources.add(ep);
+        }
+        if (networkSources.isEmpty()) return;
+
+        int numSources = networkSources.size();
+        int remainingRateBudget = effectiveRate;
+        boolean movedAny = false;
+        int startOffset = cfg.isRoundRobin() ? Math.floorMod(cfg.getRoundRobinIndex(), numSources) : 0;
+
+        for (int step = 0; step < numSources && remainingRateBudget > 0; step++) {
+            int srcIndex = (startOffset + step) % numSources;
+            FluidEndpoint srcEp = networkSources.get(srcIndex);
+            ResourceHandler<FluidResource> srcHandler = srcEp.getHandler(level);
+            if (srcHandler == null) continue;
+
+            for (int slot = 0; slot < srcHandler.size() && remainingRateBudget > 0; slot++) {
+                FluidResource res = srcHandler.getResource(slot);
+                if (res.isEmpty()) continue;
+
+                long availableInSlot = srcHandler.getAmountAsLong(slot);
+                if (availableInSlot <= 0L) continue;
+
+                if (!cfg.matchesFilter(res)) continue;
+
+                // Exact remaining free space for this specific fluid (maxCapacity - currentAmount)
+                long remainingSpace = computeExactFreeSpace(level, destPos, destHandler, res);
+                if (remainingSpace <= 0L) continue;
+
+                // Strictly clamp requested pull to Math.min(remainingRateBudget, remainingSpace)
+                int maxPull = (int) Math.min(Math.min((long) remainingRateBudget, remainingSpace), availableInSlot);
+                if (maxPull <= 0) continue;
+
+                int canAccept;
+                try (Transaction simTx = Transaction.open(null)) {
+                    canAccept = destHandler.insert(res, maxPull, simTx);
+                }
+                if (canAccept <= 0) continue;
+
+                int targetAmount = Math.min(maxPull, canAccept);
+                int simExtract;
+                try (Transaction simTx = Transaction.open(null)) {
+                    simExtract = srcHandler.extract(slot, res, targetAmount, simTx);
+                }
+                if (simExtract <= 0) continue;
+
+                int extracted;
+                try (Transaction extTx = Transaction.open(null)) {
+                    extracted = srcHandler.extract(slot, res, simExtract, extTx);
+                    if (extracted > 0) {
+                        extTx.commit();
+                    }
+                }
+                if (extracted <= 0) continue;
+
+                int inserted;
+                try (Transaction insTx = Transaction.open(null)) {
+                    inserted = destHandler.insert(res, extracted, insTx);
+                    if (inserted > 0) {
+                        insTx.commit();
+                    }
+                }
+
+                if (inserted < extracted) {
+                    int leftover = extracted - inserted;
+                    try (Transaction refTx = Transaction.open(null)) {
+                        int refunded = srcHandler.insert(res, leftover, refTx);
+                        if (refunded > 0) {
+                            refTx.commit();
                         }
-                        if (candidateFluid != Fluids.EMPTY) break;
+                    }
+                }
+
+                if (inserted > 0) {
+                    movedAny = true;
+                    remainingRateBudget -= inserted;
+                    if (cfg.isRoundRobin()) {
+                        cfg.setRoundRobinIndex((srcIndex + 1) % numSources);
+                        setChanged();
+                        return;
                     }
                 }
             }
+        }
 
-            if (candidateFluid == Fluids.EMPTY) continue;
-
-            // Check if destination can accept this fluid
-            int spaceInDest = destHandler.fill(new FluidStack(candidateFluid, transferAmount), IFluidHandler.FluidAction.SIMULATE);
-            if (spaceInDest <= 0) continue;
-
-            // Find a source with this fluid
-            for (AttachedFluidEndpoint srcEp : networkSources) {
-                if (srcEp.handlerPos().equals(destEp.handlerPos())) continue;
-
-                IFluidHandler srcHandler = srcEp.getHandler(level);
-                if (srcHandler == null) continue;
-
-                int queryAmount = Math.min(transferAmount, spaceInDest);
-                FluidStack simDrain = srcHandler.drain(new FluidStack(candidateFluid, queryAmount), IFluidHandler.FluidAction.SIMULATE);
-                if (simDrain.isEmpty() || simDrain.getAmount() <= 0) continue;
-
-                int actualTransfer = Math.min(simDrain.getAmount(), spaceInDest);
-                if (actualTransfer <= 0) continue;
-
-                // Execute drain on source FIRST
-                FluidStack extracted = srcHandler.drain(new FluidStack(candidateFluid, actualTransfer), IFluidHandler.FluidAction.EXECUTE);
-                if (extracted.isEmpty() || extracted.getAmount() <= 0) continue;
-
-                // Execute fill into destination
-                int filled = destHandler.fill(extracted, IFluidHandler.FluidAction.EXECUTE);
-                if (filled < extracted.getAmount()) {
-                    int leftover = extracted.getAmount() - filled;
-                    srcHandler.fill(new FluidStack(candidateFluid, leftover), IFluidHandler.FluidAction.EXECUTE);
-                }
-                setChanged();
-                return;
-            }
+        if (movedAny) {
+            setChanged();
         }
     }
 }

@@ -1,6 +1,6 @@
 {
   "type": "terminalmod:crushing",
-  "ingredient": "minecraft:lapis_ore",
+  "ingredient": "#c:ores/lapis",
   "result": {
     "count": 12,
     "id": "minecraft:lapis_lazuli"

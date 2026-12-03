@@ -40,6 +40,12 @@ import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jetbrains.annotations.Nullable;
 
 public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvider, WorldlyContainer {
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.level.material.Fluid> XP_TAG = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.FLUID, net.minecraft.resources.Identifier.fromNamespaceAndPath("c", "experience"));
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.level.material.Fluid> MILK_TAG = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.FLUID, net.minecraft.resources.Identifier.fromNamespaceAndPath("c", "milk"));
+
+
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.level.material.Fluid> LAVA_TAG = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.FLUID, net.minecraft.resources.Identifier.fromNamespaceAndPath("c", "lava"));
+
     public static final int MAX_ENERGY = 250_000;
     public static final int MAX_EXTRACT = 2_000;
     public static final int TANK_CAPACITY = 20_000; // 20,000 mB
@@ -412,35 +418,20 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
 
     public static int getFluidFuelRate(Fluid fluid) {
         if (fluid == Fluids.EMPTY) return 0;
-        if (fluid == Fluids.LAVA || fluid == Fluids.FLOWING_LAVA) {
+        if (fluid.defaultFluidState().is(LAVA_TAG)) {
             return com.cosmicchew.terminalmod.config.ServerConfig.getFluidGeneratorLavaFePerTick();
         }
-        Identifier id = BuiltInRegistries.FLUID.getKey(fluid);
-        if (id != null) {
-            String str = id.toString();
-            if (str.equals("minecraft:lava") || str.equals("minecraft:flowing_lava")) {
-                return com.cosmicchew.terminalmod.config.ServerConfig.getFluidGeneratorLavaFePerTick();
-            }
-            if (str.equals("sophisticatedcore:xp_still") || str.contains("xp") || str.contains("experience")) {
-                return com.cosmicchew.terminalmod.config.ServerConfig.getFluidGeneratorXpFePerTick();
-            }
-            if (str.equals("minecraft:milk") || str.equals("neoforge:milk") || str.contains("milk")) {
-                return com.cosmicchew.terminalmod.config.ServerConfig.getFluidGeneratorMilkFePerTick();
-            }
-        }
+        var state = fluid.defaultFluidState();
+        if (state.is(XP_TAG)) return com.cosmicchew.terminalmod.config.ServerConfig.getFluidGeneratorXpFePerTick();
+        if (state.is(MILK_TAG)) return com.cosmicchew.terminalmod.config.ServerConfig.getFluidGeneratorMilkFePerTick();
         return 0;
     }
 
     public static int getFluidTypeOrdinal(Fluid fluid) {
         if (fluid == Fluids.EMPTY) return 0;
-        if (fluid == Fluids.LAVA || fluid == Fluids.FLOWING_LAVA) return 1;
-        Identifier id = BuiltInRegistries.FLUID.getKey(fluid);
-        if (id != null) {
-            String str = id.toString();
-            if (str.contains("lava")) return 1;
-            if (str.contains("xp") || str.contains("experience")) return 2;
-            if (str.contains("milk")) return 3;
-        }
+        if (fluid.defaultFluidState().is(LAVA_TAG)) return 1;
+        if (fluid.defaultFluidState().is(XP_TAG)) return 2;
+        if (fluid.defaultFluidState().is(MILK_TAG)) return 3;
         return 4;
     }
 

@@ -29,16 +29,13 @@ public class DriveSlot extends Slot {
         if (isWirelessLinked != null && isWirelessLinked.getAsBoolean()) {
             return false;
         }
-        if (bayIndex == 0) {
-            return stack.getItem() instanceof ItemDiskDriveItem;
-        } else if (bayIndex == 1) {
-            return stack.getItem() instanceof FluidDiskDriveItem;
-        }
         return isDriveItem(stack);
     }
 
     public static boolean isDriveItem(ItemStack stack) {
-        return !stack.isEmpty() && (stack.getItem() instanceof ItemDiskDriveItem || stack.getItem() instanceof FluidDiskDriveItem);
+        return !stack.isEmpty() && (stack.getItem() instanceof ItemDiskDriveItem
+                || stack.getItem() instanceof FluidDiskDriveItem
+                || stack.getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem);
     }
 
     @Override

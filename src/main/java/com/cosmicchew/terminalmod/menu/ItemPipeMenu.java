@@ -5,6 +5,7 @@ import com.cosmicchew.terminalmod.block.entity.PipeMode;
 import com.cosmicchew.terminalmod.init.ModMenuTypes;
 import com.cosmicchew.terminalmod.item.PipeUpgradeItem;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.ProblemReporter;
@@ -21,6 +22,7 @@ import net.minecraft.world.level.storage.ValueInput;
 
 public class ItemPipeMenu extends AbstractContainerMenu {
     private final BlockPos pipePos;
+    private final Direction face;
     private final ItemPipeBlockEntity pipeBe;
     private final SimpleContainer filterContainer;
     private final SimpleContainer upgradeContainer;
@@ -37,6 +39,8 @@ public class ItemPipeMenu extends AbstractContainerMenu {
         ProblemReporter reporter = ProblemReporter.DISCARDING;
         ValueInput in = TagValueInput.create(reporter, playerInventory.player.level().registryAccess(), initialData);
         this.pipePos = BlockPos.of(in.getLongOr("PipePos", 0L));
+        int faceIdx = in.getIntOr("Face", Direction.NORTH.get3DDataValue());
+        this.face = (faceIdx >= 0 && faceIdx < 6) ? Direction.from3DDataValue(faceIdx) : Direction.NORTH;
         this.pipeBe = null;
         this.mode = PipeMode.fromOrdinal(in.getIntOr("Mode", PipeMode.PASSIVE.ordinal()));
         this.blacklist = in.getBooleanOr("Blacklist", false);
@@ -62,19 +66,21 @@ public class ItemPipeMenu extends AbstractContainerMenu {
         buildSlots(playerInventory);
     }
 
-    // Server-side Constructor
-    public ItemPipeMenu(int containerId, Inventory playerInventory, ItemPipeBlockEntity pipeBe) {
+    // Server-side Constructor (bound strictly to a specific pipe face)
+    public ItemPipeMenu(int containerId, Inventory playerInventory, ItemPipeBlockEntity pipeBe, Direction face) {
         super(ModMenuTypes.ITEM_PIPE_MENU.get(), containerId);
         this.pipePos = pipeBe.getBlockPos();
+        this.face = face != null ? face : Direction.NORTH;
         this.pipeBe = pipeBe;
-        this.mode = pipeBe.getMode();
-        this.blacklist = pipeBe.isBlacklist();
-        this.matchNbt = pipeBe.isMatchNbt();
-        this.matchTag = pipeBe.isMatchTag();
-        this.roundRobin = pipeBe.isRoundRobin();
-        this.transferAmount = pipeBe.getTransferAmount();
-        this.filterContainer = pipeBe.getFilterContainer();
-        this.upgradeContainer = pipeBe.getUpgradeContainer();
+        ItemPipeBlockEntity.FaceConfig cfg = pipeBe.getFaceConfig(this.face);
+        this.mode = cfg.getMode();
+        this.blacklist = cfg.isBlacklist();
+        this.matchNbt = cfg.isMatchNbt();
+        this.matchTag = cfg.isMatchTag();
+        this.roundRobin = cfg.isRoundRobin();
+        this.transferAmount = cfg.getTransferAmount();
+        this.filterContainer = cfg.getFilterContainer();
+        this.upgradeContainer = cfg.getUpgradeContainer();
 
         buildSlots(playerInventory);
     }
@@ -149,23 +155,16 @@ public class ItemPipeMenu extends AbstractContainerMenu {
         ItemStack slotStack = slot.getItem();
         ItemStack copy = slotStack.copy();
 
-        // 0..8: Filter ghost slots (not shift-clickable out)
-        // 9..10: Upgrade slots
-        // 11..37: Main player inventory
-        // 38..46: Hotbar
         if (index >= 9 && index <= 10) {
-            // Shift-clicking an upgrade card moves it into player inventory
             if (!this.moveItemStackTo(slotStack, 11, 47, true)) {
                 return ItemStack.EMPTY;
             }
         } else if (index >= 11) {
-            // Shift-clicking from player inventory
             if (slotStack.getItem() instanceof PipeUpgradeItem) {
                 if (!this.moveItemStackTo(slotStack, 9, 11, false)) {
                     return ItemStack.EMPTY;
                 }
             } else {
-                // If not an upgrade, try setting a ghost filter slot
                 for (int i = 0; i < 9; i++) {
                     if (filterContainer.getItem(i).isEmpty()) {
                         filterContainer.setItem(i, slotStack.copyWithCount(1));
@@ -195,13 +194,17 @@ public class ItemPipeMenu extends AbstractContainerMenu {
         return pipePos;
     }
 
+    public Direction getFace() {
+        return face;
+    }
+
     public PipeMode getMode() {
         return mode;
     }
 
     public void setMode(PipeMode mode) {
         this.mode = mode;
-        if (pipeBe != null) pipeBe.setMode(mode);
+        if (pipeBe != null) pipeBe.setMode(this.face, mode);
     }
 
     public boolean isBlacklist() {
@@ -210,7 +213,7 @@ public class ItemPipeMenu extends AbstractContainerMenu {
 
     public void setBlacklist(boolean blacklist) {
         this.blacklist = blacklist;
-        if (pipeBe != null) pipeBe.setBlacklist(blacklist);
+        if (pipeBe != null) pipeBe.setBlacklist(this.face, blacklist);
     }
 
     public boolean isMatchNbt() {
@@ -219,7 +222,7 @@ public class ItemPipeMenu extends AbstractContainerMenu {
 
     public void setMatchNbt(boolean matchNbt) {
         this.matchNbt = matchNbt;
-        if (pipeBe != null) pipeBe.setMatchNbt(matchNbt);
+        if (pipeBe != null) pipeBe.setMatchNbt(this.face, matchNbt);
     }
 
     public boolean isMatchTag() {
@@ -228,7 +231,7 @@ public class ItemPipeMenu extends AbstractContainerMenu {
 
     public void setMatchTag(boolean matchTag) {
         this.matchTag = matchTag;
-        if (pipeBe != null) pipeBe.setMatchTag(matchTag);
+        if (pipeBe != null) pipeBe.setMatchTag(this.face, matchTag);
     }
 
     public boolean isRoundRobin() {
@@ -237,7 +240,7 @@ public class ItemPipeMenu extends AbstractContainerMenu {
 
     public void setRoundRobin(boolean roundRobin) {
         this.roundRobin = roundRobin;
-        if (pipeBe != null) pipeBe.setRoundRobin(roundRobin);
+        if (pipeBe != null) pipeBe.setRoundRobin(this.face, roundRobin);
     }
 
     public int getTransferAmount() {
@@ -246,7 +249,7 @@ public class ItemPipeMenu extends AbstractContainerMenu {
 
     public void setTransferAmount(int transferAmount) {
         this.transferAmount = Math.max(1, Math.min(64, transferAmount));
-        if (pipeBe != null) pipeBe.setTransferAmount(this.transferAmount);
+        if (pipeBe != null) pipeBe.setTransferAmount(this.face, this.transferAmount);
     }
 
     public SimpleContainer getFilterContainer() {

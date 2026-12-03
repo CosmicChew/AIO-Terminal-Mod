@@ -127,102 +127,18 @@ public class TankValveBlock extends Block implements EntityBlock {
                 return InteractionResult.SUCCESS;
             }
 
-            // 1. Drain into empty bucket
-            if (stack.is(Items.BUCKET) && handler != null) {
-                FluidTankBlockEntity ctrl = valveBe.getController();
-                if (ctrl == null) ctrl = valveBe;
-                if (ctrl.getStoredAmount() >= 1000L && ctrl.getLockedFluid() != Fluids.EMPTY) {
-                    var bucketItem = ctrl.getLockedFluid().getBucket();
-                    if (bucketItem == null || bucketItem == Items.AIR) {
-                        net.minecraft.resources.Identifier fluidKey = BuiltInRegistries.FLUID.getKey(ctrl.getLockedFluid());
-                        if (fluidKey != null) {
-                            if (fluidKey.getPath().equals("milk") || fluidKey.toString().equals("minecraft:milk")) {
-                                bucketItem = Items.MILK_BUCKET;
-                            } else if (fluidKey.getNamespace().equals("sophisticatedcore") && fluidKey.getPath().contains("xp")) {
-                                bucketItem = BuiltInRegistries.ITEM.get(net.minecraft.resources.Identifier.fromNamespaceAndPath("sophisticatedcore", "xp_bucket"))
-                                        .map(net.minecraft.core.Holder::value)
-                                        .orElse(Items.AIR);
-                            }
-                        }
-                    }
-                    if (bucketItem != null && bucketItem != Items.AIR) {
-                        if (!level.isClientSide()) {
-                            handler.drain(1000, IFluidHandler.FluidAction.EXECUTE);
-                            if (!player.getAbilities().instabuild) {
-                                stack.shrink(1);
-                                ItemStack filledBucket = new ItemStack(bucketItem);
-                                if (stack.isEmpty()) {
-                                    player.setItemInHand(hand, filledBucket);
-                                } else if (!player.getInventory().add(filledBucket)) {
-                                    player.drop(filledBucket, false);
-                                }
-                            }
-                            level.playSound(null, pos, SoundEvents.BUCKET_FILL, SoundSource.BLOCKS, 1.0F, 1.0F);
-                            long bAmount = ctrl.getStoredAmount() / 1000L;
-                            long bCap = ctrl.getCapacity() / 1000L;
-                            String fluidName = ctrl.getLockedFluid() == Fluids.EMPTY
-                                    ? "Empty"
-                                    : BuiltInRegistries.FLUID.getKey(ctrl.getLockedFluid()).getPath();
-                            player.sendSystemMessage(Component.literal("§3Fluid Pump: §b" + bAmount + " §7/ §f" + bCap + " Buckets §7[§e" + fluidName + "§7]"));
-                        }
-                        level.updateNeighborsAt(pos, this);
-                        return InteractionResult.SUCCESS;
-                    }
+            // Inspect contents when clicking without a fluid container (container handling is done via FluidUtil above)
+            if (handler != null && !player.isShiftKeyDown() && net.neoforged.neoforge.fluids.FluidUtil.getFluidHandler(stack).isEmpty()) {
+                if (!level.isClientSide()) {
+                    FluidTankBlockEntity ctrl = valveBe.getController();
+                    if (ctrl == null) ctrl = valveBe;
+                    long bAmount = ctrl.getStoredAmount() / 1000L;
+                    long bCap = ctrl.getCapacity() / 1000L;
+                    String fluidName = ctrl.getLockedFluid() == Fluids.EMPTY ? "Empty" : new FluidStack(ctrl.getLockedFluid(), 1).getHoverName().getString();
+                    player.sendSystemMessage(Component.literal("§3Fluid Pump: §b" + bAmount + " §7/ §f" + bCap + " Buckets §7[§e" + fluidName + "§7]"))
+;
                 }
-            }
-            // 2. Fill from fluid bucket
-            else if (handler != null) {
-                net.minecraft.world.level.material.Fluid bucketFluid = Fluids.EMPTY;
-                if (stack.is(Items.WATER_BUCKET)) {
-                    bucketFluid = Fluids.WATER;
-                } else if (stack.is(Items.LAVA_BUCKET)) {
-                    bucketFluid = Fluids.LAVA;
-                } else if (stack.is(Items.MILK_BUCKET)) {
-                    bucketFluid = net.neoforged.neoforge.common.NeoForgeMod.MILK.get();
-                } else if (stack.getItem() instanceof BucketItem bItem && bItem.content != Fluids.EMPTY) {
-                    bucketFluid = bItem.content;
-                } else {
-                    net.minecraft.resources.Identifier itemKey = BuiltInRegistries.ITEM.getKey(stack.getItem());
-                    if (itemKey != null && itemKey.getNamespace().equals("sophisticatedcore") && itemKey.getPath().contains("xp")) {
-                        bucketFluid = BuiltInRegistries.FLUID.get(net.minecraft.resources.Identifier.parse("sophisticatedcore:xp_still"))
-                                .map(net.minecraft.core.Holder::value)
-                                .orElse(Fluids.EMPTY);
-                    }
-                }
-
-                if (bucketFluid != Fluids.EMPTY) {
-                    FluidStack testStack = new FluidStack(bucketFluid, 1000);
-                    int filled = handler.fill(testStack, IFluidHandler.FluidAction.SIMULATE);
-                    if (filled == 1000) {
-                        if (!level.isClientSide()) {
-                            handler.fill(testStack, IFluidHandler.FluidAction.EXECUTE);
-                            if (!player.getAbilities().instabuild) {
-                                player.setItemInHand(hand, new ItemStack(Items.BUCKET));
-                            }
-                            level.playSound(null, pos, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
-                            FluidTankBlockEntity ctrl = valveBe.getController();
-                            if (ctrl == null) ctrl = valveBe;
-                            long bAmount = ctrl.getStoredAmount() / 1000L;
-                            long bCap = ctrl.getCapacity() / 1000L;
-                            String fluidName = BuiltInRegistries.FLUID.getKey(ctrl.getLockedFluid()).getPath();
-                            player.sendSystemMessage(Component.literal("§3Fluid Pump: §b" + bAmount + " §7/ §f" + bCap + " Buckets §7[§e" + fluidName + "§7]"));
-                        }
-                        level.updateNeighborsAt(pos, this);
-                        return InteractionResult.SUCCESS;
-                    }
-                } else if (!player.isShiftKeyDown()) {
-                    if (!level.isClientSide()) {
-                        FluidTankBlockEntity ctrl = valveBe.getController();
-                        if (ctrl == null) ctrl = valveBe;
-                        long bAmount = ctrl.getStoredAmount() / 1000L;
-                        long bCap = ctrl.getCapacity() / 1000L;
-                        String fluidName = ctrl.getLockedFluid() == Fluids.EMPTY
-                                ? "Empty"
-                                : BuiltInRegistries.FLUID.getKey(ctrl.getLockedFluid()).getPath();
-                        player.sendSystemMessage(Component.literal("§3Fluid Pump: §b" + bAmount + " §7/ §f" + bCap + " Buckets §7[§e" + fluidName + "§7]"));
-                    }
-                    return InteractionResult.SUCCESS;
-                }
+                return InteractionResult.SUCCESS;
             }
         }
         return super.useItemOn(stack, state, level, pos, player, hand, hitResult);

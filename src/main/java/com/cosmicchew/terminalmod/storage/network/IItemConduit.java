@@ -32,6 +32,13 @@ public interface IItemConduit {
     }
 
     /**
+     * Per-face filter check for items transferred or accessed through a specific conduit face.
+     */
+    default boolean shouldTransferItem(Direction direction, ItemStack stack) {
+        return shouldTransferItem(stack);
+    }
+
+    /**
      * Whether this conduit side can be indexed as a passive external storage bus
      * for the Terminal Storage network.
      * When false (e.g. Extract, Request, or Insert mode on an Item Pipe), adjacent

@@ -120,10 +120,11 @@ public class FluidDiskDriveItem extends Item {
 
     public static boolean canAcceptFluid(ItemStack driveStack, net.neoforged.neoforge.fluids.FluidStack incoming) {
         if (incoming == null || incoming.isEmpty()) return true;
+        if (!StoredFluidStack.isStorable(incoming)) return false;
         if (driveStack.isEmpty() || !(driveStack.getItem() instanceof FluidDiskDriveItem driveItem)) return false;
         List<StoredFluidStack> stored = loadFluids(driveStack);
         for (StoredFluidStack s : stored) {
-            if (s.getFluid() == incoming.getFluid()) return true;
+            if (s.matches(incoming)) return true;
         }
         return stored.size() < driveItem.getMaxStorageSlots();
     }
@@ -221,3 +222,4 @@ public class FluidDiskDriveItem extends Item {
         return String.format("%.2fB", count / 1_000_000_000.0);
     }
 }
+

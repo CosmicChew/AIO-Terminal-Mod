@@ -50,6 +50,8 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
     private int currentOutput = 0;
     private int lastInputRate = 0;
     private int lastOutputRate = 0;
+    private final long[] lastReceivedTick = new long[]{-100L, -100L, -100L, -100L, -100L, -100L};
+    private final EnergyHandler[] sidedEnergyHandlers = new EnergyHandler[7];
 
     public EnergyCellBlockEntity(BlockPos pos, BlockState blockState) {
         this(ModBlockEntities.ENERGY_CELL_BLOCK_ENTITY.get(), pos, blockState);
@@ -130,49 +132,54 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
         }
     };
 
-    private final EnergyHandler energyHandler = new EnergyHandler() {
-        @Override
-        public long getAmountAsLong() {
-            return storedEnergy;
-        }
+    private EnergyHandler createSidedEnergyHandler(@Nullable Direction side) {
+        return new EnergyHandler() {
+            @Override
+            public long getAmountAsLong() {
+                return storedEnergy;
+            }
 
-        @Override
-        public long getCapacityAsLong() {
-            return getMaxEnergy();
-        }
+            @Override
+            public long getCapacityAsLong() {
+                return getMaxEnergy();
+            }
 
-        @Override
-        public int insert(int amount, TransactionContext transaction) {
-            int max = getMaxEnergy();
-            int maxTransfer = getMaxTransfer();
-            if (amount <= 0 || storedEnergy >= max) return 0;
-            int space = max - storedEnergy;
-            int toInsert = Math.min(amount, Math.min(space, maxTransfer));
-            if (toInsert <= 0) return 0;
+            @Override
+            public int insert(int amount, TransactionContext transaction) {
+                int max = getMaxEnergy();
+                int maxTransfer = getMaxTransfer();
+                if (amount <= 0 || storedEnergy >= max) return 0;
+                int space = max - storedEnergy;
+                int toInsert = Math.min(amount, Math.min(space, maxTransfer));
+                if (toInsert <= 0) return 0;
 
-            new RootCommitJournal(() -> {
-                storedEnergy += toInsert;
-                currentInput += toInsert;
-                setChanged();
-            }).updateSnapshots(transaction);
-            return toInsert;
-        }
+                new RootCommitJournal(() -> {
+                    storedEnergy = Math.min(getMaxEnergy(), storedEnergy + toInsert);
+                    currentInput += toInsert;
+                    if (side != null && level != null) {
+                        lastReceivedTick[side.ordinal()] = level.getGameTime();
+                    }
+                    setChanged();
+                }).updateSnapshots(transaction);
+                return toInsert;
+            }
 
-        @Override
-        public int extract(int amount, TransactionContext transaction) {
-            int maxTransfer = getMaxTransfer();
-            if (amount <= 0 || storedEnergy <= 0) return 0;
-            int toExtract = Math.min(amount, Math.min(storedEnergy, maxTransfer));
-            if (toExtract <= 0) return 0;
+            @Override
+            public int extract(int amount, TransactionContext transaction) {
+                int maxTransfer = getMaxTransfer();
+                if (amount <= 0 || storedEnergy <= 0) return 0;
+                int toExtract = Math.min(amount, Math.min(storedEnergy, maxTransfer));
+                if (toExtract <= 0) return 0;
 
-            new RootCommitJournal(() -> {
-                storedEnergy -= toExtract;
-                currentOutput += toExtract;
-                setChanged();
-            }).updateSnapshots(transaction);
-            return toExtract;
-        }
-    };
+                new RootCommitJournal(() -> {
+                    storedEnergy = Math.max(0, storedEnergy - toExtract);
+                    currentOutput += toExtract;
+                    setChanged();
+                }).updateSnapshots(transaction);
+                return toExtract;
+            }
+        };
+    }
 
     private final IEnergyStorage energyStorage = new IEnergyStorage() {
         @Override
@@ -225,7 +232,11 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
     };
 
     public EnergyHandler getEnergyHandler(@Nullable Direction side) {
-        return this.energyHandler;
+        int idx = (side != null) ? side.ordinal() : 6;
+        if (sidedEnergyHandlers[idx] == null) {
+            sidedEnergyHandlers[idx] = createSidedEnergyHandler(side);
+        }
+        return sidedEnergyHandlers[idx];
     }
 
     public IEnergyStorage getEnergyStorage(@Nullable Direction side) {
@@ -247,6 +258,8 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
                 int accepted = 0;
                 if (chargeStack.getItem() instanceof TerminalItem) {
                     accepted = TerminalItem.receiveEnergy(chargeStack, toCharge, false);
+                } else if (chargeStack.getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem) {
+                    accepted = com.cosmicchew.terminalmod.item.PowerBankDriveItem.receiveEnergy(chargeStack, toCharge, false);
                 } else {
                     var itemAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(chargeStack);
                     EnergyHandler itemEnergy = itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM);
@@ -256,6 +269,11 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
                             if (accepted > 0) {
                                 tx.commit();
                             }
+                        }
+                        if (accepted > 0) {
+                            var updatedRes = itemAccess.getResource();
+                            int updatedAmt = itemAccess.getAmount();
+                            this.items.set(SLOT_CHARGE, updatedRes.isEmpty() || updatedAmt <= 0 ? ItemStack.EMPTY : updatedRes.toStack(updatedAmt));
                         }
                     }
                 }
@@ -279,6 +297,8 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
                     if (extracted > 0) {
                         TerminalItem.setEnergy(dischargeStack, current - extracted);
                     }
+                } else if (dischargeStack.getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem) {
+                    extracted = com.cosmicchew.terminalmod.item.PowerBankDriveItem.extractEnergy(dischargeStack, space, false);
                 } else {
                     var itemAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(dischargeStack);
                     EnergyHandler itemEnergy = itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM);
@@ -288,6 +308,11 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
                             if (extracted > 0) {
                                 tx.commit();
                             }
+                        }
+                        if (extracted > 0) {
+                            var updatedRes = itemAccess.getResource();
+                            int updatedAmt = itemAccess.getAmount();
+                            this.items.set(SLOT_DISCHARGE, updatedRes.isEmpty() || updatedAmt <= 0 ? ItemStack.EMPTY : updatedRes.toStack(updatedAmt));
                         }
                     }
                 }
@@ -329,11 +354,23 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
     private int pushEnergyToNeighbors(Level level, BlockPos pos, int maxPushRate) {
         int pushBudget = Math.min(maxPushRate, this.storedEnergy);
         int totalPushed = 0;
+        long now = level.getGameTime();
 
         for (Direction dir : Direction.values()) {
             if (pushBudget <= 0 || this.storedEnergy <= 0) break;
+
+            // Never push energy back into a face that just supplied FE to this Energy Cell
+            if (now - lastReceivedTick[dir.ordinal()] <= 2L) continue;
+
             BlockPos targetPos = pos.relative(dir);
             Direction targetSide = dir.getOpposite();
+            BlockEntity neighborBe = level.getBlockEntity(targetPos);
+
+            // Prevent ping-pong between adjacent Energy Cells
+            if (neighborBe instanceof CreativeEnergyCellBlockEntity) continue;
+            if (neighborBe instanceof EnergyCellBlockEntity otherCell && otherCell.getStoredEnergy() >= this.storedEnergy) {
+                continue;
+            }
 
             EnergyHandler neighbor = level.getCapability(
                     net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
@@ -364,6 +401,12 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
     }
 
     public void loadFromItem(ItemStack stack) {
+        Integer compEnergy = stack.get(com.cosmicchew.terminalmod.init.ModDataComponents.STORED_ENERGY.get());
+        if (compEnergy != null) {
+            this.storedEnergy = Math.max(0, Math.min(getMaxEnergy(), compEnergy));
+            setChanged();
+            return;
+        }
         if (stack.has(DataComponents.CUSTOM_DATA)) {
             CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
             if (customData != null) {
@@ -376,11 +419,10 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
 
     public ItemStack createItemWithData(Block block) {
         ItemStack stack = new ItemStack(block);
-        CompoundTag tag = new CompoundTag();
         if (this.storedEnergy > 0) {
+            stack.set(com.cosmicchew.terminalmod.init.ModDataComponents.STORED_ENERGY.get(), this.storedEnergy);
+            CompoundTag tag = new CompoundTag();
             tag.putInt("StoredEnergy", this.storedEnergy);
-        }
-        if (!tag.isEmpty()) {
             stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
         }
         return stack;
@@ -410,6 +452,9 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
     public static boolean isValidChargeItem(ItemStack stack) {
         if (stack.isEmpty()) return false;
         if (stack.getItem() instanceof TerminalItem) return true;
+        if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem pb) {
+            return !pb.getTier().isCreative();
+        }
         var itemAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack);
         EnergyHandler itemEnergy = itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM);
         if (itemEnergy == null || itemEnergy.getCapacityAsLong() <= 0) return false;
@@ -426,6 +471,7 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
     public static boolean isValidDrainItem(ItemStack stack) {
         if (stack.isEmpty()) return false;
         if (stack.getItem() instanceof TerminalItem) return true;
+        if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem) return true;
         var itemAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack);
         EnergyHandler itemEnergy = itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM);
         if (itemEnergy == null || itemEnergy.getCapacityAsLong() <= 0) return false;

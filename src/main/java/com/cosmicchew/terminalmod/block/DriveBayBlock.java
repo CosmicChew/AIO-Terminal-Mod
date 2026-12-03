@@ -91,10 +91,32 @@ public class DriveBayBlock extends Block implements EntityBlock {
     }
 
     @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean isMoving) {
+        super.onPlace(state, level, pos, oldState, isMoving);
+        if (!level.isClientSide()) {
+            notifyNetworkTerminals(level, pos);
+        }
+    }
+
+    @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean isMoving) {
         if (level.getBlockEntity(pos) instanceof DriveBayBlockEntity be) {
             Containers.dropContents(level, pos, be);
         }
         super.affectNeighborsAfterRemoval(state, level, pos, isMoving);
+        notifyNetworkTerminals(level, pos);
+    }
+
+    private static void notifyNetworkTerminals(Level level, BlockPos pos) {
+        for (Direction dir : Direction.values()) {
+            BlockPos nPos = pos.relative(dir);
+            if (!level.isLoaded(nPos)) continue;
+            BlockEntity be = level.getBlockEntity(nPos);
+            if (be instanceof TerminalBlockEntity tbe) {
+                tbe.invalidateNetworkTopology();
+            } else if (com.cosmicchew.terminalmod.storage.network.StorageNetwork.isConduitNode(level, nPos, level.getBlockState(nPos).getBlock())) {
+                com.cosmicchew.terminalmod.block.ItemPipeBlock.notifyConnectedTerminals(level, nPos);
+            }
+        }
     }
 }

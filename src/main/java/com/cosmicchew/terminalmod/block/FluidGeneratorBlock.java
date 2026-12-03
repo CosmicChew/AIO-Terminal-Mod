@@ -64,19 +64,6 @@ public class FluidGeneratorBlock extends Block implements EntityBlock {
         if (level.getBlockEntity(pos) instanceof FluidGeneratorBlockEntity be) {
             IFluidHandler handler = be.getFluidHandler(hitResult.getDirection());
             if (handler != null) {
-                // Handle Milk Bucket explicitly
-                if (stack.is(Items.MILK_BUCKET)) {
-                    Fluid milkFluid = net.neoforged.neoforge.common.NeoForgeMod.MILK.get();
-                    int filled = handler.fill(new FluidStack(milkFluid, 1000), IFluidHandler.FluidAction.EXECUTE);
-                    if (filled == 1000) {
-                        if (!player.getAbilities().instabuild) {
-                            player.setItemInHand(hand, new ItemStack(Items.BUCKET));
-                        }
-                        level.playSound(null, pos, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
-                        return InteractionResult.SUCCESS;
-                    }
-                }
-
                 // Handle standard fluid containers / buckets
                 boolean success = FluidUtil.interactWithFluidHandler(player, hand, handler);
                 if (success) {

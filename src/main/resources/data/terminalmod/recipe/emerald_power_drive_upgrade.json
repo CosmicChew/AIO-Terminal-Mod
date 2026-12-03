@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": "terminalmod:gold_power_drive",
+    "T": "#c:gems/emerald"
+  },
+  "pattern": [
+    "TTT",
+    "TDT",
+    "TTT"
+  ],
+  "result": {
+    "id": "terminalmod:emerald_power_drive"
+  }
+}

@@ -24,7 +24,10 @@ public class EnergyCellItem extends BlockItem {
         super.appendHoverText(stack, context, display, tooltipAdder, tooltipFlag);
 
         int stored = 0;
-        if (stack.has(DataComponents.CUSTOM_DATA)) {
+        Integer compEnergy = stack.get(com.cosmicchew.terminalmod.init.ModDataComponents.STORED_ENERGY.get());
+        if (compEnergy != null) {
+            stored = compEnergy;
+        } else if (stack.has(DataComponents.CUSTOM_DATA)) {
             CustomData data = stack.get(DataComponents.CUSTOM_DATA);
             if (data != null) {
                 CompoundTag tag = data.copyTag();
@@ -32,7 +35,8 @@ public class EnergyCellItem extends BlockItem {
             }
         }
 
-        int max = EnergyCellBlockEntity.MAX_ENERGY;
+        int max = com.cosmicchew.terminalmod.config.ServerConfig.getEnergyCellCapacity();
+        int maxIo = com.cosmicchew.terminalmod.config.ServerConfig.getEnergyCellTransferRate();
         float pct = max > 0 ? ((float) stored / (float) max) * 100f : 0f;
 
         tooltipAdder.accept(Component.literal("⚡ Stored: ")
@@ -42,7 +46,7 @@ public class EnergyCellItem extends BlockItem {
                 .append(Component.literal(String.format(java.util.Locale.US, " (%.1f%%)", pct))
                         .withStyle(ChatFormatting.DARK_AQUA)));
 
-        tooltipAdder.accept(Component.literal("Max I/O: 5,000 FE/t")
+        tooltipAdder.accept(Component.literal("Max I/O: " + String.format(java.util.Locale.US, "%,d FE/t", maxIo))
                 .withStyle(ChatFormatting.GRAY));
         tooltipAdder.accept(Component.literal("Retains charge when broken or dismantled.")
                 .withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.ITALIC));

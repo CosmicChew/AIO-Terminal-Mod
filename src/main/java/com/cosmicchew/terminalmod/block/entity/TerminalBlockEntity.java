@@ -321,13 +321,19 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
     public boolean hasPower() {
         if (isCreative()) return true;
         if (!com.cosmicchew.terminalmod.config.ServerConfig.isRequirePower()) return true;
-        return storedEnergy > 0;
+        return getTotalEnergyStored() > 0;
     }
 
     public void consumeEnergy(int amount) {
         if (isCreative()) return;
         if (!com.cosmicchew.terminalmod.config.ServerConfig.isRequirePower() || amount <= 0) return;
-        this.storedEnergy = Math.max(0, this.storedEnergy - amount);
+        if (this.storedEnergy >= amount) {
+            this.storedEnergy -= amount;
+        } else {
+            int needed = amount - this.storedEnergy;
+            this.storedEnergy = 0;
+            extractEnergyFromNetwork(needed, false);
+        }
         setChanged();
         if (level != null && !level.isClientSide()) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
@@ -341,106 +347,236 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
     public void receiveEnergy(int amount) {
         if (amount <= 0 || isCreative()) return;
-        this.storedEnergy = Math.min(getMaxEnergy(), this.storedEnergy + amount);
-        setChanged();
+        insertEnergyToNetwork(amount, false);
     }
 
-    private final net.neoforged.neoforge.transfer.energy.EnergyHandler energyHandler = new net.neoforged.neoforge.transfer.energy.EnergyHandler() {
-        @Override
-        public long getAmountAsLong() {
-            if (isCreative()) return getMaxEnergy();
-            return storedEnergy;
+    public long getTotalEnergyStored() {
+        if (isCreative()) return 100_000_000L;
+        long total = (long) this.storedEnergy;
+        for (AvailableDrive d : getAllPowerBankDrives()) {
+            if (d.drive().getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem driveItem) {
+                if (driveItem.getTier().isCreative()) return Long.MAX_VALUE;
+                total += com.cosmicchew.terminalmod.item.PowerBankDriveItem.getStoredEnergy(d.drive());
+            }
+        }
+        return total;
+    }
+
+    public long getTotalEnergyCapacity() {
+        if (isCreative()) return 100_000_000L;
+        long total = (long) getMaxEnergy();
+        for (AvailableDrive d : getAllPowerBankDrives()) {
+            if (d.drive().getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem driveItem) {
+                if (driveItem.getTier().isCreative()) return Long.MAX_VALUE;
+                total += driveItem.getCapacity();
+            }
+        }
+        return total;
+    }
+
+    public int insertEnergyToNetwork(int amount, boolean simulate) {
+        if (amount <= 0) return 0;
+        if (isCreative()) return amount;
+
+        int remaining = amount;
+        int inserted = 0;
+
+        // 1. Fill internal buffer first
+        int space = getMaxEnergy() - this.storedEnergy;
+        int toBuffer = Math.min(remaining, Math.max(0, space));
+        if (toBuffer > 0) {
+            if (!simulate) {
+                this.storedEnergy += toBuffer;
+            }
+            inserted += toBuffer;
+            remaining -= toBuffer;
         }
 
-        @Override
-        public long getCapacityAsLong() {
-            return getMaxEnergy();
+        // 2. Fill installed Power Bank Drives in priority order
+        if (remaining > 0) {
+            for (AvailableDrive d : getAllPowerBankDrives()) {
+                if (remaining <= 0) break;
+                if (d.drive().getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem driveItem) {
+                    if (driveItem.getTier().isCreative()) {
+                        inserted = amount;
+                        remaining = 0;
+                        break;
+                    }
+                    long cap = driveItem.getCapacity();
+                    long current = com.cosmicchew.terminalmod.item.PowerBankDriveItem.getStoredEnergy(d.drive());
+                    long driveSpace = Math.max(0L, cap - current);
+                    int maxRate = driveItem.getTransferRate();
+                    int toAdd = (int) Math.min((long) remaining, Math.min(driveSpace, (long) maxRate));
+                    if (toAdd > 0) {
+                        if (!simulate) {
+                            com.cosmicchew.terminalmod.item.PowerBankDriveItem.setStoredEnergy(d.drive(), current + toAdd);
+                            d.saver().accept(d.drive());
+                            d.markDirty().run();
+                        }
+                        inserted += toAdd;
+                        remaining -= toAdd;
+                    }
+                }
+            }
         }
 
-        @Override
-        public int insert(int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
-            if (amount <= 0) return 0;
-            if (isCreative()) return amount;
-            int space = getMaxEnergy() - storedEnergy;
-            int toInsert = Math.min(amount, space);
-            if (toInsert <= 0) return 0;
+        if (!simulate && inserted > 0) {
+            setChanged();
+            if (level != null && !level.isClientSide()) {
+                level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            }
+        }
 
-            new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
-                storedEnergy += toInsert;
+        return inserted;
+    }
+
+    public int extractEnergyFromPowerBanks(int amount, boolean simulate) {
+        if (amount <= 0) return 0;
+        if (isCreative()) return amount;
+
+        int remaining = amount;
+        int extracted = 0;
+
+        for (AvailableDrive d : getAllPowerBankDrives()) {
+            if (remaining <= 0) break;
+            if (d.drive().getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem driveItem) {
+                if (driveItem.getTier().isCreative()) {
+                    extracted = amount;
+                    remaining = 0;
+                    break;
+                }
+                long current = com.cosmicchew.terminalmod.item.PowerBankDriveItem.getStoredEnergy(d.drive());
+                int maxRate = driveItem.getTransferRate();
+                int toTake = (int) Math.min((long) remaining, Math.min(current, (long) maxRate));
+                if (toTake > 0) {
+                    if (!simulate) {
+                        com.cosmicchew.terminalmod.item.PowerBankDriveItem.setStoredEnergy(d.drive(), current - toTake);
+                        d.saver().accept(d.drive());
+                        d.markDirty().run();
+                    }
+                    extracted += toTake;
+                    remaining -= toTake;
+                }
+            }
+        }
+
+        if (!simulate && extracted > 0) {
+            setChanged();
+            if (level != null && !level.isClientSide()) {
+                level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            }
+        }
+
+        return extracted;
+    }
+
+    public int extractEnergyFromNetwork(int amount, boolean simulate) {
+        if (amount <= 0) return 0;
+        if (isCreative()) return amount;
+
+        int remaining = amount;
+        int extracted = 0;
+
+        // 1. Draw from Power Bank Drives first (keeping internal buffer for base operations)
+        int fromDrives = extractEnergyFromPowerBanks(remaining, simulate);
+        extracted += fromDrives;
+        remaining -= fromDrives;
+
+        // 2. Draw from internal buffer if needed
+        if (remaining > 0 && this.storedEnergy > 0) {
+            int toBuffer = Math.min(remaining, this.storedEnergy);
+            if (!simulate) {
+                this.storedEnergy -= toBuffer;
                 setChanged();
                 if (level != null && !level.isClientSide()) {
                     level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
                 }
-            }).updateSnapshots(transaction);
-            return toInsert;
+            }
+            extracted += toBuffer;
+            remaining -= toBuffer;
         }
 
-        @Override
-        public int extract(int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
-            if (amount <= 0) return 0;
-            if (isCreative()) return amount;
-            if (storedEnergy <= 0) return 0;
-            int toExtract = Math.min(amount, Math.min(storedEnergy, MAX_EXTRACT));
-            if (toExtract <= 0) return 0;
+        return extracted;
+    }
 
-            new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
-                storedEnergy -= toExtract;
-                setChanged();
-                if (level != null && !level.isClientSide()) {
-                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-                }
-            }).updateSnapshots(transaction);
-            return toExtract;
-        }
-    };
+    // Track last tick FE was received per face (plus re-entrancy guard) to prevent push/pull feedback loops
+    private final long[] lastEnergyReceivedTick = new long[]{-100L, -100L, -100L, -100L, -100L, -100L};
+    private boolean pushingEnergy = false;
+    private final net.neoforged.neoforge.transfer.energy.EnergyHandler[] sidedEnergyHandlers =
+            new net.neoforged.neoforge.transfer.energy.EnergyHandler[7];
+
+    private net.neoforged.neoforge.transfer.energy.EnergyHandler createSidedEnergyHandler(@Nullable Direction side) {
+        return new net.neoforged.neoforge.transfer.energy.EnergyHandler() {
+            @Override
+            public long getAmountAsLong() {
+                return getTotalEnergyStored();
+            }
+
+            @Override
+            public long getCapacityAsLong() {
+                return getTotalEnergyCapacity();
+            }
+
+            @Override
+            public int insert(int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
+                if (amount <= 0 || pushingEnergy) return 0;
+                if (isCreative()) return amount;
+                int accepted = insertEnergyToNetwork(amount, true);
+                if (accepted <= 0) return 0;
+
+                new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
+                    int actual = insertEnergyToNetwork(accepted, false);
+                    if (actual > 0 && side != null && level != null) {
+                        lastEnergyReceivedTick[side.ordinal()] = level.getGameTime();
+                    }
+                }).updateSnapshots(transaction);
+                return accepted;
+            }
+
+            @Override
+            public int extract(int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
+                if (amount <= 0) return 0;
+                if (isCreative()) return amount;
+                int extracted = extractEnergyFromNetwork(amount, true);
+                if (extracted <= 0) return 0;
+
+                new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
+                    extractEnergyFromNetwork(extracted, false);
+                }).updateSnapshots(transaction);
+                return extracted;
+            }
+        };
+    }
 
     public net.neoforged.neoforge.transfer.energy.EnergyHandler getEnergyHandler(@Nullable Direction side) {
-        return this.energyHandler;
+        int idx = (side != null) ? side.ordinal() : 6;
+        if (sidedEnergyHandlers[idx] == null) {
+            sidedEnergyHandlers[idx] = createSidedEnergyHandler(side);
+        }
+        return sidedEnergyHandlers[idx];
     }
 
     private final net.neoforged.neoforge.energy.IEnergyStorage energyStorage = new net.neoforged.neoforge.energy.IEnergyStorage() {
         @Override
         public int receiveEnergy(int maxReceive, boolean simulate) {
-            if (isCreative()) return maxReceive;
-            if (maxReceive <= 0) return 0;
-            int space = MAX_ENERGY - storedEnergy;
-            int toReceive = Math.min(maxReceive, space);
-            if (!simulate && toReceive > 0) {
-                storedEnergy += toReceive;
-                setChanged();
-                if (level != null && !level.isClientSide()) {
-                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-                }
-            }
-            return toReceive;
+            return insertEnergyToNetwork(maxReceive, simulate);
         }
 
         @Override
         public int extractEnergy(int maxExtract, boolean simulate) {
-            if (maxExtract <= 0) return 0;
-            if (isCreative()) return maxExtract;
-            if (storedEnergy <= 0) return 0;
-            int toExtract = Math.min(maxExtract, Math.min(storedEnergy, MAX_EXTRACT));
-            if (!simulate && toExtract > 0) {
-                storedEnergy -= toExtract;
-                setChanged();
-                if (level != null && !level.isClientSide()) {
-                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-                }
-            }
-            return toExtract;
+            return extractEnergyFromNetwork(maxExtract, simulate);
         }
 
         @Override
         public int getEnergyStored() {
-            if (isCreative()) return getMaxEnergyStored();
-            return storedEnergy;
+            long total = getTotalEnergyStored();
+            return (int) Math.min(Integer.MAX_VALUE, total);
         }
 
         @Override
         public int getMaxEnergyStored() {
-            if (isCreative()) return 100_000_000;
-            return MAX_ENERGY;
+            long cap = getTotalEnergyCapacity();
+            return (int) Math.min(Integer.MAX_VALUE, cap);
         }
 
         @Override
@@ -458,8 +594,27 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         return this.energyStorage;
     }
 
-    // Drive Container: Bay 0 = Item Storage Drive, Bay 1 = Fluid Storage Drive
+    // Drive Container: 2 drive bays (Item, Fluid, or Power Bank drives)
     private final SimpleContainer driveContainer = new SimpleContainer(2) {
+        @Override
+        public void setItem(int slot, ItemStack stack) {
+            ItemStack prev = getItem(slot);
+            boolean structureChanged = (prev.isEmpty() != stack.isEmpty()) || (prev.getItem() != stack.getItem());
+            super.setItem(slot, stack);
+            if (structureChanged && level != null && !level.isClientSide()) {
+                level.invalidateCapabilities(worldPosition);
+            }
+        }
+
+        @Override
+        public ItemStack removeItem(int slot, int count) {
+            ItemStack removed = super.removeItem(slot, count);
+            if (!removed.isEmpty() && level != null && !level.isClientSide()) {
+                level.invalidateCapabilities(worldPosition);
+            }
+            return removed;
+        }
+
         @Override
         public void setChanged() {
             super.setChanged();
@@ -546,6 +701,18 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         return fluids;
     }
 
+    public List<AvailableDrive> getAllPowerBankDrives() {
+        List<AvailableDrive> all = getAllStorageDrives();
+        List<AvailableDrive> powerDrives = new ArrayList<>();
+        for (AvailableDrive d : all) {
+            if (d.drive().getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem) {
+                powerDrives.add(d);
+            }
+        }
+        powerDrives.sort((a, b) -> Integer.compare(b.priority(), a.priority()));
+        return powerDrives;
+    }
+
     public boolean hasNetworkItemDrive() {
         return !getAllItemDrives().isEmpty();
     }
@@ -554,8 +721,12 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         return !getAllFluidDrives().isEmpty();
     }
 
+    public boolean hasNetworkPowerDrive() {
+        return !getAllPowerBankDrives().isEmpty();
+    }
+
     public boolean hasAnyStorageDrive() {
-        return hasNetworkItemDrive() || hasNetworkFluidDrive();
+        return hasNetworkItemDrive() || hasNetworkFluidDrive() || hasNetworkPowerDrive();
     }
 
     public boolean hasConnectedItemDrive() {
@@ -1459,7 +1630,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         }
 
         // 2. Optional AE2 Grid power absorption
-        if (storedEnergy < getMaxEnergy()) {
+        if (getTotalEnergyStored() < getTotalEnergyCapacity()) {
             int receivedFromAE2 = com.cosmicchew.terminalmod.compat.ae2.AE2Compat.pullPowerFromAdjacentAE2(level, pos, MAX_RECEIVE);
             if (receivedFromAE2 > 0) {
                 receiveEnergy(receivedFromAE2);
@@ -1470,6 +1641,9 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         if (!hasPower()) {
             return;
         }
+
+        // Active Power Push: push stored FE to adjacent energy-accepting blocks
+        tickPushEnergy(serverLevel, pos);
 
         // Background Magnet Vacuum (Terminal Block Magnet Card only)
         if (hasUpgrade(UpgradeType.BLOCK_MAGNET)) {
@@ -1508,6 +1682,85 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                     syncAllOpenMenus(null);
                 }
             }
+        }
+    }
+
+    private void tickPushEnergy(ServerLevel level, BlockPos pos) {
+        if (pushingEnergy || !hasPower()) return;
+
+        List<AvailableDrive> powerDrives = getAllPowerBankDrives();
+        if (!isCreative() && powerDrives.isEmpty()) return;
+
+        int pushBudget = 0;
+        if (isCreative()) {
+            pushBudget = Integer.MAX_VALUE;
+        } else {
+            for (AvailableDrive d : powerDrives) {
+                if (d.drive().getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem driveItem) {
+                    if (driveItem.getTier().isCreative()) {
+                        pushBudget = Integer.MAX_VALUE;
+                        break;
+                    }
+                    pushBudget = (int) Math.min((long) Integer.MAX_VALUE, (long) pushBudget + (long) driveItem.getTransferRate());
+                }
+            }
+        }
+        if (pushBudget <= 0) return;
+
+        long now = level.getGameTime();
+        long receiveCooldown = Math.max(20L, com.cosmicchew.terminalmod.config.ServerConfig.getCableTickInterval() * 4L);
+        pushingEnergy = true;
+        try {
+            for (Direction dir : Direction.values()) {
+                if (pushBudget <= 0) break;
+
+                // Do not push back into a face that recently supplied FE (prevents cable/cell ping-pong loops)
+                if (now - lastEnergyReceivedTick[dir.ordinal()] <= receiveCooldown) continue;
+
+                BlockPos neighborPos = pos.relative(dir);
+                BlockEntity neighborBe = level.getBlockEntity(neighborPos);
+
+                // Never actively push into peer terminals, drive bays, energy cells, or conduits (cables pull via EXTRACT)
+                if (neighborBe instanceof TerminalBlockEntity
+                        || neighborBe instanceof DriveBayBlockEntity
+                        || neighborBe instanceof EnergyCellBlockEntity
+                        || neighborBe instanceof PowerCableBlockEntity
+                        || neighborBe instanceof UniversalCableBlockEntity) {
+                    continue;
+                }
+
+                net.neoforged.neoforge.transfer.energy.EnergyHandler target =
+                        level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK, neighborPos, dir.getOpposite());
+                if (target == null) continue;
+
+                // Skip bidirectional external cables / batteries (e.g. Mekanism Universal Cables) to prevent sloshing/0 FE/t stalls
+                try (net.neoforged.neoforge.transfer.transaction.Transaction probeTx = net.neoforged.neoforge.transfer.transaction.Transaction.open(null)) {
+                    if (target.extract(1, probeTx) > 0) {
+                        continue;
+                    }
+                }
+
+                int available = extractEnergyFromPowerBanks(pushBudget, true);
+                if (available <= 0) break;
+
+                try (net.neoforged.neoforge.transfer.transaction.Transaction tx = net.neoforged.neoforge.transfer.transaction.Transaction.open(null)) {
+                    int accepted = target.insert(available, tx);
+                    if (accepted > 0) {
+                        int actualExtracted = extractEnergyFromPowerBanks(accepted, false);
+                        if (actualExtracted == accepted) {
+                            tx.commit();
+                            if (!isCreative()) {
+                                pushBudget -= accepted;
+                            }
+                        } else if (actualExtracted > 0) {
+                            // Refund if anything unexpectedly changed mid-transaction
+                            insertEnergyToNetwork(actualExtracted, false);
+                        }
+                    }
+                }
+            }
+        } finally {
+            pushingEnergy = false;
         }
     }
 
@@ -2706,7 +2959,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                     var entry = fluids.get(tank - current);
                     if (!entry.isEmpty() && entry.getAmount() > 0) {
                         int amount = (int) Math.min(entry.getAmount(), Integer.MAX_VALUE);
-                        return new net.neoforged.neoforge.fluids.FluidStack(entry.getFluid(), amount);
+                        return entry.toFluidStack(amount);
                     }
                     return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
                 }
@@ -2733,12 +2986,12 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
         @Override
         public boolean isFluidValid(int tank, net.neoforged.neoforge.fluids.FluidStack stack) {
-            return !getAllFluidDrives().isEmpty();
+            return !getAllFluidDrives().isEmpty() && com.cosmicchew.terminalmod.storage.StoredFluidStack.isStorable(stack);
         }
 
         @Override
         public int fill(net.neoforged.neoforge.fluids.FluidStack resource, FluidAction action) {
-            if (!hasPower() || resource == null || resource.isEmpty() || resource.getAmount() <= 0) return 0;
+            if (!hasPower() || !com.cosmicchew.terminalmod.storage.StoredFluidStack.isStorable(resource) || resource.getAmount() <= 0) return 0;
             List<AvailableDrive> fluidDrives = getAllFluidDrives();
             if (fluidDrives.isEmpty()) return 0;
 
@@ -2751,7 +3004,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                 com.cosmicchew.terminalmod.storage.StoredFluidStack matching = null;
                 for (var f : fluids) {
                     used += f.getAmount();
-                    if (matching == null && f.getFluid() == resource.getFluid()) {
+                    if (matching == null && f.matches(resource)) {
                         matching = f;
                     }
                 }
@@ -2787,7 +3040,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                         if (action.execute()) {
                             consumeOperationEnergy();
                             int nextSlot = fluids.size();
-                            fluids.add(new com.cosmicchew.terminalmod.storage.StoredFluidStack(nextSlot, resource.getFluid(), toInsert));
+                            fluids.add(new com.cosmicchew.terminalmod.storage.StoredFluidStack(nextSlot, resource, toInsert));
                             FluidDiskDriveItem.saveFluids(d.drive(), fluids);
                             d.saver().accept(d.drive());
                             d.markDirty().run();
@@ -2814,10 +3067,10 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                 List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
                 for (int i = 0; i < fluids.size(); i++) {
                     var f = fluids.get(i);
-                    if (f.getFluid() == resource.getFluid() && f.getAmount() > 0) {
+                    if (f.matches(resource) && f.getAmount() > 0) {
                         int toDrain = (int) Math.min((long) resource.getAmount(), f.getAmount());
                         if (toDrain > 0) {
-                            var drained = new net.neoforged.neoforge.fluids.FluidStack(f.getFluid(), toDrain);
+                            var drained = f.toFluidStack(toDrain);
                             if (action.execute()) {
                                 consumeOperationEnergy();
                                 f.shrink(toDrain);
@@ -2854,7 +3107,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                     if (!f.isEmpty() && f.getAmount() > 0) {
                         int toDrain = (int) Math.min((long) maxDrain, f.getAmount());
                         if (toDrain > 0) {
-                            var drained = new net.neoforged.neoforge.fluids.FluidStack(f.getFluid(), toDrain);
+                            var drained = f.toFluidStack(toDrain);
                             if (action.execute()) {
                                 consumeOperationEnergy();
                                 f.shrink(toDrain);
@@ -2898,7 +3151,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
             for (AvailableDrive d : drives) {
                 List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
                 if (index >= cur && index < cur + fluids.size()) {
-                    return net.neoforged.neoforge.transfer.fluid.FluidResource.of(fluids.get(index - cur).getFluid());
+                    return net.neoforged.neoforge.transfer.fluid.FluidResource.of(fluids.get(index - cur).getFluid(), fluids.get(index - cur).getComponents());
                 }
                 cur += fluids.size();
             }
@@ -2932,20 +3185,21 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
         @Override
         public boolean isValid(int index, net.neoforged.neoforge.transfer.fluid.FluidResource resource) {
-            return hasNetworkFluidDrive();
+            return hasNetworkFluidDrive() && !resource.isEmpty()
+                    && com.cosmicchew.terminalmod.storage.StoredFluidStack.isStorable(resource.toStack(1));
         }
 
         @Override
         public int insert(int index, net.neoforged.neoforge.transfer.fluid.FluidResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
             if (!hasPower() || resource.isEmpty() || amount <= 0 || !hasNetworkFluidDrive()) return 0;
-            net.neoforged.neoforge.fluids.FluidStack stack = new net.neoforged.neoforge.fluids.FluidStack(resource.getFluid(), amount);
+            net.neoforged.neoforge.fluids.FluidStack stack = resource.toStack(amount);
             int sim = fluidHandler.fill(stack, net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE);
             if (sim <= 0) return 0;
 
             new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
                 if (level != null && !level.isClientSide()) {
                     consumeOperationEnergy();
-                    fluidHandler.fill(new net.neoforged.neoforge.fluids.FluidStack(resource.getFluid(), sim), net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+                    fluidHandler.fill(resource.toStack(sim), net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
                     syncAllOpenMenus(null);
                     level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
                 }
@@ -2957,7 +3211,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         public int extract(int index, net.neoforged.neoforge.transfer.fluid.FluidResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
             if (!isExternalAutomationAllowed()) return 0;
             if (!hasPower() || resource.isEmpty() || amount <= 0 || !hasNetworkFluidDrive()) return 0;
-            net.neoforged.neoforge.fluids.FluidStack stack = new net.neoforged.neoforge.fluids.FluidStack(resource.getFluid(), amount);
+            net.neoforged.neoforge.fluids.FluidStack stack = resource.toStack(amount);
             net.neoforged.neoforge.fluids.FluidStack drainedSim = fluidHandler.drain(stack, net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE);
             if (drainedSim.isEmpty() || drainedSim.getAmount() <= 0) return 0;
 
@@ -2965,7 +3219,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
             new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
                 if (level != null && !level.isClientSide()) {
                     consumeOperationEnergy();
-                    fluidHandler.drain(new net.neoforged.neoforge.fluids.FluidStack(resource.getFluid(), toDrain), net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+                    fluidHandler.drain(resource.toStack(toDrain), net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
                     syncAllOpenMenus(null);
                     level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
                 }
@@ -3040,7 +3294,8 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
         @Override
         public boolean isValid(int index, net.neoforged.neoforge.transfer.item.ItemResource resource) {
-            return hasStorageAvailable();
+            return hasStorageAvailable() && !resource.isEmpty()
+                    && !resource.toStack(1).is(ItemDiskDriveItem.STORAGE_BLACKLIST);
         }
 
         @Override
@@ -3049,6 +3304,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
             if (!hasPower() || resource.isEmpty() || amount <= 0 || !hasStorageAvailable()) return 0;
 
             ItemStack query = resource.toStack(amount);
+            if (query.is(ItemDiskDriveItem.STORAGE_BLACKLIST)) return 0;
             int accepted = insertItemInternal(query, true);
             if (accepted <= 0) return 0;
 
@@ -3069,14 +3325,15 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
             if (!isExternalAutomationAllowed()) return 0;
             if (!hasPower() || resource.isEmpty() || amount <= 0 || !hasStorageAvailable()) return 0;
 
-            int stored = getStoredItemCount(resource.toStack(1));
+            ItemStack proto = resource.toStack(1);
+            int stored = getStoredItemCount(proto, true);
             int toExtract = Math.min(amount, stored);
             if (toExtract <= 0) return 0;
 
             new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
                 if (level != null && !level.isClientSide()) {
                     consumeOperationEnergy();
-                    extractItemFromDrives(resource.toStack(1), toExtract);
+                    extractItemFromDrives(proto, toExtract, true);
                     syncAllOpenMenus(null);
                 }
             }).updateSnapshots(transaction);
@@ -3625,3 +3882,4 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         return new TerminalMenu(containerId, playerInventory, this);
     }
 }
+

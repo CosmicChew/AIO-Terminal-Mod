@@ -122,15 +122,20 @@ public class UniversalCableBlock extends Block implements EntityBlock, LiquidBlo
             return true;
         }
 
-        // 3. Known mod machines / tanks / generators
-        if (neighborBlock instanceof TerminalBlock || neighborBlock instanceof SolidGeneratorBlock ||
-            neighborBlock instanceof FluidGeneratorBlock || neighborBlock instanceof FluidTankBlock) {
+        // 3. Known mod machines / tanks / generators / storage
+        if (neighborBlock instanceof TerminalBlock || neighborBlock instanceof DriveBayBlock
+                || neighborBlock instanceof EnergyCellBlock || neighborBlock instanceof CreativeEnergyCellBlock
+                || neighborBlock instanceof SolidGeneratorBlock || neighborBlock instanceof FluidGeneratorBlock
+                || neighborBlock instanceof FluidTankBlock || neighborBlock instanceof TankValveBlock) {
             return true;
         }
 
         BlockEntity be = level.getBlockEntity(neighborPos);
-        if (be instanceof TerminalBlockEntity || be instanceof SolidGeneratorBlockEntity ||
-            be instanceof FluidGeneratorBlockEntity || be instanceof FluidTankBlockEntity) {
+        if (be instanceof TerminalBlockEntity || be instanceof com.cosmicchew.terminalmod.block.entity.DriveBayBlockEntity
+                || be instanceof com.cosmicchew.terminalmod.block.entity.EnergyCellBlockEntity
+                || be instanceof com.cosmicchew.terminalmod.block.entity.CreativeEnergyCellBlockEntity
+                || be instanceof SolidGeneratorBlockEntity || be instanceof FluidGeneratorBlockEntity
+                || be instanceof FluidTankBlockEntity) {
             return true;
         }
 
@@ -175,7 +180,7 @@ public class UniversalCableBlock extends Block implements EntityBlock, LiquidBlo
     protected void affectNeighborsAfterRemoval(BlockState state, net.minecraft.server.level.ServerLevel level, BlockPos pos, boolean isMoving) {
         net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
         if (be instanceof UniversalCableBlockEntity cableBe) {
-            net.minecraft.world.Containers.dropContents(level, pos, cableBe.getUpgradeContainer());
+            cableBe.dropAllUpgrades(level, pos);
         }
         super.affectNeighborsAfterRemoval(state, level, pos, isMoving);
         ItemPipeBlock.notifyConnectedTerminals(level, pos);
@@ -234,18 +239,16 @@ public class UniversalCableBlock extends Block implements EntityBlock, LiquidBlo
         if (level.getBlockEntity(pos) instanceof UniversalCableBlockEntity cableBe) {
             boolean isHub = isCenterHub(pos, hitResult);
             boolean isWrench = stack.getItem() instanceof WrenchItem;
+            Direction targetDir = getTargetDirection(pos, hitResult);
 
             if (isWrench) {
                 if (player.isShiftKeyDown() || isHub) {
-                    // Open configuration screen
                     if (!level.isClientSide()) {
-                        cableBe.openMenu(player);
+                        cableBe.openMenu(player, targetDir);
                     }
                     return InteractionResult.SUCCESS;
                 } else {
-                    // Cycle specific arm mode
                     if (!level.isClientSide()) {
-                        Direction targetDir = getTargetDirection(pos, hitResult);
                         cableBe.cycleSideMode(targetDir, player);
                         level.playSound(null, pos, SoundEvents.SPYGLASS_USE, SoundSource.BLOCKS, 1.0F, 1.5F);
                     }
@@ -253,7 +256,7 @@ public class UniversalCableBlock extends Block implements EntityBlock, LiquidBlo
                 }
             } else if (stack.isEmpty() || player.isShiftKeyDown()) {
                 if (!level.isClientSide()) {
-                    cableBe.openMenu(player);
+                    cableBe.openMenu(player, targetDir);
                 }
                 return InteractionResult.SUCCESS;
             }
@@ -265,25 +268,8 @@ public class UniversalCableBlock extends Block implements EntityBlock, LiquidBlo
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (!level.isClientSide()) {
             if (level.getBlockEntity(pos) instanceof UniversalCableBlockEntity cableBe) {
-                if (player.isShiftKeyDown() || isCenterHub(pos, hitResult)) {
-                    cableBe.openMenu(player);
-                } else {
-                    Direction targetDir = getTargetDirection(pos, hitResult);
-                    CableSideMode mode = cableBe.getSideMode(targetDir);
-                    player.sendSystemMessage(
-                            Component.literal("Universal Cable [")
-                                    .withStyle(ChatFormatting.DARK_PURPLE)
-                                    .append(Component.literal(targetDir.getName().toUpperCase()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
-                                    .append(Component.literal("]: "))
-                                    .append(Component.literal(mode.getDisplayName()).withStyle(mode.getColor(), ChatFormatting.BOLD))
-                                    .append(Component.literal(" | Items: ").withStyle(ChatFormatting.GRAY))
-                                    .append(Component.literal(cableBe.isItemChannelEnabled() ? "ON" : "OFF").withStyle(cableBe.isItemChannelEnabled() ? ChatFormatting.GREEN : ChatFormatting.RED))
-                                    .append(Component.literal(" | Fluids: ").withStyle(ChatFormatting.GRAY))
-                                    .append(Component.literal(cableBe.isFluidChannelEnabled() ? "ON" : "OFF").withStyle(cableBe.isFluidChannelEnabled() ? ChatFormatting.AQUA : ChatFormatting.RED))
-                                    .append(Component.literal(" | FE: ").withStyle(ChatFormatting.GRAY))
-                                    .append(Component.literal(cableBe.isEnergyChannelEnabled() ? "ON" : "OFF").withStyle(cableBe.isEnergyChannelEnabled() ? ChatFormatting.YELLOW : ChatFormatting.RED))
-                    );
-                }
+                Direction targetDir = getTargetDirection(pos, hitResult);
+                cableBe.openMenu(player, targetDir);
             }
         }
         return InteractionResult.SUCCESS;

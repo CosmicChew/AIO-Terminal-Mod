@@ -39,11 +39,12 @@ public class ItemPipeScreen extends AbstractContainerScreen<ItemPipeMenu> {
         // Main Metallic Chassis (Terminal Tech Theme)
         drawMainChassis(graphics, x, y, w, h);
 
-        // Header Title Plate
+        // Header Title Plate (shows which face is being configured)
         graphics.fill(x + 7, y + 5, x + w - 7, y + 18, 0xFF353E4A);
         graphics.fill(x + 7, y + 17, x + w - 7, y + 18, 0xFF222830);
         graphics.fill(x + 7, y + 5, x + 8, y + 18, 0xFF5A6674);
-        drawFlatCenteredText(graphics, "Item Pipe Configuration", x + w / 2, y + 7, 0xFFFFFFFF);
+        String faceName = formatFaceName(this.menu.getFace());
+        drawFlatCenteredText(graphics, "Item Pipe (" + faceName + ")", x + w / 2, y + 7, 0xFFFFFFFF);
 
         // Groove Divider
         drawGroove(graphics, x + 6, y + 19, w - 12);
@@ -301,8 +302,15 @@ public class ItemPipeScreen extends AbstractContainerScreen<ItemPipeMenu> {
                 "",
                 this.menu.isMatchNbt(),
                 this.menu.isMatchTag(),
-                this.menu.isRoundRobin()
+                this.menu.isRoundRobin(),
+                this.menu.getFace().get3DDataValue()
         ));
+    }
+
+    private static String formatFaceName(net.minecraft.core.Direction face) {
+        if (face == null) return "North";
+        String name = face.getName();
+        return name.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + name.substring(1);
     }
 
     private boolean insideRect(double mx, double my, int x, int y, int w, int h) {

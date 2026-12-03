@@ -4,6 +4,8 @@ import com.cosmicchew.terminalmod.block.CableSideMode;
 import com.cosmicchew.terminalmod.block.ItemPipeBlock;
 import com.cosmicchew.terminalmod.block.TerminalBlock;
 import com.cosmicchew.terminalmod.block.UniversalCableBlock;
+import com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat;
+import com.cosmicchew.terminalmod.config.ServerConfig;
 import com.cosmicchew.terminalmod.init.ModBlockEntities;
 import com.cosmicchew.terminalmod.menu.ItemPipeMenu;
 import com.cosmicchew.terminalmod.storage.network.IItemConduit;
@@ -19,8 +21,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -33,51 +37,277 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
+import net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Queue;
+import java.util.Set;
+import java.util.UUID;
 
 public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, IItemConduit {
     public static final int BUFFER_CAPACITY = 64;
 
-    public record AttachedItemEndpoint(BlockPos pipePos, BlockPos handlerPos, Direction handlerSide) {
-        @Nullable
-        public IItemHandler getHandler(Level level) {
-            return ItemPipeBlockEntity.getAdjacentHandlerAt(level, handlerPos, handlerSide);
+    /**
+     * Independent configuration stored per pipe face (Direction).
+     * Default mode is PASSIVE ("Normal" / Storage Bus), acting purely as passive pass-through.
+     */
+    public static final class FaceConfig {
+        private PipeMode mode = PipeMode.PASSIVE;
+        private boolean blacklist = false;
+        private boolean matchNbt = false;
+        private boolean matchTag = false;
+        private boolean roundRobin = false;
+        private int roundRobinIndex = 0;
+        private int transferAmount = 4;
+        private final SimpleContainer filterContainer;
+        private final SimpleContainer upgradeContainer;
+
+        FaceConfig(Runnable onDirty) {
+            this.filterContainer = new SimpleContainer(9) {
+                @Override
+                public void setChanged() {
+                    super.setChanged();
+                    onDirty.run();
+                }
+            };
+            this.upgradeContainer = new SimpleContainer(2) {
+                @Override
+                public void setChanged() {
+                    super.setChanged();
+                    onDirty.run();
+                }
+            };
+        }
+
+        public PipeMode getMode() {
+            return mode;
+        }
+
+        public void setMode(PipeMode mode) {
+            this.mode = mode != null ? mode : PipeMode.PASSIVE;
+        }
+
+        public boolean isBlacklist() {
+            return blacklist;
+        }
+
+        public void setBlacklist(boolean blacklist) {
+            this.blacklist = blacklist;
+        }
+
+        public boolean isMatchNbt() {
+            return matchNbt;
+        }
+
+        public void setMatchNbt(boolean matchNbt) {
+            this.matchNbt = matchNbt;
+        }
+
+        public boolean isMatchTag() {
+            return matchTag;
+        }
+
+        public void setMatchTag(boolean matchTag) {
+            this.matchTag = matchTag;
+        }
+
+        public boolean isRoundRobin() {
+            return roundRobin;
+        }
+
+        public void setRoundRobin(boolean roundRobin) {
+            this.roundRobin = roundRobin;
+        }
+
+        public int getRoundRobinIndex() {
+            return roundRobinIndex;
+        }
+
+        public void setRoundRobinIndex(int roundRobinIndex) {
+            this.roundRobinIndex = Math.max(0, roundRobinIndex);
+        }
+
+        public int getTransferAmount() {
+            return transferAmount;
+        }
+
+        public void setTransferAmount(int transferAmount) {
+            int max = Math.max(64, ServerConfig.getItemPipeTransferRate());
+            this.transferAmount = Math.max(1, Math.min(max, transferAmount));
+        }
+
+        public SimpleContainer getFilterContainer() {
+            return filterContainer;
+        }
+
+        public SimpleContainer getUpgradeContainer() {
+            return upgradeContainer;
+        }
+
+        public int getSpeedUpgradeCount() {
+            int count = 0;
+            for (int i = 0; i < upgradeContainer.getContainerSize(); i++) {
+                ItemStack stack = upgradeContainer.getItem(i);
+                if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.PipeUpgradeItem upg
+                        && upg.getType() == com.cosmicchew.terminalmod.item.PipeUpgradeItem.Type.SPEED) {
+                    count += stack.getCount();
+                }
+            }
+            return count;
+        }
+
+        public int getStackUpgradeCount() {
+            int count = 0;
+            for (int i = 0; i < upgradeContainer.getContainerSize(); i++) {
+                ItemStack stack = upgradeContainer.getItem(i);
+                if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.PipeUpgradeItem upg
+                        && upg.getType() == com.cosmicchew.terminalmod.item.PipeUpgradeItem.Type.STACK) {
+                    count += stack.getCount();
+                }
+            }
+            return count;
+        }
+
+        public int getEffectiveTransferAmount() {
+            int stackUpgrades = getStackUpgradeCount();
+            int bonusPerCard = ServerConfig.getItemPipeStackUpgradeBonus();
+            return Math.min(64, Math.max(1, this.transferAmount + stackUpgrades * bonusPerCard));
+        }
+
+        public boolean hasFilter() {
+            for (int i = 0; i < filterContainer.getContainerSize(); i++) {
+                if (!filterContainer.getItem(i).isEmpty()) return true;
+            }
+            return false;
+        }
+
+        public boolean matchesFilter(ItemStack stack) {
+            if (stack.isEmpty()) return false;
+            for (int i = 0; i < filterContainer.getContainerSize(); i++) {
+                ItemStack f = filterContainer.getItem(i);
+                if (f.isEmpty()) continue;
+
+                if (this.matchTag && f.typeHolder().tags().anyMatch(stack::is)) {
+                    return true;
+                }
+                if (this.matchNbt) {
+                    if (ItemStack.isSameItemSameComponents(f, stack)) return true;
+                } else {
+                    if (ItemStack.isSameItem(f, stack)) return true;
+                }
+            }
+            return false;
+        }
+
+        public boolean shouldTransfer(ItemStack stack) {
+            if (stack.isEmpty()) return false;
+            boolean matches = matchesFilter(stack);
+            if (blacklist) {
+                return !matches;
+            }
+            return !hasFilter() || matches;
+        }
+
+        public boolean matchesPrototype(ItemStack candidate, ItemStack prototype) {
+            if (candidate.isEmpty() || prototype.isEmpty()) return false;
+            if (this.matchTag && prototype.typeHolder().tags().anyMatch(candidate::is)) {
+                return true;
+            }
+            if (this.matchNbt) {
+                return ItemStack.isSameItemSameComponents(candidate, prototype);
+            }
+            return ItemStack.isSameItem(candidate, prototype);
+        }
+
+        public void save(ValueOutput out, boolean includeUpgrades) {
+            out.putInt("Mode", mode.ordinal());
+            out.putBoolean("Blacklist", blacklist);
+            out.putBoolean("MatchNbt", matchNbt);
+            out.putBoolean("MatchTag", matchTag);
+            out.putBoolean("RoundRobin", roundRobin);
+            out.putInt("RoundRobinIndex", roundRobinIndex);
+            out.putInt("TransferAmount", transferAmount);
+
+            NonNullList<ItemStack> filterList = NonNullList.withSize(9, ItemStack.EMPTY);
+            for (int i = 0; i < 9; i++) {
+                filterList.set(i, filterContainer.getItem(i));
+            }
+            ContainerHelper.saveAllItems(out.child("Filters"), filterList);
+
+            if (includeUpgrades) {
+                NonNullList<ItemStack> upgList = NonNullList.withSize(2, ItemStack.EMPTY);
+                for (int i = 0; i < 2; i++) {
+                    upgList.set(i, upgradeContainer.getItem(i));
+                }
+                ContainerHelper.saveAllItems(out.child("Upgrades"), upgList);
+            }
+        }
+
+        public void load(ValueInput in) {
+            this.mode = PipeMode.fromOrdinal(in.getIntOr("Mode", PipeMode.PASSIVE.ordinal()));
+            this.blacklist = in.getBooleanOr("Blacklist", false);
+            this.matchNbt = in.getBooleanOr("MatchNbt", false);
+            this.matchTag = in.getBooleanOr("MatchTag", false);
+            this.roundRobin = in.getBooleanOr("RoundRobin", false);
+            this.roundRobinIndex = in.getIntOr("RoundRobinIndex", 0);
+            int max = Math.max(64, ServerConfig.getItemPipeTransferRate());
+            this.transferAmount = Math.max(1, Math.min(max, in.getIntOr("TransferAmount", 4)));
+
+            NonNullList<ItemStack> filterList = NonNullList.withSize(9, ItemStack.EMPTY);
+            ContainerHelper.loadAllItems(in.childOrEmpty("Filters"), filterList);
+            for (int i = 0; i < 9; i++) {
+                filterContainer.setItem(i, filterList.get(i));
+            }
+
+            NonNullList<ItemStack> upgList = NonNullList.withSize(2, ItemStack.EMPTY);
+            ContainerHelper.loadAllItems(in.childOrEmpty("Upgrades"), upgList);
+            for (int i = 0; i < 2; i++) {
+                upgradeContainer.setItem(i, upgList.get(i));
+            }
+        }
+
+        public CompoundTag toSyncTag(HolderLookup.Provider registries, BlockPos pipePos, Direction face) {
+            TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
+            save(out, true);
+            CompoundTag tag = out.buildResult();
+            tag.putLong("PipePos", pipePos.asLong());
+            tag.putInt("Face", face.get3DDataValue());
+            return tag;
         }
     }
 
-    private PipeMode mode = PipeMode.PASSIVE;
-    private boolean blacklist = false;
-    private boolean matchNbt = false;
-    private boolean matchTag = false;
-    private boolean roundRobin = false;
-    private int roundRobinIndex = 0;
-    private int transferAmount = 4;
-    private boolean topologyDirty = true;
-    private List<AttachedItemEndpoint> cachedEndpoints = new ArrayList<>();
-    private Set<BlockPos> connectedPipes = new HashSet<>();
-
-    private final SimpleContainer filterContainer = new SimpleContainer(9) {
-        @Override
-        public void setChanged() {
-            super.setChanged();
-            ItemPipeBlockEntity.this.setChanged();
+    public record ItemEndpoint(
+            BlockPos pipePos,
+            Direction pipeFace,
+            PipeMode pipeFaceMode,
+            @Nullable FaceConfig pipeFaceConfig,
+            BlockPos handlerPos,
+            Direction handlerSide
+    ) {
+        @Nullable
+        public ResourceHandler<ItemResource> getHandler(Level level) {
+            return ItemPipeBlockEntity.getItemResourceHandlerAt(level, handlerPos, handlerSide);
         }
-    };
+    }
 
-    private final SimpleContainer upgradeContainer = new SimpleContainer(2) {
-        @Override
-        public void setChanged() {
-            super.setChanged();
-            ItemPipeBlockEntity.this.setChanged();
-        }
-    };
+    private record NetworkSnapshot(
+            Set<BlockPos> visitedPipes,
+            List<ItemEndpoint> endpoints,
+            Set<BlockPos> activeExtractSourcePositions,
+            @Nullable TerminalBlockEntity connectedTerminal
+    ) {}
+
+    private final EnumMap<Direction, FaceConfig> faceConfigs = new EnumMap<>(Direction.class);
 
     private final ItemStacksResourceHandler buffer = new ItemStacksResourceHandler(1) {
         @Override
@@ -86,53 +316,16 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
         }
     };
 
-    private final CableSideMode[] sideModes = new CableSideMode[6];
-
     public ItemPipeBlockEntity(BlockPos pos, BlockState blockState) {
         super(ModBlockEntities.ITEM_PIPE_BLOCK_ENTITY.get(), pos, blockState);
-        for (int i = 0; i < 6; i++) {
-            sideModes[i] = CableSideMode.NORMAL;
+        for (Direction dir : Direction.values()) {
+            faceConfigs.put(dir, new FaceConfig(this::setChanged));
         }
     }
 
-    public CableSideMode getSideMode(Direction direction) {
-        return sideModes[direction.get3DDataValue()];
-    }
-
-    public void setSideMode(Direction direction, CableSideMode mode) {
-        sideModes[direction.get3DDataValue()] = mode;
-        invalidateTopology();
-        setChanged();
-        if (level != null && !level.isClientSide()) {
-            ItemPipeBlock.notifyConnectedTerminals(level, worldPosition);
-        }
-    }
-
-    public CableSideMode cycleSideMode(Direction side) {
-        CableSideMode current = sideModes[side.get3DDataValue()];
-        CableSideMode next = switch (current) {
-            case NORMAL -> CableSideMode.EXTRACT;
-            case EXTRACT -> CableSideMode.INSERT;
-            case INSERT -> CableSideMode.DISABLED;
-            case DISABLED -> CableSideMode.NORMAL;
-        };
-        sideModes[side.get3DDataValue()] = next;
-        invalidateTopology();
-        setChanged();
-
-        if (level != null && !level.isClientSide()) {
-            BlockState state = getBlockState();
-            boolean shouldConnect = (next != CableSideMode.DISABLED) && ItemPipeBlock.canConnectTo(level, worldPosition, side);
-            BlockState newState = state.setValue(ItemPipeBlock.getPropertyForDirection(side), shouldConnect);
-            level.setBlock(worldPosition, newState, 3);
-            level.sendBlockUpdated(worldPosition, state, newState, 3);
-
-            BlockPos neighborPos = worldPosition.relative(side);
-            level.updateNeighborsAt(worldPosition, state.getBlock());
-            level.updateNeighborsAt(neighborPos, level.getBlockState(neighborPos).getBlock());
-            ItemPipeBlock.notifyConnectedTerminals(level, worldPosition);
-        }
-        return next;
+    public FaceConfig getFaceConfig(Direction face) {
+        Direction safe = face != null ? face : Direction.NORTH;
+        return faceConfigs.computeIfAbsent(safe, d -> new FaceConfig(this::setChanged));
     }
 
     @Override
@@ -151,133 +344,91 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
     }
 
     public void invalidateTopology() {
-        this.topologyDirty = true;
-    }
-
-    public void setCachedNetwork(Set<BlockPos> pipes, List<AttachedItemEndpoint> endpoints) {
-        this.connectedPipes = pipes;
-        this.cachedEndpoints = endpoints;
-        this.topologyDirty = false;
+        // Live BFS discovery is used on each transfer tick so topology is never stale.
     }
 
     public ResourceHandler<ItemResource> getItemResourceHandler(@Nullable Direction side) {
         return this.buffer;
     }
 
-    public PipeMode getMode() {
-        return mode;
+    public PipeMode getMode(Direction face) {
+        return getFaceConfig(face).getMode();
     }
 
-    public void setMode(PipeMode mode) {
-        this.mode = mode;
-        invalidateTopology();
+    public void setMode(Direction face, PipeMode mode) {
+        getFaceConfig(face).setMode(mode);
         setChanged();
-        if (level != null && !level.isClientSide()) {
-            ItemPipeBlock.notifyConnectedTerminals(level, worldPosition);
+    }
+
+    public boolean isBlacklist(Direction face) {
+        return getFaceConfig(face).isBlacklist();
+    }
+
+    public void setBlacklist(Direction face, boolean blacklist) {
+        getFaceConfig(face).setBlacklist(blacklist);
+        setChanged();
+    }
+
+    public int getTransferAmount(Direction face) {
+        return getFaceConfig(face).getTransferAmount();
+    }
+
+    public void setTransferAmount(Direction face, int transferAmount) {
+        getFaceConfig(face).setTransferAmount(transferAmount);
+        setChanged();
+    }
+
+    public SimpleContainer getFilterContainer(Direction face) {
+        return getFaceConfig(face).getFilterContainer();
+    }
+
+    public SimpleContainer getUpgradeContainer(Direction face) {
+        return getFaceConfig(face).getUpgradeContainer();
+    }
+
+    public int getSpeedUpgradeCount(Direction face) {
+        return getFaceConfig(face).getSpeedUpgradeCount();
+    }
+
+    public int getStackUpgradeCount(Direction face) {
+        return getFaceConfig(face).getStackUpgradeCount();
+    }
+
+    public int getEffectiveTransferAmount(Direction face) {
+        return getFaceConfig(face).getEffectiveTransferAmount();
+    }
+
+    public boolean isMatchNbt(Direction face) {
+        return getFaceConfig(face).isMatchNbt();
+    }
+
+    public void setMatchNbt(Direction face, boolean matchNbt) {
+        getFaceConfig(face).setMatchNbt(matchNbt);
+        setChanged();
+    }
+
+    public boolean isMatchTag(Direction face) {
+        return getFaceConfig(face).isMatchTag();
+    }
+
+    public void setMatchTag(Direction face, boolean matchTag) {
+        getFaceConfig(face).setMatchTag(matchTag);
+        setChanged();
+    }
+
+    public boolean isRoundRobin(Direction face) {
+        return getFaceConfig(face).isRoundRobin();
+    }
+
+    public void setRoundRobin(Direction face, boolean roundRobin) {
+        getFaceConfig(face).setRoundRobin(roundRobin);
+        setChanged();
+    }
+
+    public void dropAllUpgrades(Level level, BlockPos pos) {
+        for (Direction dir : Direction.values()) {
+            Containers.dropContents(level, pos, getFaceConfig(dir).getUpgradeContainer());
         }
-    }
-
-    public boolean isBlacklist() {
-        return blacklist;
-    }
-
-    public void setBlacklist(boolean blacklist) {
-        this.blacklist = blacklist;
-        invalidateTopology();
-        setChanged();
-    }
-
-    public int getTransferAmount() {
-        return transferAmount;
-    }
-
-    public void setTransferAmount(int transferAmount) {
-        this.transferAmount = Math.max(1, Math.min(64, transferAmount));
-        invalidateTopology();
-        setChanged();
-    }
-
-    public SimpleContainer getFilterContainer() {
-        return filterContainer;
-    }
-
-    public SimpleContainer getUpgradeContainer() {
-        return upgradeContainer;
-    }
-
-    public int getSpeedUpgradeCount() {
-        int count = 0;
-        for (int i = 0; i < upgradeContainer.getContainerSize(); i++) {
-            ItemStack stack = upgradeContainer.getItem(i);
-            if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.PipeUpgradeItem upg && upg.getType() == com.cosmicchew.terminalmod.item.PipeUpgradeItem.Type.SPEED) {
-                count += stack.getCount();
-            }
-        }
-        return count;
-    }
-
-    public int getStackUpgradeCount() {
-        int count = 0;
-        for (int i = 0; i < upgradeContainer.getContainerSize(); i++) {
-            ItemStack stack = upgradeContainer.getItem(i);
-            if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.PipeUpgradeItem upg && upg.getType() == com.cosmicchew.terminalmod.item.PipeUpgradeItem.Type.STACK) {
-                count += stack.getCount();
-            }
-        }
-        return count;
-    }
-
-    public boolean isMatchNbt() {
-        return matchNbt;
-    }
-
-    public void setMatchNbt(boolean matchNbt) {
-        this.matchNbt = matchNbt;
-        setChanged();
-    }
-
-    public boolean isMatchTag() {
-        return matchTag;
-    }
-
-    public void setMatchTag(boolean matchTag) {
-        this.matchTag = matchTag;
-        setChanged();
-    }
-
-    public boolean isRoundRobin() {
-        return roundRobin;
-    }
-
-    public void setRoundRobin(boolean roundRobin) {
-        this.roundRobin = roundRobin;
-        setChanged();
-    }
-
-    public boolean hasFilter() {
-        for (int i = 0; i < filterContainer.getContainerSize(); i++) {
-            if (!filterContainer.getItem(i).isEmpty()) return true;
-        }
-        return false;
-    }
-
-    public boolean matchesFilter(ItemStack stack) {
-        if (stack.isEmpty()) return false;
-        for (int i = 0; i < filterContainer.getContainerSize(); i++) {
-            ItemStack f = filterContainer.getItem(i);
-            if (f.isEmpty()) continue;
-
-            if (this.matchTag && f.typeHolder().tags().anyMatch(stack::is)) {
-                return true;
-            }
-
-            if (this.matchNbt) {
-                if (ItemStack.isSameItemSameComponents(f, stack)) return true;
-            } else {
-                if (ItemStack.isSameItem(f, stack)) return true;
-            }
-        }
-        return false;
     }
 
     @Override
@@ -287,48 +438,48 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
 
     @Override
     public boolean canConnectItemSide(Direction side) {
-        return getSideMode(side) != CableSideMode.DISABLED;
+        return true;
     }
 
     @Override
     public boolean canIndexSideAsStorage(Direction side) {
-        if (getSideMode(side) != CableSideMode.NORMAL) return false;
-        return this.mode == PipeMode.PASSIVE;
+        return getFaceConfig(side).getMode() == PipeMode.PASSIVE;
     }
 
     @Override
     public boolean shouldTransferItem(ItemStack stack) {
-        return shouldTransfer(stack);
+        return !stack.isEmpty();
     }
 
-    public boolean shouldTransfer(ItemStack stack) {
-        if (stack.isEmpty()) return false;
-        boolean matches = matchesFilter(stack);
-        if (blacklist) {
-            return !matches;
-        } else {
-            return !hasFilter() || matches;
-        }
+    @Override
+    public boolean shouldTransferItem(Direction side, ItemStack stack) {
+        return getFaceConfig(side).shouldTransfer(stack);
     }
 
-    public void openMenu(Player player) {
+    public void openMenu(Player player, Direction face) {
+        Direction targetFace = face != null ? face : Direction.NORTH;
         if (player instanceof ServerPlayer serverPlayer) {
-            CompoundTag syncTag = createFullSyncTag(serverPlayer.level().registryAccess());
-            serverPlayer.openMenu(this, buffer -> buffer.writeNbt(syncTag));
+            CompoundTag syncTag = getFaceConfig(targetFace).toSyncTag(serverPlayer.level().registryAccess(), getBlockPos(), targetFace);
+            MenuProvider faceProvider = new MenuProvider() {
+                @Override
+                public Component getDisplayName() {
+                    return ItemPipeBlockEntity.this.getDisplayName();
+                }
+
+                @Override
+                public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player p) {
+                    return new ItemPipeMenu(containerId, playerInventory, ItemPipeBlockEntity.this, targetFace);
+                }
+            };
+            serverPlayer.openMenu(faceProvider, buffer -> buffer.writeNbt(syncTag));
         }
     }
 
     public CompoundTag createFullSyncTag(HolderLookup.Provider registries) {
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
-        saveAdditional(out);
+        saveAllFaces(out, false);
         CompoundTag tag = out.buildResult();
         tag.putLong("PipePos", getBlockPos().asLong());
-        tag.putBoolean("MatchNbt", matchNbt);
-        tag.putBoolean("MatchTag", matchTag);
-        tag.putBoolean("RoundRobin", roundRobin);
-        for (Direction dir : Direction.values()) {
-            tag.putInt("Mode_" + dir.getName(), sideModes[dir.get3DDataValue()].ordinal());
-        }
         return tag;
     }
 
@@ -345,58 +496,42 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        this.mode = PipeMode.fromOrdinal(input.getIntOr("Mode", PipeMode.PASSIVE.ordinal()));
-        this.blacklist = input.getBooleanOr("Blacklist", false);
-        this.matchNbt = input.getBooleanOr("MatchNbt", false);
-        this.matchTag = input.getBooleanOr("MatchTag", false);
-        this.roundRobin = input.getBooleanOr("RoundRobin", false);
-        this.roundRobinIndex = input.getIntOr("RoundRobinIndex", 0);
-        this.transferAmount = Math.max(1, Math.min(64, input.getIntOr("TransferAmount", 4)));
         for (Direction dir : Direction.values()) {
-            this.sideModes[dir.get3DDataValue()] = CableSideMode.fromOrdinal(input.getIntOr("Mode_" + dir.getName(), CableSideMode.NORMAL.ordinal()));
+            FaceConfig cfg = getFaceConfig(dir);
+            var childOpt = input.child("Face_" + dir.getName());
+            if (childOpt.isPresent()) {
+                cfg.load(childOpt.get());
+            } else {
+                cfg.setMode(PipeMode.PASSIVE);
+                cfg.setBlacklist(false);
+                cfg.setMatchNbt(false);
+                cfg.setMatchTag(false);
+                cfg.setRoundRobin(false);
+                cfg.setRoundRobinIndex(0);
+                cfg.setTransferAmount(4);
+                for (int i = 0; i < 9; i++) cfg.getFilterContainer().setItem(i, ItemStack.EMPTY);
+                for (int i = 0; i < 2; i++) cfg.getUpgradeContainer().setItem(i, ItemStack.EMPTY);
+            }
         }
-
-        NonNullList<ItemStack> list = NonNullList.withSize(9, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(input.childOrEmpty("Filters"), list);
-        for (int i = 0; i < 9; i++) filterContainer.setItem(i, list.get(i));
-
-        NonNullList<ItemStack> upgList = NonNullList.withSize(2, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(input.childOrEmpty("Upgrades"), upgList);
-        for (int i = 0; i < 2; i++) upgradeContainer.setItem(i, upgList.get(i));
-
-        this.topologyDirty = true;
     }
 
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
-        output.putInt("Mode", mode.ordinal());
-        output.putBoolean("Blacklist", blacklist);
-        output.putBoolean("MatchNbt", matchNbt);
-        output.putBoolean("MatchTag", matchTag);
-        output.putBoolean("RoundRobin", roundRobin);
-        output.putInt("RoundRobinIndex", roundRobinIndex);
-        output.putInt("TransferAmount", transferAmount);
+        saveAllFaces(output, true);
+    }
+
+    private void saveAllFaces(ValueOutput output, boolean includeUpgrades) {
         for (Direction dir : Direction.values()) {
-            output.putInt("Mode_" + dir.getName(), sideModes[dir.get3DDataValue()].ordinal());
+            getFaceConfig(dir).save(output.child("Face_" + dir.getName()), includeUpgrades);
         }
-
-        NonNullList<ItemStack> list = NonNullList.withSize(9, ItemStack.EMPTY);
-        for (int i = 0; i < 9; i++) list.set(i, filterContainer.getItem(i));
-        ContainerHelper.saveAllItems(output.child("Filters"), list);
-
-        NonNullList<ItemStack> upgList = NonNullList.withSize(2, ItemStack.EMPTY);
-        for (int i = 0; i < 2; i++) upgList.set(i, upgradeContainer.getItem(i));
-        ContainerHelper.saveAllItems(output.child("Upgrades"), upgList);
     }
 
     public ItemStack createItemWithData(Block block) {
         ItemStack stack = new ItemStack(block);
         if (level != null) {
-            net.minecraft.util.ProblemReporter reporter = net.minecraft.util.ProblemReporter.DISCARDING;
-            net.minecraft.world.level.storage.TagValueOutput out =
-                    net.minecraft.world.level.storage.TagValueOutput.createWithContext(reporter, level.registryAccess());
-            this.saveAdditional(out);
+            TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+            saveAllFaces(out, false);
             CompoundTag tag = out.buildResult();
             stack.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
                     net.minecraft.world.item.component.CustomData.of(tag));
@@ -410,16 +545,13 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
                 stack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY);
         CompoundTag tag = customData.copyTag();
         if (!tag.isEmpty()) {
-            net.minecraft.util.ProblemReporter reporter = net.minecraft.util.ProblemReporter.DISCARDING;
-            net.minecraft.world.level.storage.ValueInput in =
-                    net.minecraft.world.level.storage.TagValueInput.create(reporter, level.registryAccess(), tag);
+            ValueInput in = net.minecraft.world.level.storage.TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag);
             this.loadAdditional(in);
-            this.topologyDirty = true;
             setChanged();
         }
     }
 
-    // BFS Search across contiguous ItemPipeBlock nodes to find TerminalBlockEntity
+    // BFS Search across contiguous ItemPipeBlock / UniversalCableBlock nodes to find TerminalBlockEntity
     @Nullable
     public static TerminalBlockEntity findConnectedTerminal(Level level, BlockPos startPos) {
         Set<BlockPos> visited = new HashSet<>();
@@ -427,7 +559,7 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
         queue.add(startPos);
         visited.add(startPos);
 
-        int maxSearch = 128;
+        int maxSearch = Math.max(128, ServerConfig.getMaxCableNetworkSize());
         int checked = 0;
 
         while (!queue.isEmpty() && checked < maxSearch) {
@@ -453,374 +585,327 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
         return null;
     }
 
+    /**
+     * Native NeoForge 26.1.2 Capabilities.Item.BLOCK lookup with vanilla Container fallback.
+     */
     @Nullable
-    public static IItemHandler getAdjacentHandlerAt(Level level, BlockPos pos, Direction side) {
-        if (level == null || !level.isLoaded(pos)) return null;
+    public static ResourceHandler<ItemResource> getItemResourceHandlerAt(Level level, BlockPos pos, Direction side) {
+        if (level == null || pos == null || !level.isLoaded(pos)) return null;
         BlockState state = level.getBlockState(pos);
         Block block = state.getBlock();
         if (block instanceof ItemPipeBlock || block instanceof UniversalCableBlock || block instanceof IItemConduitBlock) {
             return null;
         }
         BlockEntity be = level.getBlockEntity(pos);
-        if (be instanceof IItemConduit || be instanceof DriveBayBlockEntity) return null;
-
+        if (be instanceof IItemConduit || be instanceof DriveBayBlockEntity) {
+            return null;
+        }
         ResourceHandler<ItemResource> resHandler = level.getCapability(Capabilities.Item.BLOCK, pos, side);
         if (resHandler != null) {
-            return IItemHandler.of(resHandler);
+            return resHandler;
+        }
+        if (be instanceof WorldlyContainer worldly) {
+            return new WorldlyContainerWrapper(worldly, side);
         }
         if (be instanceof Container container) {
-            return new InvWrapper(container);
+            return VanillaContainerWrapper.of(container);
         }
         return null;
     }
 
-    @Nullable
-    public static IItemHandler getAdjacentHandler(Level level, BlockPos pos, Direction dir) {
-        return getAdjacentHandlerAt(level, pos.relative(dir), dir.getOpposite());
-    }
-
-    public void updateTopology(Level level) {
-        if (level == null || level.isClientSide()) return;
-
+    private NetworkSnapshot discoverNetwork(Level level, BlockPos startPos) {
         Set<BlockPos> visitedPipes = new HashSet<>();
         Queue<BlockPos> queue = new ArrayDeque<>();
-        List<AttachedItemEndpoint> discoveredEndpoints = new ArrayList<>();
+        List<ItemEndpoint> discoveredEndpoints = new ArrayList<>();
         Set<Long> recordedEndpoints = new HashSet<>();
+        Set<BlockPos> activeExtractSources = new HashSet<>();
+        TerminalBlockEntity foundTerminal = null;
 
-        queue.add(worldPosition);
-        visitedPipes.add(worldPosition);
+        queue.add(startPos);
+        visitedPipes.add(startPos);
 
-        int maxNodes = 512;
+        int maxNodes = Math.max(256, ServerConfig.getMaxCableNetworkSize());
         while (!queue.isEmpty() && visitedPipes.size() < maxNodes) {
-            BlockPos currentPipe = queue.poll();
+            BlockPos currentPipePos = queue.poll();
+            BlockEntity currentBe = level.getBlockEntity(currentPipePos);
+            ItemPipeBlockEntity currentItemPipe = (currentBe instanceof ItemPipeBlockEntity ip) ? ip : null;
+            UniversalCableBlockEntity currentUni = (currentBe instanceof UniversalCableBlockEntity uc) ? uc : null;
 
             for (Direction dir : Direction.values()) {
-                if (currentPipe.equals(this.worldPosition) && getSideMode(dir) == CableSideMode.DISABLED) {
-                    continue;
-                }
-                BlockPos neighborPos = currentPipe.relative(dir);
+                BlockPos neighborPos = currentPipePos.relative(dir);
                 if (!level.isLoaded(neighborPos)) continue;
 
                 BlockState neighborState = level.getBlockState(neighborPos);
                 Block neighborBlock = neighborState.getBlock();
 
-                // 1. Is neighbor another contiguous item pipe or universal cable?
                 if (neighborBlock instanceof ItemPipeBlock) {
-                    BlockEntity neighborBe = level.getBlockEntity(neighborPos);
-                    if (neighborBe instanceof ItemPipeBlockEntity nPipe && nPipe.getSideMode(dir.getOpposite()) == CableSideMode.DISABLED) {
-                        continue;
-                    }
                     if (visitedPipes.add(neighborPos)) {
                         queue.add(neighborPos);
                     }
                     continue;
                 } else if (neighborBlock instanceof UniversalCableBlock) {
                     BlockEntity neighborBe = level.getBlockEntity(neighborPos);
-                    if (neighborBe instanceof UniversalCableBlockEntity uce && uce.isItemChannelEnabled() && uce.getSideMode(dir.getOpposite()) != CableSideMode.DISABLED) {
+                    if (neighborBe instanceof UniversalCableBlockEntity uce
+                            && uce.isItemChannelEnabled()
+                            && uce.getSideMode(dir.getOpposite()) != CableSideMode.DISABLED) {
                         if (visitedPipes.add(neighborPos)) {
                             queue.add(neighborPos);
                         }
                     }
                     continue;
+                } else if (neighborBlock instanceof TerminalBlock) {
+                    if (foundTerminal == null && level.getBlockEntity(neighborPos) instanceof TerminalBlockEntity tbe) {
+                        foundTerminal = tbe;
+                    }
+                    continue;
                 }
 
-                // 2. Neighbor is not a conduit - check if it has an item handler
                 Direction handlerSide = dir.getOpposite();
+                ResourceHandler<ItemResource> handler = getItemResourceHandlerAt(level, neighborPos, handlerSide);
+                if (handler == null) continue;
+
+                FaceConfig faceCfg = currentItemPipe != null ? currentItemPipe.getFaceConfig(dir) : null;
+                PipeMode faceMode;
+                if (faceCfg != null) {
+                    faceMode = faceCfg.getMode();
+                } else if (currentUni != null) {
+                    CableSideMode sm = currentUni.getSideMode(dir);
+                    faceMode = switch (sm) {
+                        case EXTRACT -> PipeMode.EXTRACT;
+                        case INSERT -> PipeMode.REQUEST;
+                        default -> PipeMode.PASSIVE;
+                    };
+                } else {
+                    faceMode = PipeMode.PASSIVE;
+                }
+
+                if (faceMode == PipeMode.EXTRACT) {
+                    activeExtractSources.add(neighborPos);
+                }
+
                 long endpointKey = neighborPos.asLong() ^ ((long) handlerSide.get3DDataValue() << 32);
-                if (!recordedEndpoints.add(endpointKey)) {
-                    continue;
-                }
-
-                // Do not route into unattached terminals
-                if (neighborBlock instanceof TerminalBlock) {
-                    continue;
-                }
-
-                IItemHandler handler = getAdjacentHandlerAt(level, neighborPos, handlerSide);
-                if (handler != null) {
-                    discoveredEndpoints.add(new AttachedItemEndpoint(currentPipe, neighborPos, handlerSide));
+                if (recordedEndpoints.add(endpointKey)) {
+                    discoveredEndpoints.add(new ItemEndpoint(currentPipePos, dir, faceMode, faceCfg, neighborPos, handlerSide));
                 }
             }
         }
 
-        // Share discovered network across all contiguous ItemPipeBlockEntity nodes
-        for (BlockPos p : visitedPipes) {
-            BlockEntity be = level.getBlockEntity(p);
-            if (be instanceof ItemPipeBlockEntity pipeBe) {
-                pipeBe.setCachedNetwork(visitedPipes, discoveredEndpoints);
+        return new NetworkSnapshot(visitedPipes, discoveredEndpoints, activeExtractSources, foundTerminal);
+    }
+
+    private boolean canAutomateEndpoint(Level level, BlockPos targetPos, @Nullable TerminalBlockEntity terminal) {
+        UUID ownerUuid = terminal != null ? terminal.getOwnerUuid() : null;
+        UUID teamId = terminal != null ? terminal.getLockedTeamId() : null;
+        return FtbSecurityCompat.canAutomateAcrossPositions(level, this.worldPosition, targetPos, ownerUuid, teamId);
+    }
+
+    private void flushInternalBuffer(Level level, NetworkSnapshot snapshot) {
+        ItemResource res = this.buffer.getResource(0);
+        int amount = (int) Math.min(this.buffer.getAmountAsLong(0), Integer.MAX_VALUE);
+        if (res.isEmpty() || amount <= 0) return;
+
+        TerminalBlockEntity terminal = snapshot.connectedTerminal();
+        if (terminal != null && terminal.isExternalAutomationAllowed() && canAutomateEndpoint(level, terminal.getBlockPos(), terminal)) {
+            ItemStack toInsert = res.toStack(amount);
+            int accepted = terminal.insertItemToDrives(toInsert, true);
+            if (accepted > 0) {
+                try (Transaction tx = Transaction.open(null)) {
+                    int extracted = this.buffer.extract(0, res, accepted, tx);
+                    if (extracted > 0) {
+                        tx.commit();
+                        ItemStack rem = terminal.insertItemToDrivesAndReturnRemainder(res.toStack(extracted));
+                        if (!rem.isEmpty()) {
+                            try (Transaction refTx = Transaction.open(null)) {
+                                this.buffer.insert(0, ItemResource.of(rem), rem.getCount(), refTx);
+                                refTx.commit();
+                            }
+                        }
+                        terminal.consumeOperationEnergy();
+                        setChanged();
+                        return;
+                    }
+                }
+            }
+        }
+
+        for (ItemEndpoint ep : snapshot.endpoints()) {
+            if (ep.pipeFaceMode() == PipeMode.EXTRACT) continue;
+            if (snapshot.activeExtractSourcePositions().contains(ep.handlerPos())) continue;
+            if (!canAutomateEndpoint(level, ep.handlerPos(), terminal)) continue;
+            if (ep.pipeFaceMode() == PipeMode.REQUEST && ep.pipeFaceConfig() != null && !ep.pipeFaceConfig().shouldTransfer(res.toStack(1))) {
+                continue;
+            }
+
+            ResourceHandler<ItemResource> dest = ep.getHandler(level);
+            if (dest == null) continue;
+
+            int accepted;
+            try (Transaction insTx = Transaction.open(null)) {
+                accepted = dest.insert(res, amount, insTx);
+                if (accepted > 0) {
+                    try (Transaction extTx = Transaction.open(null)) {
+                        int taken = this.buffer.extract(0, res, accepted, extTx);
+                        if (taken == accepted) {
+                            extTx.commit();
+                            insTx.commit();
+                            setChanged();
+                            return;
+                        }
+                    }
+                }
             }
         }
     }
 
     public void serverTick(Level level, BlockPos pos, BlockState state) {
         if (level.isClientSide()) return;
-        int baseInterval = Math.max(1, com.cosmicchew.terminalmod.config.ServerConfig.getCableTickInterval());
-        int speedUpgrades = getSpeedUpgradeCount();
-        int interval = Math.max(1, baseInterval / (1 + speedUpgrades * 2));
-        if (level.getGameTime() % interval != 0) return;
 
-        if (this.topologyDirty) {
-            updateTopology(level);
-        }
+        int baseInterval = Math.max(1, ServerConfig.getCableTickInterval());
+        long gameTime = level.getGameTime();
+        NetworkSnapshot sharedSnapshot = null;
 
-        boolean hasExtractSide = false;
-        boolean hasRequestSide = false;
-        for (int i = 0; i < 6; i++) {
-            if (sideModes[i] == CableSideMode.EXTRACT) hasExtractSide = true;
-            if (sideModes[i] == CableSideMode.INSERT) hasRequestSide = true;
+        if (this.buffer.getAmountAsLong(0) > 0 && (gameTime % baseInterval == 0)) {
+            sharedSnapshot = discoverNetwork(level, this.worldPosition);
+            flushInternalBuffer(level, sharedSnapshot);
         }
 
-        if (mode == PipeMode.PASSIVE && !hasExtractSide && !hasRequestSide) {
-            return;
-        }
-        if (mode == PipeMode.EXTRACT || hasExtractSide) {
-            tickExtract(level);
-        }
-        if (mode == PipeMode.REQUEST || hasRequestSide) {
-            tickRequest(level);
+        // Strict per-face independent execution
+        for (Direction face : Direction.values()) {
+            FaceConfig cfg = getFaceConfig(face);
+            PipeMode faceMode = cfg.getMode();
+            if (faceMode == PipeMode.PASSIVE) {
+                continue; // Normal / Passive = storage bus & pass-through only
+            }
+
+            int speedUpgrades = cfg.getSpeedUpgradeCount();
+            int interval = Math.max(1, baseInterval / (1 + speedUpgrades * 2));
+            if (gameTime % interval != 0) {
+                continue;
+            }
+
+            if (sharedSnapshot == null) {
+                sharedSnapshot = discoverNetwork(level, this.worldPosition);
+            }
+
+            int effectiveTransfer = cfg.getEffectiveTransferAmount();
+            if (faceMode == PipeMode.EXTRACT) {
+                tickExtractFace(level, face, cfg, effectiveTransfer, sharedSnapshot);
+            } else if (faceMode == PipeMode.REQUEST) {
+                tickRequestFace(level, face, cfg, effectiveTransfer, sharedSnapshot);
+            }
         }
     }
 
-    private void tickExtract(Level level) {
-        // 1. Find local adjacent sources (connected directly to THIS pipe)
-        List<AttachedItemEndpoint> localSources = new ArrayList<>();
-        for (AttachedItemEndpoint ep : this.cachedEndpoints) {
-            if (ep.pipePos().equals(this.worldPosition)) {
-                Direction dir = ep.handlerSide().getOpposite();
-                if (getSideMode(dir) == CableSideMode.EXTRACT || (this.mode == PipeMode.EXTRACT && getSideMode(dir) != CableSideMode.DISABLED)) {
-                    localSources.add(ep);
-                }
+    /**
+     * Strict per-face EXTRACT: pulls ONLY from `srcFace` and pushes into Terminal or connected destinations.
+     */
+    private void tickExtractFace(Level level, Direction srcFace, FaceConfig cfg, int effectiveTransfer, NetworkSnapshot snapshot) {
+        BlockPos srcPos = this.worldPosition.relative(srcFace);
+        Direction srcHandlerSide = srcFace.getOpposite();
+        TerminalBlockEntity terminal = snapshot.connectedTerminal();
+
+        if (terminal != null && !terminal.isExternalAutomationAllowed()) return;
+        if (!canAutomateEndpoint(level, srcPos, terminal)) return;
+
+        ResourceHandler<ItemResource> srcHandler = getItemResourceHandlerAt(level, srcPos, srcHandlerSide);
+        if (srcHandler == null) return;
+
+        for (int slot = 0; slot < srcHandler.size(); slot++) {
+            ItemResource res = srcHandler.getResource(slot);
+            if (res.isEmpty()) continue;
+
+            long availableInSlot = srcHandler.getAmountAsLong(slot);
+            if (availableInSlot <= 0L) continue;
+
+            ItemStack preview = res.toStack(1);
+            if (!cfg.shouldTransfer(preview)) continue;
+
+            int toPull = (int) Math.min(Math.min((long) effectiveTransfer, availableInSlot), preview.getMaxStackSize());
+            if (toPull <= 0) continue;
+
+            int simExtracted;
+            try (Transaction simTx = Transaction.open(null)) {
+                simExtracted = srcHandler.extract(slot, res, toPull, simTx);
             }
-        }
-        if (localSources.isEmpty()) return;
+            if (simExtracted <= 0) continue;
 
-        TerminalBlockEntity terminal = getConnectedTerminal(level);
-
-        // Security check: if connected to a Terminal, respect automation permissions
-        if (terminal != null && !terminal.isExternalAutomationAllowed()) {
-            return;
-        }
-
-        int stackUpgrades = getStackUpgradeCount();
-        int bonusPerCard = com.cosmicchew.terminalmod.config.ServerConfig.getItemPipeStackUpgradeBonus();
-        int effectiveTransfer = Math.min(64, this.transferAmount + stackUpgrades * bonusPerCard);
-
-        for (AttachedItemEndpoint srcEp : localSources) {
-            IItemHandler srcHandler = srcEp.getHandler(level);
-            if (srcHandler == null) continue;
-
-            for (int slot = 0; slot < srcHandler.getSlots(); slot++) {
-                ItemStack stackInSlot = srcHandler.getStackInSlot(slot);
-                if (stackInSlot.isEmpty() || !shouldTransfer(stackInSlot)) continue;
-
-                int toPull = Math.min(effectiveTransfer, stackInSlot.getCount());
-                if (toPull <= 0) continue;
-
-                // Simulate extract from source
-                ItemStack simExtracted = srcHandler.extractItem(slot, toPull, true);
-                if (simExtracted.isEmpty()) continue;
-
-                // Priority 1: If connected to a Terminal network, insert into the Terminal (drives & bays)
-                if (terminal != null) {
-                    int accepted = terminal.insertItemToDrives(simExtracted, true);
-                    if (accepted > 0) {
-                        ItemStack realExtracted = srcHandler.extractItem(slot, accepted, false);
-                        if (!realExtracted.isEmpty()) {
-                            ItemStack realRemainder = terminal.insertItemToDrivesAndReturnRemainder(realExtracted);
-                            // Anti-voiding refund if any
-                            if (!realRemainder.isEmpty()) {
-                                for (int s = 0; s < srcHandler.getSlots(); s++) {
-                                    realRemainder = srcHandler.insertItem(s, realRemainder, false);
-                                    if (realRemainder.isEmpty()) break;
-                                }
-                            }
-                            terminal.consumeOperationEnergy();
-                            setChanged();
-                            return; // Transferred 1 batch this cycle
-                        }
+            // Priority 1: Connected Terminal storage drives & bays
+            if (terminal != null && canAutomateEndpoint(level, terminal.getBlockPos(), terminal)) {
+                ItemStack simStack = res.toStack(simExtracted);
+                int accepted = terminal.insertItemToDrives(simStack, true);
+                if (accepted > 0) {
+                    int extracted;
+                    try (Transaction extTx = Transaction.open(null)) {
+                        extracted = srcHandler.extract(slot, res, accepted, extTx);
+                        if (extracted > 0) extTx.commit();
                     }
-                }
-
-                // Priority 2: Fallback to physically connected destination chests across the network
-                List<AttachedItemEndpoint> destinations = new ArrayList<>();
-                for (AttachedItemEndpoint ep : this.cachedEndpoints) {
-                    if (ep.pipePos().equals(this.worldPosition) && getSideMode(ep.handlerSide().getOpposite()) == CableSideMode.DISABLED) {
-                        continue;
-                    }
-                    if (!ep.handlerPos().equals(srcEp.handlerPos())) {
-                        destinations.add(ep);
-                    }
-                }
-
-                if (!destinations.isEmpty()) {
-                    int numDests = destinations.size();
-                    int startOffset = this.roundRobin ? Math.floorMod(this.roundRobinIndex, numDests) : 0;
-                    for (int step = 0; step < numDests; step++) {
-                        int destIndex = (startOffset + step) % numDests;
-                        AttachedItemEndpoint destEp = destinations.get(destIndex);
-                        IItemHandler destHandler = destEp.getHandler(level);
-                        if (destHandler == null) continue;
-
-                        ItemStack simRemainder = simExtracted.copy();
-                        for (int ds = 0; ds < destHandler.getSlots(); ds++) {
-                            simRemainder = destHandler.insertItem(ds, simRemainder, true);
-                            if (simRemainder.isEmpty()) break;
-                        }
-
-                        int accepted = simExtracted.getCount() - simRemainder.getCount();
-                        if (accepted <= 0) continue;
-
-                        ItemStack realExtracted = srcHandler.extractItem(slot, accepted, false);
-                        if (realExtracted.isEmpty()) continue;
-
-                        ItemStack realRemainder = realExtracted.copy();
-                        for (int ds = 0; ds < destHandler.getSlots(); ds++) {
-                            realRemainder = destHandler.insertItem(ds, realRemainder, false);
-                            if (realRemainder.isEmpty()) break;
-                        }
-
-                        if (!realRemainder.isEmpty()) {
-                            for (int s = 0; s < srcHandler.getSlots(); s++) {
-                                realRemainder = srcHandler.insertItem(s, realRemainder, false);
-                                if (realRemainder.isEmpty()) break;
+                    if (extracted > 0) {
+                        ItemStack rem = terminal.insertItemToDrivesAndReturnRemainder(res.toStack(extracted));
+                        if (!rem.isEmpty()) {
+                            try (Transaction refTx = Transaction.open(null)) {
+                                int refunded = srcHandler.insert(ItemResource.of(rem), rem.getCount(), refTx);
+                                if (refunded > 0) refTx.commit();
                             }
                         }
-
-                        if (this.roundRobin) {
-                            this.roundRobinIndex = (destIndex + 1) % numDests;
-                        }
+                        terminal.consumeOperationEnergy();
                         setChanged();
                         return;
                     }
                 }
             }
-        }
-    }
 
-    private void tickRequest(Level level) {
-        // 1. Find local adjacent destinations (connected directly to THIS pipe)
-        List<AttachedItemEndpoint> localDests = new ArrayList<>();
-        for (AttachedItemEndpoint ep : this.cachedEndpoints) {
-            if (ep.pipePos().equals(this.worldPosition)) {
-                Direction dir = ep.handlerSide().getOpposite();
-                if (getSideMode(dir) == CableSideMode.INSERT || (this.mode == PipeMode.REQUEST && getSideMode(dir) != CableSideMode.DISABLED)) {
-                    localDests.add(ep);
-                }
-            }
-        }
-        if (localDests.isEmpty()) return;
-
-        TerminalBlockEntity terminal = getConnectedTerminal(level);
-
-        // Security check: if connected to a Terminal, respect automation permissions
-        if (terminal != null && !terminal.isExternalAutomationAllowed()) {
-            return;
-        }
-
-        int stackUpgrades = getStackUpgradeCount();
-        int bonusPerCard = com.cosmicchew.terminalmod.config.ServerConfig.getItemPipeStackUpgradeBonus();
-        int effectiveTransfer = Math.min(64, this.transferAmount + stackUpgrades * bonusPerCard);
-
-        for (AttachedItemEndpoint destEp : localDests) {
-            IItemHandler destHandler = destEp.getHandler(level);
-            if (destHandler == null) continue;
-
-            // Collect candidate prototypes to request
-            List<ItemStack> candidates = new ArrayList<>();
-            if (hasFilter() && !this.blacklist) {
-                // Whitelist mode with filter items: request only the specified items
-                for (int f = 0; f < filterContainer.getContainerSize(); f++) {
-                    ItemStack fp = filterContainer.getItem(f);
-                    if (!fp.isEmpty() && shouldTransfer(fp)) {
-                        candidates.add(fp);
-                    }
-                }
-            } else {
-                // Blacklist mode or empty filter:
-                // 1. Items already in the chest that are not full
-                for (int ds = 0; ds < destHandler.getSlots(); ds++) {
-                    ItemStack inDest = destHandler.getStackInSlot(ds);
-                    if (!inDest.isEmpty() && inDest.getCount() < inDest.getMaxStackSize() && shouldTransfer(inDest)) {
-                        boolean exists = false;
-                        for (ItemStack c : candidates) {
-                            if (ItemStack.isSameItem(c, inDest)) { exists = true; break; }
-                        }
-                        if (!exists) candidates.add(inDest);
-                    }
-                }
-                // 2. If chest has empty slots, items available in Terminal
-                boolean hasEmptySlot = false;
-                for (int ds = 0; ds < destHandler.getSlots(); ds++) {
-                    if (destHandler.getStackInSlot(ds).isEmpty()) { hasEmptySlot = true; break; }
-                }
-                if (hasEmptySlot && terminal != null) {
-                    for (ItemStack proto : terminal.getDistinctStoredItemPrototypes()) {
-                        if (shouldTransfer(proto)) {
-                            boolean exists = false;
-                            for (ItemStack c : candidates) {
-                                if (ItemStack.isSameItem(c, proto)) { exists = true; break; }
-                            }
-                            if (!exists) candidates.add(proto);
-                        }
-                    }
-                }
-            }
-
-            // Priority 1: If connected to a Terminal network, request from Terminal
-            if (terminal != null) {
-                for (ItemStack proto : candidates) {
-                    int maxToRequest = Math.min(effectiveTransfer, proto.getMaxStackSize());
-                    ItemStack queryStack = proto.copyWithCount(maxToRequest);
-
-                    // Simulate insert into destination chest
-                    ItemStack simRemainder = queryStack.copy();
-                    for (int ds = 0; ds < destHandler.getSlots(); ds++) {
-                        simRemainder = destHandler.insertItem(ds, simRemainder, true);
-                        if (simRemainder.isEmpty()) break;
-                    }
-                    int accepted = queryStack.getCount() - simRemainder.getCount();
-                    if (accepted <= 0) continue;
-
-                    // Check availability in Terminal drives and bays
-                    int stored = terminal.getStoredItemCount(proto, this.matchNbt);
-                    if (stored <= 0) continue;
-
-                    int toExtract = Math.min(accepted, stored);
-                    if (toExtract <= 0) continue;
-
-                    ItemStack extracted = terminal.extractItemFromDrives(proto, toExtract, this.matchNbt);
-                    if (extracted.isEmpty()) continue;
-
-                    ItemStack realRemainder = extracted.copy();
-                    for (int ds = 0; ds < destHandler.getSlots(); ds++) {
-                        realRemainder = destHandler.insertItem(ds, realRemainder, false);
-                        if (realRemainder.isEmpty()) break;
-                    }
-
-                    if (!realRemainder.isEmpty()) {
-                        terminal.insertItemToDrives(realRemainder, false);
-                    }
-
-                    terminal.consumeOperationEnergy();
-                    setChanged();
-                    return; // Transferred 1 batch this cycle
-                }
-            }
-
-            // Priority 2: Fallback to candidate source chests across the network
-            List<AttachedItemEndpoint> networkSources = new ArrayList<>();
-            for (AttachedItemEndpoint ep : this.cachedEndpoints) {
-                if (ep.pipePos().equals(this.worldPosition) && getSideMode(ep.handlerSide().getOpposite()) == CableSideMode.DISABLED) {
+            // Priority 2: Connected destination inventories across the network (excluding source & EXTRACT faces)
+            List<ItemEndpoint> destinations = new ArrayList<>();
+            for (ItemEndpoint ep : snapshot.endpoints()) {
+                if (ep.handlerPos().equals(srcPos)) continue;
+                if (ep.pipeFaceMode() == PipeMode.EXTRACT) continue;
+                if (snapshot.activeExtractSourcePositions().contains(ep.handlerPos())) continue;
+                if (ep.pipeFaceMode() == PipeMode.REQUEST && ep.pipeFaceConfig() != null && !ep.pipeFaceConfig().shouldTransfer(preview)) {
                     continue;
                 }
-                if (!ep.handlerPos().equals(destEp.handlerPos())) {
-                    networkSources.add(ep);
-                }
+                if (!canAutomateEndpoint(level, ep.handlerPos(), terminal)) continue;
+                destinations.add(ep);
             }
 
-            if (!networkSources.isEmpty()) {
-                for (ItemStack proto : candidates) {
-                    if (tryRequestItem(level, proto, destHandler, destEp, networkSources)) {
+            if (!destinations.isEmpty()) {
+                int numDests = destinations.size();
+                int startOffset = cfg.isRoundRobin() ? Math.floorMod(cfg.getRoundRobinIndex(), numDests) : 0;
+                for (int step = 0; step < numDests; step++) {
+                    int destIndex = (startOffset + step) % numDests;
+                    ItemEndpoint destEp = destinations.get(destIndex);
+                    ResourceHandler<ItemResource> destHandler = destEp.getHandler(level);
+                    if (destHandler == null) continue;
+
+                    int canAccept;
+                    try (Transaction simTx = Transaction.open(null)) {
+                        canAccept = destHandler.insert(res, simExtracted, simTx);
+                    }
+                    if (canAccept <= 0) continue;
+
+                    int extracted;
+                    try (Transaction extTx = Transaction.open(null)) {
+                        extracted = srcHandler.extract(slot, res, canAccept, extTx);
+                        if (extracted > 0) extTx.commit();
+                    }
+                    if (extracted <= 0) continue;
+
+                    int inserted;
+                    try (Transaction insTx = Transaction.open(null)) {
+                        inserted = destHandler.insert(res, extracted, insTx);
+                        if (inserted > 0) insTx.commit();
+                    }
+                    if (inserted < extracted) {
+                        int leftover = extracted - inserted;
+                        try (Transaction refTx = Transaction.open(null)) {
+                            int refunded = srcHandler.insert(res, leftover, refTx);
+                            if (refunded > 0) refTx.commit();
+                        }
+                    }
+
+                    if (inserted > 0) {
+                        if (cfg.isRoundRobin()) {
+                            cfg.setRoundRobinIndex((destIndex + 1) % numDests);
+                        }
                         setChanged();
                         return;
                     }
@@ -829,62 +914,167 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
         }
     }
 
-    private boolean tryRequestItem(Level level, ItemStack prototype, IItemHandler destHandler, AttachedItemEndpoint destEp, List<AttachedItemEndpoint> sources) {
-        int stackUpgrades = getStackUpgradeCount();
-        int bonusPerCard = com.cosmicchew.terminalmod.config.ServerConfig.getItemPipeStackUpgradeBonus();
-        int effectiveTransfer = Math.min(64, this.transferAmount + stackUpgrades * bonusPerCard);
-        int maxToRequest = Math.min(effectiveTransfer, prototype.getMaxStackSize());
-        ItemStack queryStack = prototype.copyWithCount(maxToRequest);
+    /**
+     * Strict per-face REQUEST: inserts ONLY into `destFace`, strictly excluding `destPos` and other REQUEST faces
+     * from extraction sources, and checking free space before pulling so full inventories never loop.
+     */
+    private void tickRequestFace(Level level, Direction destFace, FaceConfig cfg, int effectiveTransfer, NetworkSnapshot snapshot) {
+        BlockPos destPos = this.worldPosition.relative(destFace);
+        Direction destHandlerSide = destFace.getOpposite();
+        TerminalBlockEntity terminal = snapshot.connectedTerminal();
 
-        // Simulate insert into destination
-        ItemStack simRemainder = queryStack.copy();
-        for (int ds = 0; ds < destHandler.getSlots(); ds++) {
-            simRemainder = destHandler.insertItem(ds, simRemainder, true);
-            if (simRemainder.isEmpty()) break;
-        }
-        int accepted = queryStack.getCount() - simRemainder.getCount();
-        if (accepted <= 0) return false;
+        if (terminal != null && !terminal.isExternalAutomationAllowed()) return;
+        if (!canAutomateEndpoint(level, destPos, terminal)) return;
 
-        // Search physically connected sources along the conduit path
-        for (AttachedItemEndpoint srcEp : sources) {
-            if (srcEp.handlerPos().equals(destEp.handlerPos())) continue;
-            IItemHandler srcHandler = srcEp.getHandler(level);
-            if (srcHandler == null) continue;
+        ResourceHandler<ItemResource> destHandler = getItemResourceHandlerAt(level, destPos, destHandlerSide);
+        if (destHandler == null) return;
 
-            for (int ss = 0; ss < srcHandler.getSlots(); ss++) {
-                ItemStack inSrc = srcHandler.getStackInSlot(ss);
-                if (inSrc.isEmpty()) continue;
-                boolean match = false;
-                if (this.matchTag && prototype.typeHolder().tags().anyMatch(inSrc::is)) {
-                    match = true;
-                } else if (this.matchNbt) {
-                    match = ItemStack.isSameItemSameComponents(inSrc, prototype);
-                } else {
-                    match = ItemStack.isSameItem(inSrc, prototype);
+        // Collect candidate prototypes to request for this face
+        List<ItemStack> candidates = new ArrayList<>();
+        if (cfg.hasFilter() && !cfg.isBlacklist()) {
+            SimpleContainer filters = cfg.getFilterContainer();
+            for (int f = 0; f < filters.getContainerSize(); f++) {
+                ItemStack fp = filters.getItem(f);
+                if (!fp.isEmpty() && cfg.shouldTransfer(fp)) {
+                    candidates.add(fp);
                 }
-                if (!match) continue;
+            }
+        } else {
+            boolean hasEmptySlot = false;
+            for (int ds = 0; ds < destHandler.size(); ds++) {
+                ItemResource existing = destHandler.getResource(ds);
+                long amt = destHandler.getAmountAsLong(ds);
+                if (existing.isEmpty() || amt <= 0L) {
+                    hasEmptySlot = true;
+                } else {
+                    ItemStack inDest = existing.toStack(1);
+                    long cap = Math.min(destHandler.getCapacityAsLong(ds, existing), inDest.getMaxStackSize());
+                    if (amt < cap && cfg.shouldTransfer(inDest)) {
+                        addUniqueCandidate(candidates, inDest, cfg.isMatchNbt());
+                    }
+                }
+            }
+            if (hasEmptySlot && terminal != null) {
+                for (ItemStack proto : terminal.getDistinctStoredItemPrototypes()) {
+                    if (cfg.shouldTransfer(proto)) {
+                        addUniqueCandidate(candidates, proto, cfg.isMatchNbt());
+                    }
+                }
+            }
+        }
 
-                int toPull = Math.min(accepted, inSrc.getCount());
-                ItemStack extracted = srcHandler.extractItem(ss, toPull, false);
+        // Priority 1: Request from connected Terminal drives & bays
+        if (terminal != null && canAutomateEndpoint(level, terminal.getBlockPos(), terminal)) {
+            for (ItemStack proto : candidates) {
+                ItemResource res = ItemResource.of(proto);
+                int maxToRequest = Math.min(effectiveTransfer, proto.getMaxStackSize());
+                int canAccept;
+                try (Transaction simTx = Transaction.open(null)) {
+                    canAccept = destHandler.insert(res, maxToRequest, simTx);
+                }
+                if (canAccept <= 0) continue;
+
+                int stored = terminal.getStoredItemCount(proto, cfg.isMatchNbt());
+                if (stored <= 0) continue;
+
+                int toExtract = Math.min(canAccept, stored);
+                if (toExtract <= 0) continue;
+
+                ItemStack extracted = terminal.extractItemFromDrives(proto, toExtract, cfg.isMatchNbt());
                 if (extracted.isEmpty()) continue;
 
-                ItemStack remainder = extracted.copy();
-                for (int ds = 0; ds < destHandler.getSlots(); ds++) {
-                    remainder = destHandler.insertItem(ds, remainder, false);
-                    if (remainder.isEmpty()) break;
+                int inserted;
+                try (Transaction insTx = Transaction.open(null)) {
+                    inserted = destHandler.insert(ItemResource.of(extracted), extracted.getCount(), insTx);
+                    if (inserted > 0) insTx.commit();
                 }
+                if (inserted < extracted.getCount()) {
+                    terminal.insertItemToDrives(extracted.copyWithCount(extracted.getCount() - inserted), false);
+                }
+                if (inserted > 0) {
+                    terminal.consumeOperationEnergy();
+                    setChanged();
+                    return;
+                }
+            }
+        }
 
-                if (!remainder.isEmpty()) {
-                    for (int s = 0; s < srcHandler.getSlots(); s++) {
-                        remainder = srcHandler.insertItem(s, remainder, false);
-                        if (remainder.isEmpty()) break;
+        // Priority 2: Request from connected network inventories (strictly excluding destPos & other REQUEST faces)
+        List<ItemEndpoint> networkSources = new ArrayList<>();
+        for (ItemEndpoint ep : snapshot.endpoints()) {
+            if (ep.handlerPos().equals(destPos)) continue;
+            if (ep.pipeFaceMode() == PipeMode.REQUEST) continue;
+            if (!canAutomateEndpoint(level, ep.handlerPos(), terminal)) continue;
+            networkSources.add(ep);
+        }
+        if (networkSources.isEmpty()) return;
+
+        int numSources = networkSources.size();
+        int startOffset = cfg.isRoundRobin() ? Math.floorMod(cfg.getRoundRobinIndex(), numSources) : 0;
+
+        for (int step = 0; step < numSources; step++) {
+            int srcIndex = (startOffset + step) % numSources;
+            ItemEndpoint srcEp = networkSources.get(srcIndex);
+            ResourceHandler<ItemResource> srcHandler = srcEp.getHandler(level);
+            if (srcHandler == null) continue;
+
+            for (int ss = 0; ss < srcHandler.size(); ss++) {
+                ItemResource res = srcHandler.getResource(ss);
+                if (res.isEmpty()) continue;
+
+                long available = srcHandler.getAmountAsLong(ss);
+                if (available <= 0L) continue;
+
+                ItemStack inSrc = res.toStack(1);
+                if (!cfg.shouldTransfer(inSrc)) continue;
+
+                int toPull = (int) Math.min(Math.min((long) effectiveTransfer, available), inSrc.getMaxStackSize());
+                if (toPull <= 0) continue;
+
+                int canAccept;
+                try (Transaction simTx = Transaction.open(null)) {
+                    canAccept = destHandler.insert(res, toPull, simTx);
+                }
+                if (canAccept <= 0) continue;
+
+                int extracted;
+                try (Transaction extTx = Transaction.open(null)) {
+                    extracted = srcHandler.extract(ss, res, canAccept, extTx);
+                    if (extracted > 0) extTx.commit();
+                }
+                if (extracted <= 0) continue;
+
+                int inserted;
+                try (Transaction insTx = Transaction.open(null)) {
+                    inserted = destHandler.insert(res, extracted, insTx);
+                    if (inserted > 0) insTx.commit();
+                }
+                if (inserted < extracted) {
+                    int leftover = extracted - inserted;
+                    try (Transaction refTx = Transaction.open(null)) {
+                        int refunded = srcHandler.insert(res, leftover, refTx);
+                        if (refunded > 0) refTx.commit();
                     }
                 }
 
-                return true;
+                if (inserted > 0) {
+                    if (cfg.isRoundRobin()) {
+                        cfg.setRoundRobinIndex((srcIndex + 1) % numSources);
+                    }
+                    setChanged();
+                    return;
+                }
             }
         }
-        return false;
+    }
+
+    private static void addUniqueCandidate(List<ItemStack> candidates, ItemStack stack, boolean matchNbt) {
+        for (ItemStack c : candidates) {
+            if (matchNbt ? ItemStack.isSameItemSameComponents(c, stack) : ItemStack.isSameItem(c, stack)) {
+                return;
+            }
+        }
+        candidates.add(stack);
     }
 
     @Override
@@ -895,6 +1085,6 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
     @Nullable
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
-        return new ItemPipeMenu(containerId, playerInventory, this);
+        return new ItemPipeMenu(containerId, playerInventory, this, Direction.NORTH);
     }
 }

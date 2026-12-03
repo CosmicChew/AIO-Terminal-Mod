@@ -209,17 +209,37 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
                 }
             }
 
-            if (changedAny) {
-                srcFluids.removeIf(StoredFluidStack::isEmpty);
-                FluidDiskDriveItem.saveFluids(source, srcFluids);
-                FluidDiskDriveItem.saveFluids(target, tgtFluids);
-                setChanged();
-                if (level != null) {
-                    level.playSound(null, worldPosition, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.6F, 1.6F);
+                if (changedAny) {
+                    srcFluids.removeIf(StoredFluidStack::isEmpty);
+                    FluidDiskDriveItem.saveFluids(source, srcFluids);
+                    FluidDiskDriveItem.saveFluids(target, tgtFluids);
+                    setChanged();
+                    if (level != null) {
+                        level.playSound(null, worldPosition, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.6F, 1.6F);
+                    }
+                }
+            }
+            // Power Bank Drive to Power Bank Drive
+            else if (source.getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem srcPower
+                    && target.getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem tgtPower) {
+                if (!tgtPower.getTier().isCreative()) {
+                    long srcEnergy = com.cosmicchew.terminalmod.item.PowerBankDriveItem.getStoredEnergy(source);
+                    long tgtEnergy = com.cosmicchew.terminalmod.item.PowerBankDriveItem.getStoredEnergy(target);
+                    long space = Math.max(0L, tgtPower.getCapacity() - tgtEnergy);
+                    long toMove = Math.min(srcEnergy, space);
+                    if (toMove > 0) {
+                        com.cosmicchew.terminalmod.item.PowerBankDriveItem.setStoredEnergy(target, tgtEnergy + toMove);
+                        if (!srcPower.getTier().isCreative()) {
+                            com.cosmicchew.terminalmod.item.PowerBankDriveItem.setStoredEnergy(source, srcEnergy - toMove);
+                        }
+                        setChanged();
+                        if (level != null) {
+                            level.playSound(null, worldPosition, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.6F, 1.6F);
+                        }
+                    }
                 }
             }
         }
-    }
 
     private boolean targetItemsCanAcceptNewType(List<StoredItemStack> items, int maxSlots) {
         return items.size() < maxSlots;
@@ -520,7 +540,7 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        return stack.getItem() instanceof ItemDiskDriveItem || stack.getItem() instanceof FluidDiskDriveItem;
+        return com.cosmicchew.terminalmod.menu.slot.DriveSlot.isDriveItem(stack);
     }
 
     // --- Persistence ---

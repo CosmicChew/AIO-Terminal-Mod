@@ -154,6 +154,37 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             return all[(ordinal() + 1) % all.length];
         }
     }
+    public enum PowerDisplayUnit {
+        FE("FE", 1.0),
+        RF("RF", 1.0),
+        J("J", 2.5),
+        AE("AE", 0.5);
+
+        private final String label;
+        private final double multiplier;
+
+        PowerDisplayUnit(String label, double multiplier) {
+            this.label = label;
+            this.multiplier = multiplier;
+        }
+
+        public String format(long energy) {
+            if (energy == Long.MAX_VALUE) return "\u221E " + label;
+            double val = energy * multiplier;
+            if (val >= 1_000_000_000_000.0) return String.format(java.util.Locale.US, "%.2fT %s", val / 1_000_000_000_000.0, label);
+            if (val >= 1_000_000_000.0) return String.format(java.util.Locale.US, "%.2fG %s", val / 1_000_000_000.0, label);
+            if (val >= 1_000_000.0) return String.format(java.util.Locale.US, "%.1fM %s", val / 1_000_000.0, label);
+            if (val >= 1_000.0) return String.format(java.util.Locale.US, "%.1fk %s", val / 1_000.0, label);
+            return String.format(java.util.Locale.US, "%,.0f %s", val, label);
+        }
+
+        public String getLabel() { return label; }
+        public PowerDisplayUnit next() {
+            return values()[(ordinal() + 1) % values().length];
+        }
+    }
+
+    private static PowerDisplayUnit powerUnit = PowerDisplayUnit.FE;
 
     public enum ViewFilter {
         ALL("All Items & Fluids", "*"),
@@ -422,6 +453,16 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
                 }
             }
 
+            // Mod search (@modid)
+            if (query.startsWith("@")) {
+                String modQuery = query.substring(1);
+                String ns = entry.isFluid
+                        ? net.minecraft.resources.Identifier.parse(entry.fluidId).getNamespace()
+                        : BuiltInRegistries.ITEM.getKey(entry.itemPrototype.getItem()).getNamespace();
+                if (ns.toLowerCase().contains(modQuery)) filteredEntries.add(entry);
+                continue;
+            }
+
             // ID search
             if (entry.isFluid) {
                 if (entry.fluidId.toLowerCase().contains(query)) {
@@ -437,7 +478,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             }
 
             // Display Name search
-            String name = entry.isFluid ? entry.fluidId : entry.itemPrototype.getHoverName().getString();
+            String name = entry.isFluid ? fluidDisplayName(entry.fluidId) : entry.itemPrototype.getHoverName().getString();
             if (name.toLowerCase().contains(query)) {
                 filteredEntries.add(entry);
             }
@@ -445,10 +486,10 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
         // Apply Sorting
         switch (currentSort) {
-            case NAME_ASC -> filteredEntries.sort(Comparator.comparing(e -> e.isFluid ? e.fluidId : e.itemPrototype.getHoverName().getString(), String.CASE_INSENSITIVE_ORDER));
+            case NAME_ASC -> filteredEntries.sort(Comparator.comparing(e -> e.isFluid ? fluidDisplayName(e.fluidId) : e.itemPrototype.getHoverName().getString(), String.CASE_INSENSITIVE_ORDER));
             case NAME_DESC -> filteredEntries.sort((a, b) -> {
-                String nameA = a.isFluid ? a.fluidId : a.itemPrototype.getHoverName().getString();
-                String nameB = b.isFluid ? b.fluidId : b.itemPrototype.getHoverName().getString();
+                String nameA = a.isFluid ? fluidDisplayName(a.fluidId) : a.itemPrototype.getHoverName().getString();
+                String nameB = b.isFluid ? fluidDisplayName(b.fluidId) : b.itemPrototype.getHoverName().getString();
                 return String.CASE_INSENSITIVE_ORDER.compare(nameB, nameA);
             });
             case AMOUNT_DESC -> filteredEntries.sort((a, b) -> Long.compare(b.count, a.count));
@@ -579,6 +620,19 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        // Power Unit Toggle Click (power gauge or compact header)
+        int pbx_clk = this.leftPos + CHASSIS_WIDTH + 2;
+        int pby_clk = this.topPos + 66;
+        int offsetY_clk = getOffsetY();
+        boolean clickGauge = (event.x() >= pbx_clk && event.x() < pbx_clk + 18 && event.y() >= pby_clk && event.y() < pby_clk + 54);
+        boolean clickHeader = (event.x() >= this.leftPos + 115 && event.x() < this.leftPos + 175 && event.y() >= this.topPos + 96 + offsetY_clk && event.y() < this.topPos + 108 + offsetY_clk);
+        if (event.button() == 0 && (clickGauge || clickHeader)) {
+            powerUnit = powerUnit.next();
+            net.minecraft.client.Minecraft.getInstance().getSoundManager().play(
+                    net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            return true;
+        }
+
         // 0. JEI Sync Mode Button Click (external left rail: -20, 86, w: 18, h: 14)
         if (event.button() == 0 && insideJeiSyncButton(event.x(), event.y())) {
             jeiSyncMode = jeiSyncMode.next();
@@ -1993,8 +2047,8 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         drawFlatText(graphics, "Terminal", this.leftPos + 4, this.topPos + 7, 0xFFFFFFFF);
         drawFlatText(graphics, "Crafting Terminal", this.leftPos + 10, this.topPos + 98 + offsetY, 0xFFFFFFFF);
         // Horizontal compact power header text (⚡ X FE)
-        int headerEnergy = this.menu.getEnergy();
-        String headerEnergyText = (headerEnergy >= 1000) ? String.format(java.util.Locale.US, "%.1fk FE", headerEnergy / 1000.0) : headerEnergy + " FE";
+        long headerEnergy = this.menu.getEnergyLong();
+        String headerEnergyText = powerUnit.format(headerEnergy);
         int headerEnergyColor = headerEnergy > 0 ? 0xFF00E5FF : 0xFFFF5555;
         drawFlatText(graphics, "⚡ " + headerEnergyText, this.leftPos + 115, this.topPos + 98 + offsetY, headerEnergyColor);
         drawFlatText(graphics, "Inventory", this.leftPos + 10, this.topPos + 167 + offsetY, 0xFFFFFFFF);
@@ -2296,9 +2350,9 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         int pby = this.topPos + 66;
         boolean pbHovered = (mouseX >= pbx && mouseX < pbx + 18 && mouseY >= pby && mouseY < pby + 54);
 
-        int energy = this.menu.getEnergy();
-        int maxEnergy = this.menu.getMaxEnergy();
-        float energyPct = maxEnergy > 0 ? Math.clamp((float) energy / (float) maxEnergy, 0f, 1f) : 0f;
+        long energy = this.menu.getEnergyLong();
+        long maxEnergy = this.menu.getMaxEnergyLong();
+        float energyPct = maxEnergy > 0 ? Math.clamp((float) ((double) energy / (double) maxEnergy), 0f, 1f) : 0f;
 
         // Dark tech slate container
         graphics.fill(pbx, pby, pbx + 18, pby + 54, 0xFF141A22);
@@ -2438,6 +2492,11 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         }
     }
 
+    private static String fluidDisplayName(String fluidId) {
+        var f = net.minecraft.core.registries.BuiltInRegistries.FLUID.get(net.minecraft.resources.Identifier.parse(fluidId)).map(net.minecraft.core.Holder::value).orElse(net.minecraft.world.level.material.Fluids.EMPTY);
+        return f == net.minecraft.world.level.material.Fluids.EMPTY ? fluidId : new net.neoforged.neoforge.fluids.FluidStack(f, 1).getHoverName().getString();
+    }
+
     private void renderFluidSlotIcon(GuiGraphicsExtractor graphics, String fluidId, int slotX, int slotY) {
         net.minecraft.world.level.material.Fluid fluid = net.minecraft.core.registries.BuiltInRegistries.FLUID
                 .get(net.minecraft.resources.Identifier.parse(fluidId))
@@ -2446,30 +2505,9 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
         net.minecraft.client.renderer.texture.TextureAtlasSprite sprite = null;
         int tintColor = 0xFFFFFFFF;
-
         if (fluid != net.minecraft.world.level.material.Fluids.EMPTY) {
-            var fluidModel = net.minecraft.client.Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(fluid.defaultFluidState());
-            if (fluidModel != null && fluidModel.stillMaterial() != null) {
-                sprite = fluidModel.stillMaterial().sprite();
-            }
-            if (fluid == net.minecraft.world.level.material.Fluids.WATER) {
-                tintColor = 0xFF3F76E4;
-            } else if (fluid == net.minecraft.world.level.material.Fluids.LAVA) {
-                tintColor = 0xFFFFFFFF;
-            } else if (fluidId.contains("milk")) {
-                tintColor = 0xFFF0F0EE;
-            } else if (fluidId.contains("xp") || fluidId.contains("experience")) {
-                tintColor = 0xFF55FF22;
-            } else if (fluidModel != null && fluidModel.tintSource() != null) {
-                tintColor = fluidModel.tintSource().color(fluid.defaultFluidState().createLegacyBlock());
-            }
-        }
-
-        if (sprite == null) {
-            var waterModel = net.minecraft.client.Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(net.minecraft.world.level.material.Fluids.WATER.defaultFluidState());
-            if (waterModel != null && waterModel.stillMaterial() != null) {
-                sprite = waterModel.stillMaterial().sprite();
-            }
+            sprite = FluidClientHelper.sprite(fluid);
+            tintColor = FluidClientHelper.tint(fluid);
         }
 
         if (sprite != null) {
@@ -4507,9 +4545,22 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
 
         if (hoverGauge || hoverHeader) {
             List<Component> tip = new ArrayList<>();
-            int curEnergy = this.menu.getEnergy();
-            int maxEnergy = this.menu.getMaxEnergy();
-            tip.add(Component.literal("⚡ Stored Power: " + String.format(java.util.Locale.US, "%,d / %,d FE", curEnergy, maxEnergy)).withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD));
+            long curEnergy = this.menu.getEnergyLong();
+            long maxEnergy = this.menu.getMaxEnergyLong();
+            if (curEnergy == Long.MAX_VALUE || maxEnergy == Long.MAX_VALUE) {
+                tip.add(Component.literal("\u26A1 Stored Power: \u221E " + powerUnit.getLabel()).withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD));
+                tip.add(Component.literal("  Unit: [" + powerUnit.getLabel() + "] (Click to Toggle)").withStyle(ChatFormatting.YELLOW));
+            } else {
+                tip.add(Component.literal("\u26A1 Stored Power: " + powerUnit.format(curEnergy) + " / " + powerUnit.format(maxEnergy)).withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD));
+                tip.add(Component.literal("  Unit: [" + powerUnit.getLabel() + "] (Click to Toggle)").withStyle(ChatFormatting.YELLOW));
+                String exactFe = String.format(java.util.Locale.US, "%,d FE", curEnergy);
+                String exactRf = String.format(java.util.Locale.US, "%,d RF", curEnergy);
+                String exactJ = curEnergy <= Long.MAX_VALUE / 3L
+                        ? String.format(java.util.Locale.US, "%,d J", (long) (curEnergy * 2.5))
+                        : String.format(java.util.Locale.US, "%,.0f J", curEnergy * 2.5);
+                String exactAe = String.format(java.util.Locale.US, "%,d AE", curEnergy / 2L);
+                tip.add(Component.literal("  \u2248 " + exactFe + " | " + exactRf + " | " + exactJ + " | " + exactAe).withStyle(ChatFormatting.DARK_GRAY));
+            }
             if (curEnergy <= 0) {
                 tip.add(Component.literal("Status: ⚡ OFFLINE (No Power)").withStyle(ChatFormatting.RED).withStyle(ChatFormatting.BOLD));
             } else {
@@ -5470,16 +5521,15 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
                         List<Component> tooltip = new ArrayList<>();
 
                         if (entry.isFluid) {
-                            if ("minecraft:water".equals(entry.fluidId)) {
-                                tooltip.add(Component.literal("Water Source Block").withStyle(ChatFormatting.BLUE).withStyle(ChatFormatting.BOLD));
-                            } else if ("minecraft:lava".equals(entry.fluidId)) {
-                                tooltip.add(Component.literal("Lava Source Block").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
-                            } else if ("minecraft:milk".equals(entry.fluidId) || "neoforge:milk".equals(entry.fluidId)) {
-                                tooltip.add(Component.literal("Milk Source Block").withStyle(ChatFormatting.WHITE).withStyle(ChatFormatting.BOLD));
-                            } else if ("sophisticatedcore:xp_still".equals(entry.fluidId) || entry.fluidId.contains("xp") || entry.fluidId.contains("experience")) {
-                                tooltip.add(Component.literal("Experience (XP)").withStyle(ChatFormatting.GREEN).withStyle(ChatFormatting.BOLD));
-                            } else {
-                                tooltip.add(Component.literal(entry.fluidId + " Source Block").withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD));
+                            {
+                                var fluidObj = net.minecraft.core.registries.BuiltInRegistries.FLUID.get(net.minecraft.resources.Identifier.parse(entry.fluidId)).map(net.minecraft.core.Holder::value).orElse(net.minecraft.world.level.material.Fluids.EMPTY);
+                                var fs = new net.neoforged.neoforge.fluids.FluidStack(fluidObj, 1);
+                                tooltip.add(fs.getHoverName().copy().withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD));
+                                var rl = net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(fluidObj);
+                                if (rl != null) {
+                                    String modName = net.neoforged.fml.ModList.get().getModContainerById(rl.getNamespace()).map(c -> c.getModInfo().getDisplayName()).orElse(rl.getNamespace());
+                                    tooltip.add(Component.literal(modName).withStyle(ChatFormatting.BLUE).withStyle(ChatFormatting.ITALIC));
+                                }
                             }
 
                             long mb = entry.count;

@@ -34,7 +34,16 @@ public class FluidTankBlockEntity extends BlockEntity {
 
     // Stored fluid state (only actively managed on controller)
     private Fluid lockedFluid = Fluids.EMPTY;
+    private net.minecraft.core.component.DataComponentPatch lockedComponents = net.minecraft.core.component.DataComponentPatch.EMPTY;
     private long storedAmount = 0L;
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && !level.isClientSide()) {
+            level.invalidateCapabilities(worldPosition);
+        }
+    }
 
     public FluidTankBlockEntity(BlockPos pos, BlockState blockState) {
         this(ModBlockEntities.FLUID_TANK_BLOCK_ENTITY.get(), pos, blockState);
@@ -140,11 +149,16 @@ public class FluidTankBlockEntity extends BlockEntity {
         this.multiblockHeight = maxPos.getY() - minPos.getY() + 1;
         this.multiblockDepth = maxPos.getZ() - minPos.getZ() + 1;
         this.lockedFluid = fluid;
+        if (fluid == Fluids.EMPTY || amount <= 0L) {
+            this.lockedComponents = net.minecraft.core.component.DataComponentPatch.EMPTY;
+        }
         this.storedAmount = amount;
         this.multiblockCapacity = capacity;
         setChanged();
         if (level != null && !level.isClientSide()) {
+            level.invalidateCapabilities(worldPosition);
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            com.cosmicchew.terminalmod.block.FluidPipeBlock.notifyConnectedPipes(level, worldPosition);
         }
     }
 
@@ -160,11 +174,14 @@ public class FluidTankBlockEntity extends BlockEntity {
         this.multiblockHeight = maxPos.getY() - minPos.getY() + 1;
         this.multiblockDepth = maxPos.getZ() - minPos.getZ() + 1;
         this.lockedFluid = Fluids.EMPTY;
+        this.lockedComponents = net.minecraft.core.component.DataComponentPatch.EMPTY;
         this.storedAmount = 0L;
         this.multiblockCapacity = BASE_CAPACITY_MB;
         setChanged();
         if (level != null && !level.isClientSide()) {
+            level.invalidateCapabilities(worldPosition);
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            com.cosmicchew.terminalmod.block.FluidPipeBlock.notifyConnectedPipes(level, worldPosition);
         }
     }
 
@@ -181,10 +198,15 @@ public class FluidTankBlockEntity extends BlockEntity {
         this.multiblockDepth = 1;
         this.multiblockCapacity = BASE_CAPACITY_MB;
         this.lockedFluid = fluid;
+        if (fluid == Fluids.EMPTY || amount <= 0L) {
+            this.lockedComponents = net.minecraft.core.component.DataComponentPatch.EMPTY;
+        }
         this.storedAmount = amount;
         setChanged();
         if (level != null && !level.isClientSide()) {
+            level.invalidateCapabilities(worldPosition);
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            com.cosmicchew.terminalmod.block.FluidPipeBlock.notifyConnectedPipes(level, worldPosition);
         }
     }
 
@@ -201,6 +223,9 @@ public class FluidTankBlockEntity extends BlockEntity {
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.putString("LockedFluid", BuiltInRegistries.FLUID.getKey(lockedFluid).toString());
+        if (!lockedComponents.isEmpty()) {
+            output.store("LockedComponents", net.minecraft.core.component.DataComponentPatch.CODEC, lockedComponents);
+        }
         output.putLong("StoredAmount", storedAmount);
         output.putLong("MultiblockCapacity", multiblockCapacity);
         output.putInt("MbWidth", multiblockWidth);
@@ -234,9 +259,12 @@ public class FluidTankBlockEntity extends BlockEntity {
         } else {
             this.lockedFluid = Fluids.EMPTY;
         }
+        this.lockedComponents = input.read("LockedComponents", net.minecraft.core.component.DataComponentPatch.CODEC)
+                .orElse(net.minecraft.core.component.DataComponentPatch.EMPTY);
         this.storedAmount = Math.max(0L, input.getLongOr("StoredAmount", 0L));
         if (this.storedAmount == 0L) {
             this.lockedFluid = Fluids.EMPTY;
+            this.lockedComponents = net.minecraft.core.component.DataComponentPatch.EMPTY;
         }
         this.multiblockCapacity = input.getLongOr("MultiblockCapacity", BASE_CAPACITY_MB);
         this.multiblockWidth = Math.max(1, input.getIntOr("MbWidth", 1));
@@ -327,10 +355,12 @@ public class FluidTankBlockEntity extends BlockEntity {
         FluidTankBlockEntity ctrl = getController();
         Fluid f = (ctrl != null) ? ctrl.getLockedFluid() : this.lockedFluid;
         long a = (ctrl != null) ? ctrl.getStoredAmount() : this.storedAmount;
+        net.minecraft.core.component.DataComponentPatch comps = (ctrl != null) ? ctrl.lockedComponents : this.lockedComponents;
 
         if (f != Fluids.EMPTY && a > 0) {
-            stack.set(com.cosmicchew.terminalmod.init.ModDataComponents.STORED_FLUID.get(),
-                    new FluidStack(f, (int) Math.min(a, Integer.MAX_VALUE)));
+            FluidStack fs = new FluidStack(f, (int) Math.min(a, Integer.MAX_VALUE));
+            if (!comps.isEmpty()) fs.applyComponents(comps);
+            stack.set(com.cosmicchew.terminalmod.init.ModDataComponents.STORED_FLUID.get(), fs);
             CompoundTag tag = new CompoundTag();
             tag.putString("LockedFluid", BuiltInRegistries.FLUID.getKey(f).toString());
             tag.putLong("StoredAmount", a);
@@ -343,8 +373,11 @@ public class FluidTankBlockEntity extends BlockEntity {
     public ItemStack createItemWithSpecificFluid(Block block, Fluid fluid, long amount) {
         ItemStack stack = new ItemStack(block);
         if (fluid != Fluids.EMPTY && amount > 0) {
-            stack.set(com.cosmicchew.terminalmod.init.ModDataComponents.STORED_FLUID.get(),
-                    new FluidStack(fluid, (int) Math.min(amount, Integer.MAX_VALUE)));
+            FluidTankBlockEntity ctrl = getController();
+            net.minecraft.core.component.DataComponentPatch comps = (ctrl != null) ? ctrl.lockedComponents : this.lockedComponents;
+            FluidStack fs = new FluidStack(fluid, (int) Math.min(amount, Integer.MAX_VALUE));
+            if (!comps.isEmpty()) fs.applyComponents(comps);
+            stack.set(com.cosmicchew.terminalmod.init.ModDataComponents.STORED_FLUID.get(), fs);
             CompoundTag tag = new CompoundTag();
             tag.putString("LockedFluid", BuiltInRegistries.FLUID.getKey(fluid).toString());
             tag.putLong("StoredAmount", amount);
@@ -360,9 +393,11 @@ public class FluidTankBlockEntity extends BlockEntity {
         FluidTankBlockEntity ctrl = getController();
         Fluid f = (ctrl != null) ? ctrl.getLockedFluid() : this.lockedFluid;
         long a = (ctrl != null) ? ctrl.getStoredAmount() : this.storedAmount;
+        net.minecraft.core.component.DataComponentPatch comps = (ctrl != null) ? ctrl.lockedComponents : this.lockedComponents;
         if (f != Fluids.EMPTY && a > 0) {
-            builder.set(com.cosmicchew.terminalmod.init.ModDataComponents.STORED_FLUID.get(),
-                    new FluidStack(f, (int) Math.min(a, Integer.MAX_VALUE)));
+            FluidStack fs = new FluidStack(f, (int) Math.min(a, Integer.MAX_VALUE));
+            if (!comps.isEmpty()) fs.applyComponents(comps);
+            builder.set(com.cosmicchew.terminalmod.init.ModDataComponents.STORED_FLUID.get(), fs);
             CompoundTag tag = new CompoundTag();
             tag.putString("LockedFluid", BuiltInRegistries.FLUID.getKey(f).toString());
             tag.putLong("StoredAmount", a);
@@ -377,6 +412,7 @@ public class FluidTankBlockEntity extends BlockEntity {
         FluidStack fs = input.get(com.cosmicchew.terminalmod.init.ModDataComponents.STORED_FLUID.get());
         if (fs != null && !fs.isEmpty()) {
             this.lockedFluid = fs.getFluid();
+            this.lockedComponents = fs.getComponentsPatch();
             this.storedAmount = fs.getAmount();
             setChanged();
             return;
@@ -386,12 +422,14 @@ public class FluidTankBlockEntity extends BlockEntity {
             CompoundTag tag = customData.copyTag();
             String fluidId = tag.getStringOr("LockedFluid", "");
             if (!fluidId.isEmpty()) {
-                Fluid f = BuiltInRegistries.FLUID.get(Identifier.parse(fluidId))
-                        .map(net.minecraft.core.Holder::value)
-                        .orElse(Fluids.EMPTY);
+                Identifier parsed = Identifier.tryParse(fluidId);
+                Fluid f = parsed != null
+                        ? BuiltInRegistries.FLUID.get(parsed).map(net.minecraft.core.Holder::value).orElse(Fluids.EMPTY)
+                        : Fluids.EMPTY;
                 long amt = tag.getLongOr("StoredAmount", 0L);
                 if (f != Fluids.EMPTY && amt > 0) {
                     this.lockedFluid = f;
+                    this.lockedComponents = net.minecraft.core.component.DataComponentPatch.EMPTY;
                     this.storedAmount = amt;
                     setChanged();
                 }
@@ -405,6 +443,7 @@ public class FluidTankBlockEntity extends BlockEntity {
             FluidStack fs = stack.get(com.cosmicchew.terminalmod.init.ModDataComponents.STORED_FLUID.get());
             if (fs != null && !fs.isEmpty()) {
                 this.lockedFluid = fs.getFluid();
+                this.lockedComponents = fs.getComponentsPatch();
                 this.storedAmount = fs.getAmount();
                 setChanged();
                 return;
@@ -422,8 +461,13 @@ public class FluidTankBlockEntity extends BlockEntity {
         }
     }
 
-    // Direct Controller FluidHandler
+    // Dynamic Controller-Delegating FluidHandler (safe even when cached on multiblock member blocks)
     private final IFluidHandler fluidHandler = new IFluidHandler() {
+        private FluidTankBlockEntity target() {
+            FluidTankBlockEntity ctrl = getController();
+            return ctrl != null ? ctrl : FluidTankBlockEntity.this;
+        }
+
         @Override
         public int getTanks() {
             return 1;
@@ -431,40 +475,51 @@ public class FluidTankBlockEntity extends BlockEntity {
 
         @Override
         public FluidStack getFluidInTank(int tank) {
-            if (lockedFluid == Fluids.EMPTY || storedAmount <= 0) {
+            FluidTankBlockEntity ctrl = target();
+            if (ctrl.lockedFluid == Fluids.EMPTY || ctrl.storedAmount <= 0) {
                 return FluidStack.EMPTY;
             }
-            int amount = (int) Math.min(storedAmount, Integer.MAX_VALUE);
-            return new FluidStack(lockedFluid, amount);
+            int amount = (int) Math.min(ctrl.storedAmount, Integer.MAX_VALUE);
+            FluidStack stack = new FluidStack(ctrl.lockedFluid, amount);
+            if (!ctrl.lockedComponents.isEmpty()) {
+                stack.applyComponents(ctrl.lockedComponents);
+            }
+            return stack;
         }
 
         @Override
         public int getTankCapacity(int tank) {
-            return (int) Math.min(getCapacity(), Integer.MAX_VALUE);
+            return (int) Math.min(target().getCapacity(), Integer.MAX_VALUE);
         }
 
         @Override
         public boolean isFluidValid(int tank, FluidStack stack) {
-            return lockedFluid == Fluids.EMPTY || lockedFluid == stack.getFluid();
+            if (stack.isEmpty()) return false;
+            FluidTankBlockEntity ctrl = target();
+            return ctrl.lockedFluid == Fluids.EMPTY
+                    || (ctrl.lockedFluid.isSame(stack.getFluid()) && ctrl.lockedComponents.equals(stack.getComponentsPatch()));
         }
 
         @Override
         public int fill(FluidStack resource, FluidAction action) {
             if (resource.isEmpty()) return 0;
-            if (lockedFluid != Fluids.EMPTY && lockedFluid != resource.getFluid()) {
+            FluidTankBlockEntity ctrl = target();
+            if (ctrl.lockedFluid != Fluids.EMPTY
+                    && (!ctrl.lockedFluid.isSame(resource.getFluid()) || !ctrl.lockedComponents.equals(resource.getComponentsPatch()))) {
                 return 0; // Locked to this fluid type until completely empty
             }
 
-            long space = getCapacity() - storedAmount;
-            int toInsert = (int) Math.min(resource.getAmount(), space);
+            long space = ctrl.getCapacity() - ctrl.storedAmount;
+            int toInsert = (int) Math.min(resource.getAmount(), Math.max(0L, space));
             if (toInsert <= 0) return 0;
 
             if (action.execute()) {
-                lockedFluid = resource.getFluid();
-                storedAmount += toInsert;
-                setChanged();
-                if (level != null && !level.isClientSide()) {
-                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+                ctrl.lockedFluid = resource.getFluid();
+                ctrl.lockedComponents = resource.getComponentsPatch();
+                ctrl.storedAmount += toInsert;
+                ctrl.setChanged();
+                if (ctrl.level != null && !ctrl.level.isClientSide()) {
+                    ctrl.level.sendBlockUpdated(ctrl.worldPosition, ctrl.getBlockState(), ctrl.getBlockState(), 3);
                 }
             }
             return toInsert;
@@ -472,7 +527,10 @@ public class FluidTankBlockEntity extends BlockEntity {
 
         @Override
         public FluidStack drain(FluidStack resource, FluidAction action) {
-            if (resource.isEmpty() || lockedFluid == Fluids.EMPTY || lockedFluid != resource.getFluid()) {
+            FluidTankBlockEntity ctrl = target();
+            if (resource.isEmpty() || ctrl.lockedFluid == Fluids.EMPTY
+                    || !ctrl.lockedFluid.isSame(resource.getFluid())
+                    || (!ctrl.lockedComponents.isEmpty() && !ctrl.lockedComponents.equals(resource.getComponentsPatch()))) {
                 return FluidStack.EMPTY;
             }
             return drain(resource.getAmount(), action);
@@ -480,22 +538,27 @@ public class FluidTankBlockEntity extends BlockEntity {
 
         @Override
         public FluidStack drain(int maxDrain, FluidAction action) {
-            if (maxDrain <= 0 || lockedFluid == Fluids.EMPTY || storedAmount <= 0) {
+            FluidTankBlockEntity ctrl = target();
+            if (maxDrain <= 0 || ctrl.lockedFluid == Fluids.EMPTY || ctrl.storedAmount <= 0) {
                 return FluidStack.EMPTY;
             }
 
-            int toDrain = (int) Math.min(maxDrain, storedAmount);
-            FluidStack drained = new FluidStack(lockedFluid, toDrain);
+            int toDrain = (int) Math.min(maxDrain, ctrl.storedAmount);
+            FluidStack drained = new FluidStack(ctrl.lockedFluid, toDrain);
+            if (!ctrl.lockedComponents.isEmpty()) {
+                drained.applyComponents(ctrl.lockedComponents);
+            }
 
             if (action.execute()) {
-                storedAmount -= toDrain;
-                if (storedAmount <= 0) {
-                    storedAmount = 0;
-                    lockedFluid = Fluids.EMPTY;
+                ctrl.storedAmount -= toDrain;
+                if (ctrl.storedAmount <= 0) {
+                    ctrl.storedAmount = 0;
+                    ctrl.lockedFluid = Fluids.EMPTY;
+                    ctrl.lockedComponents = net.minecraft.core.component.DataComponentPatch.EMPTY;
                 }
-                setChanged();
-                if (level != null && !level.isClientSide()) {
-                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+                ctrl.setChanged();
+                if (ctrl.level != null && !ctrl.level.isClientSide()) {
+                    ctrl.level.sendBlockUpdated(ctrl.worldPosition, ctrl.getBlockState(), ctrl.getBlockState(), 3);
                 }
             }
             return drained;
@@ -508,14 +571,16 @@ public class FluidTankBlockEntity extends BlockEntity {
      * can interact with any block face of the multiblock.
      */
     public IFluidHandler getFluidHandler(@Nullable Direction side) {
-        FluidTankBlockEntity ctrl = getController();
-        if (ctrl != null && ctrl != this) {
-            return ctrl.getFluidHandler(side);
-        }
         return this.fluidHandler;
     }
 
+    // Dynamic Controller-Delegating ResourceHandler (exposes multiblock storage directly on every FluidTankBlock)
     private final net.neoforged.neoforge.transfer.ResourceHandler<net.neoforged.neoforge.transfer.fluid.FluidResource> resourceHandler = new net.neoforged.neoforge.transfer.ResourceHandler<>() {
+        private FluidTankBlockEntity target() {
+            FluidTankBlockEntity ctrl = getController();
+            return ctrl != null ? ctrl : FluidTankBlockEntity.this;
+        }
+
         @Override
         public int size() {
             return 1;
@@ -523,73 +588,98 @@ public class FluidTankBlockEntity extends BlockEntity {
 
         @Override
         public net.neoforged.neoforge.transfer.fluid.FluidResource getResource(int index) {
-            return (lockedFluid == Fluids.EMPTY || storedAmount <= 0) ? net.neoforged.neoforge.transfer.fluid.FluidResource.EMPTY : net.neoforged.neoforge.transfer.fluid.FluidResource.of(lockedFluid);
+            if (index != 0) return net.neoforged.neoforge.transfer.fluid.FluidResource.EMPTY;
+            FluidTankBlockEntity ctrl = target();
+            return (ctrl.lockedFluid == Fluids.EMPTY || ctrl.storedAmount <= 0)
+                    ? net.neoforged.neoforge.transfer.fluid.FluidResource.EMPTY
+                    : net.neoforged.neoforge.transfer.fluid.FluidResource.of(ctrl.lockedFluid, ctrl.lockedComponents);
         }
 
         @Override
         public long getAmountAsLong(int index) {
-            return storedAmount;
+            if (index != 0) return 0L;
+            return target().storedAmount;
         }
 
         @Override
         public long getCapacityAsLong(int index, net.neoforged.neoforge.transfer.fluid.FluidResource resource) {
-            return getCapacity();
+            if (index != 0) return 0L;
+            return target().getCapacity();
         }
 
         @Override
         public boolean isValid(int index, net.neoforged.neoforge.transfer.fluid.FluidResource resource) {
-            return lockedFluid == Fluids.EMPTY || resource.is(lockedFluid);
+            if (index != 0 || resource.isEmpty()) return false;
+            FluidTankBlockEntity ctrl = target();
+            return ctrl.lockedFluid == Fluids.EMPTY
+                    || (ctrl.lockedFluid.isSame(resource.getFluid()) && ctrl.lockedComponents.equals(resource.getComponentsPatch()));
         }
 
         @Override
         public int insert(int index, net.neoforged.neoforge.transfer.fluid.FluidResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
-            if (resource.isEmpty() || amount <= 0) return 0;
-            if (lockedFluid != Fluids.EMPTY && !resource.is(lockedFluid)) return 0;
+            if (index != 0 || resource.isEmpty() || amount <= 0) return 0;
+            FluidTankBlockEntity ctrl = target();
+            if (ctrl.lockedFluid != Fluids.EMPTY
+                    && (!ctrl.lockedFluid.isSame(resource.getFluid()) || !ctrl.lockedComponents.equals(resource.getComponentsPatch()))) {
+                return 0;
+            }
 
-            long space = getCapacity() - storedAmount;
-            int toInsert = (int) Math.min(amount, space);
+            long space = ctrl.getCapacity() - ctrl.storedAmount;
+            int toInsert = (int) Math.min(amount, Math.max(0L, space));
             if (toInsert <= 0) return 0;
 
             new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
-                lockedFluid = resource.getFluid();
-                storedAmount += toInsert;
-                setChanged();
-                if (level != null && !level.isClientSide()) {
-                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+                ctrl.lockedFluid = resource.getFluid();
+                ctrl.lockedComponents = resource.getComponentsPatch();
+                ctrl.storedAmount += toInsert;
+                ctrl.setChanged();
+                if (ctrl.level != null && !ctrl.level.isClientSide()) {
+                    ctrl.level.sendBlockUpdated(ctrl.worldPosition, ctrl.getBlockState(), ctrl.getBlockState(), 3);
                 }
             }).updateSnapshots(transaction);
             return toInsert;
         }
 
         @Override
+        public int insert(net.neoforged.neoforge.transfer.fluid.FluidResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
+            return insert(0, resource, amount, transaction);
+        }
+
+        @Override
         public int extract(int index, net.neoforged.neoforge.transfer.fluid.FluidResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
-            if (resource.isEmpty() || amount <= 0 || lockedFluid == Fluids.EMPTY || !resource.is(lockedFluid) || storedAmount <= 0) {
+            if (index != 0 || resource.isEmpty() || amount <= 0) return 0;
+            FluidTankBlockEntity ctrl = target();
+            if (ctrl.lockedFluid == Fluids.EMPTY || ctrl.storedAmount <= 0
+                    || !ctrl.lockedFluid.isSame(resource.getFluid())
+                    || !ctrl.lockedComponents.equals(resource.getComponentsPatch())) {
                 return 0;
             }
 
-            int toDrain = (int) Math.min(amount, storedAmount);
+            int toDrain = (int) Math.min(amount, ctrl.storedAmount);
             if (toDrain <= 0) return 0;
 
             new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
-                storedAmount -= toDrain;
-                if (storedAmount <= 0) {
-                    storedAmount = 0;
-                    lockedFluid = Fluids.EMPTY;
+                ctrl.storedAmount -= toDrain;
+                if (ctrl.storedAmount <= 0) {
+                    ctrl.storedAmount = 0;
+                    ctrl.lockedFluid = Fluids.EMPTY;
+                    ctrl.lockedComponents = net.minecraft.core.component.DataComponentPatch.EMPTY;
                 }
-                setChanged();
-                if (level != null && !level.isClientSide()) {
-                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+                ctrl.setChanged();
+                if (ctrl.level != null && !ctrl.level.isClientSide()) {
+                    ctrl.level.sendBlockUpdated(ctrl.worldPosition, ctrl.getBlockState(), ctrl.getBlockState(), 3);
                 }
             }).updateSnapshots(transaction);
             return toDrain;
         }
+
+        @Override
+        public int extract(net.neoforged.neoforge.transfer.fluid.FluidResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
+            return extract(0, resource, amount, transaction);
+        }
     };
 
     public net.neoforged.neoforge.transfer.ResourceHandler<net.neoforged.neoforge.transfer.fluid.FluidResource> getFluidResourceHandler(@Nullable Direction side) {
-        FluidTankBlockEntity ctrl = getController();
-        if (ctrl != null && ctrl != this) {
-            return ctrl.getFluidResourceHandler(side);
-        }
         return this.resourceHandler;
     }
 }

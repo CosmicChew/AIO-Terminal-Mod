@@ -48,11 +48,12 @@ public class UniversalCableScreen extends AbstractContainerScreen<UniversalCable
         // Main Metallic Chassis (Terminal Tech Theme)
         drawMainChassis(graphics, x, y, w, h);
 
-        // Header Title Plate
+        // Header Title Plate (shows which face is being configured)
         graphics.fill(x + 7, y + 5, x + w - 7, y + 18, 0xFF353E4A);
         graphics.fill(x + 7, y + 17, x + w - 7, y + 18, 0xFF222830);
         graphics.fill(x + 7, y + 5, x + 8, y + 18, 0xFF5A6674);
-        drawFlatCenteredText(graphics, "Universal Cable (Tri-Core)", x + w / 2, y + 7, 0xFFFFFFFF);
+        String faceName = formatFaceName(this.menu.getFace());
+        drawFlatCenteredText(graphics, "Universal Cable (" + faceName + ")", x + w / 2, y + 7, 0xFFFFFFFF);
 
         // Groove Divider
         drawGroove(graphics, x + 6, y + 19, w - 12);
@@ -320,22 +321,23 @@ public class UniversalCableScreen extends AbstractContainerScreen<UniversalCable
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         int x = this.leftPos;
         int y = this.topPos;
+        int faceIdx = this.menu.getFace().get3DDataValue();
 
         // Toggle Items (x: 8, w: 52, h: 13)
         if (insideRect(event.x(), event.y(), x + 8, y + 22, 52, 13)) {
-            ClientPacketDistributor.sendToServer(new UniversalCableConfigPayload(this.menu.getCablePos(), 10, 0));
+            ClientPacketDistributor.sendToServer(new UniversalCableConfigPayload(this.menu.getCablePos(), 10, 0, faceIdx));
             return true;
         }
 
         // Toggle Fluids (x: 62, w: 52, h: 13)
         if (insideRect(event.x(), event.y(), x + 62, y + 22, 52, 13)) {
-            ClientPacketDistributor.sendToServer(new UniversalCableConfigPayload(this.menu.getCablePos(), 11, 0));
+            ClientPacketDistributor.sendToServer(new UniversalCableConfigPayload(this.menu.getCablePos(), 11, 0, faceIdx));
             return true;
         }
 
         // Toggle Power (x: 116, w: 52, h: 13)
         if (insideRect(event.x(), event.y(), x + 116, y + 22, 52, 13)) {
-            ClientPacketDistributor.sendToServer(new UniversalCableConfigPayload(this.menu.getCablePos(), 12, 0));
+            ClientPacketDistributor.sendToServer(new UniversalCableConfigPayload(this.menu.getCablePos(), 12, 0, faceIdx));
             return true;
         }
 
@@ -343,36 +345,42 @@ public class UniversalCableScreen extends AbstractContainerScreen<UniversalCable
         for (int i = 0; i < 6; i++) {
             int pillX = x + 8 + i * 27;
             if (insideRect(event.x(), event.y(), pillX, y + 37, 25, 12)) {
-                ClientPacketDistributor.sendToServer(new UniversalCableConfigPayload(this.menu.getCablePos(), i, -1));
+                ClientPacketDistributor.sendToServer(new UniversalCableConfigPayload(this.menu.getCablePos(), i, -1, faceIdx));
                 return true;
             }
         }
 
         // Toggle Blacklist / Whitelist (x: 8, w: 46)
         if (insideRect(event.x(), event.y(), x + 8, y + 52, 46, 12)) {
-            ClientPacketDistributor.sendToServer(new UniversalCableConfigPayload(this.menu.getCablePos(), 13, 0));
+            ClientPacketDistributor.sendToServer(new UniversalCableConfigPayload(this.menu.getCablePos(), 13, 0, faceIdx));
             return true;
         }
 
         // Toggle Match NBT (x: 58, w: 36)
         if (insideRect(event.x(), event.y(), x + 58, y + 52, 36, 12)) {
-            ClientPacketDistributor.sendToServer(new UniversalCableConfigPayload(this.menu.getCablePos(), 14, 0));
+            ClientPacketDistributor.sendToServer(new UniversalCableConfigPayload(this.menu.getCablePos(), 14, 0, faceIdx));
             return true;
         }
 
         // Toggle Match Tag (x: 98, w: 34)
         if (insideRect(event.x(), event.y(), x + 98, y + 52, 34, 12)) {
-            ClientPacketDistributor.sendToServer(new UniversalCableConfigPayload(this.menu.getCablePos(), 15, 0));
+            ClientPacketDistributor.sendToServer(new UniversalCableConfigPayload(this.menu.getCablePos(), 15, 0, faceIdx));
             return true;
         }
 
         // Toggle Round-Robin (x: 136, w: 32)
         if (insideRect(event.x(), event.y(), x + 136, y + 52, 32, 12)) {
-            ClientPacketDistributor.sendToServer(new UniversalCableConfigPayload(this.menu.getCablePos(), 16, 0));
+            ClientPacketDistributor.sendToServer(new UniversalCableConfigPayload(this.menu.getCablePos(), 16, 0, faceIdx));
             return true;
         }
 
         return super.mouseClicked(event, doubleClick);
+    }
+
+    private static String formatFaceName(Direction face) {
+        if (face == null) return "North";
+        String name = face.getName();
+        return name.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + name.substring(1);
     }
 
     private void drawChannelPill(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int px, int py, int pw, int ph, String label, boolean on, int activeColor) {

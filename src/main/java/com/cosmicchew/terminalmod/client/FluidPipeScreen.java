@@ -45,11 +45,12 @@ public class FluidPipeScreen extends AbstractContainerScreen<FluidPipeMenu> {
         // Main Metallic Chassis (Terminal Tech Theme)
         drawMainChassis(graphics, x, y, w, h);
 
-        // Header Title Plate
+        // Header Title Plate (shows which face is being configured)
         graphics.fill(x + 7, y + 5, x + w - 7, y + 18, 0xFF353E4A);
         graphics.fill(x + 7, y + 17, x + w - 7, y + 18, 0xFF222830);
         graphics.fill(x + 7, y + 5, x + 8, y + 18, 0xFF5A6674);
-        drawFlatCenteredText(graphics, "Fluid Pipe Configuration", x + w / 2, y + 7, 0xFFFFFFFF);
+        String faceName = formatFaceName(this.menu.getFace());
+        drawFlatCenteredText(graphics, "Fluid Pipe Configuration (" + faceName + ")", x + w / 2, y + 7, 0xFFFFFFFF);
 
         // Groove Divider
         drawGroove(graphics, x + 6, y + 20, w - 12);
@@ -57,11 +58,19 @@ public class FluidPipeScreen extends AbstractContainerScreen<FluidPipeMenu> {
         // Row 1: Mode Button (x: 8, y: 24, w: 64, h: 16)
         boolean modeHover = insideRect(mouseX, mouseY, x + 8, y + 24, 64, 16);
         PipeMode mode = this.menu.getMode();
-        int modeBg = (mode == PipeMode.EXTRACT) ? (modeHover ? 0xFF1E4630 : 0xFF143022) : (modeHover ? 0xFF1B3D4A : 0xFF122832);
-        int modeBorder = (mode == PipeMode.EXTRACT) ? 0xFF2ECC71 : 0xFF00E5FF;
+        int modeBg = switch (mode) {
+            case EXTRACT -> modeHover ? 0xFF1E4630 : 0xFF143022;
+            case REQUEST -> modeHover ? 0xFF1B3D4A : 0xFF122832;
+            case PASSIVE -> modeHover ? 0xFF353E4A : 0xFF222C38;
+        };
+        int modeBorder = switch (mode) {
+            case EXTRACT -> 0xFF2ECC71;
+            case REQUEST -> 0xFF00E5FF;
+            case PASSIVE -> 0xFFBBC7D4;
+        };
         graphics.fill(x + 8, y + 24, x + 72, y + 40, modeBg);
         drawBoxOutline(graphics, x + 8, y + 24, 64, 16, modeBorder);
-        drawFlatCenteredText(graphics, mode.getLabel(), x + 40, y + 28, modeBorder);
+        drawFlatCenteredText(graphics, formatModeLabel(mode), x + 40, y + 28, modeBorder);
 
         // Row 1: Fluid Filter Slot / Button (x: 76, y: 24, w: 74, h: 16)
         Fluid filterFluid = this.menu.getFilterFluid();
@@ -158,10 +167,12 @@ public class FluidPipeScreen extends AbstractContainerScreen<FluidPipeMenu> {
 
         if (insideRect(mouseX, mouseY, x + 8, y + 24, 64, 16)) {
             PipeMode mode = this.menu.getMode();
+            String faceName = formatFaceName(this.menu.getFace());
             graphics.setComponentTooltipForNextFrame(this.font, List.of(
-                    Component.literal("Mode: " + mode.getLabel()).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
-                    Component.literal("EXTRACT: Pulls fluid from adjacent source into connected destinations.").withStyle(ChatFormatting.GRAY),
-                    Component.literal("REQUEST: Pulls matching fluid into adjacent destination.").withStyle(ChatFormatting.GRAY),
+                    Component.literal(faceName + " Face Mode: " + formatModeLabel(mode)).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                    Component.literal("NORMAL: Passive pass-through connection.").withStyle(ChatFormatting.GRAY),
+                    Component.literal("EXTRACT: Pulls fluid from this face into connected destinations.").withStyle(ChatFormatting.GRAY),
+                    Component.literal("REQUEST: Pulls matching fluid from network into this face until full.").withStyle(ChatFormatting.GRAY),
                     Component.literal("Click to cycle mode").withStyle(ChatFormatting.DARK_GRAY)
             ), mouseX, mouseY);
         } else if (insideRect(mouseX, mouseY, x + 76, y + 24, 74, 16)) {
@@ -205,9 +216,13 @@ public class FluidPipeScreen extends AbstractContainerScreen<FluidPipeMenu> {
         int x = this.leftPos;
         int y = this.topPos;
 
-        // Mode toggle (x: 8, y: 24, w: 64, h: 16)
+        // Mode toggle (x: 8, y: 24, w: 64, h: 16): Normal -> Extract -> Request -> Normal
         if (insideRect(event.x(), event.y(), x + 8, y + 24, 64, 16)) {
-            PipeMode next = (this.menu.getMode() == PipeMode.EXTRACT) ? PipeMode.REQUEST : PipeMode.EXTRACT;
+            PipeMode next = switch (this.menu.getMode()) {
+                case PASSIVE -> PipeMode.EXTRACT;
+                case EXTRACT -> PipeMode.REQUEST;
+                case REQUEST -> PipeMode.PASSIVE;
+            };
             this.menu.setMode(next);
             syncConfig();
             return true;
@@ -218,12 +233,29 @@ public class FluidPipeScreen extends AbstractContainerScreen<FluidPipeMenu> {
             ItemStack carried = this.menu.getCarried();
             if (carried.isEmpty()) {
                 this.menu.setFilterFluid(Fluids.EMPTY);
-            } else if (carried.getItem() instanceof BucketItem bucket) {
-                this.menu.setFilterFluid(bucket.content);
-            } else if (carried.is(Items.WATER_BUCKET)) {
-                this.menu.setFilterFluid(Fluids.WATER);
-            } else if (carried.is(Items.LAVA_BUCKET)) {
-                this.menu.setFilterFluid(Fluids.LAVA);
+            } else {
+                Fluid found = Fluids.EMPTY;
+                var cap = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(carried.copyWithCount(1))
+                        .getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
+                if (cap != null) {
+                    for (int i = 0; i < cap.size(); i++) {
+                        var res = cap.getResource(i);
+                        if (!res.isEmpty() && cap.getAmountAsLong(i) > 0) {
+                            found = res.getFluid();
+                            break;
+                        }
+                    }
+                }
+                if (found == Fluids.EMPTY) {
+                    var fh = net.neoforged.neoforge.fluids.FluidUtil.getFluidHandler(carried.copyWithCount(1));
+                    if (fh.isPresent()) {
+                        var contained = fh.get().getFluidInTank(0);
+                        if (!contained.isEmpty()) found = contained.getFluid();
+                    }
+                }
+                if (found != Fluids.EMPTY) {
+                    this.menu.setFilterFluid(found);
+                }
             }
             syncConfig();
             return true;
@@ -280,8 +312,23 @@ public class FluidPipeScreen extends AbstractContainerScreen<FluidPipeMenu> {
                 fluidKey,
                 false,
                 false,
-                this.menu.isRoundRobin()
+                this.menu.isRoundRobin(),
+                this.menu.getFace().get3DDataValue()
         ));
+    }
+
+    private static String formatModeLabel(PipeMode mode) {
+        return switch (mode) {
+            case PASSIVE -> "Normal";
+            case EXTRACT -> "Extract";
+            case REQUEST -> "Request";
+        };
+    }
+
+    private static String formatFaceName(net.minecraft.core.Direction face) {
+        if (face == null) return "North";
+        String name = face.getName();
+        return name.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + name.substring(1);
     }
 
     private boolean insideRect(double mx, double my, int x, int y, int w, int h) {

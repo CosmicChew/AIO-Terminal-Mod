@@ -77,7 +77,7 @@ public class DiskWorkbenchMenu extends AbstractContainerMenu {
         this.addSlot(new Slot(this.container, SLOT_ACTIVE, DRIVE_SLOT_X, DRIVE_SLOT_Y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return stack.getItem() instanceof ItemDiskDriveItem || stack.getItem() instanceof FluidDiskDriveItem;
+                return com.cosmicchew.terminalmod.menu.slot.DriveSlot.isDriveItem(stack);
             }
         });
 
@@ -85,7 +85,7 @@ public class DiskWorkbenchMenu extends AbstractContainerMenu {
         this.addSlot(new Slot(this.container, SLOT_TARGET, TARGET_DRIVE_SLOT_X, TARGET_DRIVE_SLOT_Y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return stack.getItem() instanceof ItemDiskDriveItem || stack.getItem() instanceof FluidDiskDriveItem;
+                return com.cosmicchew.terminalmod.menu.slot.DriveSlot.isDriveItem(stack);
             }
 
             @Override
@@ -170,7 +170,7 @@ public class DiskWorkbenchMenu extends AbstractContainerMenu {
                 }
                 slot.onQuickCraft(slotStack, itemstack);
             } else {
-                if (slotStack.getItem() instanceof ItemDiskDriveItem || slotStack.getItem() instanceof FluidDiskDriveItem) {
+                if (com.cosmicchew.terminalmod.menu.slot.DriveSlot.isDriveItem(slotStack)) {
                     if (!this.moveItemStackTo(slotStack, SLOT_ACTIVE, SLOT_ACTIVE + 1, false)) {
                         if (activeTab == 0 && !this.moveItemStackTo(slotStack, SLOT_TARGET, SLOT_TARGET + 1, false)) {
                             return ItemStack.EMPTY;

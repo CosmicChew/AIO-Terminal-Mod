@@ -84,20 +84,10 @@ public class FluidPipeBlock extends Block implements EntityBlock, LiquidBlockCon
     }
 
     public static boolean canConnectTo(LevelReader level, BlockPos pos, Direction direction) {
-        if (level.getBlockEntity(pos) instanceof FluidPipeBlockEntity pipeBe) {
-            if (pipeBe.getSideMode(direction) == CableSideMode.DISABLED) {
-                return false;
-            }
-        }
         BlockPos neighborPos = pos.relative(direction);
         BlockState neighborState = level.getBlockState(neighborPos);
         Block neighborBlock = neighborState.getBlock();
         if (neighborBlock instanceof FluidPipeBlock) {
-            if (level.getBlockEntity(neighborPos) instanceof FluidPipeBlockEntity neighborBe) {
-                if (neighborBe.getSideMode(direction.getOpposite()) == CableSideMode.DISABLED) {
-                    return false;
-                }
-            }
             return true;
         }
         if (neighborBlock instanceof UniversalCableBlock) {
@@ -108,8 +98,8 @@ public class FluidPipeBlock extends Block implements EntityBlock, LiquidBlockCon
             }
             return true;
         }
-        if (neighborBlock instanceof FluidTankBlock || neighborBlock instanceof FluidGeneratorBlock ||
-            neighborBlock instanceof TerminalBlock) {
+        if (neighborBlock instanceof FluidTankBlock || neighborBlock instanceof TankValveBlock
+                || neighborBlock instanceof FluidGeneratorBlock || neighborBlock instanceof TerminalBlock) {
             return true;
         }
         BlockEntity be = level.getBlockEntity(neighborPos);
@@ -177,7 +167,7 @@ public class FluidPipeBlock extends Block implements EntityBlock, LiquidBlockCon
     protected void affectNeighborsAfterRemoval(BlockState state, net.minecraft.server.level.ServerLevel level, BlockPos pos, boolean isMoving) {
         net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
         if (be instanceof FluidPipeBlockEntity pipeBe) {
-            net.minecraft.world.Containers.dropContents(level, pos, pipeBe.getUpgradeContainer());
+            pipeBe.dropAllUpgrades(level, pos);
         }
         super.affectNeighborsAfterRemoval(state, level, pos, isMoving);
         notifyConnectedPipes(level, pos);
@@ -240,11 +230,28 @@ public class FluidPipeBlock extends Block implements EntityBlock, LiquidBlockCon
         }
     }
 
+    public static Direction getTargetDirection(BlockPos pos, net.minecraft.world.phys.BlockHitResult hitResult) {
+        net.minecraft.world.phys.Vec3 hit = hitResult.getLocation();
+        double rx = hit.x - pos.getX();
+        double ry = hit.y - pos.getY();
+        double rz = hit.z - pos.getZ();
+
+        if (rx > 11.0 / 16.0) return Direction.EAST;
+        if (rx < 5.0 / 16.0) return Direction.WEST;
+        if (ry > 11.0 / 16.0) return Direction.UP;
+        if (ry < 5.0 / 16.0) return Direction.DOWN;
+        if (rz > 11.0 / 16.0) return Direction.SOUTH;
+        if (rz < 5.0 / 16.0) return Direction.NORTH;
+
+        return hitResult.getDirection();
+    }
+
     @Override
     protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult hitResult) {
         if (!level.isClientSide()) {
             if (level.getBlockEntity(pos) instanceof FluidPipeBlockEntity pipeBe) {
-                pipeBe.openMenu(player);
+                Direction targetFace = getTargetDirection(pos, hitResult);
+                pipeBe.openMenu(player, targetFace);
             }
         }
         return net.minecraft.world.InteractionResult.SUCCESS;
@@ -258,7 +265,8 @@ public class FluidPipeBlock extends Block implements EntityBlock, LiquidBlockCon
         if (!player.isShiftKeyDown() && stack.isEmpty()) {
             if (!level.isClientSide()) {
                 if (level.getBlockEntity(pos) instanceof FluidPipeBlockEntity pipeBe) {
-                    pipeBe.openMenu(player);
+                    Direction targetFace = getTargetDirection(pos, hitResult);
+                    pipeBe.openMenu(player, targetFace);
                 }
             }
             return net.minecraft.world.InteractionResult.SUCCESS;

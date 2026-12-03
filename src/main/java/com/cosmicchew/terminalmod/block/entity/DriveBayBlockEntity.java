@@ -71,6 +71,131 @@ public class DriveBayBlockEntity extends BlockEntity implements MenuProvider, Wo
         }
     }
 
+    /** Called when an in-place drive's stored FE changes (persists & bumps sync tick without invalidating external capability caches). */
+    public void markEnergyChanged() {
+        super.setChanged();
+        if (level != null) {
+            this.lastChangeTick = level.getGameTime();
+        }
+    }
+
+    private void onDriveSlotStructureChanged() {
+        setChanged();
+        if (level != null && !level.isClientSide()) {
+            level.invalidateCapabilities(worldPosition);
+            for (Direction dir : Direction.values()) {
+                BlockPos nPos = worldPosition.relative(dir);
+                if (level.isLoaded(nPos) && level.getBlockEntity(nPos) instanceof TerminalBlockEntity tbe) {
+                    tbe.invalidateNetworkTopology();
+                }
+            }
+        }
+    }
+
+    private final net.neoforged.neoforge.transfer.energy.EnergyHandler energyHandler = new net.neoforged.neoforge.transfer.energy.EnergyHandler() {
+        @Override
+        public long getAmountAsLong() {
+            long total = 0L;
+            for (ItemStack stack : items) {
+                if (!stack.isEmpty() && stack.getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem driveItem) {
+                    if (driveItem.getTier().isCreative()) return Long.MAX_VALUE;
+                    long stored = com.cosmicchew.terminalmod.item.PowerBankDriveItem.getStoredEnergy(stack);
+                    total = (total > Long.MAX_VALUE - stored) ? Long.MAX_VALUE : total + stored;
+                }
+            }
+            return total;
+        }
+
+        @Override
+        public long getCapacityAsLong() {
+            long total = 0L;
+            for (ItemStack stack : items) {
+                if (!stack.isEmpty() && stack.getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem driveItem) {
+                    if (driveItem.getTier().isCreative()) return Long.MAX_VALUE;
+                    long cap = driveItem.getCapacity();
+                    total = (total > Long.MAX_VALUE - cap) ? Long.MAX_VALUE : total + cap;
+                }
+            }
+            return total;
+        }
+
+        @Override
+        public int insert(int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
+            if (amount <= 0) return 0;
+            int sim = insertEnergyToDrives(amount, true);
+            if (sim <= 0) return 0;
+            new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
+                insertEnergyToDrives(sim, false);
+            }).updateSnapshots(transaction);
+            return sim;
+        }
+
+        @Override
+        public int extract(int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
+            if (amount <= 0) return 0;
+            int sim = extractEnergyFromDrives(amount, true);
+            if (sim <= 0) return 0;
+            new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
+                extractEnergyFromDrives(sim, false);
+            }).updateSnapshots(transaction);
+            return sim;
+        }
+    };
+
+    public net.neoforged.neoforge.transfer.energy.EnergyHandler getEnergyHandler(@Nullable Direction side) {
+        return this.energyHandler;
+    }
+
+    public int insertEnergyToDrives(int amount, boolean simulate) {
+        if (amount <= 0) return 0;
+        int remaining = amount;
+        int inserted = 0;
+        for (int i = 0; i < TOTAL_SLOTS && remaining > 0; i++) {
+            ItemStack stack = items.get(i);
+            if (!stack.isEmpty() && stack.getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem driveItem) {
+                if (driveItem.getTier().isCreative()) {
+                    inserted = amount;
+                    remaining = 0;
+                    break;
+                }
+                int added = com.cosmicchew.terminalmod.item.PowerBankDriveItem.receiveEnergy(stack, remaining, simulate);
+                if (added > 0) {
+                    inserted += added;
+                    remaining -= added;
+                }
+            }
+        }
+        if (!simulate && inserted > 0) {
+            markEnergyChanged();
+        }
+        return inserted;
+    }
+
+    public int extractEnergyFromDrives(int amount, boolean simulate) {
+        if (amount <= 0) return 0;
+        int remaining = amount;
+        int extracted = 0;
+        for (int i = 0; i < TOTAL_SLOTS && remaining > 0; i++) {
+            ItemStack stack = items.get(i);
+            if (!stack.isEmpty() && stack.getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem driveItem) {
+                if (driveItem.getTier().isCreative()) {
+                    extracted = amount;
+                    remaining = 0;
+                    break;
+                }
+                int taken = com.cosmicchew.terminalmod.item.PowerBankDriveItem.extractEnergy(stack, remaining, simulate);
+                if (taken > 0) {
+                    extracted += taken;
+                    remaining -= taken;
+                }
+            }
+        }
+        if (!simulate && extracted > 0) {
+            markEnergyChanged();
+        }
+        return extracted;
+    }
+
     public void openMenu(Player player) {
         if (player instanceof net.neoforged.neoforge.common.extensions.IPlayerExtension neoforgePlayer) {
             CompoundTag syncTag = new CompoundTag();
@@ -161,7 +286,7 @@ public class DriveBayBlockEntity extends BlockEntity implements MenuProvider, Wo
     @Override
     public ItemStack removeItem(int slot, int count) {
         ItemStack result = ContainerHelper.removeItem(this.items, slot, count);
-        if (!result.isEmpty()) setChanged();
+        if (!result.isEmpty()) onDriveSlotStructureChanged();
         return result;
     }
 
@@ -173,8 +298,14 @@ public class DriveBayBlockEntity extends BlockEntity implements MenuProvider, Wo
     @Override
     public void setItem(int slot, ItemStack stack) {
         if (slot >= 0 && slot < TOTAL_SLOTS) {
+            ItemStack prev = this.items.get(slot);
+            boolean structureChanged = (prev.isEmpty() != stack.isEmpty()) || (prev.getItem() != stack.getItem());
             this.items.set(slot, stack);
-            setChanged();
+            if (structureChanged) {
+                onDriveSlotStructureChanged();
+            } else {
+                setChanged();
+            }
         }
     }
 
@@ -201,7 +332,7 @@ public class DriveBayBlockEntity extends BlockEntity implements MenuProvider, Wo
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        return !stack.isEmpty() && (stack.getItem() instanceof ItemDiskDriveItem || stack.getItem() instanceof FluidDiskDriveItem);
+        return com.cosmicchew.terminalmod.menu.slot.DriveSlot.isDriveItem(stack);
     }
 
     // --- Persistence ---

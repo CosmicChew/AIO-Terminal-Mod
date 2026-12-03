@@ -11,8 +11,47 @@ public class StoredFluidStack {
     private final Fluid fluid;
     private long amount; // in millibuckets (1000 mB = 1 Bucket)
     private String metadataHash;
+    private final net.minecraft.core.component.DataComponentPatch components;
+
+    public static final net.minecraft.tags.TagKey<Fluid> STORAGE_BLACKLIST = net.minecraft.tags.TagKey.create(
+            net.minecraft.core.registries.Registries.FLUID,
+            Identifier.fromNamespaceAndPath("terminalmod", "storage_blacklist"));
+
+    /** True if the stack is non-empty, registered, and not in the terminalmod:storage_blacklist tag. */
+    public static boolean isStorable(net.neoforged.neoforge.fluids.FluidStack stack) {
+        return stack != null && !stack.isEmpty()
+                && BuiltInRegistries.FLUID.getKey(stack.getFluid()) != null
+                && !stack.is(STORAGE_BLACKLIST);
+    }
 
     public StoredFluidStack(int slotIndex, Fluid fluid, long amount) {
+        this(slotIndex, fluid, amount, net.minecraft.core.component.DataComponentPatch.EMPTY);
+    }
+
+    public StoredFluidStack(int slotIndex, net.neoforged.neoforge.fluids.FluidStack stack, long amount) {
+        this(slotIndex, stack.getFluid(), amount, stack.getComponentsPatch());
+    }
+
+    public net.minecraft.core.component.DataComponentPatch getComponents() {
+        return components;
+    }
+
+    public boolean matches(net.neoforged.neoforge.fluids.FluidStack other) {
+        return other != null && other.getFluid() == fluid && components.equals(other.getComponentsPatch());
+    }
+
+    public boolean matches(StoredFluidStack other) {
+        return other != null && other.fluid == fluid && components.equals(other.components);
+    }
+
+    public net.neoforged.neoforge.fluids.FluidStack toFluidStack(int amt) {
+        net.neoforged.neoforge.fluids.FluidStack fs = new net.neoforged.neoforge.fluids.FluidStack(fluid, amt);
+        if (!components.isEmpty()) fs.applyComponents(components);
+        return fs;
+    }
+
+    public StoredFluidStack(int slotIndex, Fluid fluid, long amount, net.minecraft.core.component.DataComponentPatch components) {
+        this.components = components == null ? net.minecraft.core.component.DataComponentPatch.EMPTY : components;
         this.slotIndex = slotIndex;
         this.fluid = (fluid == null) ? Fluids.EMPTY : fluid;
         this.amount = Math.max(0, amount);
@@ -65,6 +104,11 @@ public class StoredFluidStack {
         tag.putString("Fluid", BuiltInRegistries.FLUID.getKey(fluid).toString());
         tag.putLong("Amount", amount);
         tag.putString("Hash", metadataHash);
+        if (!components.isEmpty()) {
+            net.minecraft.core.component.DataComponentPatch.CODEC
+                    .encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, components)
+                    .result().ifPresent(t -> tag.put("Components", t));
+        }
         return tag;
     }
 
@@ -91,6 +135,13 @@ public class StoredFluidStack {
             return null;
         }
 
-        return new StoredFluidStack(slot, fluid, amount);
+        net.minecraft.core.component.DataComponentPatch patch = net.minecraft.core.component.DataComponentPatch.EMPTY;
+        var compTag = tag.get("Components");
+        if (compTag != null) {
+            patch = net.minecraft.core.component.DataComponentPatch.CODEC
+                    .parse(net.minecraft.nbt.NbtOps.INSTANCE, compTag).result().orElse(patch);
+        }
+        return new StoredFluidStack(slot, fluid, amount, patch);
     }
 }
+

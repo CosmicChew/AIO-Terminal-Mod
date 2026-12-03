@@ -85,6 +85,11 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.*;
 
 public class TerminalMenu extends AbstractContainerMenu {
+    private static net.minecraft.tags.TagKey<net.minecraft.world.level.material.Fluid> cTag(String n) { return net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.FLUID, Identifier.fromNamespaceAndPath("c", n)); }
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.level.material.Fluid> FLUID_TAG_LAVA = cTag("lava");
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.level.material.Fluid> FLUID_TAG_MILK = cTag("milk");
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.level.material.Fluid> FLUID_TAG_XP = cTag("experience");
+
     public static final int COLUMNS = 9;
     public static final int LEFT_PANEL_REL_X = -242;
     public static final int RIGHT_PANEL_REL_X = 202;
@@ -127,35 +132,47 @@ public class TerminalMenu extends AbstractContainerMenu {
 
     private int clientEnergy = 0;
     private int clientMaxEnergy = 100_000;
+    private long clientEnergyLong = 0L;
+    private long clientMaxEnergyLong = 100_000L;
 
     private final ContainerData energyData = new ContainerData() {
         @Override
         public int get(int index) {
-            int energy = getEnergy();
-            int max = getMaxEnergy();
+            long energy = getEnergyLong();
+            long max = getMaxEnergyLong();
             return switch (index) {
-                case 0 -> energy & 0xFFFF;
-                case 1 -> (energy >> 16) & 0xFFFF;
-                case 2 -> max & 0xFFFF;
-                case 3 -> (max >> 16) & 0xFFFF;
+                case 0 -> (int) (energy & 0xFFFFL);
+                case 1 -> (int) ((energy >>> 16) & 0xFFFFL);
+                case 2 -> (int) ((energy >>> 32) & 0xFFFFL);
+                case 3 -> (int) ((energy >>> 48) & 0xFFFFL);
+                case 4 -> (int) (max & 0xFFFFL);
+                case 5 -> (int) ((max >>> 16) & 0xFFFFL);
+                case 6 -> (int) ((max >>> 32) & 0xFFFFL);
+                case 7 -> (int) ((max >>> 48) & 0xFFFFL);
                 default -> 0;
             };
         }
 
         @Override
         public void set(int index, int value) {
-            int unsignedVal = value & 0xFFFF;
+            long unsignedVal = value & 0xFFFFL;
             switch (index) {
-                case 0 -> clientEnergy = (clientEnergy & ~0xFFFF) | unsignedVal;
-                case 1 -> clientEnergy = (clientEnergy & 0xFFFF) | (unsignedVal << 16);
-                case 2 -> clientMaxEnergy = (clientMaxEnergy & ~0xFFFF) | unsignedVal;
-                case 3 -> clientMaxEnergy = (clientMaxEnergy & 0xFFFF) | (unsignedVal << 16);
+                case 0 -> clientEnergyLong = (clientEnergyLong & ~0xFFFFL) | unsignedVal;
+                case 1 -> clientEnergyLong = (clientEnergyLong & ~(0xFFFFL << 16)) | (unsignedVal << 16);
+                case 2 -> clientEnergyLong = (clientEnergyLong & ~(0xFFFFL << 32)) | (unsignedVal << 32);
+                case 3 -> clientEnergyLong = (clientEnergyLong & ~(0xFFFFL << 48)) | (unsignedVal << 48);
+                case 4 -> clientMaxEnergyLong = (clientMaxEnergyLong & ~0xFFFFL) | unsignedVal;
+                case 5 -> clientMaxEnergyLong = (clientMaxEnergyLong & ~(0xFFFFL << 16)) | (unsignedVal << 16);
+                case 6 -> clientMaxEnergyLong = (clientMaxEnergyLong & ~(0xFFFFL << 32)) | (unsignedVal << 32);
+                case 7 -> clientMaxEnergyLong = (clientMaxEnergyLong & ~(0xFFFFL << 48)) | (unsignedVal << 48);
             }
+            clientEnergy = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, clientEnergyLong));
+            clientMaxEnergy = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, clientMaxEnergyLong));
         }
 
         @Override
         public int getCount() {
-            return 4;
+            return 8;
         }
     };
 
@@ -594,10 +611,11 @@ public class TerminalMenu extends AbstractContainerMenu {
 
         public ItemStack getDisplayStack() {
             if (isFluid) {
-                if ("minecraft:water".equals(fluidId)) return new ItemStack(ModItems.WATER_SOURCE.get());
-                if ("minecraft:lava".equals(fluidId)) return new ItemStack(ModItems.LAVA_SOURCE.get());
-                if ("minecraft:milk".equals(fluidId) || "neoforge:milk".equals(fluidId)) return new ItemStack(ModItems.MILK_SOURCE.get());
-                if ("sophisticatedcore:xp_still".equals(fluidId) || fluidId.contains("xp") || fluidId.contains("experience")) return new ItemStack(ModItems.XP_SOURCE.get());
+                var fl = BuiltInRegistries.FLUID.get(Identifier.parse(fluidId)).map(net.minecraft.core.Holder::value).orElse(Fluids.EMPTY);
+                var fs = fl.defaultFluidState();
+                if (fs.is(FLUID_TAG_LAVA)) return new ItemStack(ModItems.LAVA_SOURCE.get());
+                if (fs.is(FLUID_TAG_MILK)) return new ItemStack(ModItems.MILK_SOURCE.get());
+                if (fs.is(FLUID_TAG_XP)) return new ItemStack(ModItems.XP_SOURCE.get());
                 return new ItemStack(ModItems.WATER_SOURCE.get());
             }
             return itemPrototype.copy();
@@ -960,45 +978,53 @@ public class TerminalMenu extends AbstractContainerMenu {
         return terminalHeight;
     }
 
-    public int getEnergy() {
+    public long getEnergyLong() {
         if (!isServer) {
-            return clientEnergy;
+            return clientEnergyLong;
         }
         if (isBlock) {
-            return blockEntity != null ? blockEntity.getStoredEnergy() : 0;
+            return blockEntity != null ? blockEntity.getTotalEnergyStored() : 0L;
         } else {
             if (terminalStack.getItem() instanceof CreativeTerminalItem) {
-                return 50_000;
+                return 50_000L;
             }
             if (remoteBlockEntity != null) {
-                return remoteBlockEntity.getStoredEnergy();
+                return remoteBlockEntity.getTotalEnergyStored();
             }
-            return TerminalItem.getEnergy(terminalStack);
+            return (long) TerminalItem.getEnergy(terminalStack);
         }
     }
 
-    public int getMaxEnergy() {
+    public long getMaxEnergyLong() {
         if (!isServer) {
-            return clientMaxEnergy;
+            return clientMaxEnergyLong;
         }
         if (isBlock) {
-            return com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.MAX_ENERGY;
+            return blockEntity != null ? blockEntity.getTotalEnergyCapacity() : (long) com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.MAX_ENERGY;
         } else {
             if (remoteBlockEntity != null) {
-                return com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.MAX_ENERGY;
+                return remoteBlockEntity.getTotalEnergyCapacity();
             }
-            return TerminalItem.MAX_ENERGY;
+            return (long) TerminalItem.MAX_ENERGY;
         }
+    }
+
+    public int getEnergy() {
+        return (int) Math.min(Integer.MAX_VALUE, getEnergyLong());
+    }
+
+    public int getMaxEnergy() {
+        return (int) Math.min(Integer.MAX_VALUE, getMaxEnergyLong());
     }
 
     public boolean hasPower() {
         if (!isServer) {
-            return clientEnergy > 0;
+            return getEnergyLong() > 0;
         }
         if (terminalStack.getItem() instanceof CreativeTerminalItem) {
             return true;
         }
-        return getEnergy() > 0;
+        return getEnergyLong() > 0;
     }
 
     public void consumeActionEnergy(int amount) {
@@ -1464,8 +1490,10 @@ public class TerminalMenu extends AbstractContainerMenu {
         if (targetBe != null) {
             return targetBe.hasNetworkItemDrive();
         }
-        if (!this.driveContainer.getItem(0).isEmpty() && this.driveContainer.getItem(0).getItem() instanceof ItemDiskDriveItem) {
-            return true;
+        for (int i = 0; i < 2; i++) {
+            if (!this.driveContainer.getItem(i).isEmpty() && this.driveContainer.getItem(i).getItem() instanceof ItemDiskDriveItem) {
+                return true;
+            }
         }
         return this.hasItemDriveSynced;
     }
@@ -1475,14 +1503,29 @@ public class TerminalMenu extends AbstractContainerMenu {
         if (targetBe != null) {
             return targetBe.hasNetworkFluidDrive();
         }
-        if (!this.driveContainer.getItem(1).isEmpty() && this.driveContainer.getItem(1).getItem() instanceof FluidDiskDriveItem) {
-            return true;
+        for (int i = 0; i < 2; i++) {
+            if (!this.driveContainer.getItem(i).isEmpty() && this.driveContainer.getItem(i).getItem() instanceof FluidDiskDriveItem) {
+                return true;
+            }
         }
         return this.hasFluidDriveSynced;
     }
 
+    public boolean hasNetworkPowerDrive() {
+        TerminalBlockEntity targetBe = this.remoteBlockEntity != null ? this.remoteBlockEntity : this.blockEntity;
+        if (targetBe != null) {
+            return targetBe.hasNetworkPowerDrive();
+        }
+        for (int i = 0; i < 2; i++) {
+            if (!this.driveContainer.getItem(i).isEmpty() && this.driveContainer.getItem(i).getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public boolean hasAnyStorageDrive() {
-        return hasNetworkItemDrive() || hasNetworkFluidDrive();
+        return hasNetworkItemDrive() || hasNetworkFluidDrive() || hasNetworkPowerDrive();
     }
 
     public boolean hasInsertedDrive() {
@@ -2659,6 +2702,9 @@ public class TerminalMenu extends AbstractContainerMenu {
         if (!isServer || this.isLoading) return;
         if (this.blockEntity != null) {
             this.blockEntity.setChanged();
+            if (this.blockEntity.getLevel() != null && !this.blockEntity.getLevel().isClientSide()) {
+                this.blockEntity.getLevel().invalidateCapabilities(this.blockEntity.getBlockPos());
+            }
         }
         if (!this.isBlock && this.isWirelessLinked()) {
             saveTerminalData();
@@ -3209,16 +3255,22 @@ public class TerminalMenu extends AbstractContainerMenu {
 
     private List<TerminalBlockEntity.AvailableDrive> getStandaloneItemDrives() {
         List<TerminalBlockEntity.AvailableDrive> list = new ArrayList<>();
-        if (!driveContainer.getItem(0).isEmpty() && driveContainer.getItem(0).getItem() instanceof ItemDiskDriveItem) {
-            list.add(new TerminalBlockEntity.AvailableDrive(driveContainer.getItem(0), 0, st -> driveContainer.setItem(0, st), () -> {}, false, null));
+        for (int i = 0; i < 2; i++) {
+            final int slotIdx = i;
+            if (!driveContainer.getItem(slotIdx).isEmpty() && driveContainer.getItem(slotIdx).getItem() instanceof ItemDiskDriveItem) {
+                list.add(new TerminalBlockEntity.AvailableDrive(driveContainer.getItem(slotIdx), 0, st -> driveContainer.setItem(slotIdx, st), () -> {}, false, null));
+            }
         }
         return list;
     }
 
     private List<TerminalBlockEntity.AvailableDrive> getStandaloneFluidDrives() {
         List<TerminalBlockEntity.AvailableDrive> list = new ArrayList<>();
-        if (!driveContainer.getItem(1).isEmpty() && driveContainer.getItem(1).getItem() instanceof FluidDiskDriveItem) {
-            list.add(new TerminalBlockEntity.AvailableDrive(driveContainer.getItem(1), 0, st -> driveContainer.setItem(1, st), () -> {}, false, null));
+        for (int i = 0; i < 2; i++) {
+            final int slotIdx = i;
+            if (!driveContainer.getItem(slotIdx).isEmpty() && driveContainer.getItem(slotIdx).getItem() instanceof FluidDiskDriveItem) {
+                list.add(new TerminalBlockEntity.AvailableDrive(driveContainer.getItem(slotIdx), 0, st -> driveContainer.setItem(slotIdx, st), () -> {}, false, null));
+            }
         }
         return list;
     }
@@ -3932,8 +3984,8 @@ public class TerminalMenu extends AbstractContainerMenu {
         tag.putBoolean("WirelessLinked", isWirelessLinked());
 
         TerminalBlockEntity targetBe = this.remoteBlockEntity != null ? this.remoteBlockEntity : this.blockEntity;
-        boolean hasItem = targetBe != null ? targetBe.hasNetworkItemDrive() : (!driveContainer.getItem(0).isEmpty() && driveContainer.getItem(0).getItem() instanceof ItemDiskDriveItem);
-        boolean hasFluid = targetBe != null ? targetBe.hasNetworkFluidDrive() : (!driveContainer.getItem(1).isEmpty() && driveContainer.getItem(1).getItem() instanceof FluidDiskDriveItem);
+        boolean hasItem = targetBe != null ? targetBe.hasNetworkItemDrive() : !getStandaloneItemDrives().isEmpty();
+        boolean hasFluid = targetBe != null ? targetBe.hasNetworkFluidDrive() : !getStandaloneFluidDrives().isEmpty();
         tag.putBoolean("HasItemDrive", hasItem);
         tag.putBoolean("HasFluidDrive", hasFluid);
 
@@ -4591,13 +4643,6 @@ public class TerminalMenu extends AbstractContainerMenu {
 
     private boolean isFluidBucket(ItemStack stack) {
         if (stack.isEmpty()) return false;
-        if (stack.is(Items.WATER_BUCKET) || stack.is(Items.LAVA_BUCKET) || stack.is(Items.MILK_BUCKET) || stack.getItem() instanceof BucketItem) {
-            return true;
-        }
-        Identifier key = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        if (key != null && key.getNamespace().equals("sophisticatedcore") && key.getPath().contains("xp")) {
-            return true;
-        }
         var opt = net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(stack);
         if (opt.isPresent() && !opt.get().isEmpty()) return true;
 
@@ -4612,42 +4657,30 @@ public class TerminalMenu extends AbstractContainerMenu {
 
     private void handleDepositFluidBucket(ItemStack carried) {
         String fluidId = "";
-        long depositAmount = 1000L;
-        if (carried.is(Items.WATER_BUCKET)) fluidId = "minecraft:water";
-        else if (carried.is(Items.LAVA_BUCKET)) fluidId = "minecraft:lava";
-        else if (carried.is(Items.MILK_BUCKET)) fluidId = BuiltInRegistries.FLUID.getKey(net.neoforged.neoforge.common.NeoForgeMod.MILK.get()).toString();
-        else if (carried.getItem() instanceof BucketItem bItem && bItem.content != Fluids.EMPTY) {
-            fluidId = BuiltInRegistries.FLUID.getKey(bItem.content).toString();
+        long depositAmount = 0L;
+        var opt = net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(carried);
+        if (opt.isPresent() && !opt.get().isEmpty()) {
+            fluidId = BuiltInRegistries.FLUID.getKey(opt.get().getFluid()).toString();
+            depositAmount = opt.get().getAmount();
         } else {
-            Identifier key = BuiltInRegistries.ITEM.getKey(carried.getItem());
-            if (key != null && key.getNamespace().equals("sophisticatedcore") && key.getPath().contains("xp")) {
-                fluidId = "sophisticatedcore:xp_still";
-            } else {
-                var opt = net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(carried);
-                if (opt.isPresent() && !opt.get().isEmpty()) {
-                    fluidId = BuiltInRegistries.FLUID.getKey(opt.get().getFluid()).toString();
-                    depositAmount = opt.get().getAmount();
-                } else {
-                    var cap = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(carried).getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
-                    if (cap != null) {
-                        for (int i = 0; i < cap.size(); i++) {
-                            var res = cap.getResource(i);
-                            if (!res.isEmpty() && cap.getAmountAsLong(i) > 0) {
-                                fluidId = BuiltInRegistries.FLUID.getKey(res.getFluid()).toString();
-                                depositAmount = cap.getAmountAsLong(i);
-                                break;
-                            }
-                        }
+            var cap = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(carried).getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
+            if (cap != null) {
+                for (int i = 0; i < cap.size(); i++) {
+                    var res = cap.getResource(i);
+                    if (!res.isEmpty() && cap.getAmountAsLong(i) > 0) {
+                        fluidId = BuiltInRegistries.FLUID.getKey(res.getFluid()).toString();
+                        depositAmount = cap.getAmountAsLong(i);
+                        break;
                     }
                 }
             }
         }
 
-        if ("minecraft:milk".equals(fluidId)) {
-            fluidId = BuiltInRegistries.FLUID.getKey(net.neoforged.neoforge.common.NeoForgeMod.MILK.get()).toString();
-        }
-
         if (fluidId.isEmpty() || depositAmount <= 0) return;
+
+        // Respect the terminalmod:storage_blacklist fluid tag
+        var depositFluid = BuiltInRegistries.FLUID.get(Identifier.parse(fluidId)).map(net.minecraft.core.Holder::value).orElse(Fluids.EMPTY);
+        if (!com.cosmicchew.terminalmod.storage.StoredFluidStack.isStorable(new net.neoforged.neoforge.fluids.FluidStack(depositFluid, 1))) return;
 
         boolean merged = false;
         for (StoredEntry existing : activeEntries) {
@@ -4664,39 +4697,34 @@ public class TerminalMenu extends AbstractContainerMenu {
         }
 
         if (merged) {
+            // Leave behind whatever the container's own capability says is the emptied container
+            ItemStack emptied = ItemStack.EMPTY;
+            var handlerOpt = net.neoforged.neoforge.fluids.FluidUtil.getFluidHandler(carried.copyWithCount(1));
+            if (handlerOpt.isPresent()) {
+                var h = handlerOpt.get();
+                h.drain(Integer.MAX_VALUE, net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+                emptied = h.getContainer();
+            }
             if (carried.getCount() == 1) {
-                this.setCarried(new ItemStack(Items.BUCKET));
+                this.setCarried(emptied);
             } else {
                 carried.shrink(1);
-                ItemStack empty = new ItemStack(Items.BUCKET);
-                if (!player.getInventory().add(empty)) {
-                    player.drop(empty, false);
+                if (!emptied.isEmpty() && !player.getInventory().add(emptied)) {
+                    player.drop(emptied, false);
                 }
             }
         }
     }
 
     private ItemStack getFilledBucketFor(String fluidId) {
-        if ("minecraft:water".equals(fluidId)) return new ItemStack(Items.WATER_BUCKET);
-        if ("minecraft:lava".equals(fluidId)) return new ItemStack(Items.LAVA_BUCKET);
-        if ("minecraft:milk".equals(fluidId) || "neoforge:milk".equals(fluidId)) return new ItemStack(Items.MILK_BUCKET);
-        if ("sophisticatedcore:xp_still".equals(fluidId) || fluidId.contains("xp")) {
-            var xpBucket = BuiltInRegistries.ITEM.get(Identifier.fromNamespaceAndPath("sophisticatedcore", "xp_bucket"))
-                    .map(net.minecraft.core.Holder::value)
-                    .orElse(Items.AIR);
-            if (xpBucket != Items.AIR) {
-                return new ItemStack(xpBucket);
-            }
-        }
         return BuiltInRegistries.FLUID.get(Identifier.parse(fluidId))
                 .map(net.minecraft.core.Holder::value)
                 .map(f -> {
                     var b = f.getBucket();
-                    return (b != null && b != Items.AIR) ? new ItemStack(b) : new ItemStack(Items.WATER_BUCKET);
+                    return (b != null && b != Items.AIR) ? new ItemStack(b) : ItemStack.EMPTY;
                 })
-                .orElse(new ItemStack(Items.WATER_BUCKET));
+                .orElse(ItemStack.EMPTY);
     }
-
     // Autocrafting Material Validation & Execution
     public record AutocraftCheckResult(
             boolean canCraft,
@@ -4963,11 +4991,19 @@ public class TerminalMenu extends AbstractContainerMenu {
             this.isLoading = true;
             try {
                 this.totalStorageCapacity = totalCap;
+                if (tag.contains("EnergyLong")) {
+                    this.clientEnergyLong = tag.getLongOr("EnergyLong", 0L);
+                }
+                if (tag.contains("MaxEnergyLong")) {
+                    this.clientMaxEnergyLong = tag.getLongOr("MaxEnergyLong", 100_000L);
+                }
                 if (tag.contains("Energy")) {
                     this.clientEnergy = tag.getIntOr("Energy", 0);
+                    if (this.clientEnergyLong == 0L) this.clientEnergyLong = this.clientEnergy;
                 }
                 if (tag.contains("MaxEnergy")) {
                     this.clientMaxEnergy = tag.getIntOr("MaxEnergy", 100_000);
+                    if (this.clientMaxEnergyLong == 0L) this.clientMaxEnergyLong = this.clientMaxEnergy;
                 }
             activeEntries.clear();
             slotMetadataMap.clear();
@@ -5466,6 +5502,8 @@ public class TerminalMenu extends AbstractContainerMenu {
         tag.putBoolean("IsBlock", this.isBlock);
         tag.putInt("Energy", getEnergy());
         tag.putInt("MaxEnergy", getMaxEnergy());
+        tag.putLong("EnergyLong", getEnergyLong());
+        tag.putLong("MaxEnergyLong", getMaxEnergyLong());
         tag.putInt("ActiveModule", activeModule.ordinal());
         if (activeRightFarmType != null) {
             tag.putInt("ActiveRightFarm", activeRightFarmType.ordinal());
@@ -5613,8 +5651,8 @@ public class TerminalMenu extends AbstractContainerMenu {
         tag.putBoolean("WirelessLinked", isWirelessLinked());
 
         TerminalBlockEntity targetBe = this.remoteBlockEntity != null ? this.remoteBlockEntity : this.blockEntity;
-        boolean hasItem = targetBe != null ? targetBe.hasNetworkItemDrive() : (!driveContainer.getItem(0).isEmpty() && driveContainer.getItem(0).getItem() instanceof ItemDiskDriveItem);
-        boolean hasFluid = targetBe != null ? targetBe.hasNetworkFluidDrive() : (!driveContainer.getItem(1).isEmpty() && driveContainer.getItem(1).getItem() instanceof FluidDiskDriveItem);
+        boolean hasItem = targetBe != null ? targetBe.hasNetworkItemDrive() : !getStandaloneItemDrives().isEmpty();
+        boolean hasFluid = targetBe != null ? targetBe.hasNetworkFluidDrive() : !getStandaloneFluidDrives().isEmpty();
         tag.putBoolean("HasItemDrive", hasItem);
         tag.putBoolean("HasFluidDrive", hasFluid);
 
@@ -6911,17 +6949,11 @@ public class TerminalMenu extends AbstractContainerMenu {
                 }
                 slot.onTake(p, slotStack);
             } else if (index >= playerInvStartIndex && index < hotbarStartIndex + 9) {
-                if (slotStack.getItem() instanceof ItemDiskDriveItem) {
+                if (DriveSlot.isDriveItem(slotStack)) {
                     if (!this.isBlock && this.isWirelessLinked()) {
                         return ItemStack.EMPTY;
                     } else if (driveSlot0Index >= 0 && driveSlot0Index < this.slots.size() && this.moveItemStackTo(slotStack, driveSlot0Index, driveSlot0Index + 1, false)) {
                         onDriveSlotChanged();
-                    } else {
-                        return ItemStack.EMPTY;
-                    }
-                } else if (slotStack.getItem() instanceof FluidDiskDriveItem) {
-                    if (!this.isBlock && this.isWirelessLinked()) {
-                        return ItemStack.EMPTY;
                     } else if (driveSlot1Index >= 0 && driveSlot1Index < this.slots.size() && this.moveItemStackTo(slotStack, driveSlot1Index, driveSlot1Index + 1, false)) {
                         onDriveSlotChanged();
                     } else {

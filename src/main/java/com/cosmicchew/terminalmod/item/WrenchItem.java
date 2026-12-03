@@ -116,11 +116,11 @@ public class WrenchItem extends Item {
             if (!dropStack.isEmpty()) {
                 if (!level.isClientSide()) {
                     if (be instanceof ItemPipeBlockEntity pBe) {
-                        net.minecraft.world.Containers.dropContents(level, pos, pBe.getUpgradeContainer());
+                        pBe.dropAllUpgrades(level, pos);
                     } else if (be instanceof FluidPipeBlockEntity fBe) {
-                        net.minecraft.world.Containers.dropContents(level, pos, fBe.getUpgradeContainer());
+                        fBe.dropAllUpgrades(level, pos);
                     } else if (be instanceof UniversalCableBlockEntity uBe) {
-                        net.minecraft.world.Containers.dropContents(level, pos, uBe.getUpgradeContainer());
+                        uBe.dropAllUpgrades(level, pos);
                     } else if (be instanceof net.minecraft.world.Container container) {
                         net.minecraft.world.Containers.dropContents(level, pos, container);
                     }
@@ -137,9 +137,7 @@ public class WrenchItem extends Item {
         // 2. Regular Right-Click (without sneaking)
         if (player != null && !player.isShiftKeyDown()) {
             // A) Conduit Arm Connection Mode Cycling
-            boolean isConduit = (block instanceof ItemPipeBlock
-                    || block instanceof FluidPipeBlock
-                    || block instanceof UniversalCableBlock
+            boolean isConduit = (block instanceof UniversalCableBlock
                     || block instanceof PowerCableBlock);
 
             boolean isRotatable = (block instanceof TerminalBlock
@@ -167,10 +165,6 @@ public class WrenchItem extends Item {
                     newMode = cableBe.cycleSideMode(targetDir, null);
                 } else if (block instanceof PowerCableBlock && be instanceof PowerCableBlockEntity cableBe) {
                     newMode = cableBe.cycleSideMode(targetDir, null);
-                } else if (block instanceof ItemPipeBlock && be instanceof ItemPipeBlockEntity pipeBe) {
-                    newMode = pipeBe.cycleSideMode(targetDir);
-                } else if (block instanceof FluidPipeBlock && be instanceof FluidPipeBlockEntity pipeBe) {
-                    newMode = pipeBe.cycleSideMode(targetDir);
                 }
 
                 if (newMode != null) {

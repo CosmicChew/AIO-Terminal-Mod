@@ -17,6 +17,11 @@ public class ModDataComponents {
                     builder.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT)
             );
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Long>> STORED_ENERGY_LONG =
+            DATA_COMPONENTS.registerComponentType("stored_energy_long", builder ->
+                    builder.persistent(Codec.LONG).networkSynchronized(ByteBufCodecs.VAR_LONG)
+            );
+
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<net.neoforged.neoforge.fluids.FluidStack>> STORED_FLUID =
             DATA_COMPONENTS.registerComponentType("stored_fluid", builder ->
                     builder.persistent(net.neoforged.neoforge.fluids.FluidStack.CODEC)

@@ -127,6 +127,11 @@ public class TerminalMod {
                     ModBlockEntities.DRIVE_BAY_BLOCK_ENTITY.get(),
                     (be, side) -> null
             );
+            event.registerBlockEntity(
+                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    ModBlockEntities.DRIVE_BAY_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
 
             // Handheld Terminal Energy Capability
             java.util.List<net.minecraft.world.item.Item> terminalItems = new java.util.ArrayList<>();
@@ -141,6 +146,15 @@ public class TerminalMod {
                         net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM,
                         (stack, ctx) -> item instanceof TerminalItem term ? term.getEnergyHandler(ctx) : null,
                         item
+                );
+            }
+
+            // Power Bank Drive Energy Capability
+            for (var powerDrive : ModItems.ALL_POWER_DRIVES) {
+                event.registerItem(
+                        net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM,
+                        (stack, ctx) -> powerDrive.get().getEnergyHandler(ctx),
+                        powerDrive.get()
                 );
             }
 

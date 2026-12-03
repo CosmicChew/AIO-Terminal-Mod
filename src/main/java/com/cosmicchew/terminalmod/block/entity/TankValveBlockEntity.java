@@ -208,23 +208,21 @@ public class TankValveBlockEntity extends FluidTankBlockEntity {
 
     private boolean tryPumpSourceAt(Level level, BlockPos pos, BlockPos targetPos) {
         if (!level.isLoaded(targetPos)) return false;
+        if (!com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat.canAutomateAt(level, pos, targetPos)) {
+            return false;
+        }
 
         FluidState fluidState = level.getFluidState(targetPos);
         if (!fluidState.isSource()) return false;
 
-        Fluid fluid = fluidState.getType();
-        Fluid sourceFluid = Fluids.EMPTY;
-        if (fluidState.is(FluidTags.WATER) || fluid == Fluids.WATER) {
-            sourceFluid = Fluids.WATER;
-        } else if (fluidState.is(FluidTags.LAVA) || fluid == Fluids.LAVA) {
-            sourceFluid = Fluids.LAVA;
-        }
+        Fluid sourceFluid = fluidState.getType();
         if (sourceFluid == Fluids.EMPTY) return false;
+        FluidStack pumpStack = new FluidStack(sourceFluid, 1000);
+        if (!com.cosmicchew.terminalmod.storage.StoredFluidStack.isStorable(pumpStack)) return false;
 
         IFluidHandler myHandler = getFluidHandler(null);
         if (myHandler == null) return false;
 
-        FluidStack pumpStack = new FluidStack(sourceFluid, 1000);
         int mySimulated = myHandler.fill(pumpStack, IFluidHandler.FluidAction.SIMULATE);
         int neededFromNeighbors = 1000 - mySimulated;
 
@@ -268,6 +266,7 @@ public class TankValveBlockEntity extends FluidTankBlockEntity {
         if (stack.isEmpty()) return 0;
         int totalSimulated = 0;
         int remaining = stack.getAmount();
+        var res = net.neoforged.neoforge.transfer.fluid.FluidResource.of(stack);
 
         for (Direction dir : Direction.values()) {
             BlockPos neighborPos = pos.relative(dir);
@@ -278,13 +277,14 @@ public class TankValveBlockEntity extends FluidTankBlockEntity {
                 }
             }
 
-            IFluidHandler neighbor = FluidPipeBlockEntity.getFluidHandlerAt(level, neighborPos, dir.getOpposite());
-            if (neighbor != null && neighbor != getFluidHandler(null)) {
-                FluidStack toTest = new FluidStack(stack.getFluid(), remaining);
-                int accepted = neighbor.fill(toTest, IFluidHandler.FluidAction.SIMULATE);
-                totalSimulated += accepted;
-                remaining -= accepted;
-                if (remaining <= 0) break;
+            var neighbor = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, neighborPos, dir.getOpposite());
+            if (neighbor != null && neighbor != getFluidResourceHandler(null)) {
+                try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.open(null)) {
+                    int accepted = neighbor.insert(res, remaining, tx);
+                    totalSimulated += accepted;
+                    remaining -= accepted;
+                    if (remaining <= 0) break;
+                }
             }
         }
         return totalSimulated;
@@ -294,6 +294,7 @@ public class TankValveBlockEntity extends FluidTankBlockEntity {
         if (stack.isEmpty()) return 0;
         int totalPushed = 0;
         int remaining = stack.getAmount();
+        var res = net.neoforged.neoforge.transfer.fluid.FluidResource.of(stack);
 
         for (Direction dir : Direction.values()) {
             BlockPos neighborPos = pos.relative(dir);
@@ -304,13 +305,17 @@ public class TankValveBlockEntity extends FluidTankBlockEntity {
                 }
             }
 
-            IFluidHandler neighbor = FluidPipeBlockEntity.getFluidHandlerAt(level, neighborPos, dir.getOpposite());
-            if (neighbor != null && neighbor != getFluidHandler(null)) {
-                FluidStack toSend = new FluidStack(stack.getFluid(), remaining);
-                int accepted = neighbor.fill(toSend, IFluidHandler.FluidAction.EXECUTE);
-                totalPushed += accepted;
-                remaining -= accepted;
-                if (remaining <= 0) break;
+            var neighbor = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, neighborPos, dir.getOpposite());
+            if (neighbor != null && neighbor != getFluidResourceHandler(null)) {
+                try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.open(null)) {
+                    int accepted = neighbor.insert(res, remaining, tx);
+                    if (accepted > 0) {
+                        tx.commit();
+                        totalPushed += accepted;
+                        remaining -= accepted;
+                        if (remaining <= 0) break;
+                    }
+                }
             }
         }
         return totalPushed;
@@ -331,13 +336,19 @@ public class TankValveBlockEntity extends FluidTankBlockEntity {
                 }
             }
 
-            IFluidHandler neighbor = FluidPipeBlockEntity.getFluidHandlerAt(level, neighborPos, dir.getOpposite());
-            if (neighbor != null && neighbor != myHandler) {
+            var neighbor = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, neighborPos, dir.getOpposite());
+            if (neighbor != null && neighbor != getFluidResourceHandler(null)) {
                 int toPush = Math.min(1000, inTank.getAmount());
-                FluidStack testStack = new FluidStack(inTank.getFluid(), toPush);
-                int filled = neighbor.fill(testStack, IFluidHandler.FluidAction.EXECUTE);
+                var res = net.neoforged.neoforge.transfer.fluid.FluidResource.of(inTank);
+                int filled = 0;
+                try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.open(null)) {
+                    filled = neighbor.insert(res, toPush, tx);
+                    if (filled > 0) {
+                        tx.commit();
+                    }
+                }
                 if (filled > 0) {
-                    myHandler.drain(new FluidStack(inTank.getFluid(), filled), IFluidHandler.FluidAction.EXECUTE);
+                    myHandler.drain(inTank.copyWithAmount(filled), IFluidHandler.FluidAction.EXECUTE);
                     inTank = myHandler.getFluidInTank(0);
                     if (inTank.isEmpty()) break;
                 }

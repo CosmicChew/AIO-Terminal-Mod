@@ -43,6 +43,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Optional;
 
 public class BasicCrusherBlockEntity extends BlockEntity implements MenuProvider, WorldlyContainer {
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.level.material.Fluid> WATER_TAG = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.FLUID, net.minecraft.resources.Identifier.fromNamespaceAndPath("c", "water"));
+
     public static final int SLOT_INPUT = 0;
     public static final int SLOT_OUTPUT = 1;
     public static final int SLOT_FUEL = 2;
@@ -122,12 +124,12 @@ public class BasicCrusherBlockEntity extends BlockEntity implements MenuProvider
 
         @Override
         public boolean isValid(int index, FluidResource resource) {
-            return resource.is(Fluids.WATER);
+            return resource.getFluid().defaultFluidState().is(WATER_TAG);
         }
 
         @Override
         public int insert(int index, FluidResource resource, int amount, TransactionContext transaction) {
-            if (resource.isEmpty() || amount <= 0 || !resource.is(Fluids.WATER)) return 0;
+            if (resource.isEmpty() || amount <= 0 || !resource.getFluid().defaultFluidState().is(WATER_TAG)) return 0;
             long space = TANK_CAPACITY - storedWater;
             int toInsert = (int) Math.min(amount, space);
             if (toInsert <= 0) return 0;

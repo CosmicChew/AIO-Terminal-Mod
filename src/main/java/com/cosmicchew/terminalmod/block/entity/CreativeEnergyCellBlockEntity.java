@@ -119,15 +119,27 @@ public class CreativeEnergyCellBlockEntity extends EnergyCellBlockEntity {
         if (!chargeStack.isEmpty()) {
             if (chargeStack.getItem() instanceof TerminalItem) {
                 TerminalItem.receiveEnergy(chargeStack, Integer.MAX_VALUE, false);
+                setChanged();
+            } else if (chargeStack.getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem drive) {
+                if (!drive.getTier().isCreative()) {
+                    com.cosmicchew.terminalmod.item.PowerBankDriveItem.setStoredEnergy(chargeStack, drive.getCapacity());
+                    setChanged();
+                }
             } else {
                 var itemAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(chargeStack);
                 EnergyHandler itemEnergy = itemAccess.getCapability(Capabilities.Energy.ITEM);
                 if (itemEnergy != null) {
+                    int accepted;
                     try (Transaction tx = Transaction.open(null)) {
-                        int accepted = itemEnergy.insert(Integer.MAX_VALUE, tx);
+                        accepted = itemEnergy.insert(Integer.MAX_VALUE, tx);
                         if (accepted > 0) {
                             tx.commit();
                         }
+                    }
+                    if (accepted > 0) {
+                        var updatedRes = itemAccess.getResource();
+                        int updatedAmt = itemAccess.getAmount();
+                        this.setItem(SLOT_CHARGE, updatedRes.isEmpty() || updatedAmt <= 0 ? ItemStack.EMPTY : updatedRes.toStack(updatedAmt));
                     }
                 }
             }

@@ -106,6 +106,19 @@ public class ModItems {
     public static final DeferredItem<FluidDiskDriveItem> NETHERITE_FLUID_DRIVE = registerFluidDrive("netherite_fluid_drive", DriveTier.NETHERITE);
     public static final DeferredItem<FluidDiskDriveItem> CREATIVE_FLUID_DRIVE = registerFluidDrive("creative_fluid_drive", DriveTier.CREATIVE);
 
+    // Power Bank Drives
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.PowerBankDriveItem> COPPER_POWER_DRIVE = registerPowerDrive("copper_power_drive", DriveTier.COPPER);
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.PowerBankDriveItem> IRON_POWER_DRIVE = registerPowerDrive("iron_power_drive", DriveTier.IRON);
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.PowerBankDriveItem> GOLD_POWER_DRIVE = registerPowerDrive("gold_power_drive", DriveTier.GOLD);
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.PowerBankDriveItem> EMERALD_POWER_DRIVE = registerPowerDrive("emerald_power_drive", DriveTier.EMERALD);
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.PowerBankDriveItem> DIAMOND_POWER_DRIVE = registerPowerDrive("diamond_power_drive", DriveTier.DIAMOND);
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.PowerBankDriveItem> NETHERITE_POWER_DRIVE = registerPowerDrive("netherite_power_drive", DriveTier.NETHERITE);
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.PowerBankDriveItem> CREATIVE_POWER_DRIVE = registerPowerDrive("creative_power_drive", DriveTier.CREATIVE);
+
+    public static final java.util.List<DeferredItem<com.cosmicchew.terminalmod.item.PowerBankDriveItem>> ALL_POWER_DRIVES = java.util.List.of(
+            COPPER_POWER_DRIVE, IRON_POWER_DRIVE, GOLD_POWER_DRIVE, EMERALD_POWER_DRIVE, DIAMOND_POWER_DRIVE, NETHERITE_POWER_DRIVE, CREATIVE_POWER_DRIVE
+    );
+
     // Base Modular Upgrade Card (Blank Card)
     public static final DeferredItem<Item> MODULAR_CARD = ITEMS.registerItem(
             "modular_card",
@@ -551,6 +564,14 @@ public class ModItems {
         return ITEMS.registerItem(
                 name,
                 p -> new FluidDiskDriveItem(p, tier),
+                p -> p.stacksTo(1)
+        );
+    }
+
+    private static DeferredItem<com.cosmicchew.terminalmod.item.PowerBankDriveItem> registerPowerDrive(String name, DriveTier tier) {
+        return ITEMS.registerItem(
+                name,
+                p -> new com.cosmicchew.terminalmod.item.PowerBankDriveItem(p, tier),
                 p -> p.stacksTo(1)
         );
     }

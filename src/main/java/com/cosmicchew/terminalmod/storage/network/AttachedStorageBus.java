@@ -104,7 +104,7 @@ public class AttachedStorageBus {
     public boolean shouldTransfer(ItemStack stack, @Nullable Level level) {
         IItemConduit c = getConduit(level);
         if (c != null) {
-            return c.shouldTransferItem(stack);
+            return c.shouldTransferItem(targetSide.getOpposite(), stack);
         }
         return true;
     }

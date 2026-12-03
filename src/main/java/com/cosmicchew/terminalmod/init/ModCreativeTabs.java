@@ -53,6 +53,16 @@ public class ModCreativeTabs {
                         output.accept(ModItems.DIAMOND_FLUID_DRIVE.get());
                         output.accept(ModItems.NETHERITE_FLUID_DRIVE.get());
                         output.accept(ModItems.CREATIVE_FLUID_DRIVE.get());
+
+                        // Power Bank Drives
+                        output.accept(ModItems.COPPER_POWER_DRIVE.get());
+                        output.accept(ModItems.IRON_POWER_DRIVE.get());
+                        output.accept(ModItems.GOLD_POWER_DRIVE.get());
+                        output.accept(ModItems.EMERALD_POWER_DRIVE.get());
+                        output.accept(ModItems.DIAMOND_POWER_DRIVE.get());
+                        output.accept(ModItems.NETHERITE_POWER_DRIVE.get());
+                        output.accept(ModItems.CREATIVE_POWER_DRIVE.get());
+
                         output.accept(ModItems.DISK_WORKBENCH.get());
                         output.accept(ModItems.DRIVE_BAY.get());
 

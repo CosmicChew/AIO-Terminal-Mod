@@ -2,9 +2,11 @@ package com.cosmicchew.terminalmod.menu;
 
 import com.cosmicchew.terminalmod.block.entity.FluidPipeBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.PipeMode;
+import com.cosmicchew.terminalmod.config.ServerConfig;
 import com.cosmicchew.terminalmod.init.ModMenuTypes;
 import com.cosmicchew.terminalmod.item.PipeUpgradeItem;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -24,6 +26,7 @@ import net.minecraft.world.level.storage.ValueInput;
 
 public class FluidPipeMenu extends AbstractContainerMenu {
     private final BlockPos pipePos;
+    private final Direction face;
     private final FluidPipeBlockEntity pipeBe;
     private final SimpleContainer upgradeContainer;
     private PipeMode mode;
@@ -37,17 +40,20 @@ public class FluidPipeMenu extends AbstractContainerMenu {
         ProblemReporter reporter = ProblemReporter.DISCARDING;
         ValueInput in = TagValueInput.create(reporter, playerInventory.player.level().registryAccess(), initialData);
         this.pipePos = BlockPos.of(in.getLongOr("PipePos", 0L));
+        int faceIdx = in.getIntOr("Face", Direction.NORTH.get3DDataValue());
+        this.face = (faceIdx >= 0 && faceIdx < 6) ? Direction.from3DDataValue(faceIdx) : Direction.NORTH;
         this.pipeBe = null;
-        this.mode = PipeMode.fromOrdinal(in.getIntOr("Mode", 0));
+        this.mode = PipeMode.fromOrdinal(in.getIntOr("Mode", PipeMode.PASSIVE.ordinal()));
         this.transferAmount = in.getIntOr("TransferAmount", 1000);
         this.roundRobin = in.getBooleanOr("RoundRobin", false);
         this.upgradeContainer = new SimpleContainer(2);
 
         String fluidId = in.getStringOr("FilterFluid", "");
         if (!fluidId.isEmpty()) {
-            this.filterFluid = BuiltInRegistries.FLUID.get(Identifier.parse(fluidId))
-                    .map(net.minecraft.core.Holder::value)
-                    .orElse(Fluids.EMPTY);
+            Identifier parsed = Identifier.tryParse(fluidId);
+            this.filterFluid = parsed != null
+                    ? BuiltInRegistries.FLUID.get(parsed).map(net.minecraft.core.Holder::value).orElse(Fluids.EMPTY)
+                    : Fluids.EMPTY;
         } else {
             this.filterFluid = Fluids.EMPTY;
         }
@@ -61,16 +67,18 @@ public class FluidPipeMenu extends AbstractContainerMenu {
         buildSlots(playerInventory);
     }
 
-    // Server-side Constructor
-    public FluidPipeMenu(int containerId, Inventory playerInventory, FluidPipeBlockEntity pipeBe) {
+    // Server-side Constructor (bound to a specific pipe face)
+    public FluidPipeMenu(int containerId, Inventory playerInventory, FluidPipeBlockEntity pipeBe, Direction face) {
         super(ModMenuTypes.FLUID_PIPE_MENU.get(), containerId);
         this.pipePos = pipeBe.getBlockPos();
+        this.face = face != null ? face : Direction.NORTH;
         this.pipeBe = pipeBe;
-        this.mode = pipeBe.getMode();
-        this.transferAmount = pipeBe.getTransferAmount();
-        this.filterFluid = pipeBe.getFilterFluid();
-        this.roundRobin = pipeBe.isRoundRobin();
-        this.upgradeContainer = pipeBe.getUpgradeContainer();
+        FluidPipeBlockEntity.FaceConfig cfg = pipeBe.getFaceConfig(this.face);
+        this.mode = cfg.getMode();
+        this.transferAmount = cfg.getTransferAmount();
+        this.filterFluid = cfg.getFilterFluid();
+        this.roundRobin = cfg.isRoundRobin();
+        this.upgradeContainer = cfg.getUpgradeContainer();
 
         buildSlots(playerInventory);
     }
@@ -149,13 +157,17 @@ public class FluidPipeMenu extends AbstractContainerMenu {
         return pipePos;
     }
 
+    public Direction getFace() {
+        return face;
+    }
+
     public PipeMode getMode() {
         return mode;
     }
 
     public void setMode(PipeMode mode) {
         this.mode = mode;
-        if (pipeBe != null) pipeBe.setMode(mode);
+        if (pipeBe != null) pipeBe.setMode(this.face, mode);
     }
 
     public int getTransferAmount() {
@@ -163,8 +175,9 @@ public class FluidPipeMenu extends AbstractContainerMenu {
     }
 
     public void setTransferAmount(int amount) {
-        this.transferAmount = Math.max(100, Math.min(32000, amount));
-        if (pipeBe != null) pipeBe.setTransferAmount(this.transferAmount);
+        int max = ServerConfig.getFluidPipeTransferRate();
+        this.transferAmount = Math.max(100, Math.min(max, amount));
+        if (pipeBe != null) pipeBe.setTransferAmount(this.face, this.transferAmount);
     }
 
     public Fluid getFilterFluid() {
@@ -173,7 +186,7 @@ public class FluidPipeMenu extends AbstractContainerMenu {
 
     public void setFilterFluid(Fluid fluid) {
         this.filterFluid = fluid;
-        if (pipeBe != null) pipeBe.setFilterFluid(fluid);
+        if (pipeBe != null) pipeBe.setFilterFluid(this.face, fluid);
     }
 
     public boolean isRoundRobin() {
@@ -182,7 +195,7 @@ public class FluidPipeMenu extends AbstractContainerMenu {
 
     public void setRoundRobin(boolean roundRobin) {
         this.roundRobin = roundRobin;
-        if (pipeBe != null) pipeBe.setRoundRobin(roundRobin);
+        if (pipeBe != null) pipeBe.setRoundRobin(this.face, roundRobin);
     }
 
     public SimpleContainer getUpgradeContainer() {

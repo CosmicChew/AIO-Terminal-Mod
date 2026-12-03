@@ -67,47 +67,11 @@ public class TerminalBlock extends Block implements EntityBlock {
                 return InteractionResult.FAIL;
             }
         }
-        if (player.isShiftKeyDown() && (stack.is(net.minecraft.world.item.Items.BUCKET)
-                || stack.is(net.minecraft.world.item.Items.WATER_BUCKET)
-                || stack.is(net.minecraft.world.item.Items.LAVA_BUCKET)
-                || stack.is(net.minecraft.world.item.Items.MILK_BUCKET)
-                || stack.getItem() instanceof net.minecraft.world.item.BucketItem)) {
+        if (player.isShiftKeyDown() && net.neoforged.neoforge.fluids.FluidUtil.getFluidHandler(stack).isPresent()) {
             if (level.getBlockEntity(pos) instanceof TerminalBlockEntity be) {
                 var handler = be.getFluidHandler(hitResult.getDirection());
-                if (handler != null) {
-                    boolean result = net.neoforged.neoforge.fluids.FluidUtil.interactWithFluidHandler(player, hand, handler);
-                    if (result) {
-                        return InteractionResult.SUCCESS;
-                    }
-                    if (stack.is(net.minecraft.world.item.Items.MILK_BUCKET)) {
-                        var milkFluid = net.neoforged.neoforge.common.NeoForgeMod.MILK.get();
-                        int filled = handler.fill(new net.neoforged.neoforge.fluids.FluidStack(milkFluid, 1000), net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
-                        if (filled == 1000) {
-                            if (!player.getAbilities().instabuild) {
-                                player.setItemInHand(hand, new ItemStack(net.minecraft.world.item.Items.BUCKET));
-                            }
-                            level.playSound(null, pos, net.minecraft.sounds.SoundEvents.BUCKET_EMPTY, net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 1.0F);
-                            return InteractionResult.SUCCESS;
-                        }
-                    }
-                    if (stack.is(net.minecraft.world.item.Items.BUCKET)) {
-                        var milkFluid = net.neoforged.neoforge.common.NeoForgeMod.MILK.get();
-                        var drained = handler.drain(new net.neoforged.neoforge.fluids.FluidStack(milkFluid, 1000), net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE);
-                        if (drained.getAmount() == 1000) {
-                            handler.drain(new net.neoforged.neoforge.fluids.FluidStack(milkFluid, 1000), net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
-                            if (!player.getAbilities().instabuild) {
-                                stack.shrink(1);
-                                ItemStack milkBucket = new ItemStack(net.minecraft.world.item.Items.MILK_BUCKET);
-                                if (stack.isEmpty()) {
-                                    player.setItemInHand(hand, milkBucket);
-                                } else if (!player.getInventory().add(milkBucket)) {
-                                    player.drop(milkBucket, false);
-                                }
-                            }
-                            level.playSound(null, pos, net.minecraft.sounds.SoundEvents.BUCKET_FILL, net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 1.0F);
-                            return InteractionResult.SUCCESS;
-                        }
-                    }
+                if (handler != null && net.neoforged.neoforge.fluids.FluidUtil.interactWithFluidHandler(player, hand, handler)) {
+                    return InteractionResult.SUCCESS;
                 }
             }
         }

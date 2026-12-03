@@ -1,5 +1,8 @@
 package com.cosmicchew.terminalmod.block;
 
+import com.cosmicchew.terminalmod.block.entity.CreativeEnergyCellBlockEntity;
+import com.cosmicchew.terminalmod.block.entity.DriveBayBlockEntity;
+import com.cosmicchew.terminalmod.block.entity.EnergyCellBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.PowerCableBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.SolidGeneratorBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.FluidGeneratorBlockEntity;
@@ -108,11 +111,15 @@ public class PowerCableBlock extends Block implements EntityBlock, LiquidBlockCo
             return true;
         }
 
-        if (neighborBlock instanceof TerminalBlock || neighborBlock instanceof SolidGeneratorBlock || neighborBlock instanceof FluidGeneratorBlock) {
+        if (neighborBlock instanceof TerminalBlock || neighborBlock instanceof DriveBayBlock
+                || neighborBlock instanceof EnergyCellBlock || neighborBlock instanceof CreativeEnergyCellBlock
+                || neighborBlock instanceof SolidGeneratorBlock || neighborBlock instanceof FluidGeneratorBlock) {
             return true;
         }
         BlockEntity be = level.getBlockEntity(neighborPos);
-        if (be instanceof TerminalBlockEntity || be instanceof SolidGeneratorBlockEntity || be instanceof FluidGeneratorBlockEntity) {
+        if (be instanceof TerminalBlockEntity || be instanceof DriveBayBlockEntity
+                || be instanceof EnergyCellBlockEntity || be instanceof CreativeEnergyCellBlockEntity
+                || be instanceof SolidGeneratorBlockEntity || be instanceof FluidGeneratorBlockEntity) {
             return true;
         }
         if (level instanceof Level lvl) {

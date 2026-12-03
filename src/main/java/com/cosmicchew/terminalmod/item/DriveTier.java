@@ -78,4 +78,28 @@ public enum DriveTier {
     public int getColorHex() {
         return colorHex;
     }
+
+    public long getEnergyCapacity() {
+        return switch (this) {
+            case COPPER -> 1_000_000L;
+            case IRON -> 4_000_000L;
+            case GOLD -> 16_000_000L;
+            case EMERALD -> 64_000_000L;
+            case DIAMOND -> 256_000_000L;
+            case NETHERITE -> 1_000_000_000L;
+            case CREATIVE -> Long.MAX_VALUE;
+        };
+    }
+
+    public int getEnergyTransferRate() {
+        return switch (this) {
+            case COPPER -> 100_000;
+            case IRON -> 400_000;
+            case GOLD -> 1_600_000;
+            case EMERALD -> 6_400_000;
+            case DIAMOND -> 25_600_000;
+            case NETHERITE -> 100_000_000;
+            case CREATIVE -> Integer.MAX_VALUE;
+        };
+    }
 }

@@ -73,7 +73,7 @@ public class DriveBayMenu extends AbstractContainerMenu {
                 this.addSlot(new Slot(this.container, slotIndex, 52 + col * 18, 24 + row * 18) {
                     @Override
                     public boolean mayPlace(ItemStack stack) {
-                        return stack.getItem() instanceof ItemDiskDriveItem || stack.getItem() instanceof FluidDiskDriveItem;
+                        return com.cosmicchew.terminalmod.menu.slot.DriveSlot.isDriveItem(stack);
                     }
 
                     @Override
@@ -140,7 +140,7 @@ public class DriveBayMenu extends AbstractContainerMenu {
             }
         } else {
             // From Player Inventory -> Drive Bay (only accept drive items)
-            if (original.getItem() instanceof ItemDiskDriveItem || original.getItem() instanceof FluidDiskDriveItem) {
+            if (com.cosmicchew.terminalmod.menu.slot.DriveSlot.isDriveItem(original)) {
                 if (!this.moveItemStackTo(original, 0, DRIVE_SLOTS_COUNT, false)) {
                     return ItemStack.EMPTY;
                 }

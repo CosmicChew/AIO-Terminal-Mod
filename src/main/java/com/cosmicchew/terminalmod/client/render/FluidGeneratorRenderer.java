@@ -64,38 +64,9 @@ public class FluidGeneratorRenderer implements BlockEntityRenderer<FluidGenerato
         float yMin = 1.51f / 16.0f;
         float yMax = yMin + pct * (14.49f / 16.0f - yMin);
 
-        TextureAtlasSprite sprite = null;
-        int color = 0xFFFFFFFF;
-
-        var fluidModel = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(state.fluid.defaultFluidState());
-        if (fluidModel != null && fluidModel.stillMaterial() != null) {
-            sprite = fluidModel.stillMaterial().sprite();
-        }
-
-        // Fallback to water sprite if fluid has no blockstate model (e.g. milk, xp, or virtual fluids)
-        if (sprite == null) {
-            var waterModel = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(Fluids.WATER.defaultFluidState());
-            if (waterModel != null && waterModel.stillMaterial() != null) {
-                sprite = waterModel.stillMaterial().sprite();
-            }
-        }
+        TextureAtlasSprite sprite = com.cosmicchew.terminalmod.client.FluidClientHelper.sprite(state.fluid);
         if (sprite == null) return;
-
-        Identifier fluidKey = net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(state.fluid);
-        String path = fluidKey != null ? fluidKey.getPath() : "";
-        String namespace = fluidKey != null ? fluidKey.getNamespace() : "";
-
-        if (state.fluid == Fluids.WATER) {
-            color = 0xFF3F76E4;
-        } else if (state.fluid == Fluids.LAVA) {
-            color = 0xFFFFFFFF;
-        } else if (path.equals("milk") || path.contains("milk")) {
-            color = 0xFFFFFFFF; // Milk is pure white
-        } else if ((namespace.equals("sophisticatedcore") && path.contains("xp")) || path.contains("xp") || path.contains("experience")) {
-            color = 0xFF55FF22; // Lime green experience fluid
-        } else if (fluidModel != null && fluidModel.tintSource() != null) {
-            color = fluidModel.tintSource().color(state.fluid.defaultFluidState().createLegacyBlock());
-        }
+        int color = com.cosmicchew.terminalmod.client.FluidClientHelper.tint(state.fluid);
 
         final int renderColor = color;
         final int light = state.lightCoords;

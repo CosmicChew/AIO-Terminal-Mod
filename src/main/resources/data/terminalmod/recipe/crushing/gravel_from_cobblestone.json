@@ -1,6 +1,6 @@
 {
   "type": "terminalmod:crushing",
-  "ingredient": "minecraft:cobblestone",
+  "ingredient": "#c:cobblestones/normal",
   "result": {
     "count": 1,
     "id": "minecraft:gravel"

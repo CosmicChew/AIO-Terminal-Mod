@@ -32,9 +32,9 @@ public enum PipeComponentProvider implements IBlockComponentProvider {
         Direction side = accessor.getSide();
 
         if (be instanceof UniversalCableBlockEntity universal) {
-            boolean item = universal.isItemChannelEnabled();
-            boolean fluid = universal.isFluidChannelEnabled();
-            boolean power = universal.isEnergyChannelEnabled();
+            boolean item = universal.isItemChannelEnabled(side);
+            boolean fluid = universal.isFluidChannelEnabled(side);
+            boolean power = universal.isEnergyChannelEnabled(side);
 
             tooltip.add(Component.literal("Channels: ")
                     .withStyle(ChatFormatting.GRAY)
@@ -47,8 +47,8 @@ public enum PipeComponentProvider implements IBlockComponentProvider {
                     .withStyle(ChatFormatting.GRAY)
                     .append(Component.literal(mode.getDisplayName()).withStyle(getModeColor(mode))));
 
-            int speed = universal.getSpeedUpgradeCount();
-            int stack = universal.getStackUpgradeCount();
+            int speed = universal.getSpeedUpgradeCount(side);
+            int stack = universal.getStackUpgradeCount(side);
             if (speed > 0 || stack > 0) {
                 tooltip.add(Component.literal("Upgrades: ")
                         .withStyle(ChatFormatting.GRAY)
@@ -61,13 +61,19 @@ public enum PipeComponentProvider implements IBlockComponentProvider {
                     .withStyle(ChatFormatting.GRAY)
                     .append(Component.literal("Items").withStyle(ChatFormatting.GREEN)));
 
-            CableSideMode mode = itemPipe.getSideMode(side);
+            var mode = itemPipe.getMode(side);
+            String modeLabel = mode == com.cosmicchew.terminalmod.block.entity.PipeMode.PASSIVE ? "Normal" : mode.getLabel();
+            ChatFormatting modeColor = switch (mode) {
+                case EXTRACT -> ChatFormatting.GREEN;
+                case REQUEST -> ChatFormatting.GOLD;
+                case PASSIVE -> ChatFormatting.WHITE;
+            };
             tooltip.add(Component.literal("Side (" + side.getName().toUpperCase() + "): ")
                     .withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(mode.getDisplayName()).withStyle(getModeColor(mode))));
+                    .append(Component.literal(modeLabel).withStyle(modeColor)));
 
-            int speed = itemPipe.getSpeedUpgradeCount();
-            int stack = itemPipe.getStackUpgradeCount();
+            int speed = itemPipe.getSpeedUpgradeCount(side);
+            int stack = itemPipe.getStackUpgradeCount(side);
             if (speed > 0 || stack > 0) {
                 tooltip.add(Component.literal("Upgrades: ")
                         .withStyle(ChatFormatting.GRAY)
@@ -75,7 +81,7 @@ public enum PipeComponentProvider implements IBlockComponentProvider {
                         .append(Component.literal(" | ").withStyle(ChatFormatting.GRAY))
                         .append(Component.literal(stack + " Stack").withStyle(ChatFormatting.GREEN)));
             }
-            if (itemPipe.isRoundRobin()) {
+            if (itemPipe.isRoundRobin(side)) {
                 tooltip.add(Component.literal("Routing: ")
                         .withStyle(ChatFormatting.GRAY)
                         .append(Component.literal("Round-Robin").withStyle(ChatFormatting.LIGHT_PURPLE)));
@@ -85,19 +91,36 @@ public enum PipeComponentProvider implements IBlockComponentProvider {
                     .withStyle(ChatFormatting.GRAY)
                     .append(Component.literal("Fluids").withStyle(ChatFormatting.AQUA)));
 
-            CableSideMode mode = fluidPipe.getSideMode(side);
+            var mode = fluidPipe.getMode(side);
+            String modeLabel = mode == com.cosmicchew.terminalmod.block.entity.PipeMode.PASSIVE ? "Normal" : mode.getLabel();
+            ChatFormatting modeColor = switch (mode) {
+                case EXTRACT -> ChatFormatting.GREEN;
+                case REQUEST -> ChatFormatting.AQUA;
+                case PASSIVE -> ChatFormatting.WHITE;
+            };
             tooltip.add(Component.literal("Side (" + side.getName().toUpperCase() + "): ")
                     .withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(mode.getDisplayName()).withStyle(getModeColor(mode))));
+                    .append(Component.literal(modeLabel).withStyle(modeColor)));
 
-            int speed = fluidPipe.getSpeedUpgradeCount();
-            int stack = fluidPipe.getStackUpgradeCount();
+            if (mode != com.cosmicchew.terminalmod.block.entity.PipeMode.PASSIVE) {
+                tooltip.add(Component.literal("Rate: ")
+                        .withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal(fluidPipe.getEffectiveTransferAmount(side) + " mB").withStyle(ChatFormatting.AQUA)));
+            }
+
+            int speed = fluidPipe.getSpeedUpgradeCount(side);
+            int stack = fluidPipe.getStackUpgradeCount(side);
             if (speed > 0 || stack > 0) {
                 tooltip.add(Component.literal("Upgrades: ")
                         .withStyle(ChatFormatting.GRAY)
                         .append(Component.literal(speed + " Speed").withStyle(ChatFormatting.AQUA))
                         .append(Component.literal(" | ").withStyle(ChatFormatting.GRAY))
                         .append(Component.literal(stack + " Stack").withStyle(ChatFormatting.GREEN)));
+            }
+            if (fluidPipe.isRoundRobin(side)) {
+                tooltip.add(Component.literal("Routing: ")
+                        .withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal("Round-Robin").withStyle(ChatFormatting.GOLD)));
             }
         } else if (be instanceof PowerCableBlockEntity powerCable) {
             tooltip.add(Component.literal("Channel: ")

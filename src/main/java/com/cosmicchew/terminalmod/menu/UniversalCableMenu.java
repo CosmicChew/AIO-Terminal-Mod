@@ -5,6 +5,7 @@ import com.cosmicchew.terminalmod.block.entity.UniversalCableBlockEntity;
 import com.cosmicchew.terminalmod.init.ModMenuTypes;
 import com.cosmicchew.terminalmod.item.PipeUpgradeItem;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -27,6 +28,7 @@ import net.minecraft.world.level.storage.ValueInput;
 
 public class UniversalCableMenu extends AbstractContainerMenu {
     private final BlockPos cablePos;
+    private final Direction face;
     private final UniversalCableBlockEntity cableBe;
     private final ContainerData dataAccess;
     private final SimpleContainer filterContainer;
@@ -39,6 +41,8 @@ public class UniversalCableMenu extends AbstractContainerMenu {
         ProblemReporter reporter = ProblemReporter.DISCARDING;
         ValueInput in = TagValueInput.create(reporter, playerInventory.player.level().registryAccess(), initialData);
         this.cablePos = BlockPos.of(in.getLongOr("CablePos", 0L));
+        int faceIdx = in.getIntOr("Face", Direction.NORTH.get3DDataValue());
+        this.face = (faceIdx >= 0 && faceIdx < 6) ? Direction.from3DDataValue(faceIdx) : Direction.NORTH;
         this.cableBe = null;
         this.dataAccess = new SimpleContainerData(15);
 
@@ -58,9 +62,10 @@ public class UniversalCableMenu extends AbstractContainerMenu {
 
         String fId = in.getStringOr("StoredFluid", "");
         if (!fId.isEmpty()) {
-            this.storedFluid = BuiltInRegistries.FLUID.get(Identifier.parse(fId))
-                    .map(net.minecraft.core.Holder::value)
-                    .orElse(Fluids.EMPTY);
+            Identifier parsed = Identifier.tryParse(fId);
+            this.storedFluid = parsed != null
+                    ? BuiltInRegistries.FLUID.get(parsed).map(net.minecraft.core.Holder::value).orElse(Fluids.EMPTY)
+                    : Fluids.EMPTY;
         }
 
         this.filterContainer = new SimpleContainer(9);
@@ -81,14 +86,16 @@ public class UniversalCableMenu extends AbstractContainerMenu {
         buildSlots(playerInventory);
     }
 
-    // Server-side constructor
-    public UniversalCableMenu(int containerId, Inventory playerInventory, UniversalCableBlockEntity cableBe, ContainerData dataAccess) {
+    // Server-side constructor (bound strictly to a specific face)
+    public UniversalCableMenu(int containerId, Inventory playerInventory, UniversalCableBlockEntity cableBe, Direction face) {
         super(ModMenuTypes.UNIVERSAL_CABLE_MENU.get(), containerId);
         this.cablePos = cableBe.getBlockPos();
+        this.face = face != null ? face : Direction.NORTH;
         this.cableBe = cableBe;
-        this.dataAccess = dataAccess;
-        this.filterContainer = cableBe.getFilterContainer();
-        this.upgradeContainer = cableBe.getUpgradeContainer();
+        this.dataAccess = cableBe.createFaceDataAccess(this.face);
+        UniversalCableBlockEntity.FaceConfig cfg = cableBe.getFaceConfig(this.face);
+        this.filterContainer = cfg.getFilterContainer();
+        this.upgradeContainer = cfg.getUpgradeContainer();
         this.storedFluid = cableBe.getStoredFluid();
 
         this.addDataSlots(this.dataAccess);
@@ -165,10 +172,6 @@ public class UniversalCableMenu extends AbstractContainerMenu {
         ItemStack slotStack = slot.getItem();
         ItemStack copy = slotStack.copy();
 
-        // 0..8: Filter ghost slots
-        // 9..10: Upgrade slots
-        // 11..37: Player inventory
-        // 38..46: Hotbar
         if (index >= 9 && index <= 10) {
             if (!this.moveItemStackTo(slotStack, 11, 47, true)) {
                 return ItemStack.EMPTY;
@@ -206,6 +209,10 @@ public class UniversalCableMenu extends AbstractContainerMenu {
 
     public BlockPos getCablePos() {
         return cablePos;
+    }
+
+    public Direction getFace() {
+        return face;
     }
 
     public CableSideMode getSideMode(int sideIndex) {

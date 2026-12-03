@@ -343,9 +343,18 @@ public class ItemDiskDriveItem extends Item {
         return itemId != null && itemId.getNamespace().equalsIgnoreCase(clean);
     }
 
+    public static final TagKey<Item> STORAGE_BLACKLIST = TagKey.create(Registries.ITEM,
+            Identifier.fromNamespaceAndPath("terminalmod", "storage_blacklist"));
+
     public static boolean canAcceptItem(ItemStack driveStack, ItemStack incoming) {
         if (incoming.isEmpty()) return true;
         if (driveStack.isEmpty() || !(driveStack.getItem() instanceof ItemDiskDriveItem)) return false;
+
+        // Modpack-configurable global blacklist (#terminalmod:storage_blacklist)
+        if (incoming.is(STORAGE_BLACKLIST)) return false;
+        // Prevent AIO drives being stored inside the same drive (recursion exploit)
+        if (incoming.getItem() == driveStack.getItem() && getOrCreateUUID(incoming) != null
+                && java.util.Objects.equals(getOrCreateUUID(incoming), getOrCreateUUID(driveStack))) return false;
 
         if (isBlockUnstackableNbt(driveStack) && isUnstackableOrNbtHeavy(incoming)) {
             return false;
@@ -494,3 +503,4 @@ public class ItemDiskDriveItem extends Item {
         return String.format("%.2fB", count / 1_000_000_000.0);
     }
 }
+
