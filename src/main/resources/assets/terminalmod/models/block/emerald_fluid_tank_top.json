@@ -1,0 +1,17 @@
+{
+  "render_type": "translucent",
+  "textures": {
+    "particle": "terminalmod:block/emerald_fluid_tank_top",
+    "top": "terminalmod:block/emerald_fluid_tank_top"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "up": { "uv": [0, 0, 16, 16], "texture": "#top", "cullface": "up" },
+        "down": { "uv": [0, 0, 16, 16], "texture": "#top" }
+      }
+    }
+  ]
+}

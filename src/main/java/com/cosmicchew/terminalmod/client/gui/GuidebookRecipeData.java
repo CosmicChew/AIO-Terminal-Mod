@@ -59,10 +59,13 @@ public class GuidebookRecipeData {
             return "§6Compression Machine§r\nCompressed in the Compression Machine by inserting this mob's Core and an Empty Canister.";
         }
         if (id.equals("terminalmod:iron_dust")) {
-            return "§aCrushing Recipe§r\nObtained by crushing Raw Iron or Iron Ore in the Basic Crusher (yields 2x dust). Smelts 1:1 into Iron Ingot.";
+            return "§aCrushing Recipe§r\nObtained by crushing Raw Iron (2x), Iron Ore (2x), or Block of Raw Iron (18x) in the Basic or Induction Crusher. Smelts 1:1 into Iron Ingot.";
         }
         if (id.equals("terminalmod:copper_dust")) {
-            return "§aCrushing Recipe§r\nObtained by crushing Raw Copper (yields 2x dust) or Copper Ore (yields 6x dust) in the Basic Crusher. Smelts 1:1 into Copper Ingot.";
+            return "§aCrushing Recipe§r\nObtained by crushing Raw Copper (2x), Copper Ore (6x), or Block of Raw Copper (18x) in the Basic or Induction Crusher. Smelts 1:1 into Copper Ingot.";
+        }
+        if (id.equals("terminalmod:gold_dust")) {
+            return "§aCrushing Recipe§r\nObtained by crushing Raw Gold (2x), Gold Ore (2x), or Block of Raw Gold (18x) in the Basic or Induction Crusher. Smelts 1:1 into Gold Ingot.";
         }
         if (id.equals("terminalmod:basic_crusher")) {
             return "§6Steam-Powered Machine§r\nEarly-game crusher using solid fuel and water to generate pressure for ore doubling.";
@@ -71,9 +74,14 @@ public class GuidebookRecipeData {
             return "§bElectric Crusher§r\nAdvanced machine using FE + Water to crush ores at 2x speed.";
         }
         if (id.equals("terminalmod:tin_dust")) {
-            return "§aCrushing Recipe§r\nObtained by crushing Raw Tin (yields 2x dust) or Tin Ore in the Crusher. Smelts 1:1 into Tin Ingot.";
+            return "§aCrushing Recipe§r\nObtained by crushing Raw Tin (2x), Tin Ore (2x), or Block of Raw Tin (18x) in the Basic or Induction Crusher. Smelts 1:1 into Tin Ingot.";
         }
         return switch (id) {
+            case "terminalmod:netherite_disk_drive" -> "§dSmithing Table Upgrade§r\nPlace a Diamond Item Storage Drive + Netherite Upgrade Smithing Template + Netherite Ingot in a Smithing Table. Preserves 100% of stored items and partition filters!";
+            case "terminalmod:netherite_fluid_drive" -> "§dSmithing Table Upgrade§r\nPlace a Diamond Fluid Storage Drive + Netherite Upgrade Smithing Template + Netherite Ingot in a Smithing Table. Preserves 100% of stored fluids and partition filters!";
+            case "terminalmod:netherite_power_drive" -> "§dSmithing Table Upgrade§r\nPlace a Diamond Power Bank Drive + Netherite Upgrade Smithing Template + Netherite Ingot in a Smithing Table. Preserves 100% of stored FE!";
+            case "terminalmod:netherite_fluid_tank" -> "§dSmithing Table Upgrade§r\nPlace a Diamond Fluid Tank + Netherite Upgrade Smithing Template + Netherite Ingot in a Smithing Table. Preserves 100% of stored fluid! Capacity: 1,280,000 mB/block.";
+            case "terminalmod:netherite_generator" -> "§dSmithing Table Upgrade§r\nPlace a Diamond Generator + Netherite Upgrade Smithing Template + Netherite Ingot in a Smithing Table. Lava-only: 25,000 FE/t base, 1,280,000 mB tank, 25M FE buffer.";
             case "terminalmod:creative_terminal" -> "§eCreative Mode Only§r\nAccessible via Creative Inventory (Terminal Storage tab) or operator commands.";
             case "terminalmod:creative_disk_drive" -> "§eCreative Mode Only§r\nInfinite item storage disk with unmetered read and write capacity.";
             case "terminalmod:creative_fluid_drive" -> "§eCreative Mode Only§r\nInfinite fluid storage disk with unmetered read and write capacity.";
@@ -174,9 +182,6 @@ public class GuidebookRecipeData {
         addRecipe("terminalmod:modular_harvest_card", 1, false, new String[]{"", "minecraft:iron_ingot", "", "minecraft:redstone", "minecraft:paper", "minecraft:wheat", "", "minecraft:iron_ingot", ""});
         addRecipe("terminalmod:modular_ranching_card", 1, false, new String[]{"", "minecraft:iron_ingot", "", "minecraft:redstone", "minecraft:paper", "minecraft:lead", "", "minecraft:iron_ingot", ""});
         addRecipe("terminalmod:nether_wart_farm_chip", 1, false, new String[]{"", "minecraft:iron_ingot", "", "minecraft:redstone", "minecraft:nether_wart", "minecraft:redstone", "", "minecraft:paper", ""});
-        addRecipe("terminalmod:netherite_disk_drive", 1, false, new String[]{"minecraft:stone", "minecraft:paper", "minecraft:stone", "minecraft:iron_ingot", "minecraft:netherite_ingot", "minecraft:redstone", "minecraft:clay_ball", "minecraft:leather", "minecraft:clay_ball"});
-        addRecipe("terminalmod:netherite_disk_drive", 1, false, new String[]{"minecraft:netherite_ingot", "minecraft:netherite_ingot", "minecraft:netherite_ingot", "minecraft:netherite_ingot", "terminalmod:diamond_disk_drive", "minecraft:netherite_ingot", "minecraft:netherite_ingot", "minecraft:netherite_ingot", "minecraft:netherite_ingot"});
-        addRecipe("terminalmod:netherite_fluid_drive", 1, false, new String[]{"minecraft:stone", "minecraft:bucket", "minecraft:stone", "minecraft:iron_ingot", "minecraft:netherite_ingot", "minecraft:redstone", "minecraft:clay_ball", "minecraft:leather", "minecraft:clay_ball"});
         addRecipe("terminalmod:oak_forest_chip", 1, false, new String[]{"minecraft:oak_sapling", "minecraft:diamond_axe", "minecraft:shears", "minecraft:paper", "terminalmod:basic_chip", "minecraft:paper", "", "", ""});
         addRecipe("terminalmod:orange_terminal", 1, false, new String[]{"minecraft:iron_ingot", "minecraft:orange_stained_glass_pane", "minecraft:iron_ingot", "minecraft:repeater", "minecraft:chest", "minecraft:comparator", "minecraft:smooth_stone", "minecraft:stone_button", "minecraft:smooth_stone"});
         addRecipe("terminalmod:orange_terminal_block", 1, false, new String[]{"minecraft:iron_block", "terminalmod:orange_terminal", "minecraft:iron_block", "minecraft:iron_block", "minecraft:comparator", "minecraft:iron_block", "minecraft:smooth_stone", "minecraft:smooth_stone", "minecraft:smooth_stone"});
@@ -236,6 +241,19 @@ public class GuidebookRecipeData {
         addRecipe("terminalmod:compression_machine", 1, false, new String[]{"minecraft:iron_ingot", "minecraft:piston", "minecraft:iron_ingot", "minecraft:iron_ingot", "terminalmod:basic_chip", "minecraft:iron_ingot", "minecraft:obsidian", "minecraft:smooth_stone", "minecraft:obsidian"});
         addRecipe("terminalmod:basic_crusher", 1, false, new String[]{"minecraft:iron_ingot", "minecraft:furnace", "minecraft:iron_ingot", "minecraft:copper_ingot", "minecraft:piston", "minecraft:copper_ingot", "minecraft:smooth_stone", "minecraft:smooth_stone", "minecraft:smooth_stone"});
         addRecipe("terminalmod:induction_crusher", 1, false, new String[]{"terminalmod:tin_ingot", "minecraft:gold_ingot", "terminalmod:tin_ingot", "minecraft:redstone", "terminalmod:basic_crusher", "minecraft:redstone", "terminalmod:tin_ingot", "minecraft:gold_ingot", "terminalmod:tin_ingot"});
+        // Tiered Generators
+        addRecipe("terminalmod:copper_generator", 1, false, new String[]{"minecraft:copper_block", "terminalmod:tin_ingot", "minecraft:copper_block", "minecraft:redstone_block", "terminalmod:fluid_generator", "minecraft:redstone_block", "minecraft:copper_block", "terminalmod:tin_ingot", "minecraft:copper_block"});
+        addRecipe("terminalmod:iron_generator", 1, false, new String[]{"minecraft:iron_block", "terminalmod:tin_block", "minecraft:iron_block", "minecraft:repeater", "terminalmod:copper_generator", "minecraft:repeater", "minecraft:iron_block", "minecraft:redstone_block", "minecraft:iron_block"});
+        addRecipe("terminalmod:gold_generator", 1, false, new String[]{"minecraft:gold_block", "minecraft:blaze_rod", "minecraft:gold_block", "minecraft:comparator", "terminalmod:iron_generator", "minecraft:comparator", "minecraft:gold_block", "minecraft:glowstone", "minecraft:gold_block"});
+        addRecipe("terminalmod:emerald_generator", 1, false, new String[]{"minecraft:emerald_block", "minecraft:ender_pearl", "minecraft:emerald_block", "minecraft:obsidian", "terminalmod:gold_generator", "minecraft:obsidian", "minecraft:emerald_block", "minecraft:ender_pearl", "minecraft:emerald_block"});
+        addRecipe("terminalmod:diamond_generator", 1, false, new String[]{"minecraft:diamond_block", "minecraft:ender_eye", "minecraft:diamond_block", "minecraft:crying_obsidian", "terminalmod:emerald_generator", "minecraft:crying_obsidian", "minecraft:diamond_block", "minecraft:ender_eye", "minecraft:diamond_block"});
+        addRecipe("terminalmod:nether_star_generator", 1, false, new String[]{"minecraft:nether_star", "minecraft:end_crystal", "minecraft:nether_star", "minecraft:netherite_block", "terminalmod:netherite_generator", "minecraft:netherite_block", "minecraft:nether_star", "minecraft:end_crystal", "minecraft:nether_star"});
+        // Tiered Fluid Tanks
+        addRecipe("terminalmod:copper_fluid_tank", 1, false, new String[]{"minecraft:copper_block", "minecraft:glass", "minecraft:copper_block", "minecraft:glass", "terminalmod:fluid_tank", "minecraft:glass", "minecraft:copper_block", "minecraft:glass", "minecraft:copper_block"});
+        addRecipe("terminalmod:iron_fluid_tank", 1, false, new String[]{"minecraft:iron_block", "minecraft:glass", "minecraft:iron_block", "terminalmod:tin_ingot", "terminalmod:copper_fluid_tank", "terminalmod:tin_ingot", "minecraft:iron_block", "minecraft:glass", "minecraft:iron_block"});
+        addRecipe("terminalmod:gold_fluid_tank", 1, false, new String[]{"minecraft:gold_block", "minecraft:tinted_glass", "minecraft:gold_block", "terminalmod:tin_block", "terminalmod:iron_fluid_tank", "terminalmod:tin_block", "minecraft:gold_block", "minecraft:tinted_glass", "minecraft:gold_block"});
+        addRecipe("terminalmod:emerald_fluid_tank", 1, false, new String[]{"minecraft:emerald_block", "minecraft:tinted_glass", "minecraft:emerald_block", "minecraft:ender_pearl", "terminalmod:gold_fluid_tank", "minecraft:ender_pearl", "minecraft:emerald_block", "minecraft:tinted_glass", "minecraft:emerald_block"});
+        addRecipe("terminalmod:diamond_fluid_tank", 1, false, new String[]{"minecraft:diamond_block", "minecraft:tinted_glass", "minecraft:diamond_block", "minecraft:obsidian", "terminalmod:emerald_fluid_tank", "minecraft:obsidian", "minecraft:diamond_block", "minecraft:tinted_glass", "minecraft:diamond_block"});
     }
 
     private static void init() {

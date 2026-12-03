@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "minecraft:nether_star",
+    "C": "minecraft:end_crystal",
+    "N": "#c:storage_blocks/netherite",
+    "X": "terminalmod:netherite_generator"
+  },
+  "pattern": [
+    "SCS",
+    "NXN",
+    "SCS"
+  ],
+  "result": {
+    "id": "terminalmod:nether_star_generator"
+  }
+}

@@ -55,8 +55,15 @@ public class FluidTankBlock extends Block implements EntityBlock {
     );
     private static final VoxelShape FULL_SHAPE = Shapes.or(BASE_SHAPE, FRAME_SHAPE);
 
+    private final TankTier tier;
+
     public FluidTankBlock(Properties properties) {
+        this(properties, TankTier.BASIC);
+    }
+
+    public FluidTankBlock(Properties properties, TankTier tier) {
         super(properties);
+        this.tier = tier;
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(NORTH, false)
                 .setValue(SOUTH, false)
@@ -65,6 +72,10 @@ public class FluidTankBlock extends Block implements EntityBlock {
                 .setValue(UP, false)
                 .setValue(DOWN, false)
         );
+    }
+
+    public TankTier getTier() {
+        return tier;
     }
 
     @Override
@@ -107,7 +118,7 @@ public class FluidTankBlock extends Block implements EntityBlock {
                 String fluidName = tankBe.getLockedFluid() == Fluids.EMPTY
                         ? "Empty"
                         : BuiltInRegistries.FLUID.getKey(tankBe.getLockedFluid()).getPath();
-                player.sendSystemMessage(Component.literal("§3Fluid Tank ("
+                player.sendSystemMessage(Component.literal("§3" + tier.getDisplayName() + " ("
                         + tankBe.getMultiblockWidth() + "x" + tankBe.getMultiblockDepth() + "x" + tankBe.getMultiblockHeight()
                         + "): §b" + String.format(java.util.Locale.US, "%,d", mBAmount) + " §7/ §f"
                         + String.format(java.util.Locale.US, "%,d", mBCap) + " mB (§e" + bAmount + "/" + bCap + " B§7) [§e" + fluidName + "§7]"));
@@ -129,7 +140,7 @@ public class FluidTankBlock extends Block implements EntityBlock {
                     String fluidName = tankBe.getLockedFluid() == Fluids.EMPTY
                             ? "Empty"
                             : BuiltInRegistries.FLUID.getKey(tankBe.getLockedFluid()).getPath();
-                    player.sendSystemMessage(Component.literal("§3Fluid Tank: §b" + bAmount + " §7/ §f" + bCap + " Buckets §7[§e" + fluidName + "§7]"));
+                    player.sendSystemMessage(Component.literal("§3" + tier.getDisplayName() + ": §b" + bAmount + " §7/ §f" + bCap + " Buckets §7[§e" + fluidName + "§7]"));
                 }
                 return InteractionResult.SUCCESS;
             }
@@ -140,7 +151,7 @@ public class FluidTankBlock extends Block implements EntityBlock {
                     long bAmount = tankBe.getStoredAmount() / 1000L;
                     long bCap = tankBe.getCapacity() / 1000L;
                     String fluidName = tankBe.getLockedFluid() == Fluids.EMPTY ? "Empty" : new FluidStack(tankBe.getLockedFluid(), 1).getHoverName().getString();
-                    player.sendSystemMessage(Component.literal("§3Fluid Tank: §b" + bAmount + " §7/ §f" + bCap + " Buckets §7[§e" + fluidName + "§7]"));
+                    player.sendSystemMessage(Component.literal("§3" + tier.getDisplayName() + ": §b" + bAmount + " §7/ §f" + bCap + " Buckets §7[§e" + fluidName + "§7]"));
                 }
                 return InteractionResult.SUCCESS;
             }

@@ -167,6 +167,22 @@ public class PowerCableBlockEntity extends BlockEntity {
         };
     }
 
+    public void recordEnergyReceivedFrom(@Nullable Direction side, long gameTime) {
+        if (side != null) {
+            lastReceivedTick[side.ordinal()] = gameTime;
+        }
+    }
+
+    @Nullable
+    public static EnergyHandler getEnergyHandlerAt(Level level, BlockPos pos, @Nullable Direction side) {
+        if (level == null || pos == null || !level.isLoaded(pos)) return null;
+        EnergyHandler handler = level.getCapability(Capabilities.Energy.BLOCK, pos, side);
+        if (handler == null && side != null) {
+            handler = level.getCapability(Capabilities.Energy.BLOCK, pos, null);
+        }
+        return handler;
+    }
+
     public void serverTick(Level level, BlockPos pos, BlockState state) {
         if (level.isClientSide()) return;
 
@@ -177,7 +193,7 @@ public class PowerCableBlockEntity extends BlockEntity {
         EnumSet<Direction> pulledFromThisTick = EnumSet.noneOf(Direction.class);
 
         // 1. EXTRACT PHASE:
-        // Pull FE from EXTRACT sides AND auto-pull from generators & energy cells in NORMAL mode
+        // Pull FE from EXTRACT sides and smoothly pull/equalize from generators, batteries, and modded cables in NORMAL mode
         for (Direction dir : Direction.values()) {
             CableSideMode sideMode = getSideMode(dir);
             if (sideMode == CableSideMode.DISABLED || sideMode == CableSideMode.INSERT) {
@@ -192,41 +208,42 @@ public class PowerCableBlockEntity extends BlockEntity {
                 continue;
             }
 
-            EnergyHandler source = level.getCapability(Capabilities.Energy.BLOCK, neighborPos, dir.getOpposite());
+            EnergyHandler source = getEnergyHandlerAt(level, neighborPos, dir.getOpposite());
             if (source != null) {
-                boolean shouldPull = (sideMode == CableSideMode.EXTRACT);
-                if (!shouldPull && sideMode == CableSideMode.NORMAL) {
-                    // In NORMAL mode, auto-pull from generators and energy cells (unless we just pushed into it)
-                    if (neighborBe instanceof SolidGeneratorBlockEntity
-                            || neighborBe instanceof FluidGeneratorBlockEntity
-                            || neighborBe instanceof CreativeEnergyCellBlockEntity) {
-                        shouldPull = true;
-                    } else if (neighborBe instanceof EnergyCellBlockEntity
-                            && (now - lastPushedToTick[dir.ordinal()] > 2L)
-                            && pulledFromThisTick.isEmpty()) {
-                        shouldPull = true;
-                    } else {
-                        try (Transaction testTx = Transaction.open(null)) {
-                            int canExt = source.extract(1, testTx);
-                            int canRec = source.insert(1, testTx);
-                            if (canExt > 0 && canRec == 0) {
-                                shouldPull = true;
-                            }
+                int space = Math.max(0, cap - storedEnergy);
+                if (space <= 0) break; // Buffer full
+
+                int desiredPull = 0;
+                if (sideMode == CableSideMode.EXTRACT) {
+                    desiredPull = Math.min(space, maxTransfer);
+                } else if (sideMode == CableSideMode.NORMAL && (now - lastPushedToTick[dir.ordinal()] > 2L)) {
+                    int canExt;
+                    int canRec;
+                    try (Transaction testTx = Transaction.open(null)) {
+                        canExt = source.extract(1, testTx);
+                        canRec = source.insert(1, testTx);
+                    }
+                    if (canExt > 0 && canRec == 0) {
+                        // Pure energy producer (generators, creative cells, etc.)
+                        desiredPull = Math.min(space, maxTransfer);
+                    } else if (canExt > 0) {
+                        // Bidirectional energy buffer / battery / third-party cable: pull smoothly only when neighbor > local
+                        long neighborEnergy = source.getAmountAsLong();
+                        if (neighborEnergy > this.storedEnergy) {
+                            long halfDiff = Math.max(1L, (neighborEnergy - this.storedEnergy) / 2L);
+                            desiredPull = (int) Math.min((long) Math.min(space, maxTransfer), halfDiff);
                         }
                     }
                 }
 
-                if (shouldPull) {
-                    int space = Math.max(0, cap - storedEnergy);
-                    if (space <= 0) break; // Buffer full
-
-                    int maxPull = Math.min(space, maxTransfer);
+                if (desiredPull > 0) {
                     try (Transaction tx = Transaction.open(null)) {
-                        int extracted = source.extract(maxPull, tx);
+                        int extracted = source.extract(desiredPull, tx);
                         if (extracted > 0) {
                             tx.commit();
                             this.storedEnergy += extracted;
                             pulledFromThisTick.add(dir);
+                            lastReceivedTick[dir.ordinal()] = now;
                             changed = true;
                         }
                     }
@@ -258,16 +275,31 @@ public class PowerCableBlockEntity extends BlockEntity {
                     continue;
                 }
                 if (neighborBe instanceof UniversalCableBlockEntity peerUni) {
-                    if (peerUni.getSideMode(dir.getOpposite()) != CableSideMode.DISABLED && peerUni.isEnergyChannelEnabled()) {
+                    if (peerUni.getSideMode(dir.getOpposite()) != CableSideMode.DISABLED && peerUni.isEnergyChannelEnabled(dir.getOpposite())) {
                         peerCableDirs.add(dir);
                     }
                     continue;
                 }
 
-                // External energy consumer (Terminal, Drive Bay, Energy Cell, machines, etc.)
-                EnergyHandler target = level.getCapability(Capabilities.Energy.BLOCK, neighborPos, dir.getOpposite());
+                // External energy consumer (Terminal, Drive Bay, Energy Cell, modded machines/cables, etc.)
+                EnergyHandler target = getEnergyHandlerAt(level, neighborPos, dir.getOpposite());
                 if (target != null) {
                     int queryAmount = Math.min(this.storedEnergy, maxTransfer);
+                    if (mode == CableSideMode.NORMAL) {
+                        int canExt;
+                        try (Transaction testTx = Transaction.open(null)) {
+                            canExt = target.extract(1, testTx);
+                        }
+                        if (canExt > 0) {
+                            // Bidirectional buffer/cable in NORMAL mode: only push excess energy to prevent ping-pong
+                            long targetEnergy = target.getAmountAsLong();
+                            if (this.storedEnergy <= targetEnergy) {
+                                continue;
+                            }
+                            long halfDiff = Math.max(1L, (this.storedEnergy - targetEnergy) / 2L);
+                            queryAmount = (int) Math.min((long) queryAmount, halfDiff);
+                        }
+                    }
                     try (Transaction tx = Transaction.open(null)) {
                         int canAccept = target.insert(queryAmount, tx);
                         if (canAccept > 0) {
@@ -328,12 +360,12 @@ public class PowerCableBlockEntity extends BlockEntity {
                             if (toSend > 0) {
                                 this.storedEnergy -= toSend;
                                 peerCable.storedEnergy += toSend;
-                                peerCable.lastReceivedTick[dir.getOpposite().ordinal()] = now;
+                                peerCable.recordEnergyReceivedFrom(dir.getOpposite(), now);
                                 peerCable.setChanged();
                                 changed = true;
                             }
                         }
-                    } else if (nBe instanceof UniversalCableBlockEntity peerUni && peerUni.isEnergyChannelEnabled()) {
+                    } else if (nBe instanceof UniversalCableBlockEntity peerUni && peerUni.isEnergyChannelEnabled(dir.getOpposite())) {
                         if (this.storedEnergy > peerUni.getStoredEnergy()) {
                             int diff = (this.storedEnergy - peerUni.getStoredEnergy()) / 2;
                             int toSend = Math.min(diff, Math.min(this.storedEnergy, maxTransfer));
@@ -342,6 +374,7 @@ public class PowerCableBlockEntity extends BlockEntity {
                             if (toSend > 0) {
                                 this.storedEnergy -= toSend;
                                 peerUni.setStoredEnergy(peerUni.getStoredEnergy() + toSend);
+                                peerUni.recordEnergyReceivedFrom(dir.getOpposite(), now);
                                 peerUni.setChanged();
                                 changed = true;
                             }

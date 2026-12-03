@@ -131,6 +131,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.INDUCTION_CRUSHER_BLOCK_ITEM.get());
                         output.accept(ModItems.IRON_DUST.get());
                         output.accept(ModItems.COPPER_DUST.get());
+                        output.accept(ModItems.GOLD_DUST.get());
 
                         // Tin Materials & Blocks
                         output.accept(ModItems.RAW_TIN.get());
@@ -159,6 +160,12 @@ public class ModCreativeTabs {
                         output.accept(ModItems.GENERATOR_SPEED_UPGRADE.get());
                         output.accept(ModItems.GENERATOR_EFFICIENCY_UPGRADE.get());
                         output.accept(ModItems.FLUID_TANK_ITEM.get());
+                        output.accept(ModItems.COPPER_FLUID_TANK_ITEM.get());
+                        output.accept(ModItems.IRON_FLUID_TANK_ITEM.get());
+                        output.accept(ModItems.GOLD_FLUID_TANK_ITEM.get());
+                        output.accept(ModItems.EMERALD_FLUID_TANK_ITEM.get());
+                        output.accept(ModItems.DIAMOND_FLUID_TANK_ITEM.get());
+                        output.accept(ModItems.NETHERITE_FLUID_TANK_ITEM.get());
                         output.accept(ModItems.TANK_VALVE_ITEM.get());
                         output.accept(ModItems.FLUID_PIPE_ITEM.get());
                         output.accept(ModItems.ITEM_PIPE_ITEM.get());
@@ -170,6 +177,13 @@ public class ModCreativeTabs {
                         output.accept(ModItems.CREATIVE_ENERGY_CELL_ITEM.get());
                         output.accept(ModItems.TERMINAL_GENERATOR_ITEM.get());
                         output.accept(ModItems.FLUID_GENERATOR_ITEM.get());
+                        output.accept(ModItems.COPPER_GENERATOR_ITEM.get());
+                        output.accept(ModItems.IRON_GENERATOR_ITEM.get());
+                        output.accept(ModItems.GOLD_GENERATOR_ITEM.get());
+                        output.accept(ModItems.EMERALD_GENERATOR_ITEM.get());
+                        output.accept(ModItems.DIAMOND_GENERATOR_ITEM.get());
+                        output.accept(ModItems.NETHERITE_GENERATOR_ITEM.get());
+                        output.accept(ModItems.NETHER_STAR_GENERATOR_ITEM.get());
                     })
                     .build());
 }

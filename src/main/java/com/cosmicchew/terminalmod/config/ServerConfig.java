@@ -65,6 +65,11 @@ public class ServerConfig {
     private static final ModConfigSpec.IntValue COMPRESSION_MACHINE_TICKS;
     private static final ModConfigSpec.IntValue MOB_GRINDER_CYCLE_TICKS;
     private static final ModConfigSpec.IntValue MOB_GRINDER_ENERGY_PER_CYCLE;
+    private static final ModConfigSpec.IntValue MOB_CANISTER_STANDARD_DURABILITY;
+    private static final ModConfigSpec.IntValue MOB_CANISTER_MID_TIER_DURABILITY;
+    private static final ModConfigSpec.IntValue MOB_CANISTER_BOSS_DURABILITY;
+    private static final ModConfigSpec.IntValue MOB_CANISTER_RECHARGE_ESSENCE_COST;
+    private static final ModConfigSpec.DoubleValue MOB_GRINDER_ESSENCE_REFUND_CHANCE;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -236,6 +241,21 @@ public class ServerConfig {
         MOB_GRINDER_ENERGY_PER_CYCLE = builder
                 .comment("FE consumed per automated mob grind cycle in the Terminal")
                 .defineInRange("mobGrinderEnergyPerCycle", 250, 0, 1000000);
+        MOB_CANISTER_STANDARD_DURABILITY = builder
+                .comment("Maximum grind cycles for Standard Hostile Mob Canisters before depletion (default: 750)")
+                .defineInRange("mobCanisterStandardDurability", 750, 1, 1000000);
+        MOB_CANISTER_MID_TIER_DURABILITY = builder
+                .comment("Maximum grind cycles for Mid-Tier / Nether / High-Value Mob Canisters before depletion (default: 350)")
+                .defineInRange("mobCanisterMidTierDurability", 350, 1, 1000000);
+        MOB_CANISTER_BOSS_DURABILITY = builder
+                .comment("Maximum grind cycles for Rare / Boss Mob Canisters before depletion (default: 75)")
+                .defineInRange("mobCanisterBossDurability", 75, 1, 1000000);
+        MOB_CANISTER_RECHARGE_ESSENCE_COST = builder
+                .comment("Number of matching Mob Essence required in the Compression Machine to restore 100% of a Mob Canister's durability (default: 16)")
+                .defineInRange("mobCanisterRechargeEssenceCost", 16, 1, 64);
+        MOB_GRINDER_ESSENCE_REFUND_CHANCE = builder
+                .comment("Flat chance (0.0 - 1.0) per completed Terminal Mob Grinder cycle to refund 1x matching Mob Essence (applies uniformly to all mobs including rare/boss mobs; default: 0.05 = 5%)")
+                .defineInRange("mobGrinderEssenceRefundChance", 0.05, 0.0, 1.0);
         builder.pop();
 
         SPEC = builder.build();
@@ -577,5 +597,40 @@ public class ServerConfig {
             if (SPEC.isLoaded()) return MOB_GRINDER_ENERGY_PER_CYCLE.get();
         } catch (Exception ignored) {}
         return 250;
+    }
+
+    public static int getMobCanisterStandardDurability() {
+        try {
+            if (SPEC.isLoaded()) return MOB_CANISTER_STANDARD_DURABILITY.get();
+        } catch (Exception ignored) {}
+        return 750;
+    }
+
+    public static int getMobCanisterMidTierDurability() {
+        try {
+            if (SPEC.isLoaded()) return MOB_CANISTER_MID_TIER_DURABILITY.get();
+        } catch (Exception ignored) {}
+        return 350;
+    }
+
+    public static int getMobCanisterBossDurability() {
+        try {
+            if (SPEC.isLoaded()) return MOB_CANISTER_BOSS_DURABILITY.get();
+        } catch (Exception ignored) {}
+        return 75;
+    }
+
+    public static int getMobCanisterRechargeEssenceCost() {
+        try {
+            if (SPEC.isLoaded()) return MOB_CANISTER_RECHARGE_ESSENCE_COST.get();
+        } catch (Exception ignored) {}
+        return 16;
+    }
+
+    public static double getMobGrinderEssenceRefundChance() {
+        try {
+            if (SPEC.isLoaded()) return MOB_GRINDER_ESSENCE_REFUND_CHANCE.get();
+        } catch (Exception ignored) {}
+        return 0.05;
     }
 }

@@ -601,6 +601,9 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
             return null;
         }
         ResourceHandler<ItemResource> resHandler = level.getCapability(Capabilities.Item.BLOCK, pos, side);
+        if (resHandler == null && side != null) {
+            resHandler = level.getCapability(Capabilities.Item.BLOCK, pos, null);
+        }
         if (resHandler != null) {
             return resHandler;
         }
@@ -709,21 +712,26 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
             ItemStack toInsert = res.toStack(amount);
             int accepted = terminal.insertItemToDrives(toInsert, true);
             if (accepted > 0) {
+                int extracted;
                 try (Transaction tx = Transaction.open(null)) {
-                    int extracted = this.buffer.extract(0, res, accepted, tx);
+                    extracted = this.buffer.extract(0, res, accepted, tx);
                     if (extracted > 0) {
                         tx.commit();
-                        ItemStack rem = terminal.insertItemToDrivesAndReturnRemainder(res.toStack(extracted));
-                        if (!rem.isEmpty()) {
-                            try (Transaction refTx = Transaction.open(null)) {
-                                this.buffer.insert(0, ItemResource.of(rem), rem.getCount(), refTx);
+                    }
+                }
+                if (extracted > 0) {
+                    ItemStack rem = terminal.insertItemToDrivesAndReturnRemainder(res.toStack(extracted));
+                    if (!rem.isEmpty()) {
+                        try (Transaction refTx = Transaction.open(null)) {
+                            int refunded = this.buffer.insert(0, ItemResource.of(rem), rem.getCount(), refTx);
+                            if (refunded > 0) {
                                 refTx.commit();
                             }
                         }
-                        terminal.consumeOperationEnergy();
-                        setChanged();
-                        return;
                     }
+                    terminal.consumeOperationEnergy();
+                    setChanged();
+                    return;
                 }
             }
         }
@@ -743,7 +751,7 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
             try (Transaction insTx = Transaction.open(null)) {
                 accepted = dest.insert(res, amount, insTx);
                 if (accepted > 0) {
-                    try (Transaction extTx = Transaction.open(null)) {
+                    try (Transaction extTx = Transaction.open(insTx)) {
                         int taken = this.buffer.extract(0, res, accepted, extTx);
                         if (taken == accepted) {
                             extTx.commit();

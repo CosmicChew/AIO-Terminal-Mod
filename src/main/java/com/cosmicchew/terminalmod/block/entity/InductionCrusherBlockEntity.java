@@ -363,10 +363,11 @@ public class InductionCrusherBlockEntity extends BlockEntity implements MenuProv
 
     private boolean canInsertOutput(ItemStack result) {
         if (result.isEmpty()) return false;
+        int limit = Math.min(result.getMaxStackSize(), getMaxStackSize());
         ItemStack currentOut = this.items.get(SLOT_OUTPUT);
-        if (currentOut.isEmpty()) return true;
+        if (currentOut.isEmpty()) return result.getCount() <= limit;
         if (!ItemStack.isSameItemSameComponents(currentOut, result)) return false;
-        return currentOut.getCount() + result.getCount() <= currentOut.getMaxStackSize();
+        return currentOut.getCount() + result.getCount() <= Math.min(currentOut.getMaxStackSize(), limit);
     }
 
     private void insertOutput(ItemStack result) {

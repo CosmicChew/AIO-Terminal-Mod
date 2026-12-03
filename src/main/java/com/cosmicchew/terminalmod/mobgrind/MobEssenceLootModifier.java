@@ -18,6 +18,7 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
 import net.neoforged.neoforge.common.loot.LootModifier;
+import net.neoforged.neoforge.common.util.FakePlayer;
 
 import java.util.function.Supplier;
 
@@ -41,7 +42,7 @@ public class MobEssenceLootModifier extends LootModifier {
             return generatedLoot;
         }
 
-        // Must be killed by a player
+        // Must be killed by a real player (exclude FakePlayer / simulated kills such as the Terminal Mob Grinder)
         Player player = context.getOptionalParameter(LootContextParams.LAST_DAMAGE_PLAYER);
         if (player == null && context.getOptionalParameter(LootContextParams.ATTACKING_ENTITY) instanceof Player p) {
             player = p;
@@ -49,7 +50,7 @@ public class MobEssenceLootModifier extends LootModifier {
         if (player == null && context.getOptionalParameter(LootContextParams.DIRECT_ATTACKING_ENTITY) instanceof Player p) {
             player = p;
         }
-        if (player == null) {
+        if (player == null || player instanceof FakePlayer) {
             return generatedLoot;
         }
 

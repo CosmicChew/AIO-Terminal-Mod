@@ -1,8 +1,6 @@
 package com.cosmicchew.terminalmod.block;
 
 import com.cosmicchew.terminalmod.block.entity.FluidPipeBlockEntity;
-import com.cosmicchew.terminalmod.block.entity.FluidGeneratorBlockEntity;
-import com.cosmicchew.terminalmod.block.entity.FluidTankBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.UniversalCableBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -87,27 +85,27 @@ public class FluidPipeBlock extends Block implements EntityBlock, LiquidBlockCon
         BlockPos neighborPos = pos.relative(direction);
         BlockState neighborState = level.getBlockState(neighborPos);
         Block neighborBlock = neighborState.getBlock();
+        Direction opp = direction.getOpposite();
+
+        // 1. Peer Fluid Pipes / Universal Cables
         if (neighborBlock instanceof FluidPipeBlock) {
             return true;
         }
         if (neighborBlock instanceof UniversalCableBlock) {
             if (level.getBlockEntity(neighborPos) instanceof UniversalCableBlockEntity neighborBe) {
-                if (neighborBe.getSideMode(direction.getOpposite()) == CableSideMode.DISABLED) {
+                if (neighborBe.getSideMode(opp) == CableSideMode.DISABLED || !neighborBe.isFluidChannelEnabled(opp)) {
                     return false;
                 }
             }
             return true;
         }
-        if (neighborBlock instanceof FluidTankBlock || neighborBlock instanceof TankValveBlock
-                || neighborBlock instanceof FluidGeneratorBlock || neighborBlock instanceof TerminalBlock) {
-            return true;
-        }
-        BlockEntity be = level.getBlockEntity(neighborPos);
-        if (be instanceof TerminalBlockEntity || be instanceof FluidTankBlockEntity || be instanceof FluidGeneratorBlockEntity) {
-            return true;
-        }
+
+        // 2. Any block exposing NeoForge Fluid capability (sided with unsided null fallback)
         if (level instanceof Level lvl) {
-            return lvl.getCapability(Capabilities.Fluid.BLOCK, neighborPos, direction.getOpposite()) != null;
+            if (lvl.getCapability(Capabilities.Fluid.BLOCK, neighborPos, opp) != null
+                    || lvl.getCapability(Capabilities.Fluid.BLOCK, neighborPos, null) != null) {
+                return true;
+            }
         }
         return false;
     }
@@ -159,6 +157,7 @@ public class FluidPipeBlock extends Block implements EntityBlock, LiquidBlockCon
         super.onPlace(state, level, pos, oldState, isMoving);
         if (!level.isClientSide()) {
             level.invalidateCapabilities(pos);
+            level.updateNeighborsAt(pos, this);
             notifyConnectedPipes(level, pos);
         }
     }
@@ -176,11 +175,17 @@ public class FluidPipeBlock extends Block implements EntityBlock, LiquidBlockCon
     @Override
     public void onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
         super.onNeighborChange(state, level, pos, neighbor);
+        if (level instanceof Level lvl && !lvl.isClientSide()) {
+            lvl.invalidateCapabilities(pos);
+        }
         notifyConnectedPipes(level, pos);
     }
 
     @Override
     protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess scheduledTick, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random) {
+        if (level instanceof Level lvl && !lvl.isClientSide()) {
+            lvl.invalidateCapabilities(pos);
+        }
         notifyConnectedPipes(level, pos);
         return state.setValue(getPropertyForDirection(direction), canConnectTo(level, pos, direction));
     }
@@ -227,6 +232,11 @@ public class FluidPipeBlock extends Block implements EntityBlock, LiquidBlockCon
         super.setPlacedBy(level, pos, state, placer, stack);
         if (level.getBlockEntity(pos) instanceof FluidPipeBlockEntity pipeBe) {
             pipeBe.loadFromItem(stack);
+        }
+        if (!level.isClientSide()) {
+            level.invalidateCapabilities(pos);
+            level.updateNeighborsAt(pos, this);
+            notifyConnectedPipes(level, pos);
         }
     }
 

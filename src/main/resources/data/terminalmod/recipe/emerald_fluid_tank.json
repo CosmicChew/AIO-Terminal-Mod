@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": "#c:storage_blocks/emerald",
+    "P": "minecraft:ender_pearl",
+    "G": "minecraft:tinted_glass",
+    "T": "terminalmod:gold_fluid_tank"
+  },
+  "pattern": [
+    "EGE",
+    "PTP",
+    "EGE"
+  ],
+  "result": {
+    "count": 1,
+    "id": "terminalmod:emerald_fluid_tank"
+  }
+}

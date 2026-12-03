@@ -28,11 +28,22 @@ public class SolidGeneratorBlock extends Block implements EntityBlock {
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
 
+    private final GeneratorTier tier;
+
     public SolidGeneratorBlock(Properties properties) {
+        this(properties, GeneratorTier.BASIC_SOLID);
+    }
+
+    public SolidGeneratorBlock(Properties properties, GeneratorTier tier) {
         super(properties);
+        this.tier = tier;
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
                 .setValue(LIT, false));
+    }
+
+    public GeneratorTier getTier() {
+        return tier;
     }
 
     @Override
@@ -51,6 +62,10 @@ public class SolidGeneratorBlock extends Block implements EntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (!level.isClientSide()) {
+            if (player instanceof net.minecraft.server.level.ServerPlayer sp
+                    && !com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat.canInteractInClaim(sp, pos)) {
+                return InteractionResult.FAIL;
+            }
             if (level.getBlockEntity(pos) instanceof SolidGeneratorBlockEntity be) {
                 be.openMenu(player);
             }

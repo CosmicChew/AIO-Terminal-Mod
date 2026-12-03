@@ -64,7 +64,7 @@ public class CrushingRecipeCategory implements IRecipeCategory<CrushingRecipe> {
 
         // Output slot on the right with exact count (82, 13)
         builder.addOutputSlot(82, 13)
-                .addItemStack(recipe.getResult())
+                .addItemStack(recipe.getResult().copy())
                 .setOutputSlotBackground();
     }
 
@@ -83,11 +83,14 @@ public class CrushingRecipeCategory implements IRecipeCategory<CrushingRecipe> {
     public void getTooltip(ITooltipBuilder tooltip, CrushingRecipe recipe, IRecipeSlotsView recipeSlotsView, double mouseX, double mouseY) {
         // Hover tooltip over progress arrow or steam note
         if (mouseX >= 44 && mouseX < 72 && mouseY >= 10 && mouseY < 42) {
-            tooltip.add(Component.literal("Basic Crusher Operation").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-            tooltip.add(Component.literal("• Duration: 5.0s (100 ticks)").withStyle(ChatFormatting.AQUA));
-            tooltip.add(Component.literal("• Requires Steam Pressure (Fuel + Water)").withStyle(ChatFormatting.YELLOW));
+            int ticks = recipe.getProcessingTime();
+            double basicSeconds = ticks / 20.0;
+            double inductionSeconds = (ticks / 2.0) / 20.0;
+            tooltip.add(Component.literal("Crusher Operation").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            tooltip.add(Component.literal(String.format("• Basic Crusher: %.1fs (%d ticks)", basicSeconds, ticks)).withStyle(ChatFormatting.AQUA));
+            tooltip.add(Component.literal(String.format("• Induction Crusher: %.1fs (2x speed)", inductionSeconds)).withStyle(ChatFormatting.GREEN));
+            tooltip.add(Component.literal("• Pressure Cost: " + recipe.getPressureCost() + " PSI").withStyle(ChatFormatting.YELLOW));
             tooltip.add(Component.literal("• Min Operating Pressure: " + BasicCrusherBlockEntity.OPERATING_PRESSURE_THRESHOLD + " PSI").withStyle(ChatFormatting.RED));
-            tooltip.add(Component.literal("• Boils water with burning fuel to build steam").withStyle(ChatFormatting.GRAY));
         }
     }
 }

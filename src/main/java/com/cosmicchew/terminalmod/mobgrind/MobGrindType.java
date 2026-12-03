@@ -178,4 +178,31 @@ public enum MobGrindType {
                 || this == WITHER
                 || this == ENDER_DRAGON;
     }
+
+    public boolean isMidTier() {
+        return this == ENDERMAN
+                || this == MAGMA_CUBE
+                || this == BLAZE
+                || this == GHAST
+                || this == WITHER_SKELETON
+                || this == PIGLIN_BRUTE
+                || this == ILLUSIONER
+                || this == BREEZE;
+    }
+
+    public int getMaxCanisterDurability() {
+        if (isRareOrBoss()) {
+            return com.cosmicchew.terminalmod.config.ServerConfig.getMobCanisterBossDurability();
+        }
+        if (isMidTier()) {
+            return com.cosmicchew.terminalmod.config.ServerConfig.getMobCanisterMidTierDurability();
+        }
+        return com.cosmicchew.terminalmod.config.ServerConfig.getMobCanisterStandardDurability();
+    }
+
+    public String getTierLabel() {
+        if (isRareOrBoss()) return "Rare / Boss";
+        if (isMidTier()) return "Mid-Tier";
+        return "Standard";
+    }
 }

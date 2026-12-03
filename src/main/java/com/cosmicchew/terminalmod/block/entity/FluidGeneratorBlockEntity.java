@@ -65,6 +65,17 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
     private int maxBurnTime = 0;
     private int activeRate = 0;
 
+    public com.cosmicchew.terminalmod.block.GeneratorTier getTier() {
+        if (getBlockState().getBlock() instanceof FluidGeneratorBlock block) {
+            return block.getTier();
+        }
+        return com.cosmicchew.terminalmod.block.GeneratorTier.BASIC_FLUID;
+    }
+
+    public int getMaxExtract() {
+        return getTier().getMaxExtract();
+    }
+
     public int getSpeedUpgradeCount() {
         int count = 0;
         for (int slot = SLOT_UPGRADE_1; slot <= SLOT_UPGRADE_2; slot++) {
@@ -108,7 +119,7 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
     }
 
     public void setStoredEnergy(int energy) {
-        this.storedEnergy = Math.max(0, Math.min(MAX_ENERGY, energy));
+        this.storedEnergy = Math.max(0, Math.min(getMaxEnergy(), energy));
         setChanged();
         if (level != null && !level.isClientSide()) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
@@ -118,19 +129,23 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
     protected final ContainerData dataAccess = new ContainerData() {
         @Override
         public int get(int index) {
+            int maxE = getMaxEnergy();
+            int tankCap = getTankCapacity();
             return switch (index) {
                 case 0 -> storedEnergy & 0xFFFF;
                 case 1 -> (storedEnergy >> 16) & 0xFFFF;
-                case 2 -> MAX_ENERGY & 0xFFFF;
-                case 3 -> (MAX_ENERGY >> 16) & 0xFFFF;
+                case 2 -> maxE & 0xFFFF;
+                case 3 -> (maxE >> 16) & 0xFFFF;
                 case 4 -> storedAmount & 0xFFFF;
                 case 5 -> (storedAmount >> 16) & 0xFFFF;
-                case 6 -> TANK_CAPACITY & 0xFFFF;
-                case 7 -> (TANK_CAPACITY >> 16) & 0xFFFF;
+                case 6 -> tankCap & 0xFFFF;
+                case 7 -> (tankCap >> 16) & 0xFFFF;
                 case 8 -> getFluidTypeOrdinal(lockedFluid);
-                case 9 -> activeRate;
-                case 10 -> getSpeedUpgradeCount();
-                case 11 -> getEfficiencyUpgradeCount();
+                case 9 -> activeRate & 0xFFFF;
+                case 10 -> (activeRate >> 16) & 0xFFFF;
+                case 11 -> getSpeedUpgradeCount();
+                case 12 -> getEfficiencyUpgradeCount();
+                case 13 -> getTier().ordinal();
                 default -> 0;
             };
         }
@@ -143,13 +158,14 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
                 case 1 -> storedEnergy = (storedEnergy & 0xFFFF) | (unsignedVal << 16);
                 case 4 -> storedAmount = (storedAmount & ~0xFFFF) | unsignedVal;
                 case 5 -> storedAmount = (storedAmount & 0xFFFF) | (unsignedVal << 16);
-                case 9 -> activeRate = value;
+                case 9 -> activeRate = (activeRate & ~0xFFFF) | unsignedVal;
+                case 10 -> activeRate = (activeRate & 0xFFFF) | (unsignedVal << 16);
             }
         }
 
         @Override
         public int getCount() {
-            return 12;
+            return 14;
         }
     };
 
@@ -161,7 +177,7 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
 
         @Override
         public long getCapacityAsLong() {
-            return MAX_ENERGY;
+            return getMaxEnergy();
         }
 
         @Override
@@ -172,7 +188,7 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         @Override
         public int extract(int amount, TransactionContext transaction) {
             if (amount <= 0 || storedEnergy <= 0) return 0;
-            int toExtract = Math.min(amount, Math.min(storedEnergy, MAX_EXTRACT));
+            int toExtract = Math.min(amount, Math.min(storedEnergy, getMaxExtract()));
             if (toExtract <= 0) return 0;
 
             new RootCommitJournal(() -> {
@@ -192,7 +208,7 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         @Override
         public int extractEnergy(int maxExtract, boolean simulate) {
             if (maxExtract <= 0 || storedEnergy <= 0) return 0;
-            int toExtract = Math.min(maxExtract, Math.min(storedEnergy, MAX_EXTRACT));
+            int toExtract = Math.min(maxExtract, Math.min(storedEnergy, getMaxExtract()));
             if (!simulate && toExtract > 0) {
                 storedEnergy -= toExtract;
                 setChanged();
@@ -207,7 +223,7 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
 
         @Override
         public int getMaxEnergyStored() {
-            return MAX_ENERGY;
+            return getMaxEnergy();
         }
 
         @Override
@@ -237,24 +253,24 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
 
         @Override
         public int getTankCapacity(int tank) {
-            return TANK_CAPACITY;
+            return FluidGeneratorBlockEntity.this.getTankCapacity();
         }
 
         @Override
         public boolean isFluidValid(int tank, FluidStack stack) {
-            return getFluidFuelRate(stack.getFluid()) > 0;
+            return getFluidFuelRateForTier(stack.getFluid()) > 0;
         }
 
         @Override
         public int fill(FluidStack resource, FluidAction action) {
-            if (resource.isEmpty() || getFluidFuelRate(resource.getFluid()) <= 0) {
+            if (resource.isEmpty() || getFluidFuelRateForTier(resource.getFluid()) <= 0) {
                 return 0;
             }
             if (lockedFluid != Fluids.EMPTY && storedAmount > 0 && !lockedFluid.isSame(resource.getFluid())) {
                 return 0;
             }
 
-            int space = TANK_CAPACITY - storedAmount;
+            int space = FluidGeneratorBlockEntity.this.getTankCapacity() - storedAmount;
             int toFill = Math.min(resource.getAmount(), space);
             if (toFill <= 0) return 0;
 
@@ -323,23 +339,23 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
 
         @Override
         public long getCapacityAsLong(int index, FluidResource resource) {
-            return TANK_CAPACITY;
+            return FluidGeneratorBlockEntity.this.getTankCapacity();
         }
 
         @Override
         public boolean isValid(int index, FluidResource resource) {
-            return !resource.isEmpty() && getFluidFuelRate(resource.getFluid()) > 0;
+            return !resource.isEmpty() && getFluidFuelRateForTier(resource.getFluid()) > 0;
         }
 
         @Override
         public int insert(int index, FluidResource resource, int amount, TransactionContext transaction) {
-            if (resource.isEmpty() || amount <= 0 || getFluidFuelRate(resource.getFluid()) <= 0) {
+            if (resource.isEmpty() || amount <= 0 || getFluidFuelRateForTier(resource.getFluid()) <= 0) {
                 return 0;
             }
             if (lockedFluid != Fluids.EMPTY && storedAmount > 0 && !resource.is(lockedFluid)) {
                 return 0;
             }
-            int space = TANK_CAPACITY - storedAmount;
+            int space = FluidGeneratorBlockEntity.this.getTankCapacity() - storedAmount;
             int toInsert = Math.min(amount, space);
             if (toInsert <= 0) return 0;
 
@@ -401,11 +417,11 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
     }
 
     public int getMaxEnergy() {
-        return MAX_ENERGY;
+        return getTier().getEnergyBuffer();
     }
 
     public int getTankCapacity() {
-        return TANK_CAPACITY;
+        return getTier().getTankCapacity();
     }
 
     public boolean isBurning() {
@@ -416,9 +432,23 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         return activeRate;
     }
 
+    public static boolean isLavaFluid(Fluid fluid) {
+        if (fluid == Fluids.EMPTY) return false;
+        return fluid.isSame(Fluids.LAVA) || fluid.defaultFluidState().is(LAVA_TAG);
+    }
+
+    public int getFluidFuelRateForTier(Fluid fluid) {
+        if (fluid == Fluids.EMPTY) return 0;
+        com.cosmicchew.terminalmod.block.GeneratorTier tier = getTier();
+        if (tier.isLavaOnly()) {
+            return isLavaFluid(fluid) ? tier.getBaseFePerTick() : 0;
+        }
+        return getFluidFuelRate(fluid);
+    }
+
     public static int getFluidFuelRate(Fluid fluid) {
         if (fluid == Fluids.EMPTY) return 0;
-        if (fluid.defaultFluidState().is(LAVA_TAG)) {
+        if (isLavaFluid(fluid)) {
             return com.cosmicchew.terminalmod.config.ServerConfig.getFluidGeneratorLavaFePerTick();
         }
         var state = fluid.defaultFluidState();
@@ -429,7 +459,7 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
 
     public static int getFluidTypeOrdinal(Fluid fluid) {
         if (fluid == Fluids.EMPTY) return 0;
-        if (fluid.defaultFluidState().is(LAVA_TAG)) return 1;
+        if (isLavaFluid(fluid)) return 1;
         if (fluid.defaultFluidState().is(XP_TAG)) return 2;
         if (fluid.defaultFluidState().is(MILK_TAG)) return 3;
         return 4;
@@ -440,12 +470,13 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
 
         boolean wasBurning = isBurning();
         boolean changed = false;
+        int maxEnergy = getMaxEnergy();
 
         // 1. Generation from active burning
         if (this.burnTime > 0) {
             this.burnTime--;
-            if (this.storedEnergy < MAX_ENERGY) {
-                this.storedEnergy = Math.min(MAX_ENERGY, this.storedEnergy + this.activeRate);
+            if (this.storedEnergy < maxEnergy) {
+                this.storedEnergy = Math.min(maxEnergy, this.storedEnergy + this.activeRate);
                 changed = true;
             }
             if (this.burnTime == 0) {
@@ -455,8 +486,8 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         }
 
         // 2. Consume fluid if idle and room in buffer
-        if (this.burnTime <= 0 && this.storedEnergy < MAX_ENERGY && this.storedAmount > 0 && this.lockedFluid != Fluids.EMPTY) {
-            int baseRate = getFluidFuelRate(this.lockedFluid);
+        if (this.burnTime <= 0 && this.storedEnergy < maxEnergy && this.storedAmount > 0 && this.lockedFluid != Fluids.EMPTY) {
+            int baseRate = getFluidFuelRateForTier(this.lockedFluid);
             if (baseRate > 0) {
                 int speed = getSpeedUpgradeCount();
                 int eff = getEfficiencyUpgradeCount();
@@ -488,7 +519,7 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         if (this.storedEnergy > 0) {
             ItemStack chargeStack = this.items.get(SLOT_CHARGE);
             if (!chargeStack.isEmpty()) {
-                int chargeRate = com.cosmicchew.terminalmod.config.ServerConfig.getGeneratorChargeSlotRate();
+                int chargeRate = getTier().getChargeSlotRate();
                 int toCharge = Math.min(chargeRate, this.storedEnergy);
                 int accepted = 0;
 
@@ -514,9 +545,9 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
             }
         }
 
-        // 5. Auto-push FE to adjacent blocks on all 6 sides (up to 2,000 FE/t)
+        // 5. Auto-push FE to adjacent blocks on all 6 sides
         if (this.storedEnergy > 0) {
-            int pushed = pushEnergyToNeighbors(level, pos, MAX_EXTRACT);
+            int pushed = pushEnergyToNeighbors(level, pos, getMaxExtract());
             if (pushed > 0) {
                 changed = true;
             }
@@ -525,7 +556,7 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         if (changed) {
             setChanged();
             if (level != null && !level.isClientSide()) {
-                level.sendBlockUpdated(pos, state, state, 3);
+                level.sendBlockUpdated(pos, getBlockState(), getBlockState(), 3);
             }
         }
     }
@@ -537,6 +568,9 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         for (Direction dir : Direction.values()) {
             if (pushBudget <= 0 || this.storedEnergy <= 0) break;
             BlockPos targetPos = pos.relative(dir);
+            if (!com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat.canAutomateAt(level, pos, targetPos)) {
+                continue;
+            }
             Direction targetSide = dir.getOpposite();
 
             EnergyHandler neighbor = level.getCapability(
@@ -563,6 +597,7 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         if (player instanceof net.neoforged.neoforge.common.extensions.IPlayerExtension neoforgePlayer) {
             CompoundTag syncTag = new CompoundTag();
             syncTag.putLong("BlockPos", getBlockPos().asLong());
+            syncTag.putInt("Tier", getTier().ordinal());
             if (lockedFluid != Fluids.EMPTY) {
                 syncTag.putString("FluidId", BuiltInRegistries.FLUID.getKey(lockedFluid).toString());
             }
@@ -572,7 +607,7 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.terminalmod.fluid_generator");
+        return Component.translatable("block.terminalmod." + getTier().getId());
     }
 
     @Nullable
@@ -661,8 +696,9 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         tag.putInt("StoredEnergy", this.storedEnergy);
         tag.putString("LockedFluid", BuiltInRegistries.FLUID.getKey(this.lockedFluid).toString());
         tag.putInt("StoredAmount", this.storedAmount);
-        tag.putInt("TankCapacity", TANK_CAPACITY);
+        tag.putInt("TankCapacity", getTankCapacity());
         tag.putInt("ActiveRate", this.activeRate);
+        tag.putInt("BurnTime", this.burnTime);
         return tag;
     }
 
@@ -693,7 +729,7 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        this.storedEnergy = Math.max(0, Math.min(MAX_ENERGY, input.getIntOr("StoredEnergy", 0)));
+        this.storedEnergy = Math.max(0, Math.min(getMaxEnergy(), input.getIntOr("StoredEnergy", 0)));
         String fluidId = input.getStringOr("LockedFluid", "");
         if (!fluidId.isEmpty()) {
             this.lockedFluid = BuiltInRegistries.FLUID.get(Identifier.parse(fluidId))
@@ -702,13 +738,16 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         } else {
             this.lockedFluid = Fluids.EMPTY;
         }
-        this.storedAmount = Math.max(0, Math.min(TANK_CAPACITY, input.getIntOr("StoredAmount", 0)));
+        this.storedAmount = Math.max(0, Math.min(getTankCapacity(), input.getIntOr("StoredAmount", 0)));
         if (this.storedAmount == 0) {
             this.lockedFluid = Fluids.EMPTY;
         }
         this.burnTime = Math.max(0, input.getIntOr("BurnTime", 0));
         this.maxBurnTime = Math.max(0, input.getIntOr("MaxBurnTime", 0));
         this.activeRate = Math.max(0, input.getIntOr("ActiveRate", 0));
-        ContainerHelper.loadAllItems(input.childOrEmpty("Items"), this.items);
+        var itemsChild = input.child("Items");
+        if (itemsChild.isPresent()) {
+            ContainerHelper.loadAllItems(itemsChild.get(), this.items);
+        }
     }
 }

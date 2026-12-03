@@ -27,24 +27,33 @@ public class FluidGeneratorMenu extends AbstractContainerMenu {
     private final Container container;
     private final ContainerData data;
     private final BlockPos blockPos;
+    private final com.cosmicchew.terminalmod.block.GeneratorTier tier;
 
     // Client-side Constructor
     public FluidGeneratorMenu(int containerId, Inventory playerInventory, CompoundTag initialData) {
-        this(containerId, playerInventory, new SimpleContainer(FluidGeneratorBlockEntity.TOTAL_SLOTS), new SimpleContainerData(12), BlockPos.of(initialData.getLongOr("BlockPos", 0L)));
+        this(
+                containerId,
+                playerInventory,
+                new SimpleContainer(FluidGeneratorBlockEntity.TOTAL_SLOTS),
+                new SimpleContainerData(14),
+                BlockPos.of(initialData.getLongOr("BlockPos", 0L)),
+                com.cosmicchew.terminalmod.block.GeneratorTier.byOrdinal(initialData.getIntOr("Tier", com.cosmicchew.terminalmod.block.GeneratorTier.BASIC_FLUID.ordinal()))
+        );
     }
 
     // Server-side Constructor
     public FluidGeneratorMenu(int containerId, Inventory playerInventory, FluidGeneratorBlockEntity be, ContainerData data) {
-        this(containerId, playerInventory, be, data, be.getBlockPos());
+        this(containerId, playerInventory, be, data, be.getBlockPos(), be.getTier());
     }
 
-    private FluidGeneratorMenu(int containerId, Inventory playerInventory, Container container, ContainerData data, BlockPos pos) {
+    private FluidGeneratorMenu(int containerId, Inventory playerInventory, Container container, ContainerData data, BlockPos pos, com.cosmicchew.terminalmod.block.GeneratorTier tier) {
         super(ModMenuTypes.FLUID_GENERATOR_MENU.get(), containerId);
         checkContainerSize(container, FluidGeneratorBlockEntity.TOTAL_SLOTS);
-        checkContainerDataCount(data, 12);
+        checkContainerDataCount(data, 14);
         this.container = container;
         this.data = data;
         this.blockPos = pos;
+        this.tier = tier;
 
         // Slot 0: Item Charging Slot
         this.addSlot(new Slot(container, SLOT_CHARGE, 128, 46) {
@@ -94,13 +103,21 @@ public class FluidGeneratorMenu extends AbstractContainerMenu {
         return blockPos;
     }
 
+    public com.cosmicchew.terminalmod.block.GeneratorTier getTier() {
+        int synced = data.get(13);
+        if (synced > 0) {
+            return com.cosmicchew.terminalmod.block.GeneratorTier.byOrdinal(synced);
+        }
+        return tier;
+    }
+
     public int getEnergy() {
         return (data.get(1) << 16) | (data.get(0) & 0xFFFF);
     }
 
     public int getMaxEnergy() {
         int max = (data.get(3) << 16) | (data.get(2) & 0xFFFF);
-        return max > 0 ? max : FluidGeneratorBlockEntity.MAX_ENERGY;
+        return max > 0 ? max : getTier().getEnergyBuffer();
     }
 
     public int getFluidAmount() {
@@ -109,7 +126,7 @@ public class FluidGeneratorMenu extends AbstractContainerMenu {
 
     public int getFluidCapacity() {
         int cap = (data.get(7) << 16) | (data.get(6) & 0xFFFF);
-        return cap > 0 ? cap : FluidGeneratorBlockEntity.TANK_CAPACITY;
+        return cap > 0 ? cap : getTier().getTankCapacity();
     }
 
     public int getFluidType() {
@@ -117,7 +134,7 @@ public class FluidGeneratorMenu extends AbstractContainerMenu {
     }
 
     public int getActiveRate() {
-        return data.get(9);
+        return (data.get(10) << 16) | (data.get(9) & 0xFFFF);
     }
 
     public boolean isBurning() {
@@ -146,11 +163,11 @@ public class FluidGeneratorMenu extends AbstractContainerMenu {
     }
 
     public int getSpeedUpgradeCount() {
-        return data.get(10);
+        return data.get(11);
     }
 
     public int getEfficiencyUpgradeCount() {
-        return data.get(11);
+        return data.get(12);
     }
 
     @Override

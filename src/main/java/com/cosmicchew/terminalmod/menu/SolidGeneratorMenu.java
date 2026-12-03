@@ -29,30 +29,39 @@ public class SolidGeneratorMenu extends AbstractContainerMenu {
     private final Container container;
     private final ContainerData data;
     private final BlockPos blockPos;
+    private final com.cosmicchew.terminalmod.block.GeneratorTier tier;
 
     // Client-side Constructor
     public SolidGeneratorMenu(int containerId, Inventory playerInventory, CompoundTag initialData) {
-        this(containerId, playerInventory, new SimpleContainer(SolidGeneratorBlockEntity.TOTAL_SLOTS), new SimpleContainerData(11), BlockPos.of(initialData.getLongOr("BlockPos", 0L)));
+        this(
+                containerId,
+                playerInventory,
+                new SimpleContainer(SolidGeneratorBlockEntity.TOTAL_SLOTS),
+                new SimpleContainerData(13),
+                BlockPos.of(initialData.getLongOr("BlockPos", 0L)),
+                com.cosmicchew.terminalmod.block.GeneratorTier.byOrdinal(initialData.getIntOr("Tier", com.cosmicchew.terminalmod.block.GeneratorTier.BASIC_SOLID.ordinal()))
+        );
     }
 
     // Server-side Constructor
     public SolidGeneratorMenu(int containerId, Inventory playerInventory, SolidGeneratorBlockEntity be, ContainerData data) {
-        this(containerId, playerInventory, be, data, be.getBlockPos());
+        this(containerId, playerInventory, be, data, be.getBlockPos(), be.getTier());
     }
 
-    private SolidGeneratorMenu(int containerId, Inventory playerInventory, Container container, ContainerData data, BlockPos pos) {
+    private SolidGeneratorMenu(int containerId, Inventory playerInventory, Container container, ContainerData data, BlockPos pos, com.cosmicchew.terminalmod.block.GeneratorTier tier) {
         super(ModMenuTypes.SOLID_GENERATOR_MENU.get(), containerId);
         checkContainerSize(container, SolidGeneratorBlockEntity.TOTAL_SLOTS);
-        checkContainerDataCount(data, 11);
+        checkContainerDataCount(data, 13);
         this.container = container;
         this.data = data;
         this.blockPos = pos;
+        this.tier = tier;
 
         // Slot 0: Fuel input
         this.addSlot(new Slot(container, SLOT_FUEL, 60, 47) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return SolidGeneratorBlockEntity.isFuelStatic(stack, playerInventory.player.level());
+                return SolidGeneratorBlockEntity.isFuelStatic(stack, playerInventory.player.level(), SolidGeneratorMenu.this.tier);
             }
         });
 
@@ -104,13 +113,21 @@ public class SolidGeneratorMenu extends AbstractContainerMenu {
         return blockPos;
     }
 
+    public com.cosmicchew.terminalmod.block.GeneratorTier getTier() {
+        int synced = data.get(12);
+        if (synced > 0) {
+            return com.cosmicchew.terminalmod.block.GeneratorTier.byOrdinal(synced);
+        }
+        return tier;
+    }
+
     public int getEnergy() {
         return (data.get(1) << 16) | (data.get(0) & 0xFFFF);
     }
 
     public int getMaxEnergy() {
         int max = (data.get(3) << 16) | (data.get(2) & 0xFFFF);
-        return max > 0 ? max : SolidGeneratorBlockEntity.MAX_ENERGY;
+        return max > 0 ? max : getTier().getEnergyBuffer();
     }
 
     public int getBurnTime() {
@@ -126,15 +143,15 @@ public class SolidGeneratorMenu extends AbstractContainerMenu {
     }
 
     public int getGenerationRate() {
-        return data.get(8);
+        return (data.get(9) << 16) | (data.get(8) & 0xFFFF);
     }
 
     public int getSpeedUpgradeCount() {
-        return data.get(9);
+        return data.get(10);
     }
 
     public int getEfficiencyUpgradeCount() {
-        return data.get(10);
+        return data.get(11);
     }
 
     public int getBurnProgress(int pixelHeight) {
@@ -169,7 +186,7 @@ public class SolidGeneratorMenu extends AbstractContainerMenu {
                     if (!this.moveItemStackTo(slotStack, SLOT_UPGRADE_1, SLOT_UPGRADE_2 + 1, false)) {
                         return ItemStack.EMPTY;
                     }
-                } else if (SolidGeneratorBlockEntity.isFuelStatic(slotStack, player.level())) {
+                } else if (SolidGeneratorBlockEntity.isFuelStatic(slotStack, player.level(), this.tier)) {
                     if (!this.moveItemStackTo(slotStack, SLOT_FUEL, SLOT_FUEL + 1, false)) {
                         return ItemStack.EMPTY;
                     }

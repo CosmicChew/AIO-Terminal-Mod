@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/cube",
+  "render_type": "translucent",
+  "textures": {
+    "particle": "terminalmod:block/gold_fluid_tank_side",
+    "up": "terminalmod:block/gold_fluid_tank_top",
+    "down": "terminalmod:block/gold_fluid_tank_top",
+    "north": "terminalmod:block/gold_fluid_tank_side",
+    "south": "terminalmod:block/gold_fluid_tank_side",
+    "east": "terminalmod:block/gold_fluid_tank_side",
+    "west": "terminalmod:block/gold_fluid_tank_side"
+  }
+}

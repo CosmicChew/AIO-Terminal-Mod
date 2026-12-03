@@ -382,6 +382,7 @@ public class TerminalMod {
             com.cosmicchew.terminalmod.autocraft.AutocraftEngine.invalidateRecipeIndex();
         });
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.OnDatapackSyncEvent.class, event -> {
+            event.sendRecipes(com.cosmicchew.terminalmod.init.ModRecipeTypes.CRUSHING.get());
             com.cosmicchew.terminalmod.autocraft.AutocraftEngine.invalidateRecipeIndex();
         });
 

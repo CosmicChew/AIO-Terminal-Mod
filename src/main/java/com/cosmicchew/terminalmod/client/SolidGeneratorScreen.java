@@ -33,12 +33,15 @@ public class SolidGeneratorScreen extends AbstractContainerScreen<SolidGenerator
         int w = this.imageWidth;
         int h = this.imageHeight;
 
+        com.cosmicchew.terminalmod.block.GeneratorTier tier = this.menu.getTier();
+        int accent = tier.getAccentColor();
+
         // 1. Main Metallic Chassis
         drawMainChassis(graphics, x, y, w, h);
 
         // 2. Header Title Plate
         graphics.fill(x + 7, y + 5, x + w - 7, y + 18, 0xFF353E4A);
-        graphics.fill(x + 7, y + 17, x + w - 7, y + 18, 0xFF222830);
+        graphics.fill(x + 7, y + 17, x + w - 7, y + 18, tier.isNetherStar() ? accent : 0xFF222830);
         graphics.fill(x + 7, y + 5, x + 8, y + 18, 0xFF5A6674);
 
         // Groove Divider
@@ -118,9 +121,9 @@ public class SolidGeneratorScreen extends AbstractContainerScreen<SolidGenerator
         graphics.fill(rateBoxX, rateBoxY, rateBoxX + rateBoxW, rateBoxY + rateBoxH, rateBg);
         drawBoxOutline(graphics, rateBoxX, rateBoxY, rateBoxW, rateBoxH, rateBorder);
 
-        drawFlatCenteredText(graphics, burning ? "+" + currentRate : "0", rateBoxX + rateBoxW / 2, rateBoxY + 5, burning ? 0xFF2ECC71 : 0xFF8899A6);
+        drawFlatCenteredText(graphics, burning ? "+" + formatCompact(currentRate) : "0", rateBoxX + rateBoxW / 2, rateBoxY + 5, burning ? 0xFF2ECC71 : 0xFF8899A6);
         drawFlatCenteredText(graphics, "FE/t", rateBoxX + rateBoxW / 2, rateBoxY + 14, burning ? 0xFF00E5FF : 0xFF687482);
-        drawFlatCenteredText(graphics, burning ? "BURNING" : "IDLE", rateBoxX + rateBoxW / 2, rateBoxY + 23, burning ? 0xFF2ECC71 : 0xFF5A6674);
+        drawFlatCenteredText(graphics, burning ? "ACTIVE" : "IDLE", rateBoxX + rateBoxW / 2, rateBoxY + 23, burning ? 0xFF2ECC71 : 0xFF5A6674);
 
         // Groove Divider
         drawGroove(graphics, x + 6, y + 74, w - 12);
@@ -144,28 +147,30 @@ public class SolidGeneratorScreen extends AbstractContainerScreen<SolidGenerator
             graphics.setComponentTooltipForNextFrame(this.font, List.of(
                     Component.literal("⚡ Stored Power").withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD),
                     Component.literal(String.format(java.util.Locale.US, "%,d / %,d FE (%.1f%%)", energy, maxEnergy, energyPct * 100f)).withStyle(ChatFormatting.WHITE),
-                    Component.literal("Auto-Pushes: up to 500 FE/t to adjacent blocks").withStyle(ChatFormatting.GRAY)
+                    Component.literal(String.format(java.util.Locale.US, "Auto-Pushes: up to %,d FE/t to adjacent blocks", tier.getMaxExtract())).withStyle(ChatFormatting.GRAY)
             ), mouseX, mouseY);
         } else if (flameHover) {
             int burnTime = this.menu.getBurnTime();
             int maxBurn = this.menu.getMaxBurnTime();
             if (burning) {
                 graphics.setComponentTooltipForNextFrame(this.font, List.of(
-                        Component.literal("🔥 Active Combustion").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD),
-                        Component.literal(String.format(java.util.Locale.US, "Remaining: %d / %d ticks", burnTime, maxBurn)).withStyle(ChatFormatting.WHITE),
-                        Component.literal("Generating: 60 FE/t").withStyle(ChatFormatting.GREEN)
+                        Component.literal(tier.isNetherStar() ? "★ Active Nether Star Core" : "🔥 Active Combustion").withStyle(tier.isNetherStar() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD),
+                        Component.literal(String.format(java.util.Locale.US, "Remaining: %,d / %,d ticks", burnTime, maxBurn)).withStyle(ChatFormatting.WHITE),
+                        Component.literal(String.format(java.util.Locale.US, "Generating: %,d FE/t", currentRate)).withStyle(ChatFormatting.GREEN)
                 ), mouseX, mouseY);
             } else {
                 graphics.setComponentTooltipForNextFrame(this.font, List.of(
-                        Component.literal("Combustion Chamber Idle").withStyle(ChatFormatting.GRAY),
-                        Component.literal("Insert furnace fuel (coal, charcoal, wood) to generate power").withStyle(ChatFormatting.DARK_GRAY)
+                        Component.literal(tier.isNetherStar() ? "Nether Star Reactor Idle" : "Combustion Chamber Idle").withStyle(ChatFormatting.GRAY),
+                        Component.literal(tier.isNetherStar()
+                                ? "Insert Nether Stars to generate " + String.format(java.util.Locale.US, "%,d FE/t", tier.getBaseFePerTick())
+                                : "Insert furnace fuel (coal, charcoal, wood) to generate power").withStyle(ChatFormatting.DARK_GRAY)
                 ), mouseX, mouseY);
             }
         } else if (chargeHover) {
             graphics.setComponentTooltipForNextFrame(this.font, List.of(
                     Component.literal("⚡ Dedicated Item Charging Slot").withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD),
                     Component.literal("Insert Handheld Terminal or any FE-chargeable item").withStyle(ChatFormatting.WHITE),
-                    Component.literal("Charging speed: up to 500 FE/t").withStyle(ChatFormatting.GREEN)
+                    Component.literal(String.format(java.util.Locale.US, "Charging speed: up to %,d FE/t", tier.getChargeSlotRate())).withStyle(ChatFormatting.GREEN)
             ), mouseX, mouseY);
         } else if (insideRect(mouseX, mouseY, x + 38, y + 26, 18, 18) || insideRect(mouseX, mouseY, x + 38, y + 48, 18, 18)) {
             graphics.setComponentTooltipForNextFrame(this.font, List.of(
@@ -177,16 +182,24 @@ public class SolidGeneratorScreen extends AbstractContainerScreen<SolidGenerator
         } else if (rateHover) {
             java.util.List<Component> rateTips = new java.util.ArrayList<>();
             rateTips.add(Component.literal(burning ? "⚡ Generating Power" : "Generator Idle").withStyle(burning ? ChatFormatting.GREEN : ChatFormatting.GRAY));
-            rateTips.add(Component.literal(burning ? "Output: " + currentRate + " FE/t" : "Output: 0 FE/t").withStyle(ChatFormatting.WHITE));
+            rateTips.add(Component.literal(burning ? String.format(java.util.Locale.US, "Output: %,d FE/t", currentRate) : "Output: 0 FE/t").withStyle(ChatFormatting.WHITE));
+            rateTips.add(Component.literal(String.format(java.util.Locale.US, "Base Rate: %,d FE/t", tier.getBaseFePerTick())).withStyle(ChatFormatting.GRAY));
             if (this.menu.getSpeedUpgradeCount() > 0) {
                 rateTips.add(Component.literal("Speed Upgrades: " + this.menu.getSpeedUpgradeCount() + " (+" + (this.menu.getSpeedUpgradeCount() * 100) + "% FE/t)").withStyle(ChatFormatting.AQUA));
             }
             if (this.menu.getEfficiencyUpgradeCount() > 0) {
                 rateTips.add(Component.literal("Efficiency Upgrades: " + this.menu.getEfficiencyUpgradeCount() + " (+" + (this.menu.getEfficiencyUpgradeCount() * 50) + "% Total FE)").withStyle(ChatFormatting.GREEN));
             }
-            rateTips.add(Component.literal("Buffer: 100,000 FE max").withStyle(ChatFormatting.DARK_GRAY));
+            rateTips.add(Component.literal(String.format(java.util.Locale.US, "Buffer: %,d FE max", maxEnergy)).withStyle(ChatFormatting.DARK_GRAY));
             graphics.setComponentTooltipForNextFrame(this.font, rateTips, mouseX, mouseY);
         }
+    }
+
+    private static String formatCompact(int val) {
+        if (val >= 1_000_000) return String.format(java.util.Locale.US, "%.1fM", val / 1_000_000.0);
+        if (val >= 10_000) return String.format(java.util.Locale.US, "%.0fk", val / 1_000.0);
+        if (val >= 1_000) return String.format(java.util.Locale.US, "%.1fk", val / 1_000.0);
+        return String.valueOf(val);
     }
 
     @Override

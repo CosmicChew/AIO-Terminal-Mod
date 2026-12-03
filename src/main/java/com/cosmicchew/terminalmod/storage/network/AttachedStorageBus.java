@@ -7,6 +7,7 @@ import com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.Container;
+import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -15,6 +16,8 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
+import net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper;
 import org.jetbrains.annotations.Nullable;
 
 public class AttachedStorageBus {
@@ -93,6 +96,38 @@ public class AttachedStorageBus {
         }
         if (be instanceof Container container) {
             return new InvWrapper(container);
+        }
+        return null;
+    }
+
+    /**
+     * Returns the direct NeoForge Transfer API ResourceHandler for transaction-safe item transfers,
+     * avoiding ItemResourceHandlerAdapter (which opens root transactions internally).
+     * Returns null for Crusher block entities (which use CrusherOutputItemHandler for output-only access).
+     */
+    @Nullable
+    public ResourceHandler<ItemResource> getResourceHandler(Level level) {
+        if (level == null || !level.isLoaded(targetPos)) {
+            return null;
+        }
+        BlockEntity be = level.getBlockEntity(targetPos);
+        if (be instanceof TerminalBlockEntity || be instanceof IItemConduit) {
+            // Safety: Skip self-referencing grid inventories and conduit nodes
+            return null;
+        }
+        if (be instanceof BasicCrusherBlockEntity || be instanceof InductionCrusherBlockEntity) {
+            return null;
+        }
+
+        ResourceHandler<ItemResource> resHandler = level.getCapability(Capabilities.Item.BLOCK, targetPos, targetSide);
+        if (resHandler != null) {
+            return resHandler;
+        }
+        if (be instanceof WorldlyContainer worldly) {
+            return new WorldlyContainerWrapper(worldly, targetSide);
+        }
+        if (be instanceof Container container) {
+            return VanillaContainerWrapper.of(container);
         }
         return null;
     }

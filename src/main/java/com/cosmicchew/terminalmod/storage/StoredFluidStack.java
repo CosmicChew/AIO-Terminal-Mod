@@ -37,11 +37,15 @@ public class StoredFluidStack {
     }
 
     public boolean matches(net.neoforged.neoforge.fluids.FluidStack other) {
-        return other != null && other.getFluid() == fluid && components.equals(other.getComponentsPatch());
+        return other != null && !other.isEmpty() && fluid.isSame(other.getFluid()) && components.equals(other.getComponentsPatch());
+    }
+
+    public boolean matches(net.neoforged.neoforge.transfer.fluid.FluidResource other) {
+        return other != null && !other.isEmpty() && fluid.isSame(other.getFluid()) && components.equals(other.getComponentsPatch());
     }
 
     public boolean matches(StoredFluidStack other) {
-        return other != null && other.fluid == fluid && components.equals(other.components);
+        return other != null && fluid.isSame(other.fluid) && components.equals(other.components);
     }
 
     public net.neoforged.neoforge.fluids.FluidStack toFluidStack(int amt) {

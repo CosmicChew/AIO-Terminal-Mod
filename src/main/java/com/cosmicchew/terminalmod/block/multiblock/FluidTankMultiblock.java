@@ -105,12 +105,20 @@ public class FluidTankMultiblock {
         return f1 == f2;
     }
 
+    @Nullable
+    public static com.cosmicchew.terminalmod.block.TankTier getTankTier(Level level, BlockPos pos) {
+        if (level.getBlockState(pos).getBlock() instanceof FluidTankBlock tankBlock) {
+            return tankBlock.getTier();
+        }
+        return null;
+    }
+
     /**
      * Finds the largest valid rectangular cuboid containing `pos` that satisfies:
      * - width <= 3, depth <= 3, height <= 32
      * - every position contains a loaded FluidTankBlockEntity
+     * - all tank blocks share the exact same TankTier (TankValves may participate in a single-tier cuboid)
      * - all tanks are fluid-compatible (same fluid or empty)
-     * - no column extends vertically beyond the cuboid's minY or maxY within the same preexisting multiblock.
      */
     @Nullable
     public static Cuboid findBestCuboid(Level level, BlockPos pos, Set<BlockPos> candidatePool) {
@@ -139,6 +147,7 @@ public class FluidTankMultiblock {
 
                         // Check if layer at py is valid
                         Fluid commonFluid = Fluids.EMPTY;
+                        com.cosmicchew.terminalmod.block.TankTier commonTier = null;
                         boolean footprintValid = true;
 
                         for (int x = minX; x <= maxX; x++) {
@@ -147,6 +156,15 @@ public class FluidTankMultiblock {
                                 if (!candidatePool.contains(checkPos) || !(level.getBlockEntity(checkPos) instanceof FluidTankBlockEntity be)) {
                                     footprintValid = false;
                                     break;
+                                }
+                                com.cosmicchew.terminalmod.block.TankTier bt = getTankTier(level, checkPos);
+                                if (bt != null) {
+                                    if (commonTier == null) {
+                                        commonTier = bt;
+                                    } else if (commonTier != bt) {
+                                        footprintValid = false;
+                                        break;
+                                    }
                                 }
                                 Fluid bf = be.getEffectiveFluid();
                                 long ba = be.getEffectiveAmount();
@@ -169,6 +187,8 @@ public class FluidTankMultiblock {
                         while (py - minY + 1 < maxHeight) {
                             int nextY = minY - 1;
                             boolean layerOk = true;
+                            com.cosmicchew.terminalmod.block.TankTier layerTier = commonTier;
+                            Fluid layerFluid = commonFluid;
                             for (int x = minX; x <= maxX; x++) {
                                 for (int z = minZ; z <= maxZ; z++) {
                                     BlockPos checkPos = new BlockPos(x, nextY, z);
@@ -176,12 +196,21 @@ public class FluidTankMultiblock {
                                         layerOk = false;
                                         break;
                                     }
+                                    com.cosmicchew.terminalmod.block.TankTier bt = getTankTier(level, checkPos);
+                                    if (bt != null) {
+                                        if (layerTier == null) {
+                                            layerTier = bt;
+                                        } else if (layerTier != bt) {
+                                            layerOk = false;
+                                            break;
+                                        }
+                                    }
                                     Fluid bf = be.getEffectiveFluid();
                                     long ba = be.getEffectiveAmount();
                                     if (bf != Fluids.EMPTY && ba > 0) {
-                                        if (commonFluid == Fluids.EMPTY) {
-                                            commonFluid = bf;
-                                        } else if (commonFluid != bf) {
+                                        if (layerFluid == Fluids.EMPTY) {
+                                            layerFluid = bf;
+                                        } else if (layerFluid != bf) {
                                             layerOk = false;
                                             break;
                                         }
@@ -191,6 +220,8 @@ public class FluidTankMultiblock {
                             }
                             if (layerOk) {
                                 minY = nextY;
+                                commonTier = layerTier;
+                                commonFluid = layerFluid;
                             } else {
                                 break;
                             }
@@ -201,6 +232,8 @@ public class FluidTankMultiblock {
                         while (maxY - minY + 1 < maxHeight) {
                             int nextY = maxY + 1;
                             boolean layerOk = true;
+                            com.cosmicchew.terminalmod.block.TankTier layerTier = commonTier;
+                            Fluid layerFluid = commonFluid;
                             for (int x = minX; x <= maxX; x++) {
                                 for (int z = minZ; z <= maxZ; z++) {
                                     BlockPos checkPos = new BlockPos(x, nextY, z);
@@ -208,12 +241,21 @@ public class FluidTankMultiblock {
                                         layerOk = false;
                                         break;
                                     }
+                                    com.cosmicchew.terminalmod.block.TankTier bt = getTankTier(level, checkPos);
+                                    if (bt != null) {
+                                        if (layerTier == null) {
+                                            layerTier = bt;
+                                        } else if (layerTier != bt) {
+                                            layerOk = false;
+                                            break;
+                                        }
+                                    }
                                     Fluid bf = be.getEffectiveFluid();
                                     long ba = be.getEffectiveAmount();
                                     if (bf != Fluids.EMPTY && ba > 0) {
-                                        if (commonFluid == Fluids.EMPTY) {
-                                            commonFluid = bf;
-                                        } else if (commonFluid != bf) {
+                                        if (layerFluid == Fluids.EMPTY) {
+                                            layerFluid = bf;
+                                        } else if (layerFluid != bf) {
                                             layerOk = false;
                                             break;
                                         }
@@ -223,6 +265,8 @@ public class FluidTankMultiblock {
                             }
                             if (layerOk) {
                                 maxY = nextY;
+                                commonTier = layerTier;
+                                commonFluid = layerFluid;
                             } else {
                                 break;
                             }
@@ -241,11 +285,12 @@ public class FluidTankMultiblock {
     }
 
     /**
-     * Gathers all contiguous fluid tank block positions connected to `startPos`.
+     * Gathers all contiguous fluid tank block positions connected to `startPos` matching `startPos`'s tier.
      */
     public static Set<BlockPos> gatherContiguousCluster(Level level, BlockPos startPos) {
         Set<BlockPos> visited = new HashSet<>();
         Queue<BlockPos> queue = new ArrayDeque<>();
+        com.cosmicchew.terminalmod.block.TankTier startTier = getTankTier(level, startPos);
         queue.add(startPos);
         visited.add(startPos);
 
@@ -255,8 +300,11 @@ public class FluidTankMultiblock {
                 BlockPos neighbor = current.relative(dir);
                 if (!visited.contains(neighbor)) {
                     if (level.getBlockEntity(neighbor) instanceof FluidTankBlockEntity) {
-                        visited.add(neighbor);
-                        queue.add(neighbor);
+                        com.cosmicchew.terminalmod.block.TankTier neighborTier = getTankTier(level, neighbor);
+                        if (startTier == null || neighborTier == null || startTier == neighborTier) {
+                            visited.add(neighbor);
+                            queue.add(neighbor);
+                        }
                     }
                 }
             }
@@ -318,8 +366,14 @@ public class FluidTankMultiblock {
         if (!(cbe instanceof FluidTankBlockEntity controller)) return;
 
         List<BlockPos> positions = cuboid.allPositions();
-        int totalBlocks = positions.size();
-        long totalCapacity = totalBlocks * getBaseCapacity();
+        long totalCapacity = 0L;
+        for (BlockPos p : positions) {
+            if (level.getBlockEntity(p) instanceof FluidTankBlockEntity be) {
+                totalCapacity += be.getPerBlockCapacity();
+            } else {
+                totalCapacity += getBaseCapacity();
+            }
+        }
 
         // Collect existing fluids
         Fluid commonFluid = Fluids.EMPTY;
@@ -492,7 +546,14 @@ public class FluidTankMultiblock {
             if (survivingCount > 0) {
                 long totalFluid = controller.getStoredAmount();
                 Fluid fluid = controller.getLockedFluid();
-                long survivingCapacity = survivingCount * getBaseCapacity();
+                long survivingCapacity = 0L;
+                for (BlockPos sp : surviving) {
+                    if (level.getBlockEntity(sp) instanceof FluidTankBlockEntity survivor) {
+                        survivingCapacity += survivor.getPerBlockCapacity();
+                    } else {
+                        survivingCapacity += getBaseCapacity();
+                    }
+                }
                 long preservedFluid = Math.min(totalFluid, survivingCapacity);
 
                 long fluidPerSurviving = preservedFluid / survivingCount;

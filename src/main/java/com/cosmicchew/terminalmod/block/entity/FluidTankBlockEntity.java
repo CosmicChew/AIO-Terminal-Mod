@@ -54,6 +54,23 @@ public class FluidTankBlockEntity extends BlockEntity {
         this.controllerPos = pos;
         this.minPos = pos;
         this.maxPos = pos;
+        this.multiblockCapacity = getPerBlockCapacity();
+    }
+
+    @Nullable
+    public com.cosmicchew.terminalmod.block.TankTier getTankTier() {
+        if (getBlockState().getBlock() instanceof com.cosmicchew.terminalmod.block.FluidTankBlock tankBlock) {
+            return tankBlock.getTier();
+        }
+        return null;
+    }
+
+    public long getPerBlockCapacity() {
+        com.cosmicchew.terminalmod.block.TankTier tier = getTankTier();
+        if (tier != null) {
+            return tier.getCapacityPerBlock();
+        }
+        return FluidTankMultiblock.getBaseCapacity();
     }
 
     public boolean isController() {
@@ -176,7 +193,7 @@ public class FluidTankBlockEntity extends BlockEntity {
         this.lockedFluid = Fluids.EMPTY;
         this.lockedComponents = net.minecraft.core.component.DataComponentPatch.EMPTY;
         this.storedAmount = 0L;
-        this.multiblockCapacity = BASE_CAPACITY_MB;
+        this.multiblockCapacity = getPerBlockCapacity();
         setChanged();
         if (level != null && !level.isClientSide()) {
             level.invalidateCapabilities(worldPosition);
@@ -196,7 +213,7 @@ public class FluidTankBlockEntity extends BlockEntity {
         this.multiblockWidth = 1;
         this.multiblockHeight = 1;
         this.multiblockDepth = 1;
-        this.multiblockCapacity = BASE_CAPACITY_MB;
+        this.multiblockCapacity = getPerBlockCapacity();
         this.lockedFluid = fluid;
         if (fluid == Fluids.EMPTY || amount <= 0L) {
             this.lockedComponents = net.minecraft.core.component.DataComponentPatch.EMPTY;
@@ -266,7 +283,7 @@ public class FluidTankBlockEntity extends BlockEntity {
             this.lockedFluid = Fluids.EMPTY;
             this.lockedComponents = net.minecraft.core.component.DataComponentPatch.EMPTY;
         }
-        this.multiblockCapacity = input.getLongOr("MultiblockCapacity", BASE_CAPACITY_MB);
+        this.multiblockCapacity = input.getLongOr("MultiblockCapacity", getPerBlockCapacity());
         this.multiblockWidth = Math.max(1, input.getIntOr("MbWidth", 1));
         this.multiblockHeight = Math.max(1, input.getIntOr("MbHeight", 1));
         this.multiblockDepth = Math.max(1, input.getIntOr("MbDepth", 1));

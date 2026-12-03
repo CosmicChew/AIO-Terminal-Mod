@@ -2894,6 +2894,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
         ItemStack canister = this.menu.getMobCanister();
         boolean hasCanister = !canister.isEmpty() && canister.getItem() instanceof com.cosmicchew.terminalmod.item.MobCanisterItem;
+        boolean canisterDepleted = hasCanister && com.cosmicchew.terminalmod.item.MobCanisterItem.isDepleted(canister);
 
         if (!hasCanister) {
             // Draw ghost red canister silhouette
@@ -2903,7 +2904,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             com.cosmicchew.terminalmod.item.MobCanisterItem mci = (com.cosmicchew.terminalmod.item.MobCanisterItem) canister.getItem();
             com.cosmicchew.terminalmod.mobgrind.MobGrindType mobType = mci.getMobType();
             String mobName = mobType != null ? mobType.getDisplayName() : "Unknown";
-            drawFlatCenteredText(graphics, mobName + " Canister", panelX + 110, panelY + 56, 0xFFFFD700);
+            drawFlatCenteredText(graphics, mobName + " Canister", panelX + 110, panelY + 56, canisterDepleted ? 0xFFFF5555 : 0xFFFFD700);
 
             // Eject Canister Button
             int cEjX = panelX + 78;
@@ -2918,7 +2919,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         int infoY = panelY + 104;
         int infoH = Math.max(132, getCurrentScreenHeight() - (infoY - panelY) - 10);
         graphics.fill(panelX + 12, infoY, panelX + 208, infoY + infoH, 0xFF141A22);
-        drawBoxOutline(graphics, panelX + 12, infoY, 196, infoH, 0xFF2A3440);
+        drawBoxOutline(graphics, panelX + 12, infoY, 196, infoH, canisterDepleted ? 0xFFE74C3C : 0xFF2A3440);
 
         int boxX = panelX + 12;
         int boxW = 196;
@@ -2928,18 +2929,26 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
         int textY = infoY + 6;
         textY = drawWrappedText(graphics, Component.literal("Containment: Single-Chamber Core"), innerX, textY, maxInnerWidth, 0xFFE74C3C, 1);
-        textY = drawWrappedText(graphics, Component.literal("Grinder: Right-Rail Station " + (hasCanister ? "Active" : "Awaiting Canister")), innerX, textY, maxInnerWidth, hasCanister ? 0xFF2ECC71 : 0xFFFFA000, 1);
+        String grinderState = !hasCanister ? "Awaiting Canister" : (canisterDepleted ? "DEPLETED — Recharge!" : "Active");
+        int grinderStateCol = !hasCanister ? 0xFFFFA000 : (canisterDepleted ? 0xFFFF4444 : 0xFF2ECC71);
+        textY = drawWrappedText(graphics, Component.literal("Grinder: " + grinderState), innerX, textY, maxInnerWidth, grinderStateCol, 1);
+        if (hasCanister) {
+            int remDur = com.cosmicchew.terminalmod.item.MobCanisterItem.getRemainingDurability(canister);
+            int maxDur = com.cosmicchew.terminalmod.item.MobCanisterItem.getMaxDurability(canister);
+            int durCol = canisterDepleted ? 0xFFFF4444 : (remDur * 5 <= maxDur ? 0xFFFFAA00 : 0xFF2ECC71);
+            textY = drawWrappedText(graphics, Component.literal(String.format(java.util.Locale.US, "Durability: %,d / %,d cycles", remDur, maxDur)), innerX, textY, maxInnerWidth, durCol, 1);
+        }
         textY = drawWrappedText(graphics, Component.literal("Energy / Cycle: " + com.cosmicchew.terminalmod.config.ServerConfig.getMobGrinderEnergyPerCycle() + " FE"), innerX, textY, maxInnerWidth, 0xFF00E5FF, 1);
 
         int cycleTicks = com.cosmicchew.terminalmod.config.ServerConfig.getMobGrinderCycleTicks();
         textY = drawWrappedText(graphics, Component.literal("Cycle Duration: " + (cycleTicks / 20) + "s (" + cycleTicks + "t)"), innerX, textY, maxInnerWidth, 0xFFAAAAAA, 1);
-        textY += 3;
+        textY += 2;
 
-        textY = drawWrappedText(graphics, Component.literal("Progression Loop:"), innerX, textY, maxInnerWidth, 0xFFFFFFFF, 1);
-        textY = drawWrappedText(graphics, Component.literal("1. Hunt mobs to gather Mob Essence"), innerX + 4, textY, maxInnerWidth - 4, 0xFF94A3B8, 0);
-        textY = drawWrappedText(graphics, Component.literal("2. Synthesize Mob Core in Essence Chamber"), innerX + 4, textY, maxInnerWidth - 4, 0xFF94A3B8, 0);
-        textY = drawWrappedText(graphics, Component.literal("3. Compress Core into Empty Canister"), innerX + 4, textY, maxInnerWidth - 4, 0xFF94A3B8, 0);
-        textY = drawWrappedText(graphics, Component.literal("4. Insert Canister into slot above"), innerX + 4, textY, maxInnerWidth - 4, 0xFF94A3B8, 0);
+        textY = drawWrappedText(graphics, Component.literal("Progression & Recharge:"), innerX, textY, maxInnerWidth, 0xFFFFFFFF, 1);
+        textY = drawWrappedText(graphics, Component.literal("1. Hunt mobs for Mob Essence"), innerX + 4, textY, maxInnerWidth - 4, 0xFF94A3B8, 0);
+        textY = drawWrappedText(graphics, Component.literal("2. Craft Core in Essence Chamber"), innerX + 4, textY, maxInnerWidth - 4, 0xFF94A3B8, 0);
+        textY = drawWrappedText(graphics, Component.literal("3. Compress Core + Empty Canister"), innerX + 4, textY, maxInnerWidth - 4, 0xFF94A3B8, 0);
+        textY = drawWrappedText(graphics, Component.literal("4. Recharge in Compression Machine with Essence"), innerX + 4, textY, maxInnerWidth - 4, 0xFF7FDBFF, 0);
     }
 
     private void renderMobGrinderRightPanel(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
@@ -2951,14 +2960,28 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
         ItemStack canister = this.menu.getMobCanister();
         boolean hasCanister = !canister.isEmpty() && canister.getItem() instanceof com.cosmicchew.terminalmod.item.MobCanisterItem;
+        boolean canisterDepleted = hasCanister && com.cosmicchew.terminalmod.item.MobCanisterItem.isDepleted(canister);
 
         boolean hasPower = this.menu.hasPower();
         int fePerCycle = com.cosmicchew.terminalmod.config.ServerConfig.getMobGrinderEnergyPerCycle();
         int cycleTicks = Math.max(1, com.cosmicchew.terminalmod.config.ServerConfig.getMobGrinderCycleTicks());
         int fePerTick = Math.max(1, (fePerCycle + cycleTicks - 1) / cycleTicks);
 
-        String upkeepText = (hasCanister && hasPower) ? "⚡ Active Upkeep: [" + fePerTick + " FE/t]" : (hasPower ? "⚡ Upkeep: 0 FE/t (Idle)" : "⚡ NO POWER");
-        int upkeepColor = (hasCanister && hasPower) ? 0xFF00E5FF : (hasPower ? 0xFF8899A6 : 0xFFFF3333);
+        String upkeepText;
+        int upkeepColor;
+        if (!hasPower) {
+            upkeepText = "⚡ NO POWER";
+            upkeepColor = 0xFFFF3333;
+        } else if (canisterDepleted) {
+            upkeepText = "⚡ Upkeep: 0 FE/t (DEPLETED)";
+            upkeepColor = 0xFFFF5555;
+        } else if (hasCanister) {
+            upkeepText = "⚡ Active Upkeep: [" + fePerTick + " FE/t]";
+            upkeepColor = 0xFF00E5FF;
+        } else {
+            upkeepText = "⚡ Upkeep: 0 FE/t (Idle)";
+            upkeepColor = 0xFF8899A6;
+        }
         drawFlatCenteredText(graphics, upkeepText, panelX + 110, panelY + 22, upkeepColor);
 
         // Divider
@@ -2978,26 +3001,50 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         com.cosmicchew.terminalmod.item.MobCanisterItem mci = (com.cosmicchew.terminalmod.item.MobCanisterItem) canister.getItem();
         com.cosmicchew.terminalmod.mobgrind.MobGrindType mobType = mci.getMobType();
         String mobName = mobType != null ? mobType.getDisplayName() : "Unknown";
+        int remDur = com.cosmicchew.terminalmod.item.MobCanisterItem.getRemainingDurability(canister);
+        int maxDur = com.cosmicchew.terminalmod.item.MobCanisterItem.getMaxDurability(canister);
+        float durRatio = maxDur > 0 ? Math.clamp((float) remDur / (float) maxDur, 0f, 1f) : 0f;
 
-        // Active Mob Information Plate (panelX + 12, panelY + 40, w: 196, h: 48)
-        graphics.fill(panelX + 12, panelY + 40, panelX + 208, panelY + 88, 0xFF141A22);
-        int borderCol = mobType != null ? (0xFF000000 | mobType.getPrimaryColor()) : 0xFFE74C3C;
-        drawBoxOutline(graphics, panelX + 12, panelY + 40, 196, 48, borderCol);
+        // Active Mob Information Plate (panelX + 12, panelY + 40, w: 196, h: 46)
+        graphics.fill(panelX + 12, panelY + 40, panelX + 208, panelY + 86, canisterDepleted ? 0xFF241418 : 0xFF141A22);
+        int borderCol = canisterDepleted ? 0xFFFF3333 : (mobType != null ? (0xFF000000 | mobType.getPrimaryColor()) : 0xFFE74C3C);
+        drawBoxOutline(graphics, panelX + 12, panelY + 40, 196, 46, borderCol);
 
         // Mob Name
-        drawFlatCenteredText(graphics, mobName.toUpperCase(), panelX + 110, panelY + 46, 0xFFFFD700);
+        drawFlatCenteredText(graphics, mobName.toUpperCase(), panelX + 110, panelY + 46, canisterDepleted ? 0xFFFF5555 : 0xFFFFD700);
 
-        // Mob Tagline / Loot description
-        drawFlatCenteredText(graphics, "● Automated Simulated Grinding", panelX + 110, panelY + 58, 0xFF2ECC71);
-        drawFlatCenteredText(graphics, "Vanilla RNG Player Loot Table", panelX + 110, panelY + 70, 0xFF8899A6);
+        if (canisterDepleted) {
+            drawFlatCenteredText(graphics, "● DEPLETED — Grinding Paused", panelX + 110, panelY + 58, 0xFFFF4444);
+            drawFlatCenteredText(graphics, "Recharge with " + mobName + " Essence", panelX + 110, panelY + 70, 0xFFFFA000);
+        } else {
+            drawFlatCenteredText(graphics, "● Automated Simulated Grinding", panelX + 110, panelY + 58, 0xFF2ECC71);
+            drawFlatCenteredText(graphics, (mobType != null ? mobType.getTierLabel() : "Standard") + " Tier • Vanilla Loot Table", panelX + 110, panelY + 70, 0xFF8899A6);
+        }
 
-        // Simulation Progress Bar (panelX + 16, panelY + 98, w: 188, h: 16)
+        // Canister Durability Bar (panelX + 16, panelY + 92, w: 188, h: 14)
+        int durBarX = panelX + 16;
+        int durBarY = panelY + 92;
+        int durBarW = 188;
+        int durBarH = 14;
+        graphics.fill(durBarX, durBarY, durBarX + durBarW, durBarY + durBarH, 0xFF10141A);
+        drawBoxOutline(graphics, durBarX, durBarY, durBarW, durBarH, canisterDepleted ? 0xFFFF3333 : 0xFF2A3440);
+        int durFillW = (int) (durRatio * (durBarW - 2));
+        if (durFillW > 0) {
+            int durBarCol = durRatio > 0.5f ? 0xFF2ECC71 : (durRatio > 0.2f ? 0xFFF39C12 : 0xFFE74C3C);
+            graphics.fill(durBarX + 1, durBarY + 1, durBarX + 1 + durFillW, durBarY + durBarH - 1, durBarCol);
+        }
+        String durStr = canisterDepleted
+                ? "DEPLETED (0 / " + maxDur + ")"
+                : String.format(java.util.Locale.US, "Durability: %,d / %,d", remDur, maxDur);
+        drawFlatCenteredText(graphics, durStr, durBarX + durBarW / 2, durBarY + 3, canisterDepleted ? 0xFFFF7675 : 0xFFFFFFFF);
+
+        // Simulation Progress Bar (panelX + 16, panelY + 110, w: 188, h: 16)
         int barX = panelX + 16;
-        int barY = panelY + 98;
+        int barY = panelY + 110;
         int barW = 188;
         int barH = 16;
 
-        int progress = this.menu.getMobGrinderProgress();
+        int progress = canisterDepleted ? 0 : this.menu.getMobGrinderProgress();
         float ratio = Math.clamp((float) progress / (float) cycleTicks, 0f, 1f);
 
         graphics.fill(barX, barY, barX + barW, barY + barH, 0xFF10141A);
@@ -3010,12 +3057,14 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         }
 
         int pct = (int) (ratio * 100);
-        String progStr = pct + "% (" + (progress / 20) + "s / " + (cycleTicks / 20) + "s)";
-        drawFlatCenteredText(graphics, progStr, barX + barW / 2, barY + 4, 0xFFFFFFFF);
+        String progStr = canisterDepleted
+                ? "PAUSED — Recharge Canister"
+                : pct + "% (" + (progress / 20) + "s / " + (cycleTicks / 20) + "s)";
+        drawFlatCenteredText(graphics, progStr, barX + barW / 2, barY + 4, canisterDepleted ? 0xFFFF9999 : 0xFFFFFFFF);
 
         // Information / Signature Drop Showcase
-        int dropsY = panelY + 122;
-        int dropsH = Math.max(100, h - (dropsY - panelY) - 10);
+        int dropsY = panelY + 132;
+        int dropsH = Math.max(92, h - (dropsY - panelY) - 10);
         graphics.fill(panelX + 12, dropsY, panelX + 208, dropsY + dropsH, 0xFF141A22);
         drawBoxOutline(graphics, panelX + 12, dropsY, 196, dropsH, 0xFF2A3440);
 
@@ -3026,17 +3075,18 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         int maxInnerWidth = boxW - (pad * 2);
 
         int textY = dropsY + 6;
-        textY = drawWrappedText(graphics, Component.literal("Loot Generation Details:"), innerX, textY, maxInnerWidth, 0xFFFFFFFF, 1);
-        textY = drawWrappedText(graphics, Component.literal("• Rolls vanilla loot table each cycle"), innerX + 4, textY, maxInnerWidth - 4, 0xFFCBD5E1, 0);
-        textY = drawWrappedText(graphics, Component.literal("• Simulates direct player kill"), innerX + 4, textY, maxInnerWidth - 4, 0xFFCBD5E1, 0);
+        textY = drawWrappedText(graphics, Component.literal("Loot & Durability Details:"), innerX, textY, maxInnerWidth, 0xFFFFFFFF, 1);
+        textY = drawWrappedText(graphics, Component.literal("• Consumes 1 durability per completed cycle"), innerX + 4, textY, maxInnerWidth - 4, 0xFFCBD5E1, 0);
+        textY = drawWrappedText(graphics, Component.literal("• Never destroyed at 0 — pauses safely"), innerX + 4, textY, maxInnerWidth - 4, 0xFFCBD5E1, 0);
 
         if (mobType != null && mobType.getSignatureDrop() != null && mobType.getSignatureDrop() != net.minecraft.world.item.Items.AIR) {
             String dropName = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(mobType.getSignatureDrop()).getPath().replace('_', ' ');
             textY = drawWrappedText(graphics, Component.literal("• Primary Drop: " + dropName), innerX + 4, textY, maxInnerWidth - 4, 0xFFF1C40F, 0);
         }
 
-        textY = drawWrappedText(graphics, Component.literal("• Auto-deposits into Terminal storage"), innerX + 4, textY, maxInnerWidth - 4, 0xFF00E5FF, 0);
-        textY = drawWrappedText(graphics, Component.literal("• Pauses safely if drives are full"), innerX + 4, textY, maxInnerWidth - 4, 0xFF2ECC71, 0);
+        int rechargeCost = com.cosmicchew.terminalmod.config.ServerConfig.getMobCanisterRechargeEssenceCost();
+        textY = drawWrappedText(graphics, Component.literal("• Recharge: " + mobName + " Essence (" + rechargeCost + "x = 100%) in Compression Machine"), innerX + 4, textY, maxInnerWidth - 4, 0xFF00E5FF, 0);
+        textY = drawWrappedText(graphics, Component.literal("• Auto-deposits into Terminal storage"), innerX + 4, textY, maxInnerWidth - 4, 0xFF2ECC71, 0);
     }
 
     private void renderRanchingLeftPanel(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {

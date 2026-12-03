@@ -449,6 +449,7 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
         return SLOTS_SIDES;
     }
 
+    @SuppressWarnings("deprecation")
     public static boolean isValidChargeItem(ItemStack stack) {
         if (stack.isEmpty()) return false;
         if (stack.getItem() instanceof TerminalItem) return true;
@@ -459,7 +460,10 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
         EnergyHandler itemEnergy = itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM);
         if (itemEnergy == null || itemEnergy.getCapacityAsLong() <= 0) return false;
         if (itemEnergy.getAmountAsLong() < itemEnergy.getCapacityAsLong()) {
-            try (net.neoforged.neoforge.transfer.transaction.Transaction tx = net.neoforged.neoforge.transfer.transaction.Transaction.open(null)) {
+            TransactionContext parent = net.neoforged.neoforge.transfer.transaction.Transaction.getLifecycle() == net.neoforged.neoforge.transfer.transaction.Transaction.Lifecycle.OPEN
+                    ? net.neoforged.neoforge.transfer.transaction.Transaction.getCurrentOpenedTransaction()
+                    : null;
+            try (net.neoforged.neoforge.transfer.transaction.Transaction tx = net.neoforged.neoforge.transfer.transaction.Transaction.open(parent)) {
                 return itemEnergy.insert(1, tx) > 0;
             } catch (Throwable ignored) {
                 return false;
@@ -468,6 +472,7 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
         return true;
     }
 
+    @SuppressWarnings("deprecation")
     public static boolean isValidDrainItem(ItemStack stack) {
         if (stack.isEmpty()) return false;
         if (stack.getItem() instanceof TerminalItem) return true;
@@ -476,7 +481,10 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
         EnergyHandler itemEnergy = itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM);
         if (itemEnergy == null || itemEnergy.getCapacityAsLong() <= 0) return false;
         if (itemEnergy.getAmountAsLong() > 0) {
-            try (net.neoforged.neoforge.transfer.transaction.Transaction tx = net.neoforged.neoforge.transfer.transaction.Transaction.open(null)) {
+            TransactionContext parent = net.neoforged.neoforge.transfer.transaction.Transaction.getLifecycle() == net.neoforged.neoforge.transfer.transaction.Transaction.Lifecycle.OPEN
+                    ? net.neoforged.neoforge.transfer.transaction.Transaction.getCurrentOpenedTransaction()
+                    : null;
+            try (net.neoforged.neoforge.transfer.transaction.Transaction tx = net.neoforged.neoforge.transfer.transaction.Transaction.open(parent)) {
                 return itemEnergy.extract(1, tx) > 0;
             } catch (Throwable ignored) {
                 return false;

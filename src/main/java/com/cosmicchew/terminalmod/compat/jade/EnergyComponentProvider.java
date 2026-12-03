@@ -43,7 +43,7 @@ public enum EnergyComponentProvider implements IBlockComponentProvider {
             int rate = solidGen.getEffectiveGenerationRate();
             tooltip.add(Component.literal("Status: ")
                     .withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(burning ? "Generating " + rate + " FE/t" : "Idle")
+                    .append(Component.literal(burning ? "Generating " + formatNumber(rate) + " FE/t" : "Idle")
                             .withStyle(burning ? ChatFormatting.GREEN : ChatFormatting.YELLOW)));
 
             int speed = solidGen.getSpeedUpgradeCount();
@@ -70,15 +70,20 @@ public enum EnergyComponentProvider implements IBlockComponentProvider {
                 String fluidName = fluidId != null ? fluidId.getPath() : "Fluid";
                 tooltip.add(Component.literal("Fuel: ")
                         .withStyle(ChatFormatting.GRAY)
-                        .append(Component.literal(fluidName + " (" + fluidGen.getStoredAmount() + " / " + fluidGen.getTankCapacity() + " mB)")
+                        .append(Component.literal(fluidName + " (" + formatNumber(fluidGen.getStoredAmount()) + " / " + formatNumber(fluidGen.getTankCapacity()) + " mB)")
                                 .withStyle(ChatFormatting.AQUA)));
+            } else if (fluidGen.getTier().isLavaOnly()) {
+                tooltip.add(Component.literal("Tank: ")
+                        .withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal("0 / " + formatNumber(fluidGen.getTankCapacity()) + " mB (Lava Only)")
+                                .withStyle(ChatFormatting.DARK_GRAY)));
             }
 
             boolean burning = fluidGen.isBurning();
             int rate = fluidGen.getActiveRate();
             tooltip.add(Component.literal("Status: ")
                     .withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(burning ? "Generating " + rate + " FE/t" : "Idle")
+                    .append(Component.literal(burning ? "Generating " + formatNumber(rate) + " FE/t" : "Idle")
                             .withStyle(burning ? ChatFormatting.GREEN : ChatFormatting.YELLOW)));
 
             int speed = fluidGen.getSpeedUpgradeCount();

@@ -56,16 +56,29 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(TOTAL_SLOTS, ItemStack.EMPTY);
 
+    public static final int NETHER_STAR_BURN_TICKS = 2_400; // 2 minutes per Nether Star (240M FE base)
+
     private int storedEnergy = 0;
     private int burnTime = 0;
     private int maxBurnTime = 0;
 
+    public com.cosmicchew.terminalmod.block.GeneratorTier getTier() {
+        if (getBlockState().getBlock() instanceof SolidGeneratorBlock block) {
+            return block.getTier();
+        }
+        return com.cosmicchew.terminalmod.block.GeneratorTier.BASIC_SOLID;
+    }
+
     public int getMaxEnergy() {
-        return com.cosmicchew.terminalmod.config.ServerConfig.getSolidGeneratorMaxEnergy();
+        return getTier().getEnergyBuffer();
     }
 
     public int getGenerationRate() {
-        return com.cosmicchew.terminalmod.config.ServerConfig.getSolidGeneratorFePerTick();
+        return getTier().getBaseFePerTick();
+    }
+
+    public int getMaxExtract() {
+        return getTier().getMaxExtract();
     }
 
     public int getSpeedUpgradeCount() {
@@ -119,6 +132,7 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
     protected final ContainerData dataAccess = new ContainerData() {
         @Override
         public int get(int index) {
+            int activeRate = burnTime > 0 ? getEffectiveGenerationRate() : 0;
             return switch (index) {
                 case 0 -> storedEnergy & 0xFFFF;
                 case 1 -> (storedEnergy >> 16) & 0xFFFF;
@@ -128,9 +142,11 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
                 case 5 -> (burnTime >> 16) & 0xFFFF;
                 case 6 -> maxBurnTime & 0xFFFF;
                 case 7 -> (maxBurnTime >> 16) & 0xFFFF;
-                case 8 -> burnTime > 0 ? getEffectiveGenerationRate() : 0;
-                case 9 -> getSpeedUpgradeCount();
-                case 10 -> getEfficiencyUpgradeCount();
+                case 8 -> activeRate & 0xFFFF;
+                case 9 -> (activeRate >> 16) & 0xFFFF;
+                case 10 -> getSpeedUpgradeCount();
+                case 11 -> getEfficiencyUpgradeCount();
+                case 12 -> getTier().ordinal();
                 default -> 0;
             };
         }
@@ -150,7 +166,7 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
 
         @Override
         public int getCount() {
-            return 11;
+            return 13;
         }
     };
 
@@ -173,7 +189,7 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         @Override
         public int extract(int amount, TransactionContext transaction) {
             if (amount <= 0 || storedEnergy <= 0) return 0;
-            int toExtract = Math.min(amount, Math.min(storedEnergy, MAX_EXTRACT));
+            int toExtract = Math.min(amount, Math.min(storedEnergy, getMaxExtract()));
             if (toExtract <= 0) return 0;
 
             new RootCommitJournal(() -> {
@@ -193,7 +209,7 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         @Override
         public int extractEnergy(int maxExtract, boolean simulate) {
             if (maxExtract <= 0 || storedEnergy <= 0) return 0;
-            int toExtract = Math.min(maxExtract, Math.min(storedEnergy, MAX_EXTRACT));
+            int toExtract = Math.min(maxExtract, Math.min(storedEnergy, getMaxExtract()));
             if (!simulate && toExtract > 0) {
                 storedEnergy -= toExtract;
                 setChanged();
@@ -260,12 +276,23 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
                 stack.is(Items.DRIED_KELP_BLOCK);
     }
 
+    public static boolean isFuelStatic(ItemStack stack, @Nullable Level level, com.cosmicchew.terminalmod.block.GeneratorTier tier) {
+        if (stack.isEmpty()) return false;
+        if (tier.isNetherStar()) {
+            return stack.is(Items.NETHER_STAR);
+        }
+        return isFuelStatic(stack, level);
+    }
+
     public boolean isFuel(ItemStack stack) {
-        return isFuelStatic(stack, this.level);
+        return isFuelStatic(stack, this.level, getTier());
     }
 
     public int getBurnDuration(ItemStack fuelStack) {
         if (fuelStack.isEmpty()) return 0;
+        if (getTier().isNetherStar()) {
+            return fuelStack.is(Items.NETHER_STAR) ? NETHER_STAR_BURN_TICKS : 0;
+        }
         if (level != null) {
             FuelValues fv = level.fuelValues();
             if (fv != null) {
@@ -337,7 +364,7 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         if (this.storedEnergy > 0) {
             ItemStack chargeStack = this.items.get(SLOT_CHARGE);
             if (!chargeStack.isEmpty()) {
-                int chargeRate = com.cosmicchew.terminalmod.config.ServerConfig.getGeneratorChargeSlotRate();
+                int chargeRate = getTier().getChargeSlotRate();
                 int toCharge = Math.min(chargeRate, this.storedEnergy);
                 int accepted = 0;
 
@@ -365,7 +392,7 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
 
         // 5. Auto-push FE to adjacent blocks on all 6 sides
         if (this.storedEnergy > 0) {
-            int pushed = pushEnergyToNeighbors(level, pos, MAX_EXTRACT);
+            int pushed = pushEnergyToNeighbors(level, pos, getMaxExtract());
             if (pushed > 0) {
                 changed = true;
             }
@@ -373,6 +400,9 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
 
         if (changed) {
             setChanged();
+            if (level.getGameTime() % 10 == 0 || wasBurning != isBurningNow) {
+                level.sendBlockUpdated(pos, getBlockState(), getBlockState(), 3);
+            }
         }
     }
 
@@ -383,6 +413,9 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         for (Direction dir : Direction.values()) {
             if (pushBudget <= 0 || this.storedEnergy <= 0) break;
             BlockPos targetPos = pos.relative(dir);
+            if (!com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat.canAutomateAt(level, pos, targetPos)) {
+                continue;
+            }
             Direction targetSide = dir.getOpposite();
 
             EnergyHandler neighbor = level.getCapability(
@@ -409,13 +442,14 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         if (player instanceof net.neoforged.neoforge.common.extensions.IPlayerExtension neoforgePlayer) {
             CompoundTag syncTag = new CompoundTag();
             syncTag.putLong("BlockPos", getBlockPos().asLong());
+            syncTag.putInt("Tier", getTier().ordinal());
             neoforgePlayer.openMenu(this, buffer -> buffer.writeNbt(syncTag));
         }
     }
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.terminalmod.terminal_generator");
+        return Component.translatable("block.terminalmod." + getTier().getId());
     }
 
     @Nullable
@@ -532,6 +566,20 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
     }
 
     @Override
+    public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("StoredEnergy", this.storedEnergy);
+        tag.putInt("BurnTime", this.burnTime);
+        tag.putInt("MaxBurnTime", this.maxBurnTime);
+        return tag;
+    }
+
+    @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.putInt("StoredEnergy", this.storedEnergy);
@@ -546,6 +594,9 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         this.storedEnergy = Math.max(0, Math.min(getMaxEnergy(), input.getIntOr("StoredEnergy", 0)));
         this.burnTime = Math.max(0, input.getIntOr("BurnTime", 0));
         this.maxBurnTime = Math.max(0, input.getIntOr("MaxBurnTime", 0));
-        ContainerHelper.loadAllItems(input.childOrEmpty("Items"), this.items);
+        var itemsChild = input.child("Items");
+        if (itemsChild.isPresent()) {
+            ContainerHelper.loadAllItems(itemsChild.get(), this.items);
+        }
     }
 }

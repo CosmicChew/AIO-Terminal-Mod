@@ -6,6 +6,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.0.8] - 2026-12-02
+
+### Added
+- **Mob Grinder Canister Durability & Essence Recharging:**
+  - Added configurable tiered durability to all sealed Mob Canisters (`stacksTo(1)` with live durability bar & `terminalmod:canister_damage` DataComponent): **750 cycles** for Standard Hostile Mobs (`mobCanisterStandardDurability`), **350 cycles** for Mid-Tier / Nether / High-Value Mobs (`mobCanisterMidTierDurability`), and **75 cycles** for Rare / Boss Mobs (`mobCanisterBossDurability`).
+  - Each completed Mob Grinder cycle in `TerminalBlockEntity` consumes 1 durability; at 0 durability canisters become **Depleted** without being destroyed and safely pause grinding.
+  - Added Essence recharging to `CompressionMachineBlockEntity`: insert a damaged or depleted `[Mob] Canister` with matching `[Mob] Essence` to restore durability proportionally (`16x` matching Essence = 100%, configurable via `mobCanisterRechargeEssenceCost`) with no new Mob Core, signature drops, or XP required.
+  - Updated `MobCanisterItem` hover tooltips, `CompressionMachineScreen` recharge indicators, `TerminalScreen` Mob Grinder durability bar & depleted banner, and the AIO Terminal Guidebook Mob Grinding chapter.
+- **Tiered Generators (Copper → Nether Star):**
+  - Added 7 new chained generator tiers (`copper_generator`, `iron_generator`, `gold_generator`, `emerald_generator`, `diamond_generator`, `netherite_generator`, `nether_star_generator`) with custom 16×16 pixel-art textures (top, bottom, side, front off, front lit), scaled internal buffers/tanks, `GeneratorTier` GUI styling & 32-bit rate sync, Speed & Efficiency Upgrade support, built-in item Charge Slot, NeoForge 26.1.2 `Energy`/`Fluid`/`Item` capabilities, `WrenchItem`, `NetworkSecurityHelper`, `FtbSecurityCompat`, `Jade` tooltips, and pickaxe tags/loot tables.
+  - Copper through Netherite tiers are **Lava-only** (`40,000 mB` / `500 FE/t` / `500K FE` buffer up to `1,280,000 mB` / `25,000 FE/t` / `25M FE` buffer), with `netherite_generator` crafted exclusively in a **Smithing Table** from `diamond_generator` + Netherite Upgrade Smithing Template + `#c:ingots/netherite`.
+  - `nether_star_generator` burns `minecraft:nether_star` at `100,000 FE/t` base with a `100,000,000 FE` internal buffer.
+- **Tiered Fluid Tanks (Copper → Netherite):**
+  - Added 6 new tiered fluid tank blocks & items (`copper_fluid_tank` at `40,000 mB`/block through `netherite_fluid_tank` at `1,280,000 mB`/block) with distinct tier-framed 16×16 translucent pixel-art textures, multipart connected faces, and composite special item fluid rendering.
+  - Enforced same-tier multiblock merging (up to `3×3×32`), full `FluidTankRenderer`, `FluidTankItemRenderer`, `TankValveBlockEntity`, `FluidPipeBlockEntity`, `UniversalCableBlockEntity`, `Jade`, `WrenchItem`, `Capabilities.Fluid.BLOCK`, and `copy_components` loot table support (`terminalmod:stored_fluid`, `minecraft:custom_data`).
+  - `netherite_fluid_tank` is crafted exclusively in a **Smithing Table** from `diamond_fluid_tank` + Netherite Upgrade Smithing Template + `#c:ingots/netherite`, preserving stored fluid data components.
+- **Gold Dust (`terminalmod:gold_dust`):** Added Gold Dust item, texture, model, `#c:dusts/gold` / `#c:dusts` tags, Creative Tab entry, and 1:1 Smelting & Blasting recipes into Gold Ingots.
+
+### Fixed
+- **Nested Root Transaction Server Tick Crash (Item Pipes & Attached Storage Networks):**
+  - Fixed an `IllegalStateException` server tick crash on Minecraft 26.1.2 / NeoForge when `ItemPipeBlockEntity` opened a root `Transaction` and called into `TerminalBlockEntity`'s `ResourceHandler<ItemResource>`, which previously routed through `IItemHandler.of(...)` / `ItemResourceHandlerAdapter` (`ItemUtil.insertItemReturnRemaining`) and attempted to open a second root `Transaction` on the same thread.
+  - Propagated `TransactionContext` through `TerminalBlockEntity` (`itemResourceHandler`, `insertItemInternal`, `divertToAdjacentInventories`), `TerminalMenu` (`canAcceptItem`, `depositItemFromExternal`), and `StorageNetwork` (`insertItemToAttached`, `extractItemFromAttached`), interacting directly with `ResourceHandler<ItemResource>` via nested `Transaction.open(tx)` blocks so commit/rollback semantics are strictly preserved with no item duping or voiding.
+  - Fixed additional nested root transaction bugs discovered during the transfer audit in `ItemPipeBlockEntity.flushInternalBuffer` (opening `extTx` as a child of `insTx`), `UniversalCableBlockEntity` (`getItemResourceHandler` -> `routeItemToConsumers` propagating `TransactionContext`), `EnergyCellBlockEntity` (`isValidChargeItem` / `isValidDrainItem` nesting inside active transactions), and `DiskWorkbenchBlockEntity.divertToAdjacent`.
+- **Missing Crusher Recipes, JEI Sync & Output Stack Safety (Basic & Induction Crushers):**
+  - Added Raw Metal Storage Block crushing recipes using `#c:storage_blocks/raw_*` tags yielding **18 dusts** each: Block of Raw Tin (`18x Tin Dust`), Block of Raw Copper (`18x Copper Dust`), Block of Raw Iron (`18x Iron Dust`), and Block of Raw Gold (`18x Gold Dust`).
+  - Added Gold Ore (`#c:ores/gold` -> `2x Gold Dust`) and Raw Gold (`#c:raw_materials/gold` -> `2x Gold Dust`) crushing recipes, and verified Tin Ore (`#c:ores/tin`, including `tin_ore` and `deepslate_tin_ore` -> `2x Tin Dust`) and `#c:storage_blocks/raw_tin` tags.
+  - Fixed missing `OnDatapackSyncEvent` recipe sync (`event.sendRecipes(ModRecipeTypes.CRUSHING.get())`) so all Crusher recipes reliably sync to clients and display in JEI on both singleplayer and dedicated servers, updated `CrushingRecipeCategory` tooltips to display per-recipe Basic/Induction durations and pressure costs, hardened output slot capacity checks for 18-dust stacks, and updated the in-game AIO Guidebook Crusher entries.
+
+### Changed
+- **Netherite Storage Drives → Smithing Table Only:** Removed all `crafting_shaped` and `*_upgrade.json` recipes for `netherite_disk_drive`, `netherite_fluid_drive`, and `netherite_power_drive`, replacing them exclusively with `minecraft:smithing_transform` recipes (Diamond Drive + Netherite Upgrade Smithing Template + `#c:ingots/netherite`) that preserve 100% of stored items, fluids, partition rules, and FE via Data Component transfer.
+- **AIO Terminal Guidebook:** Updated Power & Cables, Fluid Tanks, Getting Started, Disk Workbench, and the interactive Recipe Catalog to document all new generator tiers, fluid tank tiers, and Netherite Smithing Table upgrade rules.
+- **Documentation:** Updated `README.md` to version `1.0.8`.
+
+---
+
 ## [1.0.7] - 2026-12-02
 
 ### Added

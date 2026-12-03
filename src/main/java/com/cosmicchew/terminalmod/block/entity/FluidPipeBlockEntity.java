@@ -598,7 +598,11 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
         if (be instanceof DriveBayBlockEntity) {
             return null;
         }
-        return level.getCapability(Capabilities.Fluid.BLOCK, pos, side);
+        ResourceHandler<FluidResource> handler = level.getCapability(Capabilities.Fluid.BLOCK, pos, side);
+        if (handler == null && side != null) {
+            handler = level.getCapability(Capabilities.Fluid.BLOCK, pos, null);
+        }
+        return handler;
     }
 
     private static boolean isConsumerOnlyBlock(@Nullable BlockEntity be) {

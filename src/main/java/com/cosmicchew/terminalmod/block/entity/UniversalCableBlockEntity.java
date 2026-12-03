@@ -281,8 +281,27 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
     private int storedEnergy = 0;
     private FluidResource storedFluid = FluidResource.EMPTY;
     private int storedFluidAmount = 0;
+    private final long[] lastEnergyReceivedTick = new long[]{-100L, -100L, -100L, -100L, -100L, -100L};
+    private final long[] lastEnergyPushedToTick = new long[]{-100L, -100L, -100L, -100L, -100L, -100L};
+    private static final ThreadLocal<Set<BlockPos>> ACTIVE_ITEM_CAP_QUERIES = ThreadLocal.withInitial(HashSet::new);
 
     private final EnumMap<Direction, FaceConfig> faceConfigs = new EnumMap<>(Direction.class);
+
+    public void recordEnergyReceivedFrom(@Nullable Direction side, long gameTime) {
+        if (side != null) {
+            lastEnergyReceivedTick[side.ordinal()] = gameTime;
+        }
+    }
+
+    @Nullable
+    public static EnergyHandler getEnergyHandlerAt(Level level, BlockPos pos, @Nullable Direction side) {
+        if (level == null || pos == null || !level.isLoaded(pos)) return null;
+        EnergyHandler handler = level.getCapability(Capabilities.Energy.BLOCK, pos, side);
+        if (handler == null && side != null) {
+            handler = level.getCapability(Capabilities.Energy.BLOCK, pos, null);
+        }
+        return handler;
+    }
 
     public UniversalCableBlockEntity(BlockPos pos, BlockState blockState) {
         super(ModBlockEntities.UNIVERSAL_CABLE_BLOCK_ENTITY.get(), pos, blockState);
@@ -595,7 +614,10 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
                 if (toInsert <= 0) return 0;
 
                 new RootCommitJournal(() -> {
-                    storedEnergy += toInsert;
+                    storedEnergy = Math.min(MAX_ENERGY, storedEnergy + toInsert);
+                    if (side != null && level != null) {
+                        lastEnergyReceivedTick[side.ordinal()] = level.getGameTime();
+                    }
                     setChanged();
                 }).updateSnapshots(transaction);
                 return toInsert;
@@ -727,6 +749,87 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
         };
     }
 
+    private List<ResourceHandler<ItemResource>> collectPullableItemHandlers(Level level, BlockPos startPos, @Nullable Direction fromDir) {
+        List<ResourceHandler<ItemResource>> handlers = new ArrayList<>();
+        if (level == null || level.isClientSide()) return handlers;
+
+        BlockPos callerPos = fromDir != null ? startPos.relative(fromDir) : null;
+        TerminalBlockEntity terminal = ItemPipeBlockEntity.findConnectedTerminal(level, startPos);
+
+        // Priority 1: Connected Terminal storage drives (when external automation & FTB security allow)
+        if (terminal != null
+                && (callerPos == null || !terminal.getBlockPos().equals(callerPos))
+                && terminal.isExternalAutomationAllowed()
+                && canAutomateFluid(level, terminal.getBlockPos(), terminal)) {
+            ResourceHandler<ItemResource> termHandler = terminal.getItemResourceHandler(null);
+            if (termHandler != null) {
+                handlers.add(termHandler);
+            }
+        }
+
+        // Priority 2: Connected passive/extract inventories across the conduit network
+        Set<BlockPos> visitedCables = new HashSet<>();
+        Set<BlockPos> seenEndpoints = new HashSet<>();
+        if (terminal != null) seenEndpoints.add(terminal.getBlockPos());
+        if (callerPos != null) seenEndpoints.add(callerPos);
+
+        Queue<BlockPos> queue = new ArrayDeque<>();
+        queue.add(startPos);
+        visitedCables.add(startPos);
+
+        int maxHops = Math.max(256, ServerConfig.getMaxCableNetworkSize());
+        int checked = 0;
+
+        while (!queue.isEmpty() && checked < maxHops) {
+            BlockPos curCable = queue.poll();
+            checked++;
+            BlockEntity curBe = level.getBlockEntity(curCable);
+            UniversalCableBlockEntity curUni = (curBe instanceof UniversalCableBlockEntity uc) ? uc : null;
+            ItemPipeBlockEntity curIp = (curBe instanceof ItemPipeBlockEntity ip) ? ip : null;
+
+            for (Direction dir : Direction.values()) {
+                if (curCable.equals(startPos) && fromDir != null && dir == fromDir) continue;
+                BlockPos nPos = curCable.relative(dir);
+                if (!level.isLoaded(nPos)) continue;
+
+                Block nBlock = level.getBlockState(nPos).getBlock();
+                if (nBlock instanceof UniversalCableBlock) {
+                    if (level.getBlockEntity(nPos) instanceof UniversalCableBlockEntity peer
+                            && peer.isItemChannelEnabled(dir.getOpposite())
+                            && peer.getSideMode(dir.getOpposite()) != CableSideMode.DISABLED) {
+                        if (visitedCables.add(nPos)) queue.add(nPos);
+                    }
+                    continue;
+                } else if (nBlock instanceof ItemPipeBlock) {
+                    if (visitedCables.add(nPos)) queue.add(nPos);
+                    continue;
+                }
+
+                if (seenEndpoints.contains(nPos)) continue;
+                if (nBlock instanceof TerminalBlock) continue; // Already handled in Priority 1
+
+                if (curUni != null) {
+                    if (!curUni.isItemChannelEnabled(dir)) continue;
+                    CableSideMode mode = curUni.getSideMode(dir);
+                    if (mode != CableSideMode.NORMAL && mode != CableSideMode.EXTRACT) continue;
+                } else if (curIp != null) {
+                    PipeMode pm = curIp.getMode(dir);
+                    if (pm == PipeMode.REQUEST) continue;
+                }
+
+                if (!canAutomateFluid(level, nPos, terminal)) continue;
+
+                ResourceHandler<ItemResource> h = getItemHandlerAt(level, nPos, dir.getOpposite());
+                if (h != null) {
+                    seenEndpoints.add(nPos);
+                    handlers.add(h);
+                }
+            }
+        }
+
+        return handlers;
+    }
+
     public @Nullable ResourceHandler<ItemResource> getItemResourceHandler(@Nullable Direction side) {
         if (side != null) {
             FaceConfig cfg = getFaceConfig(side);
@@ -738,19 +841,91 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
         }
 
         return new ResourceHandler<>() {
+            private boolean canExternalPull() {
+                if (side == null) return isItemChannelEnabled();
+                FaceConfig cfg = getFaceConfig(side);
+                CableSideMode mode = cfg.getSideMode();
+                return cfg.isItemChannelEnabled() && (mode == CableSideMode.NORMAL || mode == CableSideMode.INSERT);
+            }
+
+            private boolean canExternalPush() {
+                if (side == null) return isItemChannelEnabled();
+                FaceConfig cfg = getFaceConfig(side);
+                CableSideMode mode = cfg.getSideMode();
+                return cfg.isItemChannelEnabled() && (mode == CableSideMode.NORMAL || mode == CableSideMode.EXTRACT);
+            }
+
+            private boolean passesSideFilter(ItemResource resource) {
+                if (resource.isEmpty()) return false;
+                if (side != null) {
+                    return getFaceConfig(side).shouldTransferItem(resource.toStack(1));
+                }
+                return true;
+            }
+
             @Override
             public int size() {
-                return 1;
+                if (level == null || level.isClientSide() || !canExternalPull()) {
+                    return 1;
+                }
+                Set<BlockPos> active = ACTIVE_ITEM_CAP_QUERIES.get();
+                if (!active.add(worldPosition)) return 1;
+                try {
+                    int total = 0;
+                    for (ResourceHandler<ItemResource> h : collectPullableItemHandlers(level, worldPosition, side)) {
+                        total += h.size();
+                    }
+                    return Math.max(1, total + (canExternalPush() ? 1 : 0));
+                } finally {
+                    active.remove(worldPosition);
+                }
             }
 
             @Override
             public ItemResource getResource(int index) {
-                return ItemResource.EMPTY;
+                if (index < 0 || level == null || level.isClientSide() || !canExternalPull()) {
+                    return ItemResource.EMPTY;
+                }
+                Set<BlockPos> active = ACTIVE_ITEM_CAP_QUERIES.get();
+                if (!active.add(worldPosition)) return ItemResource.EMPTY;
+                try {
+                    int cur = 0;
+                    for (ResourceHandler<ItemResource> h : collectPullableItemHandlers(level, worldPosition, side)) {
+                        int sz = h.size();
+                        if (index < cur + sz) {
+                            ItemResource res = h.getResource(index - cur);
+                            return (!res.isEmpty() && passesSideFilter(res)) ? res : ItemResource.EMPTY;
+                        }
+                        cur += sz;
+                    }
+                    return ItemResource.EMPTY;
+                } finally {
+                    active.remove(worldPosition);
+                }
             }
 
             @Override
             public long getAmountAsLong(int index) {
-                return 0L;
+                if (index < 0 || level == null || level.isClientSide() || !canExternalPull()) {
+                    return 0L;
+                }
+                Set<BlockPos> active = ACTIVE_ITEM_CAP_QUERIES.get();
+                if (!active.add(worldPosition)) return 0L;
+                try {
+                    int cur = 0;
+                    for (ResourceHandler<ItemResource> h : collectPullableItemHandlers(level, worldPosition, side)) {
+                        int sz = h.size();
+                        if (index < cur + sz) {
+                            ItemResource res = h.getResource(index - cur);
+                            if (res.isEmpty() || !passesSideFilter(res)) return 0L;
+                            return h.getAmountAsLong(index - cur);
+                        }
+                        cur += sz;
+                    }
+                    return 0L;
+                } finally {
+                    active.remove(worldPosition);
+                }
             }
 
             @Override
@@ -760,32 +935,31 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
 
             @Override
             public boolean isValid(int index, ItemResource resource) {
-                if (resource.isEmpty()) return false;
-                if (side != null) {
-                    return getFaceConfig(side).shouldTransferItem(resource.toStack(1));
-                }
-                return true;
+                return !resource.isEmpty() && canExternalPush() && passesSideFilter(resource);
             }
 
             @Override
             public int insert(int index, ItemResource resource, int amount, TransactionContext transaction) {
-                if (resource.isEmpty() || amount <= 0) return 0;
+                if (resource.isEmpty() || amount <= 0 || !canExternalPush()) return 0;
                 FaceConfig cfg = side != null ? getFaceConfig(side) : getFaceConfig(Direction.NORTH);
-                if (side != null && (!cfg.isItemChannelEnabled() || cfg.getSideMode() == CableSideMode.INSERT || cfg.getSideMode() == CableSideMode.DISABLED)) {
-                    return 0;
-                }
-                if (side != null && !cfg.shouldTransferItem(resource.toStack(1))) return 0;
+                if (!passesSideFilter(resource)) return 0;
 
                 if (level != null && !level.isClientSide()) {
-                    // Simulate first, commit insertion via RootCommitJournal for strict NeoForge Transaction contract
-                    int sim = routeItemToConsumers(level, worldPosition, side, cfg, resource, amount, true);
-                    if (sim <= 0) return 0;
-                    new RootCommitJournal(() -> {
-                        if (level != null && !level.isClientSide()) {
-                            routeItemToConsumers(level, worldPosition, side, cfg, resource, sim, false);
-                        }
-                    }).updateSnapshots(transaction);
-                    return sim;
+                    Set<BlockPos> active = ACTIVE_ITEM_CAP_QUERIES.get();
+                    if (!active.add(worldPosition)) return 0;
+                    try {
+                        // External push: simulate first with active transaction context, then commit via RootCommitJournal
+                        int sim = routeItemToConsumers(level, worldPosition, side, cfg, resource, amount, true, false, transaction);
+                        if (sim <= 0) return 0;
+                        new RootCommitJournal(() -> {
+                            if (level != null && !level.isClientSide()) {
+                                routeItemToConsumers(level, worldPosition, side, cfg, resource, sim, false, false, null);
+                            }
+                        }).updateSnapshots(transaction);
+                        return sim;
+                    } finally {
+                        active.remove(worldPosition);
+                    }
                 }
                 return 0;
             }
@@ -797,12 +971,46 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
 
             @Override
             public int extract(int index, ItemResource resource, int amount, TransactionContext transaction) {
-                return 0;
+                if (index < 0 || resource.isEmpty() || amount <= 0 || level == null || level.isClientSide()) return 0;
+                if (!canExternalPull() || !passesSideFilter(resource)) return 0;
+
+                Set<BlockPos> active = ACTIVE_ITEM_CAP_QUERIES.get();
+                if (!active.add(worldPosition)) return 0;
+                try {
+                    int cur = 0;
+                    for (ResourceHandler<ItemResource> h : collectPullableItemHandlers(level, worldPosition, side)) {
+                        int sz = h.size();
+                        if (index < cur + sz) {
+                            return h.extract(index - cur, resource, amount, transaction);
+                        }
+                        cur += sz;
+                    }
+                    return 0;
+                } finally {
+                    active.remove(worldPosition);
+                }
             }
 
             @Override
             public int extract(ItemResource resource, int amount, TransactionContext transaction) {
-                return 0;
+                if (resource.isEmpty() || amount <= 0 || level == null || level.isClientSide()) return 0;
+                if (!canExternalPull() || !passesSideFilter(resource)) return 0;
+
+                Set<BlockPos> active = ACTIVE_ITEM_CAP_QUERIES.get();
+                if (!active.add(worldPosition)) return 0;
+                try {
+                    int totalExtracted = 0;
+                    for (ResourceHandler<ItemResource> h : collectPullableItemHandlers(level, worldPosition, side)) {
+                        if (totalExtracted >= amount) break;
+                        int taken = h.extract(resource, amount - totalExtracted, transaction);
+                        if (taken > 0) {
+                            totalExtracted += taken;
+                        }
+                    }
+                    return totalExtracted;
+                } finally {
+                    active.remove(worldPosition);
+                }
             }
         };
     }
@@ -887,9 +1095,11 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
 
     private boolean tickEnergyChannel(Level level, BlockPos pos) {
         boolean changed = false;
+        long now = level.getGameTime();
+        long cooldown = Math.max(2L, (long) ServerConfig.getCableTickInterval() + 1L);
         EnumSet<Direction> pulledEnergyThisTick = EnumSet.noneOf(Direction.class);
 
-        // A. Pull FE from EXTRACT sides & auto-pull from generators/Creative Energy Cells in NORMAL mode
+        // A. Pull FE from EXTRACT sides and smoothly pull/equalize from generators, batteries, and modded cables in NORMAL mode
         for (Direction dir : Direction.values()) {
             FaceConfig cfg = getFaceConfig(dir);
             if (!cfg.isEnergyChannelEnabled()) continue;
@@ -902,35 +1112,42 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
                 continue;
             }
 
-            EnergyHandler source = level.getCapability(Capabilities.Energy.BLOCK, neighborPos, dir.getOpposite());
+            EnergyHandler source = getEnergyHandlerAt(level, neighborPos, dir.getOpposite());
             if (source != null) {
-                boolean shouldPull = (sideMode == CableSideMode.EXTRACT);
-                if (!shouldPull && sideMode == CableSideMode.NORMAL) {
-                    if (neighborBe instanceof SolidGeneratorBlockEntity
-                            || neighborBe instanceof FluidGeneratorBlockEntity
-                            || neighborBe instanceof CreativeEnergyCellBlockEntity) {
-                        shouldPull = true;
-                    } else {
-                        try (Transaction testTx = Transaction.open(null)) {
-                            int canExt = source.extract(1, testTx);
-                            int canRec = source.insert(1, testTx);
-                            if (canExt > 0 && canRec == 0) {
-                                shouldPull = true;
-                            }
+                int space = MAX_ENERGY - storedEnergy;
+                if (space <= 0) break;
+
+                int desiredPull = 0;
+                if (sideMode == CableSideMode.EXTRACT) {
+                    desiredPull = Math.min(space, getMaxEnergyTransfer());
+                } else if (sideMode == CableSideMode.NORMAL && (now - lastEnergyPushedToTick[dir.ordinal()] > cooldown)) {
+                    int canExt;
+                    int canRec;
+                    try (Transaction testTx = Transaction.open(null)) {
+                        canExt = source.extract(1, testTx);
+                        canRec = source.insert(1, testTx);
+                    }
+                    if (canExt > 0 && canRec == 0) {
+                        // Pure energy producer (generators, creative cells, etc.)
+                        desiredPull = Math.min(space, getMaxEnergyTransfer());
+                    } else if (canExt > 0) {
+                        // Bidirectional energy buffer / battery / third-party cable: pull smoothly only when neighbor > local
+                        long neighborEnergy = source.getAmountAsLong();
+                        if (neighborEnergy > this.storedEnergy) {
+                            long halfDiff = Math.max(1L, (neighborEnergy - this.storedEnergy) / 2L);
+                            desiredPull = (int) Math.min((long) Math.min(space, getMaxEnergyTransfer()), halfDiff);
                         }
                     }
                 }
 
-                if (shouldPull) {
-                    int space = MAX_ENERGY - storedEnergy;
-                    if (space <= 0) break;
-                    int maxPull = Math.min(space, getMaxEnergyTransfer());
+                if (desiredPull > 0) {
                     try (Transaction tx = Transaction.open(null)) {
-                        int extracted = source.extract(maxPull, tx);
+                        int extracted = source.extract(desiredPull, tx);
                         if (extracted > 0) {
                             tx.commit();
                             this.storedEnergy += extracted;
                             pulledEnergyThisTick.add(dir);
+                            lastEnergyReceivedTick[dir.ordinal()] = now;
                             changed = true;
                         }
                     }
@@ -938,15 +1155,18 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
             }
         }
 
-        // B. Push FE to INSERT and NORMAL consumers
+        // B. Push FE to INSERT and NORMAL consumers (with anti-ping-pong protection)
         if (this.storedEnergy > 0) {
             record TargetConsumer(Direction dir, EnergyHandler handler, int maxAcceptable) {}
             List<TargetConsumer> consumers = new ArrayList<>();
-            List<UniversalCableBlockEntity> peerUniversalCables = new ArrayList<>();
-            List<PowerCableBlockEntity> peerPowerCables = new ArrayList<>();
+            record PeerUniversal(Direction dir, UniversalCableBlockEntity peer) {}
+            record PeerPower(Direction dir, PowerCableBlockEntity peer) {}
+            List<PeerUniversal> peerUniversalCables = new ArrayList<>();
+            List<PeerPower> peerPowerCables = new ArrayList<>();
 
             for (Direction dir : Direction.values()) {
                 if (pulledEnergyThisTick.contains(dir)) continue;
+                if (now - lastEnergyReceivedTick[dir.ordinal()] <= cooldown) continue;
                 FaceConfig cfg = getFaceConfig(dir);
                 if (!cfg.isEnergyChannelEnabled()) continue;
                 CableSideMode mode = cfg.getSideMode();
@@ -957,20 +1177,34 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
 
                 if (neighborBe instanceof UniversalCableBlockEntity peer) {
                     if (peer.getSideMode(dir.getOpposite()) != CableSideMode.DISABLED && peer.isEnergyChannelEnabled(dir.getOpposite())) {
-                        peerUniversalCables.add(peer);
+                        peerUniversalCables.add(new PeerUniversal(dir, peer));
                     }
                     continue;
                 }
                 if (neighborBe instanceof PowerCableBlockEntity peerPower) {
                     if (peerPower.getSideMode(dir.getOpposite()) != CableSideMode.DISABLED) {
-                        peerPowerCables.add(peerPower);
+                        peerPowerCables.add(new PeerPower(dir, peerPower));
                     }
                     continue;
                 }
 
-                EnergyHandler target = level.getCapability(Capabilities.Energy.BLOCK, neighborPos, dir.getOpposite());
+                EnergyHandler target = getEnergyHandlerAt(level, neighborPos, dir.getOpposite());
                 if (target != null) {
                     int queryAmount = Math.min(this.storedEnergy, getMaxEnergyTransfer());
+                    if (mode == CableSideMode.NORMAL) {
+                        int canExt;
+                        try (Transaction testTx = Transaction.open(null)) {
+                            canExt = target.extract(1, testTx);
+                        }
+                        if (canExt > 0) {
+                            long targetEnergy = target.getAmountAsLong();
+                            if (this.storedEnergy <= targetEnergy) {
+                                continue;
+                            }
+                            long halfDiff = Math.max(1L, (this.storedEnergy - targetEnergy) / 2L);
+                            queryAmount = (int) Math.min((long) queryAmount, halfDiff);
+                        }
+                    }
                     try (Transaction tx = Transaction.open(null)) {
                         int canAccept = target.insert(queryAmount, tx);
                         if (canAccept > 0) {
@@ -999,6 +1233,7 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
                                 tx.commit();
                                 this.storedEnergy -= inserted;
                                 remainingToPush -= inserted;
+                                lastEnergyPushedToTick[c.dir().ordinal()] = now;
                                 changed = true;
                             }
                         }
@@ -1007,22 +1242,26 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
             }
 
             if (this.storedEnergy > 0) {
-                for (UniversalCableBlockEntity peer : peerUniversalCables) {
+                for (PeerUniversal pu : peerUniversalCables) {
                     if (this.storedEnergy <= 0) break;
+                    UniversalCableBlockEntity peer = pu.peer();
                     int diff = this.storedEnergy - peer.getStoredEnergy();
                     if (diff > 1) {
                         int toShare = Math.min(diff / 2, getMaxEnergyTransfer());
                         peer.setStoredEnergy(peer.getStoredEnergy() + toShare);
+                        peer.recordEnergyReceivedFrom(pu.dir().getOpposite(), now);
                         this.storedEnergy -= toShare;
                         changed = true;
                     }
                 }
-                for (PowerCableBlockEntity peer : peerPowerCables) {
+                for (PeerPower pp : peerPowerCables) {
                     if (this.storedEnergy <= 0) break;
+                    PowerCableBlockEntity peer = pp.peer();
                     int diff = this.storedEnergy - peer.getStoredEnergy();
                     if (diff > 1) {
                         int toShare = Math.min(diff / 2, getMaxEnergyTransfer());
                         peer.setStoredEnergy(peer.getStoredEnergy() + toShare);
+                        peer.recordEnergyReceivedFrom(pp.dir().getOpposite(), now);
                         this.storedEnergy -= toShare;
                         changed = true;
                     }
@@ -1480,15 +1719,38 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
     }
 
     private int routeItemToConsumers(Level level, BlockPos startPos, @Nullable Direction fromDir, FaceConfig cfg, ItemResource resource, int amount, boolean simulateOnly) {
+        return routeItemToConsumers(level, startPos, fromDir, cfg, resource, amount, simulateOnly, true, null);
+    }
+
+    private int routeItemToConsumers(Level level, BlockPos startPos, @Nullable Direction fromDir, FaceConfig cfg, ItemResource resource, int amount, boolean simulateOnly, boolean pullFromSource, @Nullable TransactionContext tx) {
         if (amount <= 0 || resource.isEmpty() || level == null) return 0;
+
+        BlockPos sourcePos = fromDir != null ? startPos.relative(fromDir) : null;
+        TerminalBlockEntity terminal = ItemPipeBlockEntity.findConnectedTerminal(level, startPos);
+
+        // Priority 1 (External Push into cable): Route directly into connected AIO Terminal drives when allowed
+        if (!pullFromSource
+                && terminal != null
+                && (sourcePos == null || !terminal.getBlockPos().equals(sourcePos))
+                && terminal.isExternalAutomationAllowed()
+                && canAutomateFluid(level, terminal.getBlockPos(), terminal)) {
+            int accepted = terminal.insertItemToDrives(resource.toStack(amount), true);
+            if (accepted > 0) {
+                if (simulateOnly) return accepted;
+                ItemStack rem = terminal.insertItemToDrivesAndReturnRemainder(resource.toStack(accepted));
+                int inserted = accepted - rem.getCount();
+                if (inserted > 0) {
+                    terminal.consumeOperationEnergy();
+                    return inserted;
+                }
+            }
+        }
 
         Set<BlockPos> visitedCables = new HashSet<>();
         Queue<BlockPos> queue = new ArrayDeque<>();
         queue.add(startPos);
         visitedCables.add(startPos);
 
-        BlockPos sourcePos = fromDir != null ? startPos.relative(fromDir) : null;
-        TerminalBlockEntity terminal = ItemPipeBlockEntity.findConnectedTerminal(level, startPos);
         int maxHops = Math.max(256, ServerConfig.getMaxCableNetworkSize());
         int checked = 0;
 
@@ -1540,7 +1802,7 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
                 }
 
                 if (sourcePos != null && neighborPos.equals(sourcePos)) continue;
-                if (neighborBlock instanceof TerminalBlock) continue;
+                if (terminal != null && neighborPos.equals(terminal.getBlockPos())) continue; // Already checked as Priority 1
                 if (!canAutomateFluid(level, neighborPos, terminal)) continue;
 
                 ResourceHandler<ItemResource> target = getItemHandlerAt(level, neighborPos, dir.getOpposite());
@@ -1559,31 +1821,31 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
             Candidate cand = candidates.get(idx);
 
             int canAccept;
-            try (Transaction simTx = Transaction.open(null)) {
+            try (Transaction simTx = Transaction.open(tx)) {
                 canAccept = cand.target().insert(resource, amount, simTx);
             }
             if (canAccept <= 0) continue;
             if (simulateOnly) return canAccept;
 
-            if (fromDir != null && sourcePos != null) {
+            if (pullFromSource && fromDir != null && sourcePos != null) {
                 ResourceHandler<ItemResource> source = getItemHandlerAt(level, sourcePos, fromDir.getOpposite());
                 if (source == null) return 0;
 
                 int extracted;
-                try (Transaction extTx = Transaction.open(null)) {
+                try (Transaction extTx = Transaction.open(tx)) {
                     extracted = source.extract(resource, canAccept, extTx);
                     if (extracted > 0) extTx.commit();
                 }
                 if (extracted <= 0) continue;
 
                 int inserted;
-                try (Transaction insTx = Transaction.open(null)) {
+                try (Transaction insTx = Transaction.open(tx)) {
                     inserted = cand.target().insert(resource, extracted, insTx);
                     if (inserted > 0) insTx.commit();
                 }
                 if (inserted < extracted) {
                     int leftover = extracted - inserted;
-                    try (Transaction refTx = Transaction.open(null)) {
+                    try (Transaction refTx = Transaction.open(tx)) {
                         int refunded = source.insert(resource, leftover, refTx);
                         if (refunded > 0) refTx.commit();
                     }
@@ -1593,7 +1855,7 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
                     return inserted;
                 }
             } else {
-                try (Transaction insTx = Transaction.open(null)) {
+                try (Transaction insTx = Transaction.open(tx)) {
                     int inserted = cand.target().insert(resource, canAccept, insTx);
                     if (inserted > 0) {
                         insTx.commit();
@@ -1768,11 +2030,11 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
         if (be instanceof DriveBayBlockEntity) return null;
 
         ResourceHandler<ItemResource> resHandler = level.getCapability(Capabilities.Item.BLOCK, pos, side);
+        if (resHandler == null && side != null) {
+            resHandler = level.getCapability(Capabilities.Item.BLOCK, pos, null);
+        }
         if (resHandler != null) {
             return resHandler;
-        }
-        if (be instanceof SolidGeneratorBlockEntity solidGen) {
-            return solidGen.getItemResourceHandler(side);
         }
         if (be instanceof WorldlyContainer worldly) {
             return new WorldlyContainerWrapper(worldly, side);

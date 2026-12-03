@@ -28,7 +28,16 @@ public class ModBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.FluidTankBlockEntity>> FLUID_TANK_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("fluid_tank", () ->
-                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.FluidTankBlockEntity::new, ModBlocks.FLUID_TANK.get())
+                    new BlockEntityType<>(
+                            com.cosmicchew.terminalmod.block.entity.FluidTankBlockEntity::new,
+                            ModBlocks.FLUID_TANK.get(),
+                            ModBlocks.COPPER_FLUID_TANK.get(),
+                            ModBlocks.IRON_FLUID_TANK.get(),
+                            ModBlocks.GOLD_FLUID_TANK.get(),
+                            ModBlocks.EMERALD_FLUID_TANK.get(),
+                            ModBlocks.DIAMOND_FLUID_TANK.get(),
+                            ModBlocks.NETHERITE_FLUID_TANK.get()
+                    )
             );
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.FluidPipeBlockEntity>> FLUID_PIPE_BLOCK_ENTITY =
@@ -43,12 +52,25 @@ public class ModBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.SolidGeneratorBlockEntity>> SOLID_GENERATOR_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("terminal_generator", () ->
-                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.SolidGeneratorBlockEntity::new, ModBlocks.TERMINAL_GENERATOR.get())
+                    new BlockEntityType<>(
+                            com.cosmicchew.terminalmod.block.entity.SolidGeneratorBlockEntity::new,
+                            ModBlocks.TERMINAL_GENERATOR.get(),
+                            ModBlocks.NETHER_STAR_GENERATOR.get()
+                    )
             );
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.FluidGeneratorBlockEntity>> FLUID_GENERATOR_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("fluid_generator", () ->
-                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.FluidGeneratorBlockEntity::new, ModBlocks.FLUID_GENERATOR.get())
+                    new BlockEntityType<>(
+                            com.cosmicchew.terminalmod.block.entity.FluidGeneratorBlockEntity::new,
+                            ModBlocks.FLUID_GENERATOR.get(),
+                            ModBlocks.COPPER_GENERATOR.get(),
+                            ModBlocks.IRON_GENERATOR.get(),
+                            ModBlocks.GOLD_GENERATOR.get(),
+                            ModBlocks.EMERALD_GENERATOR.get(),
+                            ModBlocks.DIAMOND_GENERATOR.get(),
+                            ModBlocks.NETHERITE_GENERATOR.get()
+                    )
             );
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.PowerCableBlockEntity>> POWER_CABLE_BLOCK_ENTITY =

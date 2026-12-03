@@ -27,4 +27,9 @@ public class ModDataComponents {
                     builder.persistent(net.neoforged.neoforge.fluids.FluidStack.CODEC)
                             .networkSynchronized(net.neoforged.neoforge.fluids.FluidStack.STREAM_CODEC)
             );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> CANISTER_DAMAGE =
+            DATA_COMPONENTS.registerComponentType("canister_damage", builder ->
+                    builder.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT)
+            );
 }

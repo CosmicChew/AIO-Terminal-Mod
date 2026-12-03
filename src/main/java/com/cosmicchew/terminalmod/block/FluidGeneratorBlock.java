@@ -39,11 +39,22 @@ public class FluidGeneratorBlock extends Block implements EntityBlock {
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
 
+    private final GeneratorTier tier;
+
     public FluidGeneratorBlock(Properties properties) {
+        this(properties, GeneratorTier.BASIC_FLUID);
+    }
+
+    public FluidGeneratorBlock(Properties properties, GeneratorTier tier) {
         super(properties);
+        this.tier = tier;
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
                 .setValue(LIT, false));
+    }
+
+    public GeneratorTier getTier() {
+        return tier;
     }
 
     @Override
@@ -61,6 +72,13 @@ public class FluidGeneratorBlock extends Block implements EntityBlock {
 
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
+        if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.WrenchItem) {
+            return InteractionResult.PASS;
+        }
+        if (!level.isClientSide() && player instanceof net.minecraft.server.level.ServerPlayer sp
+                && !com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat.canInteractInClaim(sp, pos)) {
+            return InteractionResult.FAIL;
+        }
         if (level.getBlockEntity(pos) instanceof FluidGeneratorBlockEntity be) {
             IFluidHandler handler = be.getFluidHandler(hitResult.getDirection());
             if (handler != null) {
@@ -69,10 +87,6 @@ public class FluidGeneratorBlock extends Block implements EntityBlock {
                 if (success) {
                     return InteractionResult.SUCCESS;
                 }
-            }
-
-            if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.WrenchItem) {
-                return InteractionResult.PASS;
             }
 
             if (!player.isShiftKeyDown() && stack.isEmpty()) {
@@ -97,6 +111,10 @@ public class FluidGeneratorBlock extends Block implements EntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (!level.isClientSide()) {
+            if (player instanceof net.minecraft.server.level.ServerPlayer sp
+                    && !com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat.canInteractInClaim(sp, pos)) {
+                return InteractionResult.FAIL;
+            }
             if (level.getBlockEntity(pos) instanceof FluidGeneratorBlockEntity be) {
                 be.openMenu(player);
             }

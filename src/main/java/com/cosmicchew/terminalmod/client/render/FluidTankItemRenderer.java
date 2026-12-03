@@ -160,10 +160,15 @@ public class FluidTankItemRenderer implements SpecialModelRenderer<FluidTankItem
     @Nullable
     @Override
     public FluidTankItemState extractArgument(ItemStack stack) {
+        long capacity = (stack.getItem() instanceof com.cosmicchew.terminalmod.item.FluidTankItem tankItem
+                && tankItem.getBlock() instanceof com.cosmicchew.terminalmod.block.FluidTankBlock tankBlock)
+                ? tankBlock.getTier().getCapacityPerBlock()
+                : FluidTankBlockEntity.BASE_CAPACITY_MB;
+
         if (stack.has(ModDataComponents.STORED_FLUID.get())) {
             FluidStack fs = stack.get(ModDataComponents.STORED_FLUID.get());
             if (fs != null && !fs.isEmpty()) {
-                return new FluidTankItemState(fs.getFluid(), fs.getAmount(), FluidTankBlockEntity.BASE_CAPACITY_MB);
+                return new FluidTankItemState(fs.getFluid(), fs.getAmount(), capacity);
             }
         }
         if (stack.has(DataComponents.CUSTOM_DATA)) {
@@ -177,7 +182,7 @@ public class FluidTankItemRenderer implements SpecialModelRenderer<FluidTankItem
                             .orElse(Fluids.EMPTY);
                     long amount = tag.getLongOr("StoredAmount", 0L);
                     if (fluid != Fluids.EMPTY && amount > 0) {
-                        return new FluidTankItemState(fluid, amount, FluidTankBlockEntity.BASE_CAPACITY_MB);
+                        return new FluidTankItemState(fluid, amount, capacity);
                     }
                 }
             }

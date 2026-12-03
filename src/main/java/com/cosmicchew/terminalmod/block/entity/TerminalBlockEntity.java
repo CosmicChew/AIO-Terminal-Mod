@@ -298,24 +298,47 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
     }
 
     public ItemStack divertToAdjacentInventories(ItemStack stack, boolean simulate) {
+        return divertToAdjacentInventories(stack, simulate, null);
+    }
+
+    @SuppressWarnings("deprecation")
+    public ItemStack divertToAdjacentInventories(ItemStack stack, boolean simulate, @Nullable net.neoforged.neoforge.transfer.transaction.TransactionContext tx) {
         if (stack.isEmpty() || level == null) return stack;
         ItemStack remaining = stack.copy();
 
-        for (Direction dir : Direction.values()) {
-            BlockPos neighborPos = worldPosition.relative(dir);
-            var resHandler = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, neighborPos, dir.getOpposite());
-            net.neoforged.neoforge.items.IItemHandler handler = (resHandler != null) ? net.neoforged.neoforge.items.IItemHandler.of(resHandler) : null;
-            if (handler == null && level.getBlockEntity(neighborPos) instanceof Container c) {
-                handler = new net.neoforged.neoforge.items.wrapper.InvWrapper(c);
-            }
-            if (handler != null) {
-                remaining = net.neoforged.neoforge.items.ItemHandlerHelper.insertItem(handler, remaining, simulate);
-                if (remaining.isEmpty()) {
-                    break;
+        net.neoforged.neoforge.transfer.transaction.TransactionContext parent = tx;
+        if (parent == null && net.neoforged.neoforge.transfer.transaction.Transaction.getLifecycle() == net.neoforged.neoforge.transfer.transaction.Transaction.Lifecycle.OPEN) {
+            parent = net.neoforged.neoforge.transfer.transaction.Transaction.getCurrentOpenedTransaction();
+        }
+
+        try (net.neoforged.neoforge.transfer.transaction.Transaction nested = net.neoforged.neoforge.transfer.transaction.Transaction.open(parent)) {
+            for (Direction dir : Direction.values()) {
+                BlockPos neighborPos = worldPosition.relative(dir);
+                var resHandler = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, neighborPos, dir.getOpposite());
+                if (resHandler == null) {
+                    BlockEntity neighborBe = level.getBlockEntity(neighborPos);
+                    if (neighborBe instanceof WorldlyContainer worldly) {
+                        resHandler = new net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper(worldly, dir.getOpposite());
+                    } else if (neighborBe instanceof Container c) {
+                        resHandler = net.neoforged.neoforge.transfer.item.VanillaContainerWrapper.of(c);
+                    }
+                }
+                if (resHandler != null) {
+                    net.neoforged.neoforge.transfer.item.ItemResource resource = net.neoforged.neoforge.transfer.item.ItemResource.of(remaining);
+                    int inserted = resHandler.insert(resource, remaining.getCount(), nested);
+                    if (inserted > 0) {
+                        remaining.shrink(inserted);
+                    }
+                    if (remaining.isEmpty()) {
+                        break;
+                    }
                 }
             }
+            if (!simulate && remaining.getCount() != stack.getCount()) {
+                nested.commit();
+            }
         }
-        return remaining;
+        return remaining.isEmpty() ? ItemStack.EMPTY : remaining;
     }
 
     public boolean hasPower() {
@@ -2062,6 +2085,15 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
             return;
         }
 
+        ItemStack canisterStack = mobCanisterContainer.getItem(0);
+        if (com.cosmicchew.terminalmod.item.MobCanisterItem.isDepleted(canisterStack)) {
+            if (mobGrinderProgress > 0) {
+                mobGrinderProgress = 0;
+                setChanged();
+            }
+            return;
+        }
+
         com.cosmicchew.terminalmod.mobgrind.MobGrindType mobType = getActiveMobGrindType();
         if (mobType == null) {
             if (mobGrinderProgress > 0) {
@@ -2124,11 +2156,23 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                     }
                 }
 
+                // Strip any MobEssenceItem stacks rolled by MobEssenceLootModifier from simulated kills
+                drops.removeIf(stack -> stack.isEmpty() || stack.getItem() instanceof com.cosmicchew.terminalmod.item.MobEssenceItem);
+
                 // If drops came back empty, provide signature mob drop
                 if (drops.isEmpty()) {
                     Item signatureDrop = mobType.getSignatureDrop();
                     if (signatureDrop != null && signatureDrop != Items.AIR) {
                         drops.add(new ItemStack(signatureDrop, 1 + sl.getRandom().nextInt(2)));
+                    }
+                }
+
+                // Dedicated flat partial-refund roll for 1x matching Mob Essence (no boss multiplier or Looting bonuses)
+                double refundChance = com.cosmicchew.terminalmod.config.ServerConfig.getMobGrinderEssenceRefundChance();
+                if (refundChance > 0.0 && sl.getRandom().nextDouble() < refundChance) {
+                    Item essenceItem = mobType.getEssenceItem();
+                    if (essenceItem != null && essenceItem != Items.AIR) {
+                        drops.add(new ItemStack(essenceItem, 1));
                     }
                 }
 
@@ -2147,6 +2191,9 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                             depositItemToDrives(drop.copy());
                         }
                     }
+                    // Consume 1 durability from the socketed Mob Canister without destroying it at 0
+                    com.cosmicchew.terminalmod.item.MobCanisterItem.consumeDurability(canisterStack, 1);
+                    mobCanisterContainer.setChanged();
                     syncAllOpenMenus(null);
                 }
             } catch (Throwable ignored) {}
@@ -2550,10 +2597,15 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
     }
 
     public int insertItemInternal(ItemStack stack, boolean simulate) {
-        return insertItemInternal(stack, simulate, true);
+        return insertItemInternal(stack, simulate, true, null);
     }
 
     public int insertItemInternal(ItemStack stack, boolean simulate, boolean allowExternalRouting) {
+        return insertItemInternal(stack, simulate, allowExternalRouting, null);
+    }
+
+    public int insertItemInternal(ItemStack stack, boolean simulate, boolean allowExternalRouting,
+                                  @Nullable net.neoforged.neoforge.transfer.transaction.TransactionContext tx) {
         if (stack.isEmpty() || level == null) return 0;
         int originalCount = stack.getCount();
 
@@ -2563,7 +2615,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                     for (TerminalMenu menu : openMenus) {
                         if (menu.isMenuOpen()) {
                             ItemStack toDeposit = stack.copy();
-                            boolean result = menu.depositItemFromExternal(toDeposit, allowExternalRouting);
+                            boolean result = menu.depositItemFromExternal(toDeposit, allowExternalRouting, tx);
                             if (result) {
                                 int accepted = originalCount - toDeposit.getCount();
                                 stack.setCount(toDeposit.getCount());
@@ -2577,7 +2629,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
             synchronized (openMenus) {
                 if (!openMenus.isEmpty()) {
                     for (TerminalMenu menu : openMenus) {
-                        if (menu.isMenuOpen() && menu.canAcceptItem(stack, allowExternalRouting)) {
+                        if (menu.isMenuOpen() && menu.canAcceptItem(stack, allowExternalRouting, tx)) {
                             return originalCount;
                         }
                     }
@@ -2599,7 +2651,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
         if (globalBlocked || (!itemDrives.isEmpty() && !anyDriveAccepts)) {
             if (!allowExternalRouting) return 0;
-            ItemStack simDivert = divertToAdjacentInventories(stack, simulate);
+            ItemStack simDivert = divertToAdjacentInventories(stack, simulate, tx);
             int diverted = originalCount - simDivert.getCount();
             if (!simulate) {
                 stack.setCount(simDivert.getCount());
@@ -2616,7 +2668,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         ItemStack working = stack;
         if (allowExternalRouting) {
             storageNetwork.updateTopology(level, worldPosition);
-            working = storageNetwork.insertItemToAttached(level, stack, simulate);
+            working = storageNetwork.insertItemToAttached(level, stack, simulate, tx);
             if (working.isEmpty()) {
                 if (!simulate) {
                     stack.setCount(0);
@@ -2976,6 +3028,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                 if (d.drive().getItem() instanceof FluidDiskDriveItem fluidDrive) {
                     List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
                     if (tank < current + fluids.size()) {
+                        if (fluidDrive.getTier().isCreative()) return Integer.MAX_VALUE;
                         return (int) Math.min(fluidDrive.getTotalBytes() * 1000L, Integer.MAX_VALUE);
                     }
                     current += fluids.size();
@@ -2995,63 +3048,77 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
             List<AvailableDrive> fluidDrives = getAllFluidDrives();
             if (fluidDrives.isEmpty()) return 0;
 
-            // Pass 1: Try drive that already holds this fluid (sorted by priority descending)
+            int remaining = resource.getAmount();
+            int totalInserted = 0;
+
+            // Pass 1: Try drives that already hold this fluid (sorted by priority descending)
             for (AvailableDrive d : fluidDrives) {
+                if (remaining <= 0) break;
                 if (!(d.drive().getItem() instanceof FluidDiskDriveItem fluidDrive)) continue;
                 List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
-                long totalCap = fluidDrive.getTotalBytes() * 1000L;
-                long used = 0;
+                long totalCap = getDriveFluidCapacityMb(fluidDrive);
+                long used = 0L;
                 com.cosmicchew.terminalmod.storage.StoredFluidStack matching = null;
                 for (var f : fluids) {
-                    used += f.getAmount();
+                    used = saturatingAdd(used, f.getAmount());
                     if (matching == null && f.matches(resource)) {
                         matching = f;
                     }
                 }
                 if (matching != null) {
-                    long space = Math.max(0, totalCap - used);
-                    int toInsert = (int) Math.min((long) resource.getAmount(), space);
+                    long space = (totalCap == Long.MAX_VALUE) ? Long.MAX_VALUE : Math.max(0L, totalCap - used);
+                    int toInsert = (int) Math.min((long) remaining, space);
                     if (toInsert > 0) {
                         if (action.execute()) {
-                            consumeOperationEnergy();
                             matching.grow(toInsert);
                             FluidDiskDriveItem.saveFluids(d.drive(), fluids);
                             d.saver().accept(d.drive());
                             d.markDirty().run();
-                            setChanged();
-                            syncAllOpenMenus(null);
                         }
-                        return toInsert;
+                        remaining -= toInsert;
+                        totalInserted += toInsert;
                     }
                 }
             }
 
-            // Pass 2: Try empty / available drive with slot space (sorted by priority descending)
+            // Pass 2: Try empty / available drives with slot space (sorted by priority descending)
             for (AvailableDrive d : fluidDrives) {
+                if (remaining <= 0) break;
                 if (!(d.drive().getItem() instanceof FluidDiskDriveItem fluidDrive)) continue;
                 List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
-                long totalCap = fluidDrive.getTotalBytes() * 1000L;
-                long used = 0;
-                for (var f : fluids) used += f.getAmount();
-                if (fluids.size() < fluidDrive.getMaxStorageSlots()) {
-                    long space = Math.max(0, totalCap - used);
-                    int toInsert = (int) Math.min((long) resource.getAmount(), space);
+                long totalCap = getDriveFluidCapacityMb(fluidDrive);
+                long used = 0L;
+                boolean alreadyHas = false;
+                for (var f : fluids) {
+                    used = saturatingAdd(used, f.getAmount());
+                    if (f.matches(resource)) alreadyHas = true;
+                }
+                if (!alreadyHas && fluids.size() < fluidDrive.getMaxStorageSlots()) {
+                    long space = (totalCap == Long.MAX_VALUE) ? Long.MAX_VALUE : Math.max(0L, totalCap - used);
+                    int toInsert = (int) Math.min((long) remaining, space);
                     if (toInsert > 0) {
                         if (action.execute()) {
-                            consumeOperationEnergy();
                             int nextSlot = fluids.size();
                             fluids.add(new com.cosmicchew.terminalmod.storage.StoredFluidStack(nextSlot, resource, toInsert));
                             FluidDiskDriveItem.saveFluids(d.drive(), fluids);
                             d.saver().accept(d.drive());
                             d.markDirty().run();
-                            setChanged();
-                            syncAllOpenMenus(null);
                         }
-                        return toInsert;
+                        remaining -= toInsert;
+                        totalInserted += toInsert;
                     }
                 }
             }
-            return 0;
+
+            if (totalInserted > 0 && action.execute()) {
+                consumeOperationEnergy();
+                setChanged();
+                syncAllOpenMenus(null);
+                if (level != null && !level.isClientSide()) {
+                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+                }
+            }
+            return totalInserted;
         }
 
         @Override
@@ -3063,30 +3130,50 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                 return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
             }
             List<AvailableDrive> fluidDrives = getAllFluidDrives();
+            int remaining = resource.getAmount();
+            int totalDrained = 0;
+            com.cosmicchew.terminalmod.storage.StoredFluidStack template = null;
+
             for (AvailableDrive d : fluidDrives) {
+                if (remaining <= 0) break;
                 List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
-                for (int i = 0; i < fluids.size(); i++) {
+                boolean driveModified = false;
+                for (int i = 0; i < fluids.size() && remaining > 0; i++) {
                     var f = fluids.get(i);
                     if (f.matches(resource) && f.getAmount() > 0) {
-                        int toDrain = (int) Math.min((long) resource.getAmount(), f.getAmount());
+                        int toDrain = (int) Math.min((long) remaining, f.getAmount());
                         if (toDrain > 0) {
-                            var drained = f.toFluidStack(toDrain);
+                            if (template == null) template = f;
                             if (action.execute()) {
-                                consumeOperationEnergy();
                                 f.shrink(toDrain);
                                 if (f.getAmount() <= 0) {
                                     fluids.remove(i);
+                                    i--;
                                 }
-                                FluidDiskDriveItem.saveFluids(d.drive(), fluids);
-                                d.saver().accept(d.drive());
-                                d.markDirty().run();
-                                setChanged();
-                                syncAllOpenMenus(null);
+                                driveModified = true;
                             }
-                            return drained;
+                            remaining -= toDrain;
+                            totalDrained += toDrain;
                         }
                     }
                 }
+                if (driveModified && action.execute()) {
+                    FluidDiskDriveItem.saveFluids(d.drive(), fluids);
+                    d.saver().accept(d.drive());
+                    d.markDirty().run();
+                }
+            }
+
+            if (totalDrained > 0 && template != null) {
+                if (action.execute()) {
+                    consumeOperationEnergy();
+                    setChanged();
+                    syncAllOpenMenus(null);
+                    if (level != null && !level.isClientSide()) {
+                        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+                    }
+                }
+                return template.toFluidStack(totalDrained);
             }
             return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
         }
@@ -3102,26 +3189,9 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
             List<AvailableDrive> fluidDrives = getAllFluidDrives();
             for (AvailableDrive d : fluidDrives) {
                 List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
-                for (int i = 0; i < fluids.size(); i++) {
-                    var f = fluids.get(i);
+                for (var f : fluids) {
                     if (!f.isEmpty() && f.getAmount() > 0) {
-                        int toDrain = (int) Math.min((long) maxDrain, f.getAmount());
-                        if (toDrain > 0) {
-                            var drained = f.toFluidStack(toDrain);
-                            if (action.execute()) {
-                                consumeOperationEnergy();
-                                f.shrink(toDrain);
-                                if (f.getAmount() <= 0) {
-                                    fluids.remove(i);
-                                }
-                                FluidDiskDriveItem.saveFluids(d.drive(), fluids);
-                                d.saver().accept(d.drive());
-                                d.markDirty().run();
-                                setChanged();
-                                syncAllOpenMenus(null);
-                            }
-                            return drained;
-                        }
+                        return drain(f.toFluidStack(maxDrain), action);
                     }
                 }
             }
@@ -3133,41 +3203,249 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         return this.fluidHandler;
     }
 
+    private static long getDriveFluidCapacityMb(FluidDiskDriveItem fluidDrive) {
+        if (fluidDrive.getTier().isCreative()) return Long.MAX_VALUE;
+        long bytes = fluidDrive.getTotalBytes();
+        if (bytes <= 0L) return 0L;
+        return (bytes > Long.MAX_VALUE / 1000L) ? Long.MAX_VALUE : bytes * 1000L;
+    }
+
+    private static long saturatingAdd(long a, long b) {
+        if (b <= 0L) return a;
+        return (a > Long.MAX_VALUE - b) ? Long.MAX_VALUE : a + b;
+    }
+
+    private static final class DriveFluidTxState {
+        final AvailableDrive drive;
+        final FluidDiskDriveItem driveItem;
+        final List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids;
+        boolean dirty;
+
+        DriveFluidTxState(AvailableDrive drive, FluidDiskDriveItem driveItem,
+                          List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids, boolean dirty) {
+            this.drive = drive;
+            this.driveItem = driveItem;
+            this.fluids = fluids;
+            this.dirty = dirty;
+        }
+
+        DriveFluidTxState deepCopy() {
+            List<com.cosmicchew.terminalmod.storage.StoredFluidStack> copied = new ArrayList<>(this.fluids.size());
+            for (var s : this.fluids) {
+                copied.add(new com.cosmicchew.terminalmod.storage.StoredFluidStack(
+                        s.getSlotIndex(), s.getFluid(), s.getAmount(), s.getComponents()));
+            }
+            return new DriveFluidTxState(this.drive, this.driveItem, copied, this.dirty);
+        }
+
+        long getCapacityMb() {
+            return getDriveFluidCapacityMb(this.driveItem);
+        }
+
+        long getUsedMb() {
+            long used = 0L;
+            for (var s : this.fluids) {
+                if (s != null && s.getAmount() > 0L) {
+                    used = saturatingAdd(used, s.getAmount());
+                }
+            }
+            return used;
+        }
+
+        int getActiveTypeCount() {
+            int count = 0;
+            for (var s : this.fluids) {
+                if (s != null && !s.isEmpty() && s.getAmount() > 0L) {
+                    count++;
+                }
+            }
+            return count;
+        }
+    }
+
+    @Nullable
+    private List<DriveFluidTxState> activeFluidTransactionState = null;
+
+    private List<DriveFluidTxState> loadLiveFluidState() {
+        List<AvailableDrive> drives = getAllFluidDrives();
+        List<DriveFluidTxState> list = new ArrayList<>(drives.size());
+        for (AvailableDrive d : drives) {
+            if (d.drive().getItem() instanceof FluidDiskDriveItem fluidDrive) {
+                list.add(new DriveFluidTxState(d, fluidDrive, FluidDiskDriveItem.loadFluids(d.drive()), false));
+            }
+        }
+        return list;
+    }
+
+    private static List<DriveFluidTxState> deepCopyFluidState(List<DriveFluidTxState> src) {
+        List<DriveFluidTxState> copy = new ArrayList<>(src.size());
+        for (DriveFluidTxState st : src) {
+            copy.add(st.deepCopy());
+        }
+        return copy;
+    }
+
+    private final net.neoforged.neoforge.transfer.transaction.SnapshotJournal<List<DriveFluidTxState>> fluidTransactionJournal =
+            new net.neoforged.neoforge.transfer.transaction.SnapshotJournal<>() {
+                @Override
+                protected List<DriveFluidTxState> createSnapshot() {
+                    if (activeFluidTransactionState == null) {
+                        activeFluidTransactionState = loadLiveFluidState();
+                    }
+                    return deepCopyFluidState(activeFluidTransactionState);
+                }
+
+                @Override
+                protected void revertToSnapshot(List<DriveFluidTxState> snapshot) {
+                    activeFluidTransactionState = deepCopyFluidState(snapshot);
+                }
+
+                @Override
+                protected void onRootCommit(List<DriveFluidTxState> originalState) {
+                    List<DriveFluidTxState> finalState = activeFluidTransactionState;
+                    activeFluidTransactionState = null;
+                    if (finalState == null || level == null || level.isClientSide()) {
+                        return;
+                    }
+                    boolean anyDirty = false;
+                    for (DriveFluidTxState st : finalState) {
+                        if (!st.dirty) continue;
+                        anyDirty = true;
+                        List<com.cosmicchew.terminalmod.storage.StoredFluidStack> cleaned = new ArrayList<>(st.fluids.size());
+                        for (var f : st.fluids) {
+                            if (f != null && !f.isEmpty() && f.getAmount() > 0L) {
+                                cleaned.add(new com.cosmicchew.terminalmod.storage.StoredFluidStack(
+                                        cleaned.size(), f.getFluid(), f.getAmount(), f.getComponents()));
+                            }
+                        }
+                        FluidDiskDriveItem.saveFluids(st.drive.drive(), cleaned);
+                        st.drive.saver().accept(st.drive.drive());
+                        st.drive.markDirty().run();
+                    }
+                    if (anyDirty) {
+                        consumeOperationEnergy();
+                        setChanged();
+                        syncAllOpenMenus(null);
+                        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+                    }
+                }
+            };
+
+    private List<DriveFluidTxState> getCurrentFluidState() {
+        if (fluidTransactionJournal.isInTransaction() && activeFluidTransactionState != null) {
+            return activeFluidTransactionState;
+        }
+        return loadLiveFluidState();
+    }
+
+    private List<DriveFluidTxState> beginFluidMutation(net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
+        if (!fluidTransactionJournal.isInTransaction()) {
+            activeFluidTransactionState = loadLiveFluidState();
+        }
+        fluidTransactionJournal.updateSnapshots(transaction);
+        return activeFluidTransactionState;
+    }
+
+    private int insertFluidIntoDriveState(DriveFluidTxState st, net.neoforged.neoforge.transfer.fluid.FluidResource resource, int maxAmount, boolean allowNewSlot) {
+        if (maxAmount <= 0) return 0;
+        long totalCap = st.getCapacityMb();
+        long used = st.getUsedMb();
+        long space = (totalCap == Long.MAX_VALUE) ? Long.MAX_VALUE : Math.max(0L, totalCap - used);
+        if (space <= 0L) return 0;
+
+        com.cosmicchew.terminalmod.storage.StoredFluidStack matching = null;
+        for (var f : st.fluids) {
+            if (f != null && f.matches(resource)) {
+                matching = f;
+                break;
+            }
+        }
+
+        if (matching != null) {
+            // If this slot was drained to 0 earlier in the same transaction, re-filling it consumes a type slot again
+            if (matching.getAmount() <= 0L && st.getActiveTypeCount() >= st.driveItem.getMaxStorageSlots()) {
+                return 0;
+            }
+            int toInsert = (int) Math.min((long) maxAmount, space);
+            if (toInsert > 0) {
+                matching.grow(toInsert);
+                st.dirty = true;
+            }
+            return toInsert;
+        }
+
+        if (allowNewSlot && st.getActiveTypeCount() < st.driveItem.getMaxStorageSlots()) {
+            int toInsert = (int) Math.min((long) maxAmount, space);
+            if (toInsert > 0) {
+                st.fluids.add(new com.cosmicchew.terminalmod.storage.StoredFluidStack(
+                        st.fluids.size(), resource.getFluid(), toInsert, resource.getComponentsPatch()));
+                st.dirty = true;
+            }
+            return toInsert;
+        }
+        return 0;
+    }
+
+    private int insertFluidAcrossState(List<DriveFluidTxState> state, net.neoforged.neoforge.transfer.fluid.FluidResource resource, int amount) {
+        int remaining = amount;
+        int totalInserted = 0;
+
+        // Pass 1: Drives already storing this exact fluid + components
+        for (DriveFluidTxState st : state) {
+            if (remaining <= 0) break;
+            int added = insertFluidIntoDriveState(st, resource, remaining, false);
+            remaining -= added;
+            totalInserted += added;
+        }
+
+        // Pass 2: Drives with free fluid type slots
+        for (DriveFluidTxState st : state) {
+            if (remaining <= 0) break;
+            int added = insertFluidIntoDriveState(st, resource, remaining, true);
+            remaining -= added;
+            totalInserted += added;
+        }
+
+        return totalInserted;
+    }
+
     private final net.neoforged.neoforge.transfer.ResourceHandler<net.neoforged.neoforge.transfer.fluid.FluidResource> fluidResourceHandler = new net.neoforged.neoforge.transfer.ResourceHandler<>() {
         @Override
         public int size() {
-            List<AvailableDrive> drives = getAllFluidDrives();
             int total = 0;
-            for (AvailableDrive d : drives) {
-                total += FluidDiskDriveItem.loadFluids(d.drive()).size();
+            for (DriveFluidTxState st : getCurrentFluidState()) {
+                total += st.fluids.size();
             }
             return Math.max(1, total + 1);
         }
 
         @Override
         public net.neoforged.neoforge.transfer.fluid.FluidResource getResource(int index) {
-            List<AvailableDrive> drives = getAllFluidDrives();
+            if (index < 0) return net.neoforged.neoforge.transfer.fluid.FluidResource.EMPTY;
             int cur = 0;
-            for (AvailableDrive d : drives) {
-                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
-                if (index >= cur && index < cur + fluids.size()) {
-                    return net.neoforged.neoforge.transfer.fluid.FluidResource.of(fluids.get(index - cur).getFluid(), fluids.get(index - cur).getComponents());
+            for (DriveFluidTxState st : getCurrentFluidState()) {
+                if (index < cur + st.fluids.size()) {
+                    var f = st.fluids.get(index - cur);
+                    if (f == null || f.isEmpty() || f.getAmount() <= 0L) {
+                        return net.neoforged.neoforge.transfer.fluid.FluidResource.EMPTY;
+                    }
+                    return net.neoforged.neoforge.transfer.fluid.FluidResource.of(f.getFluid(), f.getComponents());
                 }
-                cur += fluids.size();
+                cur += st.fluids.size();
             }
             return net.neoforged.neoforge.transfer.fluid.FluidResource.EMPTY;
         }
 
         @Override
         public long getAmountAsLong(int index) {
-            List<AvailableDrive> drives = getAllFluidDrives();
+            if (index < 0) return 0L;
             int cur = 0;
-            for (AvailableDrive d : drives) {
-                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
-                if (index >= cur && index < cur + fluids.size()) {
-                    return fluids.get(index - cur).getAmount();
+            for (DriveFluidTxState st : getCurrentFluidState()) {
+                if (index < cur + st.fluids.size()) {
+                    var f = st.fluids.get(index - cur);
+                    return (f == null || f.isEmpty() || f.getAmount() <= 0L) ? 0L : f.getAmount();
                 }
-                cur += fluids.size();
+                cur += st.fluids.size();
             }
             return 0L;
         }
@@ -3175,10 +3453,10 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         @Override
         public long getCapacityAsLong(int index, net.neoforged.neoforge.transfer.fluid.FluidResource resource) {
             long total = 0L;
-            for (AvailableDrive d : getAllFluidDrives()) {
-                if (d.drive().getItem() instanceof FluidDiskDriveItem fluidDrive) {
-                    total += fluidDrive.getTotalBytes() * 1000L;
-                }
+            for (DriveFluidTxState st : getCurrentFluidState()) {
+                long cap = st.getCapacityMb();
+                if (cap == Long.MAX_VALUE) return Long.MAX_VALUE;
+                total = saturatingAdd(total, cap);
             }
             return total;
         }
@@ -3191,50 +3469,129 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
         @Override
         public int insert(int index, net.neoforged.neoforge.transfer.fluid.FluidResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
-            if (!hasPower() || resource.isEmpty() || amount <= 0 || !hasNetworkFluidDrive()) return 0;
-            net.neoforged.neoforge.fluids.FluidStack stack = resource.toStack(amount);
-            int sim = fluidHandler.fill(stack, net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE);
-            if (sim <= 0) return 0;
+            net.neoforged.neoforge.transfer.TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
+            if (amount == 0 || index < 0 || !hasPower() || !hasNetworkFluidDrive()) return 0;
+            if (!com.cosmicchew.terminalmod.storage.StoredFluidStack.isStorable(resource.toStack(1))) return 0;
 
-            new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
-                if (level != null && !level.isClientSide()) {
-                    consumeOperationEnergy();
-                    fluidHandler.fill(resource.toStack(sim), net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
-                    syncAllOpenMenus(null);
-                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            List<DriveFluidTxState> peek = getCurrentFluidState();
+            int cur = 0;
+            int targetDriveIdx = -1;
+            int targetFluidIdx = -1;
+            for (int d = 0; d < peek.size(); d++) {
+                var fluids = peek.get(d).fluids;
+                if (index < cur + fluids.size()) {
+                    var existing = fluids.get(index - cur);
+                    if (existing != null && !existing.isEmpty() && existing.getAmount() > 0L && !existing.matches(resource)) {
+                        return 0;
+                    }
+                    targetDriveIdx = d;
+                    targetFluidIdx = index - cur;
+                    break;
                 }
-            }).updateSnapshots(transaction);
-            return sim;
+                cur += fluids.size();
+            }
+
+            List<DriveFluidTxState> state = beginFluidMutation(transaction);
+            if (targetDriveIdx >= 0 && targetDriveIdx < state.size()) {
+                DriveFluidTxState st = state.get(targetDriveIdx);
+                if (targetFluidIdx >= 0 && targetFluidIdx < st.fluids.size()) {
+                    var existing = st.fluids.get(targetFluidIdx);
+                    if (existing != null && existing.matches(resource)) {
+                        return insertFluidIntoDriveState(st, resource, amount, false);
+                    }
+                }
+                return insertFluidIntoDriveState(st, resource, amount, true);
+            }
+
+            // Trailing empty slot (or dynamic index): distribute across drives
+            return insertFluidAcrossState(state, resource, amount);
+        }
+
+        @Override
+        public int insert(net.neoforged.neoforge.transfer.fluid.FluidResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
+            net.neoforged.neoforge.transfer.TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
+            if (amount == 0 || !hasPower() || !hasNetworkFluidDrive()) return 0;
+            if (!com.cosmicchew.terminalmod.storage.StoredFluidStack.isStorable(resource.toStack(1))) return 0;
+
+            List<DriveFluidTxState> state = beginFluidMutation(transaction);
+            return insertFluidAcrossState(state, resource, amount);
         }
 
         @Override
         public int extract(int index, net.neoforged.neoforge.transfer.fluid.FluidResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
-            if (!isExternalAutomationAllowed()) return 0;
-            if (!hasPower() || resource.isEmpty() || amount <= 0 || !hasNetworkFluidDrive()) return 0;
-            net.neoforged.neoforge.fluids.FluidStack stack = resource.toStack(amount);
-            net.neoforged.neoforge.fluids.FluidStack drainedSim = fluidHandler.drain(stack, net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE);
-            if (drainedSim.isEmpty() || drainedSim.getAmount() <= 0) return 0;
+            net.neoforged.neoforge.transfer.TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
+            if (amount == 0 || index < 0 || !isExternalAutomationAllowed() || !hasPower() || !hasNetworkFluidDrive()) return 0;
 
-            int toDrain = drainedSim.getAmount();
-            new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
-                if (level != null && !level.isClientSide()) {
-                    consumeOperationEnergy();
-                    fluidHandler.drain(resource.toStack(toDrain), net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
-                    syncAllOpenMenus(null);
-                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            List<DriveFluidTxState> peek = getCurrentFluidState();
+            int cur = 0;
+            int targetDriveIdx = -1;
+            int targetFluidIdx = -1;
+            for (int d = 0; d < peek.size(); d++) {
+                var fluids = peek.get(d).fluids;
+                if (index < cur + fluids.size()) {
+                    var existing = fluids.get(index - cur);
+                    if (existing == null || existing.isEmpty() || existing.getAmount() <= 0L || !existing.matches(resource)) {
+                        return 0;
+                    }
+                    targetDriveIdx = d;
+                    targetFluidIdx = index - cur;
+                    break;
                 }
-            }).updateSnapshots(transaction);
+                cur += fluids.size();
+            }
+            if (targetDriveIdx < 0) return 0;
+
+            List<DriveFluidTxState> state = beginFluidMutation(transaction);
+            if (targetDriveIdx >= state.size()) return 0;
+            DriveFluidTxState st = state.get(targetDriveIdx);
+            if (targetFluidIdx < 0 || targetFluidIdx >= st.fluids.size()) return 0;
+            var entry = st.fluids.get(targetFluidIdx);
+            if (entry == null || entry.isEmpty() || entry.getAmount() <= 0L || !entry.matches(resource)) {
+                return 0;
+            }
+
+            int toDrain = (int) Math.min((long) amount, entry.getAmount());
+            if (toDrain <= 0) return 0;
+            entry.shrink(toDrain);
+            st.dirty = true;
             return toDrain;
         }
 
         @Override
         public int extract(net.neoforged.neoforge.transfer.fluid.FluidResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
-            return extract(0, resource, amount, transaction);
-        }
+            net.neoforged.neoforge.transfer.TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
+            if (amount == 0 || !isExternalAutomationAllowed() || !hasPower() || !hasNetworkFluidDrive()) return 0;
 
-        @Override
-        public int insert(net.neoforged.neoforge.transfer.fluid.FluidResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
-            return insert(0, resource, amount, transaction);
+            boolean hasMatch = false;
+            for (DriveFluidTxState st : getCurrentFluidState()) {
+                for (var entry : st.fluids) {
+                    if (entry != null && !entry.isEmpty() && entry.getAmount() > 0L && entry.matches(resource)) {
+                        hasMatch = true;
+                        break;
+                    }
+                }
+                if (hasMatch) break;
+            }
+            if (!hasMatch) return 0;
+
+            List<DriveFluidTxState> state = beginFluidMutation(transaction);
+            int totalExtracted = 0;
+            for (DriveFluidTxState st : state) {
+                if (totalExtracted >= amount) break;
+                for (var entry : st.fluids) {
+                    if (totalExtracted >= amount) break;
+                    if (entry != null && !entry.isEmpty() && entry.getAmount() > 0L && entry.matches(resource)) {
+                        int remaining = amount - totalExtracted;
+                        int toDrain = (int) Math.min((long) remaining, entry.getAmount());
+                        if (toDrain > 0) {
+                            entry.shrink(toDrain);
+                            st.dirty = true;
+                            totalExtracted += toDrain;
+                        }
+                    }
+                }
+            }
+            return totalExtracted;
         }
     };
 
@@ -3305,14 +3662,14 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
             ItemStack query = resource.toStack(amount);
             if (query.is(ItemDiskDriveItem.STORAGE_BLACKLIST)) return 0;
-            int accepted = insertItemInternal(query, true);
+            int accepted = insertItemInternal(query, true, true, transaction);
             if (accepted <= 0) return 0;
 
             new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
                 if (level != null && !level.isClientSide()) {
                     consumeOperationEnergy();
                     ItemStack real = resource.toStack(accepted);
-                    insertItemInternal(real, false);
+                    insertItemInternal(real, false, true, null);
                     syncAllOpenMenus(null);
                 }
             }).updateSnapshots(transaction);

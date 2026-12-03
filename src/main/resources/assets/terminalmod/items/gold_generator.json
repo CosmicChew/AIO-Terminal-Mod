@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "terminalmod:item/gold_generator"
+  }
+}

@@ -40,24 +40,31 @@ public class CompressionMachineScreen extends AbstractContainerScreen<Compressio
         int barH = 12;
 
         float ratio = this.menu.getProgressRatio();
+        int mode = this.menu.getActiveMode();
+        boolean recharging = (mode == com.cosmicchew.terminalmod.block.entity.CompressionMachineBlockEntity.MODE_RECHARGE);
         if (ratio > 0f) {
             int fillW = (int) (ratio * barW);
-            // Filled amber hydraulic progress bar
-            graphics.fill(barX + 1, barY + 1, barX + 1 + fillW, barY + barH - 1, 0xFFFFA000);
-            graphics.fill(barX + fillW, barY + 1, barX + 1 + fillW, barY + barH - 1, 0xFFFFE082);
+            int primary = recharging ? 0xFF00D2FF : 0xFFFFA000;
+            int highlight = recharging ? 0xFF99F0FF : 0xFFFFE082;
+            graphics.fill(barX + 1, barY + 1, barX + 1 + fillW, barY + barH - 1, primary);
+            graphics.fill(barX + fillW, barY + 1, barX + 1 + fillW, barY + barH - 1, highlight);
         }
 
         // Draw small status indicator text below arrow
-        String status = ratio > 0f ? "Compressing..." : "Ready";
-        graphics.text(this.font, Component.literal(status), x + 82, y + 56, ratio > 0f ? 0xFFFFA000 : 0xFF7F8C8D, false);
+        String status = ratio > 0f ? (recharging ? "Recharging..." : "Compressing...") : "Ready";
+        int statusColor = ratio > 0f ? (recharging ? 0xFF00E5FF : 0xFFFFA000) : 0xFF7F8C8D;
+        graphics.text(this.font, Component.literal(status), x + 82, y + 56, statusColor, false);
 
         // Progress bar tooltip
         if (mouseX >= barX && mouseX < barX + barW && mouseY >= barY && mouseY < barY + barH) {
             int pct = (int) (ratio * 100);
+            int rechargeCost = com.cosmicchew.terminalmod.config.ServerConfig.getMobCanisterRechargeEssenceCost();
             graphics.setComponentTooltipForNextFrame(this.font, List.of(
-                    Component.literal("Hydraulic Compression").withStyle(net.minecraft.ChatFormatting.GOLD),
+                    Component.literal(recharging ? "Canister Essence Recharge" : "Hydraulic Compression")
+                            .withStyle(recharging ? net.minecraft.ChatFormatting.AQUA : net.minecraft.ChatFormatting.GOLD),
                     Component.literal("• Progress: " + pct + "%").withStyle(net.minecraft.ChatFormatting.AQUA),
-                    Component.literal("• Consumes 1x Mob Core + 1x Empty Canister").withStyle(net.minecraft.ChatFormatting.GRAY)
+                    Component.literal("• Compress: 1x Mob Core + 1x Empty Canister").withStyle(net.minecraft.ChatFormatting.GRAY),
+                    Component.literal("• Recharge: Matching Mob Essence + Damaged Canister (" + rechargeCost + "x = 100%)").withStyle(net.minecraft.ChatFormatting.GREEN)
             ), mouseX, mouseY);
         }
     }

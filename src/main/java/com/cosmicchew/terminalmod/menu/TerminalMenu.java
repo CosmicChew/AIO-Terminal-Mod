@@ -559,6 +559,7 @@ public class TerminalMenu extends AbstractContainerMenu {
         public final boolean isFluid;
         public final ItemStack itemPrototype;
         public final String fluidId;
+        public final net.minecraft.core.component.DataComponentPatch fluidComponents;
         public long count;
         public UUID driveUUID;
         public long driveCount = 0;
@@ -572,20 +573,40 @@ public class TerminalMenu extends AbstractContainerMenu {
             this.isFluid = false;
             this.itemPrototype = itemPrototype.isEmpty() ? ItemStack.EMPTY : itemPrototype.copyWithCount(1);
             this.fluidId = "";
+            this.fluidComponents = net.minecraft.core.component.DataComponentPatch.EMPTY;
             this.count = Math.max(0, count);
             this.driveUUID = driveUUID;
         }
 
         public StoredEntry(String fluidId, long amount) {
-            this(fluidId, amount, null);
+            this(fluidId, amount, null, net.minecraft.core.component.DataComponentPatch.EMPTY);
         }
 
         public StoredEntry(String fluidId, long amount, UUID driveUUID) {
+            this(fluidId, amount, driveUUID, net.minecraft.core.component.DataComponentPatch.EMPTY);
+        }
+
+        public StoredEntry(String fluidId, long amount, UUID driveUUID, net.minecraft.core.component.DataComponentPatch fluidComponents) {
             this.isFluid = true;
             this.itemPrototype = ItemStack.EMPTY;
             this.fluidId = (fluidId == null) ? "minecraft:water" : fluidId;
+            this.fluidComponents = (fluidComponents == null) ? net.minecraft.core.component.DataComponentPatch.EMPTY : fluidComponents;
             this.count = Math.max(0, amount);
             this.driveUUID = driveUUID;
+        }
+
+        public net.neoforged.neoforge.transfer.fluid.FluidResource toFluidResource() {
+            if (!isFluid) return net.neoforged.neoforge.transfer.fluid.FluidResource.EMPTY;
+            net.minecraft.world.level.material.Fluid fl = BuiltInRegistries.FLUID.get(Identifier.parse(fluidId))
+                    .map(net.minecraft.core.Holder::value)
+                    .orElse(Fluids.EMPTY);
+            if (fl == Fluids.EMPTY && ("minecraft:milk".equals(fluidId) || "neoforge:milk".equals(fluidId))) {
+                if (net.neoforged.neoforge.common.NeoForgeMod.MILK.isBound()) {
+                    fl = net.neoforged.neoforge.common.NeoForgeMod.MILK.get();
+                }
+            }
+            if (fl == Fluids.EMPTY) return net.neoforged.neoforge.transfer.fluid.FluidResource.EMPTY;
+            return net.neoforged.neoforge.transfer.fluid.FluidResource.of(fl, fluidComponents);
         }
 
         @Override
@@ -594,7 +615,8 @@ public class TerminalMenu extends AbstractContainerMenu {
             if (!(o instanceof StoredEntry other)) return false;
             if (this.isFluid != other.isFluid) return false;
             if (this.isFluid) {
-                return Objects.equals(this.fluidId, other.fluidId);
+                return Objects.equals(this.fluidId, other.fluidId)
+                        && Objects.equals(this.fluidComponents, other.fluidComponents);
             } else {
                 return ItemStack.isSameItemSameComponents(this.itemPrototype, other.itemPrototype);
             }
@@ -603,7 +625,7 @@ public class TerminalMenu extends AbstractContainerMenu {
         @Override
         public int hashCode() {
             if (isFluid) {
-                return fluidId.hashCode();
+                return Objects.hash(fluidId, fluidComponents);
             } else {
                 return ItemStack.hashItemAndComponents(itemPrototype);
             }
@@ -624,7 +646,7 @@ public class TerminalMenu extends AbstractContainerMenu {
         public String getMetadataHash(int slot) {
             if (count <= 0) return "";
             if (isFluid) {
-                return slot + ":fluid:" + fluidId + ":" + count;
+                return slot + ":fluid:" + fluidId + ":" + fluidComponents.hashCode() + ":" + count;
             } else {
                 return slot + ":item:" + ItemStack.hashItemAndComponents(itemPrototype) + ":" + count;
             }
@@ -2742,18 +2764,26 @@ public class TerminalMenu extends AbstractContainerMenu {
     }
 
     public boolean depositItemFromExternal(ItemStack stack) {
-        return depositItemToStorage(stack, true);
+        return depositItemToStorage(stack, true, null);
     }
 
     public boolean depositItemFromExternal(ItemStack stack, boolean allowExternalRouting) {
-        return depositItemToStorage(stack, allowExternalRouting);
+        return depositItemToStorage(stack, allowExternalRouting, null);
+    }
+
+    public boolean depositItemFromExternal(ItemStack stack, boolean allowExternalRouting, @Nullable net.neoforged.neoforge.transfer.transaction.TransactionContext tx) {
+        return depositItemToStorage(stack, allowExternalRouting, tx);
     }
 
     public boolean canAcceptItem(ItemStack stack) {
-        return canAcceptItem(stack, true);
+        return canAcceptItem(stack, true, null);
     }
 
     public boolean canAcceptItem(ItemStack stack, boolean allowExternalRouting) {
+        return canAcceptItem(stack, allowExternalRouting, null);
+    }
+
+    public boolean canAcceptItem(ItemStack stack, boolean allowExternalRouting, @Nullable net.neoforged.neoforge.transfer.transaction.TransactionContext tx) {
         if (stack.isEmpty()) return true;
         TerminalBlockEntity targetBe = this.remoteBlockEntity != null ? this.remoteBlockEntity : this.blockEntity;
 
@@ -2770,7 +2800,7 @@ public class TerminalMenu extends AbstractContainerMenu {
         if (globalBlocked || (!itemDrives.isEmpty() && !anyDriveAccepts)) {
             if (!allowExternalRouting) return false;
             if (targetBe != null) {
-                ItemStack simDivert = targetBe.divertToAdjacentInventories(stack, true);
+                ItemStack simDivert = targetBe.divertToAdjacentInventories(stack, true, tx);
                 return simDivert.getCount() < stack.getCount();
             }
             return false;
@@ -2779,7 +2809,7 @@ public class TerminalMenu extends AbstractContainerMenu {
         ItemStack toTest = stack;
         if (allowExternalRouting && targetBe != null && targetBe.getLevel() != null) {
             targetBe.getStorageNetwork().updateTopology(targetBe.getLevel(), targetBe.getBlockPos());
-            toTest = targetBe.getStorageNetwork().insertItemToAttached(targetBe.getLevel(), stack.copy(), true);
+            toTest = targetBe.getStorageNetwork().insertItemToAttached(targetBe.getLevel(), stack.copy(), true, tx);
             if (toTest.isEmpty()) return true;
         }
         if (hasInstalledItemDrive()) {
@@ -3037,9 +3067,10 @@ public class TerminalMenu extends AbstractContainerMenu {
                 if ("minecraft:milk".equals(fId)) {
                     fId = BuiltInRegistries.FLUID.getKey(net.neoforged.neoforge.common.NeoForgeMod.MILK.get()).toString();
                 }
+                net.minecraft.core.component.DataComponentPatch patch = stored.getComponents();
                 boolean merged = false;
                 for (StoredEntry existing : activeEntries) {
-                    if (existing.isFluid && existing.fluidId.equals(fId)) {
+                    if (existing.isFluid && existing.fluidId.equals(fId) && existing.fluidComponents.equals(patch)) {
                         existing.count += stored.getAmount();
                         if (existing.driveUUID == null) existing.driveUUID = driveUuid;
                         merged = true;
@@ -3047,7 +3078,7 @@ public class TerminalMenu extends AbstractContainerMenu {
                     }
                 }
                 if (!merged) {
-                    activeEntries.add(new StoredEntry(fId, stored.getAmount(), driveUuid));
+                    activeEntries.add(new StoredEntry(fId, stored.getAmount(), driveUuid, patch));
                 }
             }
         }
@@ -3089,7 +3120,7 @@ public class TerminalMenu extends AbstractContainerMenu {
                         fluid = net.neoforged.neoforge.common.NeoForgeMod.MILK.get();
                     }
                     if (fluid != Fluids.EMPTY) {
-                        fluidsToSave.add(new StoredFluidStack(fluidsToSave.size(), fluid, entry.count));
+                        fluidsToSave.add(new StoredFluidStack(fluidsToSave.size(), fluid, entry.count, entry.fluidComponents));
                     }
                 } else {
                     if (entry.driveCount > 0) {
@@ -3206,7 +3237,7 @@ public class TerminalMenu extends AbstractContainerMenu {
                 List<StoredFluidStack> original = FluidDiskDriveItem.loadFluids(d.drive());
                 boolean had = false;
                 for (StoredFluidStack o : original) {
-                    if (o.getFluid() == src.getFluid()) {
+                    if (o.matches(src)) {
                         had = true;
                         break;
                     }
@@ -3214,7 +3245,7 @@ public class TerminalMenu extends AbstractContainerMenu {
                 if (had) {
                     List<StoredFluidStack> list = assignedFluids.get(d);
                     if (list.size() < driveItem.getMaxStorageSlots()) {
-                        list.add(new StoredFluidStack(list.size(), src.getFluid(), src.getAmount()));
+                        list.add(new StoredFluidStack(list.size(), src.getFluid(), src.getAmount(), src.getComponents()));
                         placed = true;
                         break;
                     }
@@ -3226,7 +3257,7 @@ public class TerminalMenu extends AbstractContainerMenu {
                     if (!(d.drive().getItem() instanceof FluidDiskDriveItem driveItem)) continue;
                     List<StoredFluidStack> list = assignedFluids.get(d);
                     if (list.size() < driveItem.getMaxStorageSlots()) {
-                        list.add(new StoredFluidStack(list.size(), src.getFluid(), src.getAmount()));
+                        list.add(new StoredFluidStack(list.size(), src.getFluid(), src.getAmount(), src.getComponents()));
                         placed = true;
                         break;
                     }
@@ -4213,16 +4244,17 @@ public class TerminalMenu extends AbstractContainerMenu {
         for (StoredFluidStack stored : allFluids) {
             if (stored == null || stored.isEmpty()) continue;
             String fId = BuiltInRegistries.FLUID.getKey(stored.getFluid()).toString();
+            net.minecraft.core.component.DataComponentPatch patch = stored.getComponents();
             boolean merged = false;
             for (StoredEntry existing : tempEntries) {
-                if (existing.isFluid && existing.fluidId.equals(fId)) {
+                if (existing.isFluid && existing.fluidId.equals(fId) && existing.fluidComponents.equals(patch)) {
                     existing.count += stored.getAmount();
                     merged = true;
                     break;
                 }
             }
             if (!merged) {
-                tempEntries.add(new StoredEntry(fId, stored.getAmount()));
+                tempEntries.add(new StoredEntry(fId, stored.getAmount(), null, patch));
             }
         }
 
@@ -4233,6 +4265,12 @@ public class TerminalMenu extends AbstractContainerMenu {
             entryTag.putLong("Count", entry.count);
             if (entry.isFluid) {
                 entryTag.putString("Fluid", entry.fluidId);
+                if (!entry.fluidComponents.isEmpty()) {
+                    net.minecraft.core.component.DataComponentPatch.CODEC
+                            .encodeStart(registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), entry.fluidComponents)
+                            .resultOrPartial()
+                            .ifPresent(compTag -> entryTag.put("FluidComponents", compTag));
+                }
             } else {
                 ItemStack.CODEC.encodeStart(registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), entry.itemPrototype)
                         .resultOrPartial()
@@ -4272,72 +4310,40 @@ public class TerminalMenu extends AbstractContainerMenu {
         synchronized (syncLock) {
             ItemStack carried = this.getCarried();
 
-            // 1. CARRIED ITEM ON CURSOR: Click anywhere in viewport deposits into storage!
+            // 1. CARRIED ITEM ON CURSOR: Click anywhere in viewport deposits into storage or interacts with fluid containers!
             if (!carried.isEmpty()) {
-                if (carried.is(Items.BUCKET) || carried.is(Items.GLASS_BOTTLE)) {
-                    if (absoluteSlotId >= 0 && absoluteSlotId < activeEntries.size() && activeEntries.get(absoluteSlotId).isFluid) {
-                        if (!getEffectiveAccessRole().canExtract()) return;
-                    } else if (button == 1 && isFluidBucket(carried)) {
+                boolean targetIsFluid = absoluteSlotId >= 0
+                        && absoluteSlotId < activeEntries.size()
+                        && activeEntries.get(absoluteSlotId).isFluid;
+                boolean hasFluidCap = hasFluidCapability(carried);
+
+                // MODDED & VANILLA FLUID CONTAINER ON STORED FLUID SLOT (Capabilities.Fluid.ITEM):
+                // - Right-click with a container holding fluid drains it into Terminal Fluid Drives (Item -> Terminal)
+                // - Left-click (or Right-click with an empty/fillable container) fills it from the clicked fluid (Terminal -> Item)
+                if (targetIsFluid && hasFluidCap) {
+                    if (button == 1 && hasExtractableFluid(carried)) {
                         if (!getEffectiveAccessRole().canDeposit()) return;
-                    }
-                } else {
-                    if (!getEffectiveAccessRole().canDeposit()) return;
-                }
-
-                // RIGHT-CLICK with a filled fluid bucket empties its contents into fluid storage
-                if (button == 1 && isFluidBucket(carried)) {
-                    handleDepositFluidBucket(carried);
-                    rebuildMetadata();
-                    saveAllDrives();
-                    broadcastFullSync();
-                    this.broadcastChanges();
-                    return;
-                }
-
-                // EMPTY BUCKET ON FLUID: Fill bucket
-                if (carried.is(Items.BUCKET) && absoluteSlotId >= 0 && absoluteSlotId < activeEntries.size() && activeEntries.get(absoluteSlotId).isFluid) {
-                    StoredEntry fluidEntry = activeEntries.get(absoluteSlotId);
-                    if (fluidEntry.count >= 1000) {
-                        fluidEntry.count -= 1000;
-                        ItemStack filledBucket = getFilledBucketFor(fluidEntry.fluidId);
-
-                        if (clickType == 1) {
-                            while (carried.getCount() > 0 && fluidEntry.count >= 1000) {
-                                carried.shrink(1);
-                                fluidEntry.count -= 1000;
-                                ItemStack fb = getFilledBucketFor(fluidEntry.fluidId);
-                                if (!player.getInventory().add(fb)) {
-                                    player.drop(fb, false);
-                                }
-                            }
-                        } else if (carried.getCount() == 1) {
-                            this.setCarried(filledBucket);
-                        } else {
-                            carried.shrink(1);
-                            if (!player.getInventory().add(filledBucket)) {
-                                player.drop(filledBucket, false);
-                            }
-                        }
-
-                        var sound = "minecraft:lava".equals(fluidEntry.fluidId) ? SoundEvents.BUCKET_FILL_LAVA : SoundEvents.BUCKET_FILL;
-                        player.level().playSound(null, player.blockPosition(), sound, SoundSource.PLAYERS, 1.0F, 1.0F);
-
-                        if (fluidEntry.count <= 0) {
-                            activeEntries.remove(absoluteSlotId);
-                        }
-
-                        rebuildMetadata();
-                        saveAllDrives();
-                        broadcastFullSync();
-                        this.broadcastChanges();
+                        tryDrainCarriedFluidContainer(clickType);
+                        return;
+                    } else {
+                        if (!getEffectiveAccessRole().canExtract()) return;
+                        tryFillCarriedFluidContainer(absoluteSlotId, activeEntries.get(absoluteSlotId), clickType);
                         return;
                     }
                 }
 
+                // RIGHT-CLICK ANYWHERE IN VIEWPORT WITH A FILLED FLUID CONTAINER: Drain into Fluid Drives (Item -> Terminal)
+                if (button == 1 && hasFluidCap && hasExtractableFluid(carried)) {
+                    if (!getEffectiveAccessRole().canDeposit()) return;
+                    tryDrainCarriedFluidContainer(clickType);
+                    return;
+                }
+
                 // GLASS BOTTLE ON WATER: Fill water bottle
-                if (carried.is(Items.GLASS_BOTTLE) && absoluteSlotId >= 0 && absoluteSlotId < activeEntries.size() && activeEntries.get(absoluteSlotId).isFluid) {
+                if (carried.is(Items.GLASS_BOTTLE) && targetIsFluid) {
+                    if (!getEffectiveAccessRole().canExtract()) return;
                     StoredEntry fluidEntry = activeEntries.get(absoluteSlotId);
-                    if ("minecraft:water".equals(fluidEntry.fluidId) && fluidEntry.count >= 250) {
+                    if ("minecraft:water".equals(fluidEntry.fluidId) && fluidEntry.fluidComponents.isEmpty() && fluidEntry.count >= 250) {
                         fluidEntry.count -= 250;
                         ItemStack waterBottle = PotionContents.createItemStack(Items.POTION, Potions.WATER);
 
@@ -4364,13 +4370,15 @@ public class TerminalMenu extends AbstractContainerMenu {
                     }
                 }
 
+                if (!getEffectiveAccessRole().canDeposit()) return;
+
                 // WATER BOTTLE ON FLUID/STORAGE: Right-click with a water bottle deposits 250 mB of water into storage
                 if (button == 1 && carried.is(Items.POTION)) {
                     PotionContents contents = carried.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY);
-                    if (contents.is(Potions.WATER)) {
+                    if (contents.is(Potions.WATER) && hasNetworkFluidDrive()) {
                         boolean merged = false;
                         for (StoredEntry existing : activeEntries) {
-                            if (existing.isFluid && "minecraft:water".equals(existing.fluidId)) {
+                            if (existing.isFluid && "minecraft:water".equals(existing.fluidId) && existing.fluidComponents.isEmpty()) {
                                 existing.count += 250;
                                 merged = true;
                                 break;
@@ -4400,7 +4408,7 @@ public class TerminalMenu extends AbstractContainerMenu {
                     }
                 }
 
-                // Normal item deposit (or left-click fluid bucket as an item):
+                // Normal item deposit (or left-click fluid container on non-fluid/empty slot as an item):
                 // Left click (button 0) deposits entire stack; Right click (button 1) deposits 1 item
                 int toDeposit = (button == 1) ? 1 : carried.getCount();
                 ItemStack stackToDeposit = carried.split(toDeposit);
@@ -4641,79 +4649,229 @@ public class TerminalMenu extends AbstractContainerMenu {
         }
     }
 
-    private boolean isFluidBucket(ItemStack stack) {
-        if (stack.isEmpty()) return false;
-        var opt = net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(stack);
-        if (opt.isPresent() && !opt.get().isEmpty()) return true;
+    private static String normalizeFluidId(net.minecraft.world.level.material.Fluid fluid) {
+        String fId = BuiltInRegistries.FLUID.getKey(fluid).toString();
+        if ("minecraft:milk".equals(fId) && net.neoforged.neoforge.common.NeoForgeMod.MILK.isBound()) {
+            fId = BuiltInRegistries.FLUID.getKey(net.neoforged.neoforge.common.NeoForgeMod.MILK.get()).toString();
+        }
+        return fId;
+    }
 
-        var cap = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack).getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
-        if (cap != null) {
-            for (int i = 0; i < cap.size(); i++) {
-                if (!cap.getResource(i).isEmpty() && cap.getAmountAsLong(i) > 0) return true;
+    private boolean hasFluidCapability(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        return net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack)
+                .oneByOne()
+                .getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM) != null;
+    }
+
+    private boolean hasExtractableFluid(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        var cap = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack)
+                .oneByOne()
+                .getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
+        if (cap == null) return false;
+        for (int i = 0; i < cap.size(); i++) {
+            if (!cap.getResource(i).isEmpty() && cap.getAmountAsLong(i) > 0) {
+                return true;
             }
         }
         return false;
     }
 
-    private void handleDepositFluidBucket(ItemStack carried) {
-        String fluidId = "";
-        long depositAmount = 0L;
-        var opt = net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(carried);
-        if (opt.isPresent() && !opt.get().isEmpty()) {
-            fluidId = BuiltInRegistries.FLUID.getKey(opt.get().getFluid()).toString();
-            depositAmount = opt.get().getAmount();
-        } else {
-            var cap = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(carried).getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
-            if (cap != null) {
-                for (int i = 0; i < cap.size(); i++) {
-                    var res = cap.getResource(i);
-                    if (!res.isEmpty() && cap.getAmountAsLong(i) > 0) {
-                        fluidId = BuiltInRegistries.FLUID.getKey(res.getFluid()).toString();
-                        depositAmount = cap.getAmountAsLong(i);
-                        break;
-                    }
+    private long getAvailableFluidCapacityFor(net.neoforged.neoforge.transfer.fluid.FluidResource resource) {
+        if (resource == null || resource.isEmpty() || !hasNetworkFluidDrive()) return 0L;
+        if (!com.cosmicchew.terminalmod.storage.StoredFluidStack.isStorable(resource.toStack(1))) return 0L;
+
+        TerminalBlockEntity targetBe = this.remoteBlockEntity != null ? this.remoteBlockEntity : this.blockEntity;
+        List<TerminalBlockEntity.AvailableDrive> fluidDrives = targetBe != null ? targetBe.getAllFluidDrives() : getStandaloneFluidDrives();
+        if (fluidDrives.isEmpty()) return 0L;
+
+        boolean hasCreative = false;
+        long totalCapacity = 0L;
+        long totalFluidSlots = 0L;
+        for (TerminalBlockEntity.AvailableDrive d : fluidDrives) {
+            if (d.drive().getItem() instanceof FluidDiskDriveItem fluidDrive) {
+                totalFluidSlots += fluidDrive.getMaxStorageSlots();
+                if (fluidDrive.getTier().isCreative()) {
+                    hasCreative = true;
+                } else {
+                    long driveCap = fluidDrive.getTotalBytes() * 1000L;
+                    totalCapacity = (totalCapacity > Long.MAX_VALUE - driveCap) ? Long.MAX_VALUE : totalCapacity + driveCap;
                 }
             }
         }
 
-        if (fluidId.isEmpty() || depositAmount <= 0) return;
+        String fId = normalizeFluidId(resource.getFluid());
+        net.minecraft.core.component.DataComponentPatch patch = resource.getComponentsPatch();
+        long usedAmount = 0L;
+        long usedFluidTypes = 0L;
+        boolean alreadyStored = false;
+        for (StoredEntry e : activeEntries) {
+            if (e != null && e.isFluid && e.count > 0) {
+                usedAmount = (usedAmount > Long.MAX_VALUE - e.count) ? Long.MAX_VALUE : usedAmount + e.count;
+                usedFluidTypes++;
+                if (e.fluidId.equals(fId) && e.fluidComponents.equals(patch)) {
+                    alreadyStored = true;
+                }
+            }
+        }
 
-        // Respect the terminalmod:storage_blacklist fluid tag
-        var depositFluid = BuiltInRegistries.FLUID.get(Identifier.parse(fluidId)).map(net.minecraft.core.Holder::value).orElse(Fluids.EMPTY);
-        if (!com.cosmicchew.terminalmod.storage.StoredFluidStack.isStorable(new net.neoforged.neoforge.fluids.FluidStack(depositFluid, 1))) return;
+        if (!alreadyStored && usedFluidTypes >= totalFluidSlots) {
+            return 0L;
+        }
+        if (hasCreative) {
+            return Long.MAX_VALUE;
+        }
+        return Math.max(0L, totalCapacity - usedAmount);
+    }
 
-        boolean merged = false;
-        for (StoredEntry existing : activeEntries) {
-            if (existing.isFluid && existing.fluidId.equals(fluidId)) {
-                existing.count += depositAmount;
-                merged = true;
+    private boolean tryFillCarriedFluidContainer(int absoluteSlotId, StoredEntry fluidEntry, int clickType) {
+        if (fluidEntry == null || !fluidEntry.isFluid || fluidEntry.count <= 0) return false;
+        net.neoforged.neoforge.transfer.fluid.FluidResource fluidRes = fluidEntry.toFluidResource();
+        if (fluidRes.isEmpty()) return false;
+
+        ItemStack initialCarried = this.getCarried();
+        if (initialCarried.isEmpty()) return false;
+
+        int maxOps = (clickType == 1) ? Math.max(1, initialCarried.getCount()) : 1;
+        long totalFilled = 0L;
+
+        for (int op = 0; op < maxOps && fluidEntry.count > 0; op++) {
+            ItemStack beforeCarried = this.getCarried().copy();
+            if (beforeCarried.isEmpty()) break;
+
+            var cursorAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forPlayerCursor(player, this).oneByOne();
+            var itemHandler = cursorAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
+            if (itemHandler == null) break;
+
+            int maxToTransfer = (int) Math.min(fluidEntry.count, Integer.MAX_VALUE);
+            int inserted = 0;
+            try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                inserted = itemHandler.insert(fluidRes, maxToTransfer, tx);
+                if (inserted > 0) {
+                    tx.commit();
+                }
+            }
+
+            if (inserted <= 0) break;
+
+            fluidEntry.count -= inserted;
+            totalFilled += inserted;
+
+            ItemStack afterCarried = this.getCarried();
+            if (afterCarried.isEmpty()
+                    || (afterCarried.getCount() == beforeCarried.getCount()
+                    && ItemStack.isSameItemSameComponents(afterCarried, beforeCarried))) {
                 break;
             }
         }
 
-        if (!merged && activeEntries.size() < totalStorageCapacity) {
-            activeEntries.add(new StoredEntry(fluidId, depositAmount));
-            merged = true;
+        if (totalFilled > 0) {
+            var fillSound = fluidRes.getFluidType().getSound(fluidRes.toStack(1), net.neoforged.neoforge.common.SoundActions.BUCKET_FILL);
+            if (fillSound == null) {
+                fillSound = "minecraft:lava".equals(fluidEntry.fluidId) ? SoundEvents.BUCKET_FILL_LAVA : SoundEvents.BUCKET_FILL;
+            }
+            player.level().playSound(null, player.blockPosition(), fillSound, SoundSource.PLAYERS, 1.0F, 1.0F);
+
+            if (fluidEntry.count <= 0) {
+                activeEntries.remove(absoluteSlotId);
+            }
+
+            rebuildMetadata();
+            saveAllDrives();
+            broadcastFullSync();
+            this.broadcastChanges();
+            return true;
         }
 
-        if (merged) {
-            // Leave behind whatever the container's own capability says is the emptied container
-            ItemStack emptied = ItemStack.EMPTY;
-            var handlerOpt = net.neoforged.neoforge.fluids.FluidUtil.getFluidHandler(carried.copyWithCount(1));
-            if (handlerOpt.isPresent()) {
-                var h = handlerOpt.get();
-                h.drain(Integer.MAX_VALUE, net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
-                emptied = h.getContainer();
-            }
-            if (carried.getCount() == 1) {
-                this.setCarried(emptied);
-            } else {
-                carried.shrink(1);
-                if (!emptied.isEmpty() && !player.getInventory().add(emptied)) {
-                    player.drop(emptied, false);
+        return false;
+    }
+
+    private boolean tryDrainCarriedFluidContainer(int clickType) {
+        if (!hasNetworkFluidDrive()) return false;
+
+        ItemStack initialCarried = this.getCarried();
+        if (initialCarried.isEmpty()) return false;
+
+        int maxOps = (clickType == 1) ? Math.max(1, initialCarried.getCount()) : 1;
+        long totalDrained = 0L;
+        net.neoforged.neoforge.transfer.fluid.FluidResource lastFluid = net.neoforged.neoforge.transfer.fluid.FluidResource.EMPTY;
+
+        for (int op = 0; op < maxOps; op++) {
+            ItemStack beforeCarried = this.getCarried().copy();
+            if (beforeCarried.isEmpty()) break;
+
+            var cursorAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forPlayerCursor(player, this).oneByOne();
+            var itemHandler = cursorAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
+            if (itemHandler == null) break;
+
+            int drainedThisOp = 0;
+            net.neoforged.neoforge.transfer.fluid.FluidResource drainedRes = net.neoforged.neoforge.transfer.fluid.FluidResource.EMPTY;
+
+            for (int i = 0; i < itemHandler.size(); i++) {
+                var res = itemHandler.getResource(i);
+                long slotAmt = itemHandler.getAmountAsLong(i);
+                if (res.isEmpty() || slotAmt <= 0) continue;
+
+                long availableCap = getAvailableFluidCapacityFor(res);
+                if (availableCap <= 0) continue;
+
+                int maxToDrain = (int) Math.min(Math.min(availableCap, slotAmt), Integer.MAX_VALUE);
+                if (maxToDrain <= 0) continue;
+
+                try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                    int drained = itemHandler.extract(i, res, maxToDrain, tx);
+                    if (drained > 0) {
+                        tx.commit();
+                        drainedThisOp = drained;
+                        drainedRes = res;
+                        break;
+                    }
                 }
             }
+
+            if (drainedThisOp <= 0 || drainedRes.isEmpty()) break;
+
+            String fId = normalizeFluidId(drainedRes.getFluid());
+            net.minecraft.core.component.DataComponentPatch patch = drainedRes.getComponentsPatch();
+            boolean merged = false;
+            for (StoredEntry existing : activeEntries) {
+                if (existing.isFluid && existing.fluidId.equals(fId) && existing.fluidComponents.equals(patch)) {
+                    existing.count += drainedThisOp;
+                    merged = true;
+                    break;
+                }
+            }
+            if (!merged) {
+                activeEntries.add(new StoredEntry(fId, drainedThisOp, null, patch));
+            }
+
+            totalDrained += drainedThisOp;
+            lastFluid = drainedRes;
+
+            ItemStack afterCarried = this.getCarried();
+            if (afterCarried.isEmpty()
+                    || (afterCarried.getCount() == beforeCarried.getCount()
+                    && ItemStack.isSameItemSameComponents(afterCarried, beforeCarried))) {
+                break;
+            }
         }
+
+        if (totalDrained > 0) {
+            var emptySound = lastFluid.getFluidType().getSound(lastFluid.toStack(1), net.neoforged.neoforge.common.SoundActions.BUCKET_EMPTY);
+            if (emptySound == null) {
+                emptySound = SoundEvents.BUCKET_EMPTY;
+            }
+            player.level().playSound(null, player.blockPosition(), emptySound, SoundSource.PLAYERS, 1.0F, 1.0F);
+
+            rebuildMetadata();
+            saveAllDrives();
+            broadcastFullSync();
+            this.broadcastChanges();
+            return true;
+        }
+
+        return false;
     }
 
     private ItemStack getFilledBucketFor(String fluidId) {
@@ -5049,7 +5207,15 @@ public class TerminalMenu extends AbstractContainerMenu {
                         if (count <= 0) return;
                         if (isFluid) {
                             String fId = entryTag.getStringOr("Fluid", "minecraft:water");
-                            activeEntries.add(new StoredEntry(fId, count));
+                            net.minecraft.core.component.DataComponentPatch fluidPatch = net.minecraft.core.component.DataComponentPatch.EMPTY;
+                            var compTag = entryTag.get("FluidComponents");
+                            if (compTag != null) {
+                                fluidPatch = net.minecraft.core.component.DataComponentPatch.CODEC
+                                        .parse(player.level().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), compTag)
+                                        .resultOrPartial()
+                                        .orElse(net.minecraft.core.component.DataComponentPatch.EMPTY);
+                            }
+                            activeEntries.add(new StoredEntry(fId, count, null, fluidPatch));
                         } else {
                             ItemStack item = TerminalItem.loadItem(entryTag, "Item", player.level().registryAccess());
                             if (!item.isEmpty()) {
@@ -5705,6 +5871,12 @@ public class TerminalMenu extends AbstractContainerMenu {
             entryTag.putLong("Count", entry.count);
             if (entry.isFluid) {
                 entryTag.putString("Fluid", entry.fluidId);
+                if (!entry.fluidComponents.isEmpty()) {
+                    net.minecraft.core.component.DataComponentPatch.CODEC
+                            .encodeStart(player.level().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), entry.fluidComponents)
+                            .resultOrPartial()
+                            .ifPresent(compTag -> entryTag.put("FluidComponents", compTag));
+                }
             } else {
                 ItemStack.CODEC.encodeStart(player.level().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), entry.itemPrototype)
                         .resultOrPartial()
@@ -7206,13 +7378,17 @@ public class TerminalMenu extends AbstractContainerMenu {
     }
 
     private boolean depositItemToStorage(ItemStack source) {
-        return depositItemToStorage(source, true);
+        return depositItemToStorage(source, true, null);
     }
 
     private boolean depositItemToStorage(ItemStack source, boolean allowExternalRouting) {
+        return depositItemToStorage(source, allowExternalRouting, null);
+    }
+
+    private boolean depositItemToStorage(ItemStack source, boolean allowExternalRouting, @Nullable net.neoforged.neoforge.transfer.transaction.TransactionContext tx) {
         if (source.isEmpty()) return false;
         if (!isServer) {
-            if (canAcceptItem(source, allowExternalRouting) || hasItemDrive()) {
+            if (canAcceptItem(source, allowExternalRouting, tx) || hasItemDrive()) {
                 source.setCount(0);
                 return true;
             }
@@ -7234,7 +7410,7 @@ public class TerminalMenu extends AbstractContainerMenu {
             if (!allowExternalRouting) return false;
             if (targetBe != null) {
                 int original = source.getCount();
-                ItemStack remaining = targetBe.divertToAdjacentInventories(source, false);
+                ItemStack remaining = targetBe.divertToAdjacentInventories(source, false, tx);
                 int diverted = original - remaining.getCount();
                 source.setCount(remaining.getCount());
                 if (diverted > 0) {
@@ -7253,7 +7429,7 @@ public class TerminalMenu extends AbstractContainerMenu {
 
             // 1. Try to route insertion to attached leaf inventories first (AE2 storage bus behavior)
             if (allowExternalRouting && targetBe != null && targetBe.getLevel() != null) {
-                ItemStack remainder = targetBe.getStorageNetwork().insertItemToAttached(targetBe.getLevel(), source.copy(), false);
+                ItemStack remainder = targetBe.getStorageNetwork().insertItemToAttached(targetBe.getLevel(), source.copy(), false, tx);
                 int insertedToAttached = originalCount - remainder.getCount();
                 if (insertedToAttached > 0) {
                     ItemStack insertedProto = source.copyWithCount(1);

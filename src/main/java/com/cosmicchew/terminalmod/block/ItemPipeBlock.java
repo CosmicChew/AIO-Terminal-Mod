@@ -91,28 +91,35 @@ public class ItemPipeBlock extends Block implements EntityBlock, LiquidBlockCont
         BlockPos neighborPos = pos.relative(direction);
         BlockState neighborState = level.getBlockState(neighborPos);
         Block neighborBlock = neighborState.getBlock();
+        Direction opp = direction.getOpposite();
+
+        // 1. Peer Item Pipes / Universal Cables / Item Conduits
         if (neighborBlock instanceof ItemPipeBlock) {
             return true;
         }
         if (neighborBlock instanceof UniversalCableBlock) {
             if (level.getBlockEntity(neighborPos) instanceof UniversalCableBlockEntity neighborBe) {
-                if (neighborBe.getSideMode(direction.getOpposite()) == CableSideMode.DISABLED) {
+                if (neighborBe.getSideMode(opp) == CableSideMode.DISABLED || !neighborBe.isItemChannelEnabled(opp)) {
                     return false;
                 }
             }
             return true;
         }
-        if (neighborBlock instanceof IItemConduitBlock || neighborBlock instanceof TerminalBlock) {
+        if (neighborBlock instanceof IItemConduitBlock) {
             return true;
         }
-        BlockEntity be = level.getBlockEntity(neighborPos);
-        if (be instanceof com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity || be instanceof Container) {
-            return true;
-        }
+
+        // 2. Any block exposing NeoForge Item capability (sided with unsided null fallback)
         if (level instanceof Level lvl) {
-            return lvl.getCapability(Capabilities.Item.BLOCK, neighborPos, direction.getOpposite()) != null;
+            if (lvl.getCapability(Capabilities.Item.BLOCK, neighborPos, opp) != null
+                    || lvl.getCapability(Capabilities.Item.BLOCK, neighborPos, null) != null) {
+                return true;
+            }
         }
-        return false;
+
+        // 3. Fallback standard vanilla Container (also covers Drive Bays for conduit linking)
+        BlockEntity be = level.getBlockEntity(neighborPos);
+        return be instanceof Container;
     }
 
     @Nullable
@@ -162,6 +169,7 @@ public class ItemPipeBlock extends Block implements EntityBlock, LiquidBlockCont
         super.onPlace(state, level, pos, oldState, isMoving);
         if (!level.isClientSide()) {
             level.invalidateCapabilities(pos);
+            level.updateNeighborsAt(pos, this);
             notifyConnectedTerminals(level, pos);
         }
     }
@@ -179,11 +187,17 @@ public class ItemPipeBlock extends Block implements EntityBlock, LiquidBlockCont
     @Override
     public void onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
         super.onNeighborChange(state, level, pos, neighbor);
+        if (level instanceof Level lvl && !lvl.isClientSide()) {
+            lvl.invalidateCapabilities(pos);
+        }
         notifyConnectedTerminals(level, pos);
     }
 
     @Override
     protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess scheduledTick, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random) {
+        if (level instanceof Level lvl && !lvl.isClientSide()) {
+            lvl.invalidateCapabilities(pos);
+        }
         notifyConnectedTerminals(level, pos);
         return state.setValue(getPropertyForDirection(direction), canConnectTo(level, pos, direction));
     }
@@ -230,6 +244,11 @@ public class ItemPipeBlock extends Block implements EntityBlock, LiquidBlockCont
         super.setPlacedBy(level, pos, state, placer, stack);
         if (level.getBlockEntity(pos) instanceof ItemPipeBlockEntity pipeBe) {
             pipeBe.loadFromItem(stack);
+        }
+        if (!level.isClientSide()) {
+            level.invalidateCapabilities(pos);
+            level.updateNeighborsAt(pos, this);
+            notifyConnectedTerminals(level, pos);
         }
     }
 

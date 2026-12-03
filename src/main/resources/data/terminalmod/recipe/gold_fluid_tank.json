@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "#c:storage_blocks/gold",
+    "G": "minecraft:tinted_glass",
+    "B": "#c:storage_blocks/tin",
+    "T": "terminalmod:iron_fluid_tank"
+  },
+  "pattern": [
+    "AGA",
+    "BTB",
+    "AGA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "terminalmod:gold_fluid_tank"
+  }
+}

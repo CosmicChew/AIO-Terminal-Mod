@@ -1,0 +1,10 @@
+{
+  "type": "terminalmod:crushing",
+  "ingredient": "#c:storage_blocks/raw_iron",
+  "result": {
+    "count": 18,
+    "id": "terminalmod:iron_dust"
+  },
+  "processing_time": 200,
+  "pressure_cost": 60
+}

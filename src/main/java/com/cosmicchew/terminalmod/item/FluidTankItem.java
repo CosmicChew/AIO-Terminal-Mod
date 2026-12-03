@@ -54,7 +54,9 @@ public class FluidTankItem extends BlockItem {
             }
         }
 
-        long max = FluidTankBlockEntity.BASE_CAPACITY_MB;
+        long max = (getBlock() instanceof com.cosmicchew.terminalmod.block.FluidTankBlock tankBlock)
+                ? tankBlock.getTier().getCapacityPerBlock()
+                : FluidTankBlockEntity.BASE_CAPACITY_MB;
 
         if (fluid != Fluids.EMPTY && amount > 0) {
             FluidStack tempStack = new FluidStack(fluid, (int) Math.min(amount, Integer.MAX_VALUE));

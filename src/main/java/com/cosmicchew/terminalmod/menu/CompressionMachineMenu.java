@@ -4,7 +4,9 @@ import com.cosmicchew.terminalmod.block.entity.CompressionMachineBlockEntity;
 import com.cosmicchew.terminalmod.init.ModBlocks;
 import com.cosmicchew.terminalmod.init.ModMenuTypes;
 import com.cosmicchew.terminalmod.item.EmptyCanisterItem;
+import com.cosmicchew.terminalmod.item.MobCanisterItem;
 import com.cosmicchew.terminalmod.item.MobCoreItem;
+import com.cosmicchew.terminalmod.item.MobEssenceItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.Container;
@@ -30,7 +32,7 @@ public class CompressionMachineMenu extends AbstractContainerMenu {
     // Client-side constructor
     public CompressionMachineMenu(int containerId, Inventory playerInventory, CompoundTag extraData) {
         this(containerId, playerInventory, new SimpleContainer(CompressionMachineBlockEntity.TOTAL_SLOTS),
-                new SimpleContainerData(2), null,
+                new SimpleContainerData(3), null,
                 extraData != null && extraData.contains("BlockPos") ? BlockPos.of(extraData.getLongOr("BlockPos", 0L)) : BlockPos.ZERO);
     }
 
@@ -43,26 +45,27 @@ public class CompressionMachineMenu extends AbstractContainerMenu {
                                    ContainerData data, @Nullable CompressionMachineBlockEntity blockEntity, BlockPos pos) {
         super(ModMenuTypes.COMPRESSION_MACHINE_MENU.get(), containerId);
         checkContainerSize(container, CompressionMachineBlockEntity.TOTAL_SLOTS);
-        checkContainerDataCount(data, 2);
+        checkContainerDataCount(data, 3);
         this.container = container;
         this.data = data;
         this.blockEntity = blockEntity;
         this.blockPos = pos;
         this.access = ContainerLevelAccess.create(playerInventory.player.level(), pos);
 
-        // Input Slot 0: [Mob] Core at (44, 35)
+        // Input Slot 0: [Mob] Core or [Mob] Essence at (44, 35)
         this.addSlot(new Slot(container, CompressionMachineBlockEntity.SLOT_CORE, 44, 35) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return stack.getItem() instanceof MobCoreItem;
+                return stack.getItem() instanceof MobCoreItem || stack.getItem() instanceof MobEssenceItem;
             }
         });
 
-        // Input Slot 1: Empty Canister at (68, 35)
+        // Input Slot 1: Empty Canister or Damaged/Depleted [Mob] Canister at (68, 35)
         this.addSlot(new Slot(container, CompressionMachineBlockEntity.SLOT_CANISTER, 68, 35) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return stack.getItem() instanceof EmptyCanisterItem;
+                return stack.getItem() instanceof EmptyCanisterItem
+                        || (stack.getItem() instanceof MobCanisterItem && MobCanisterItem.isDamagedCanister(stack));
             }
         });
 
@@ -102,6 +105,10 @@ public class CompressionMachineMenu extends AbstractContainerMenu {
         return (float) getProgress() / (float) getMaxProgress();
     }
 
+    public int getActiveMode() {
+        return this.data.get(2);
+    }
+
     @Override
     public boolean stillValid(Player player) {
         return stillValid(this.access, player, ModBlocks.COMPRESSION_MACHINE.get());
@@ -128,11 +135,12 @@ public class CompressionMachineMenu extends AbstractContainerMenu {
                 }
             } else {
                 // Moving from player inventory to machine
-                if (current.getItem() instanceof MobCoreItem) {
+                if (current.getItem() instanceof MobCoreItem || current.getItem() instanceof MobEssenceItem) {
                     if (!this.moveItemStackTo(current, CompressionMachineBlockEntity.SLOT_CORE, CompressionMachineBlockEntity.SLOT_CORE + 1, false)) {
                         return ItemStack.EMPTY;
                     }
-                } else if (current.getItem() instanceof EmptyCanisterItem) {
+                } else if (current.getItem() instanceof EmptyCanisterItem
+                        || (current.getItem() instanceof MobCanisterItem && MobCanisterItem.isDamagedCanister(current))) {
                     if (!this.moveItemStackTo(current, CompressionMachineBlockEntity.SLOT_CANISTER, CompressionMachineBlockEntity.SLOT_CANISTER + 1, false)) {
                         return ItemStack.EMPTY;
                     }

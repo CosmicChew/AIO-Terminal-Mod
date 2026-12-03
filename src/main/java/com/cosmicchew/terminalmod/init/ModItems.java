@@ -375,25 +375,104 @@ public class ModItems {
             p -> new com.cosmicchew.terminalmod.item.FluidTankItem(ModBlocks.FLUID_TANK.get(), p)
     );
 
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FluidTankItem> COPPER_FLUID_TANK_ITEM = ITEMS.registerItem(
+            "copper_fluid_tank",
+            p -> new com.cosmicchew.terminalmod.item.FluidTankItem(ModBlocks.COPPER_FLUID_TANK.get(), p)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FluidTankItem> IRON_FLUID_TANK_ITEM = ITEMS.registerItem(
+            "iron_fluid_tank",
+            p -> new com.cosmicchew.terminalmod.item.FluidTankItem(ModBlocks.IRON_FLUID_TANK.get(), p)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FluidTankItem> GOLD_FLUID_TANK_ITEM = ITEMS.registerItem(
+            "gold_fluid_tank",
+            p -> new com.cosmicchew.terminalmod.item.FluidTankItem(ModBlocks.GOLD_FLUID_TANK.get(), p)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FluidTankItem> EMERALD_FLUID_TANK_ITEM = ITEMS.registerItem(
+            "emerald_fluid_tank",
+            p -> new com.cosmicchew.terminalmod.item.FluidTankItem(ModBlocks.EMERALD_FLUID_TANK.get(), p)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FluidTankItem> DIAMOND_FLUID_TANK_ITEM = ITEMS.registerItem(
+            "diamond_fluid_tank",
+            p -> new com.cosmicchew.terminalmod.item.FluidTankItem(ModBlocks.DIAMOND_FLUID_TANK.get(), p)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FluidTankItem> NETHERITE_FLUID_TANK_ITEM = ITEMS.registerItem(
+            "netherite_fluid_tank",
+            p -> new com.cosmicchew.terminalmod.item.FluidTankItem(ModBlocks.NETHERITE_FLUID_TANK.get(), p),
+            Item.Properties::fireResistant
+    );
+
     public static final DeferredItem<BlockItem> FLUID_PIPE_ITEM = ITEMS.registerSimpleBlockItem(
             "fluid_pipe",
             ModBlocks.FLUID_PIPE
     );
 
-    public static final DeferredItem<BlockItem> ITEM_PIPE_ITEM = ITEMS.registerSimpleBlockItem(
+    public static final DeferredItem<BlockItem> ITEM_PIPE_ITEM = ITEMS.registerItem(
             "item_pipe",
-            ModBlocks.ITEM_PIPE
+            p -> new BlockItem(ModBlocks.ITEM_PIPE.get(), p) {
+                @Override
+                public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context,
+                                            net.minecraft.world.item.component.TooltipDisplay display,
+                                            java.util.function.Consumer<net.minecraft.network.chat.Component> tooltipAdder,
+                                            net.minecraft.world.item.TooltipFlag flag) {
+                    super.appendHoverText(stack, context, display, tooltipAdder, flag);
+                    tooltipAdder.accept(net.minecraft.network.chat.Component.translatable("tooltip.terminalmod.item_pipe.storage_bus")
+                            .withStyle(net.minecraft.ChatFormatting.AQUA));
+                }
+            },
+            Item.Properties::useBlockDescriptionPrefix
     );
 
     // Generator Block Items
-    public static final DeferredItem<BlockItem> TERMINAL_GENERATOR_ITEM = ITEMS.registerSimpleBlockItem(
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.GeneratorBlockItem> TERMINAL_GENERATOR_ITEM = ITEMS.registerItem(
             "terminal_generator",
-            ModBlocks.TERMINAL_GENERATOR
+            p -> new com.cosmicchew.terminalmod.item.GeneratorBlockItem(ModBlocks.TERMINAL_GENERATOR.get(), p)
     );
 
-    public static final DeferredItem<BlockItem> FLUID_GENERATOR_ITEM = ITEMS.registerSimpleBlockItem(
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.GeneratorBlockItem> FLUID_GENERATOR_ITEM = ITEMS.registerItem(
             "fluid_generator",
-            ModBlocks.FLUID_GENERATOR
+            p -> new com.cosmicchew.terminalmod.item.GeneratorBlockItem(ModBlocks.FLUID_GENERATOR.get(), p)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.GeneratorBlockItem> COPPER_GENERATOR_ITEM = ITEMS.registerItem(
+            "copper_generator",
+            p -> new com.cosmicchew.terminalmod.item.GeneratorBlockItem(ModBlocks.COPPER_GENERATOR.get(), p)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.GeneratorBlockItem> IRON_GENERATOR_ITEM = ITEMS.registerItem(
+            "iron_generator",
+            p -> new com.cosmicchew.terminalmod.item.GeneratorBlockItem(ModBlocks.IRON_GENERATOR.get(), p)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.GeneratorBlockItem> GOLD_GENERATOR_ITEM = ITEMS.registerItem(
+            "gold_generator",
+            p -> new com.cosmicchew.terminalmod.item.GeneratorBlockItem(ModBlocks.GOLD_GENERATOR.get(), p)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.GeneratorBlockItem> EMERALD_GENERATOR_ITEM = ITEMS.registerItem(
+            "emerald_generator",
+            p -> new com.cosmicchew.terminalmod.item.GeneratorBlockItem(ModBlocks.EMERALD_GENERATOR.get(), p)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.GeneratorBlockItem> DIAMOND_GENERATOR_ITEM = ITEMS.registerItem(
+            "diamond_generator",
+            p -> new com.cosmicchew.terminalmod.item.GeneratorBlockItem(ModBlocks.DIAMOND_GENERATOR.get(), p)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.GeneratorBlockItem> NETHERITE_GENERATOR_ITEM = ITEMS.registerItem(
+            "netherite_generator",
+            p -> new com.cosmicchew.terminalmod.item.GeneratorBlockItem(ModBlocks.NETHERITE_GENERATOR.get(), p),
+            Item.Properties::fireResistant
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.GeneratorBlockItem> NETHER_STAR_GENERATOR_ITEM = ITEMS.registerItem(
+            "nether_star_generator",
+            p -> new com.cosmicchew.terminalmod.item.GeneratorBlockItem(ModBlocks.NETHER_STAR_GENERATOR.get(), p),
+            p -> p.fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC)
     );
 
     public static final DeferredItem<BlockItem> POWER_CABLE_ITEM = ITEMS.registerSimpleBlockItem(
@@ -401,9 +480,20 @@ public class ModItems {
             ModBlocks.POWER_CABLE
     );
 
-    public static final DeferredItem<BlockItem> UNIVERSAL_CABLE_ITEM = ITEMS.registerSimpleBlockItem(
+    public static final DeferredItem<BlockItem> UNIVERSAL_CABLE_ITEM = ITEMS.registerItem(
             "universal_cable",
-            ModBlocks.UNIVERSAL_CABLE
+            p -> new BlockItem(ModBlocks.UNIVERSAL_CABLE.get(), p) {
+                @Override
+                public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context,
+                                            net.minecraft.world.item.component.TooltipDisplay display,
+                                            java.util.function.Consumer<net.minecraft.network.chat.Component> tooltipAdder,
+                                            net.minecraft.world.item.TooltipFlag flag) {
+                    super.appendHoverText(stack, context, display, tooltipAdder, flag);
+                    tooltipAdder.accept(net.minecraft.network.chat.Component.translatable("tooltip.terminalmod.universal_cable.storage_bus")
+                            .withStyle(net.minecraft.ChatFormatting.AQUA));
+                }
+            },
+            Item.Properties::useBlockDescriptionPrefix
     );
 
     public static final DeferredItem<com.cosmicchew.terminalmod.item.EnergyCellItem> ENERGY_CELL_ITEM = ITEMS.registerItem(
@@ -454,6 +544,11 @@ public class ModItems {
     );
     public static final DeferredItem<Item> COPPER_DUST = ITEMS.registerItem(
             "copper_dust",
+            Item::new,
+            p -> p.stacksTo(64)
+    );
+    public static final DeferredItem<Item> GOLD_DUST = ITEMS.registerItem(
+            "gold_dust",
             Item::new,
             p -> p.stacksTo(64)
     );
@@ -538,7 +633,7 @@ public class ModItems {
             DeferredItem<com.cosmicchew.terminalmod.item.MobCanisterItem> canister = ITEMS.registerItem(
                     type.getId() + "_canister",
                     p -> new com.cosmicchew.terminalmod.item.MobCanisterItem(type, p),
-                    p -> p.stacksTo(16)
+                    p -> p.stacksTo(1)
             );
             MOB_CANISTERS.put(type, canister);
         }

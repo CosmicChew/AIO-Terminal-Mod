@@ -39,12 +39,15 @@ public class FluidGeneratorScreen extends AbstractContainerScreen<FluidGenerator
         int w = this.imageWidth;
         int h = this.imageHeight;
 
+        com.cosmicchew.terminalmod.block.GeneratorTier tier = this.menu.getTier();
+        int accent = tier.getAccentColor();
+
         // 1. Main Metallic Chassis
         drawMainChassis(graphics, x, y, w, h);
 
         // 2. Header Title Plate
         graphics.fill(x + 7, y + 5, x + w - 7, y + 18, 0xFF353E4A);
-        graphics.fill(x + 7, y + 17, x + w - 7, y + 18, 0xFF222830);
+        graphics.fill(x + 7, y + 17, x + w - 7, y + 18, tier.isLavaOnly() ? accent : 0xFF222830);
         graphics.fill(x + 7, y + 5, x + 8, y + 18, 0xFF5A6674);
 
         // Groove Divider
@@ -89,12 +92,12 @@ public class FluidGeneratorScreen extends AbstractContainerScreen<FluidGenerator
 
         if (burning) {
             drawFlatCenteredText(graphics, "⚡ ACTIVE", chamberX + chamberW / 2, chamberY + 6, 0xFF2ECC71);
-            drawFlatCenteredText(graphics, "+" + activeRate + " FE/t", chamberX + chamberW / 2, chamberY + 18, 0xFF00E5FF);
+            drawFlatCenteredText(graphics, "+" + formatCompact(activeRate) + " FE/t", chamberX + chamberW / 2, chamberY + 18, 0xFF00E5FF);
             drawFlatCenteredText(graphics, this.menu.getFluidName(), chamberX + chamberW / 2, chamberY + 30, fluidColor);
         } else {
             drawFlatCenteredText(graphics, "IDLE", chamberX + chamberW / 2, chamberY + 8, 0xFF8899A6);
             drawFlatCenteredText(graphics, "0 FE/t", chamberX + chamberW / 2, chamberY + 20, 0xFF5A6674);
-            drawFlatCenteredText(graphics, "No Fuel", chamberX + chamberW / 2, chamberY + 32, 0xFF4A5562);
+            drawFlatCenteredText(graphics, tier.isLavaOnly() ? "Lava Only" : "No Fuel", chamberX + chamberW / 2, chamberY + 32, tier.isLavaOnly() ? 0xFFFF7733 : 0xFF4A5562);
         }
 
         // 4b. Generator Upgrade Slots (x: 106, y: 24 & 46)
@@ -153,16 +156,16 @@ public class FluidGeneratorScreen extends AbstractContainerScreen<FluidGenerator
         // 8. Tooltips
         if (fluidHover) {
             graphics.setComponentTooltipForNextFrame(this.font, List.of(
-                    Component.literal("Stored Liquid Fuel").withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD),
+                    Component.literal(tier.isLavaOnly() ? "Internal Lava Tank" : "Stored Liquid Fuel").withStyle(tier.isLavaOnly() ? ChatFormatting.GOLD : ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD),
                     Component.literal("Type: " + this.menu.getFluidName()).withStyle(ChatFormatting.WHITE),
                     Component.literal(String.format(java.util.Locale.US, "%,d / %,d mB (%.1f%%)", fluidAmt, fluidCap, fluidPct * 100f)).withStyle(ChatFormatting.GRAY),
-                    Component.literal("Click with bucket in-world or pipe to insert").withStyle(ChatFormatting.DARK_GRAY)
+                    Component.literal(tier.isLavaOnly() ? "Accepts Lava only (bucket in-world or fluid pipe)" : "Click with bucket in-world or pipe to insert").withStyle(ChatFormatting.DARK_GRAY)
             ), mouseX, mouseY);
         } else if (chamberHover) {
             java.util.List<Component> chamberTips = new java.util.ArrayList<>();
             if (burning) {
                 chamberTips.add(Component.literal("🔥 Active Combustion").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
-                chamberTips.add(Component.literal("Generating: " + activeRate + " FE/t").withStyle(ChatFormatting.GREEN));
+                chamberTips.add(Component.literal(String.format(java.util.Locale.US, "Generating: %,d FE/t", activeRate)).withStyle(ChatFormatting.GREEN));
                 chamberTips.add(Component.literal("Consuming: " + this.menu.getFluidName()).withStyle(ChatFormatting.WHITE));
                 if (this.menu.getSpeedUpgradeCount() > 0) {
                     chamberTips.add(Component.literal("Speed Upgrades: " + this.menu.getSpeedUpgradeCount() + " (+" + (this.menu.getSpeedUpgradeCount() * 100) + "% FE/t)").withStyle(ChatFormatting.AQUA));
@@ -170,7 +173,7 @@ public class FluidGeneratorScreen extends AbstractContainerScreen<FluidGenerator
                 if (this.menu.getEfficiencyUpgradeCount() > 0) {
                     chamberTips.add(Component.literal("Efficiency Upgrades: " + this.menu.getEfficiencyUpgradeCount() + " (+" + (this.menu.getEfficiencyUpgradeCount() * 50) + "% Total FE)").withStyle(ChatFormatting.GREEN));
                 }
-                chamberTips.add(Component.literal("Auto-Pushes: up to 2,000 FE/t to adjacent blocks").withStyle(ChatFormatting.GRAY));
+                chamberTips.add(Component.literal(String.format(java.util.Locale.US, "Auto-Pushes: up to %,d FE/t to adjacent blocks", tier.getMaxExtract())).withStyle(ChatFormatting.GRAY));
             } else {
                 chamberTips.add(Component.literal("Combustion Chamber Idle").withStyle(ChatFormatting.GRAY));
                 if (this.menu.getSpeedUpgradeCount() > 0) {
@@ -179,10 +182,15 @@ public class FluidGeneratorScreen extends AbstractContainerScreen<FluidGenerator
                 if (this.menu.getEfficiencyUpgradeCount() > 0) {
                     chamberTips.add(Component.literal("Efficiency Upgrades: " + this.menu.getEfficiencyUpgradeCount()).withStyle(ChatFormatting.GREEN));
                 }
-                chamberTips.add(Component.literal("Supported Fuels:").withStyle(ChatFormatting.YELLOW));
-                chamberTips.add(Component.literal("• Lava (100 FE/t)").withStyle(ChatFormatting.GOLD));
-                chamberTips.add(Component.literal("• Liquid Experience (250 FE/t)").withStyle(ChatFormatting.GREEN));
-                chamberTips.add(Component.literal("• Milk (40 FE/t)").withStyle(ChatFormatting.WHITE));
+                if (tier.isLavaOnly()) {
+                    chamberTips.add(Component.literal("Supported Fuel:").withStyle(ChatFormatting.YELLOW));
+                    chamberTips.add(Component.literal(String.format(java.util.Locale.US, "• Lava Only (%,d FE/t base)", tier.getBaseFePerTick())).withStyle(ChatFormatting.GOLD));
+                } else {
+                    chamberTips.add(Component.literal("Supported Fuels:").withStyle(ChatFormatting.YELLOW));
+                    chamberTips.add(Component.literal("• Lava (100 FE/t)").withStyle(ChatFormatting.GOLD));
+                    chamberTips.add(Component.literal("• Liquid Experience (250 FE/t)").withStyle(ChatFormatting.GREEN));
+                    chamberTips.add(Component.literal("• Milk (40 FE/t)").withStyle(ChatFormatting.WHITE));
+                }
             }
             graphics.setComponentTooltipForNextFrame(this.font, chamberTips, mouseX, mouseY);
         } else if (insideRect(mouseX, mouseY, x + 106, y + 24, 18, 18) || insideRect(mouseX, mouseY, x + 106, y + 46, 18, 18)) {
@@ -196,15 +204,22 @@ public class FluidGeneratorScreen extends AbstractContainerScreen<FluidGenerator
             graphics.setComponentTooltipForNextFrame(this.font, List.of(
                     Component.literal("⚡ Dedicated Item Charging Slot").withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD),
                     Component.literal("Insert Handheld Terminal or any FE-chargeable item").withStyle(ChatFormatting.WHITE),
-                    Component.literal("Charging speed: up to 2,000 FE/t").withStyle(ChatFormatting.GREEN)
+                    Component.literal(String.format(java.util.Locale.US, "Charging speed: up to %,d FE/t", tier.getChargeSlotRate())).withStyle(ChatFormatting.GREEN)
             ), mouseX, mouseY);
         } else if (energyHover) {
             graphics.setComponentTooltipForNextFrame(this.font, List.of(
                     Component.literal("⚡ Stored Power").withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD),
                     Component.literal(String.format(java.util.Locale.US, "%,d / %,d FE (%.1f%%)", energy, maxEnergy, energyPct * 100f)).withStyle(ChatFormatting.WHITE),
-                    Component.literal("Auto-Pushes: up to 2,000 FE/t to adjacent blocks").withStyle(ChatFormatting.GRAY)
+                    Component.literal(String.format(java.util.Locale.US, "Auto-Pushes: up to %,d FE/t to adjacent blocks", tier.getMaxExtract())).withStyle(ChatFormatting.GRAY)
             ), mouseX, mouseY);
         }
+    }
+
+    private static String formatCompact(int val) {
+        if (val >= 1_000_000) return String.format(java.util.Locale.US, "%.1fM", val / 1_000_000.0);
+        if (val >= 10_000) return String.format(java.util.Locale.US, "%.0fk", val / 1_000.0);
+        if (val >= 1_000) return String.format(java.util.Locale.US, "%.1fk", val / 1_000.0);
+        return String.valueOf(val);
     }
 
     private boolean insideRect(double mx, double my, int x, int y, int w, int h) {

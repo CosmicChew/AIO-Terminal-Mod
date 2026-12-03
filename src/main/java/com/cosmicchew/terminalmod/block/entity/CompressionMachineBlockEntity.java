@@ -5,6 +5,7 @@ import com.cosmicchew.terminalmod.init.ModBlockEntities;
 import com.cosmicchew.terminalmod.item.EmptyCanisterItem;
 import com.cosmicchew.terminalmod.item.MobCanisterItem;
 import com.cosmicchew.terminalmod.item.MobCoreItem;
+import com.cosmicchew.terminalmod.item.MobEssenceItem;
 import com.cosmicchew.terminalmod.menu.CompressionMachineMenu;
 import com.cosmicchew.terminalmod.mobgrind.MobGrindType;
 import net.minecraft.core.BlockPos;
@@ -35,9 +36,14 @@ public class CompressionMachineBlockEntity extends BlockEntity implements MenuPr
     public static final int SLOT_OUTPUT = 2;
     public static final int TOTAL_SLOTS = 3;
 
+    public static final int MODE_IDLE = 0;
+    public static final int MODE_COMPRESS = 1;
+    public static final int MODE_RECHARGE = 2;
+
     private final NonNullList<ItemStack> items = NonNullList.withSize(TOTAL_SLOTS, ItemStack.EMPTY);
     private int progress = 0;
     private int maxProgress = 60; // 3 seconds / 60 ticks default
+    private int activeMode = MODE_IDLE;
 
     private final ContainerData dataAccess = new ContainerData() {
         @Override
@@ -45,6 +51,7 @@ public class CompressionMachineBlockEntity extends BlockEntity implements MenuPr
             return switch (index) {
                 case 0 -> progress;
                 case 1 -> maxProgress;
+                case 2 -> activeMode;
                 default -> 0;
             };
         }
@@ -54,12 +61,13 @@ public class CompressionMachineBlockEntity extends BlockEntity implements MenuPr
             switch (index) {
                 case 0 -> progress = value;
                 case 1 -> maxProgress = value;
+                case 2 -> activeMode = value;
             }
         }
 
         @Override
         public int getCount() {
-            return 2;
+            return 3;
         }
     };
 
@@ -107,53 +115,98 @@ public class CompressionMachineBlockEntity extends BlockEntity implements MenuPr
         be.maxProgress = ServerConfig.getCompressionMachineTicks();
 
         if (coreStack.isEmpty() || canisterStack.isEmpty()) {
-            if (be.progress > 0) {
+            if (be.progress > 0 || be.activeMode != MODE_IDLE) {
                 be.progress = 0;
+                be.activeMode = MODE_IDLE;
                 be.setChanged();
             }
             return;
         }
 
-        if (!(coreStack.getItem() instanceof MobCoreItem coreItem) || !(canisterStack.getItem() instanceof EmptyCanisterItem)) {
-            if (be.progress > 0) {
-                be.progress = 0;
-                be.setChanged();
+        // Mode 1: Compress [Mob] Core + Empty Canister -> Sealed [Mob] Canister
+        if (coreStack.getItem() instanceof MobCoreItem coreItem && canisterStack.getItem() instanceof EmptyCanisterItem) {
+            MobGrindType mobType = coreItem.getMobType();
+            if (mobType == null) return;
+            Item targetCanister = mobType.getCanisterItem();
+            if (targetCanister == null) return;
+
+            if (!outputStack.isEmpty()) {
+                if (!outputStack.is(targetCanister) || outputStack.getCount() >= outputStack.getMaxStackSize()) {
+                    be.activeMode = MODE_IDLE;
+                    return;
+                }
             }
+
+            be.activeMode = MODE_COMPRESS;
+            be.progress++;
+            if (be.progress >= be.maxProgress) {
+                be.progress = 0;
+
+                // Consume inputs
+                be.removeItem(SLOT_CORE, 1);
+                be.removeItem(SLOT_CANISTER, 1);
+
+                // Output filled canister
+                if (outputStack.isEmpty()) {
+                    be.setItem(SLOT_OUTPUT, new ItemStack(targetCanister));
+                } else {
+                    outputStack.grow(1);
+                }
+
+                level.playSound(null, pos, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.8F, 0.9F);
+                level.playSound(null, pos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.5F, 1.3F);
+            }
+            be.setChanged();
             return;
         }
 
-        MobGrindType mobType = coreItem.getMobType();
-        if (mobType == null) return;
-        Item targetCanister = mobType.getCanisterItem();
-        if (targetCanister == null) return;
-
-        if (!outputStack.isEmpty()) {
-            if (!outputStack.is(targetCanister) || outputStack.getCount() >= outputStack.getMaxStackSize()) {
-                // Output slot full or incompatible
+        // Mode 2: Recharge damaged/depleted [Mob] Canister with matching [Mob] Essence
+        if (coreStack.getItem() instanceof MobEssenceItem essenceItem && canisterStack.getItem() instanceof MobCanisterItem canisterItem) {
+            MobGrindType essenceType = essenceItem.getMobType();
+            MobGrindType canisterType = canisterItem.getMobType();
+            if (essenceType == null || essenceType != canisterType || !MobCanisterItem.isDamagedCanister(canisterStack) || !outputStack.isEmpty()) {
+                if (be.progress > 0 || be.activeMode != MODE_IDLE) {
+                    be.progress = 0;
+                    be.activeMode = MODE_IDLE;
+                    be.setChanged();
+                }
                 return;
             }
-        }
 
-        // Advance compression cycle
-        be.progress++;
-        if (be.progress >= be.maxProgress) {
-            be.progress = 0;
+            be.activeMode = MODE_RECHARGE;
+            be.progress++;
+            if (be.progress >= be.maxProgress) {
+                be.progress = 0;
 
-            // Consume inputs
-            be.removeItem(SLOT_CORE, 1);
-            be.removeItem(SLOT_CANISTER, 1);
+                int maxDur = MobCanisterItem.getMaxDurability(canisterStack);
+                int damageUsed = MobCanisterItem.getDamageUsed(canisterStack);
+                int fullEssenceCost = Math.max(1, ServerConfig.getMobCanisterRechargeEssenceCost());
+                double durPerEssence = (double) maxDur / (double) fullEssenceCost;
+                int neededForFull = Math.max(1, (int) Math.ceil((double) damageUsed / durPerEssence));
+                int essenceToConsume = Math.min(coreStack.getCount(), neededForFull);
+                int durabilityToRestore = (essenceToConsume >= neededForFull)
+                        ? damageUsed
+                        : Math.max(1, (int) Math.ceil(essenceToConsume * durPerEssence));
 
-            // Output filled canister
-            if (outputStack.isEmpty()) {
-                be.setItem(SLOT_OUTPUT, new ItemStack(targetCanister));
-            } else {
-                outputStack.grow(1);
+                ItemStack recharged = canisterStack.copyWithCount(1);
+                MobCanisterItem.restoreDurability(recharged, durabilityToRestore);
+
+                be.removeItem(SLOT_CORE, essenceToConsume);
+                be.removeItem(SLOT_CANISTER, 1);
+                be.setItem(SLOT_OUTPUT, recharged);
+
+                level.playSound(null, pos, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.7F, 1.15F);
+                level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.9F, 1.25F);
             }
-
-            level.playSound(null, pos, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.8F, 0.9F);
-            level.playSound(null, pos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.5F, 1.3F);
+            be.setChanged();
+            return;
         }
-        be.setChanged();
+
+        if (be.progress > 0 || be.activeMode != MODE_IDLE) {
+            be.progress = 0;
+            be.activeMode = MODE_IDLE;
+            be.setChanged();
+        }
     }
 
     // --- Container ---
@@ -209,8 +262,13 @@ public class CompressionMachineBlockEntity extends BlockEntity implements MenuPr
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        if (slot == SLOT_CORE) return stack.getItem() instanceof MobCoreItem;
-        if (slot == SLOT_CANISTER) return stack.getItem() instanceof EmptyCanisterItem;
+        if (slot == SLOT_CORE) {
+            return stack.getItem() instanceof MobCoreItem || stack.getItem() instanceof MobEssenceItem;
+        }
+        if (slot == SLOT_CANISTER) {
+            return stack.getItem() instanceof EmptyCanisterItem
+                    || (stack.getItem() instanceof MobCanisterItem && MobCanisterItem.isDamagedCanister(stack));
+        }
         return false;
     }
 

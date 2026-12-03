@@ -1,11 +1,8 @@
 package com.cosmicchew.terminalmod.block;
 
+import com.cosmicchew.terminalmod.block.entity.PowerCableBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.UniversalCableBlockEntity;
 import com.cosmicchew.terminalmod.storage.network.IItemConduitBlock;
-import com.cosmicchew.terminalmod.block.entity.SolidGeneratorBlockEntity;
-import com.cosmicchew.terminalmod.block.entity.FluidGeneratorBlockEntity;
-import com.cosmicchew.terminalmod.block.entity.FluidTankBlockEntity;
-import com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity;
 import com.cosmicchew.terminalmod.item.WrenchItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -106,48 +103,43 @@ public class UniversalCableBlock extends Block implements EntityBlock, LiquidBlo
         BlockPos neighborPos = pos.relative(direction);
         BlockState neighborState = level.getBlockState(neighborPos);
         Block neighborBlock = neighborState.getBlock();
+        Direction opp = direction.getOpposite();
 
-        // 1. Peer Universal Cable
+        // 1. Peer Universal Cable / Item Conduits
         if (neighborBlock instanceof UniversalCableBlock || neighborBlock instanceof IItemConduitBlock) {
             if (level.getBlockEntity(neighborPos) instanceof UniversalCableBlockEntity neighborBe) {
-                if (neighborBe.getSideMode(direction.getOpposite()) == CableSideMode.DISABLED) {
+                if (neighborBe.getSideMode(opp) == CableSideMode.DISABLED) {
                     return false;
                 }
             }
             return true;
         }
 
-        // 2. Dedicated Pipes / Cables
-        if (neighborBlock instanceof PowerCableBlock || neighborBlock instanceof FluidPipeBlock || neighborBlock instanceof ItemPipeBlock) {
+        // 2. Peer Dedicated Pipes / Power Cables (respecting peer DISABLED side mode)
+        if (neighborBlock instanceof PowerCableBlock) {
+            if (level.getBlockEntity(neighborPos) instanceof PowerCableBlockEntity neighborPower) {
+                if (neighborPower.getSideMode(opp) == CableSideMode.DISABLED) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        if (neighborBlock instanceof FluidPipeBlock || neighborBlock instanceof ItemPipeBlock) {
             return true;
         }
 
-        // 3. Known mod machines / tanks / generators / storage
-        if (neighborBlock instanceof TerminalBlock || neighborBlock instanceof DriveBayBlock
-                || neighborBlock instanceof EnergyCellBlock || neighborBlock instanceof CreativeEnergyCellBlock
-                || neighborBlock instanceof SolidGeneratorBlock || neighborBlock instanceof FluidGeneratorBlock
-                || neighborBlock instanceof FluidTankBlock || neighborBlock instanceof TankValveBlock) {
-            return true;
-        }
-
-        BlockEntity be = level.getBlockEntity(neighborPos);
-        if (be instanceof TerminalBlockEntity || be instanceof com.cosmicchew.terminalmod.block.entity.DriveBayBlockEntity
-                || be instanceof com.cosmicchew.terminalmod.block.entity.EnergyCellBlockEntity
-                || be instanceof com.cosmicchew.terminalmod.block.entity.CreativeEnergyCellBlockEntity
-                || be instanceof SolidGeneratorBlockEntity || be instanceof FluidGeneratorBlockEntity
-                || be instanceof FluidTankBlockEntity) {
-            return true;
-        }
-
-        // 4. Any external block exposing Item, Fluid, or Energy capabilities
+        // 3. Any block exposing NeoForge Item, Fluid, or Energy capabilities (sided with unsided null fallback)
         if (level instanceof Level lvl) {
-            Direction opp = direction.getOpposite();
-            if (lvl.getCapability(Capabilities.Item.BLOCK, neighborPos, opp) != null) return true;
-            if (lvl.getCapability(Capabilities.Fluid.BLOCK, neighborPos, opp) != null) return true;
-            if (lvl.getCapability(Capabilities.Energy.BLOCK, neighborPos, opp) != null) return true;
+            if (lvl.getCapability(Capabilities.Item.BLOCK, neighborPos, opp) != null
+                    || lvl.getCapability(Capabilities.Item.BLOCK, neighborPos, null) != null) return true;
+            if (lvl.getCapability(Capabilities.Fluid.BLOCK, neighborPos, opp) != null
+                    || lvl.getCapability(Capabilities.Fluid.BLOCK, neighborPos, null) != null) return true;
+            if (lvl.getCapability(Capabilities.Energy.BLOCK, neighborPos, opp) != null
+                    || lvl.getCapability(Capabilities.Energy.BLOCK, neighborPos, null) != null) return true;
         }
 
-        // 5. Fallback standard Container
+        // 4. Fallback standard vanilla Container
+        BlockEntity be = level.getBlockEntity(neighborPos);
         if (be instanceof Container) {
             return true;
         }
@@ -172,6 +164,7 @@ public class UniversalCableBlock extends Block implements EntityBlock, LiquidBlo
         super.onPlace(state, level, pos, oldState, isMoving);
         if (!level.isClientSide()) {
             level.invalidateCapabilities(pos);
+            level.updateNeighborsAt(pos, this);
             ItemPipeBlock.notifyConnectedTerminals(level, pos);
         }
     }
@@ -189,11 +182,17 @@ public class UniversalCableBlock extends Block implements EntityBlock, LiquidBlo
     @Override
     public void onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
         super.onNeighborChange(state, level, pos, neighbor);
+        if (level instanceof Level lvl && !lvl.isClientSide()) {
+            lvl.invalidateCapabilities(pos);
+        }
         ItemPipeBlock.notifyConnectedTerminals(level, pos);
     }
 
     @Override
     protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess scheduledTick, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random) {
+        if (level instanceof Level lvl && !lvl.isClientSide()) {
+            lvl.invalidateCapabilities(pos);
+        }
         ItemPipeBlock.notifyConnectedTerminals(level, pos);
         return state.setValue(getPropertyForDirection(direction), canConnectTo(level, pos, direction));
     }
@@ -203,6 +202,18 @@ public class UniversalCableBlock extends Block implements EntityBlock, LiquidBlo
         super.setPlacedBy(level, pos, state, placer, stack);
         if (level.getBlockEntity(pos) instanceof UniversalCableBlockEntity cableBe) {
             cableBe.loadFromItem(stack);
+        }
+        if (!level.isClientSide()) {
+            BlockState updated = state;
+            for (Direction dir : Direction.values()) {
+                updated = updated.setValue(getPropertyForDirection(dir), canConnectTo(level, pos, dir));
+            }
+            if (updated != state) {
+                level.setBlock(pos, updated, 3);
+            }
+            level.invalidateCapabilities(pos);
+            level.updateNeighborsAt(pos, this);
+            ItemPipeBlock.notifyConnectedTerminals(level, pos);
         }
     }
 

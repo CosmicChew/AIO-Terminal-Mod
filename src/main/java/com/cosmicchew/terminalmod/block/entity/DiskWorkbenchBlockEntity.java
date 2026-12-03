@@ -469,22 +469,39 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
         }
     }
 
+    @SuppressWarnings("deprecation")
     private ItemStack divertToAdjacent(ItemStack stack) {
         if (stack.isEmpty() || level == null) return stack;
         ItemStack rem = stack.copy();
-        for (Direction dir : Direction.values()) {
-            BlockPos neighbor = worldPosition.relative(dir);
-            var resHandler = level.getCapability(Capabilities.Item.BLOCK, neighbor, dir.getOpposite());
-            net.neoforged.neoforge.items.IItemHandler handler = (resHandler != null) ? net.neoforged.neoforge.items.IItemHandler.of(resHandler) : null;
-            if (handler == null && level.getBlockEntity(neighbor) instanceof Container c) {
-                handler = new net.neoforged.neoforge.items.wrapper.InvWrapper(c);
+        net.neoforged.neoforge.transfer.transaction.TransactionContext parent =
+                net.neoforged.neoforge.transfer.transaction.Transaction.getLifecycle() == net.neoforged.neoforge.transfer.transaction.Transaction.Lifecycle.OPEN
+                        ? net.neoforged.neoforge.transfer.transaction.Transaction.getCurrentOpenedTransaction()
+                        : null;
+        try (net.neoforged.neoforge.transfer.transaction.Transaction tx = net.neoforged.neoforge.transfer.transaction.Transaction.open(parent)) {
+            for (Direction dir : Direction.values()) {
+                BlockPos neighbor = worldPosition.relative(dir);
+                var resHandler = level.getCapability(Capabilities.Item.BLOCK, neighbor, dir.getOpposite());
+                if (resHandler == null) {
+                    BlockEntity neighborBe = level.getBlockEntity(neighbor);
+                    if (neighborBe instanceof net.minecraft.world.WorldlyContainer worldly) {
+                        resHandler = new net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper(worldly, dir.getOpposite());
+                    } else if (neighborBe instanceof Container c) {
+                        resHandler = net.neoforged.neoforge.transfer.item.VanillaContainerWrapper.of(c);
+                    }
+                }
+                if (resHandler != null) {
+                    int inserted = resHandler.insert(net.neoforged.neoforge.transfer.item.ItemResource.of(rem), rem.getCount(), tx);
+                    if (inserted > 0) {
+                        rem.shrink(inserted);
+                    }
+                    if (rem.isEmpty()) break;
+                }
             }
-            if (handler != null) {
-                rem = ItemHandlerHelper.insertItem(handler, rem, false);
-                if (rem.isEmpty()) break;
+            if (rem.getCount() != stack.getCount()) {
+                tx.commit();
             }
         }
-        return rem;
+        return rem.isEmpty() ? ItemStack.EMPTY : rem;
     }
 
     // --- Container Implementation ---

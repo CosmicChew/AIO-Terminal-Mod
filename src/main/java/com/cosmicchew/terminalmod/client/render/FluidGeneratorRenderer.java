@@ -32,6 +32,12 @@ public class FluidGeneratorRenderer implements BlockEntityRenderer<FluidGenerato
     @Override
     public void extractRenderState(FluidGeneratorBlockEntity be, FluidGeneratorRenderState state, float partialTick, Vec3 cameraPos, ModelFeatureRenderer.CrumblingOverlay crumbling) {
         BlockEntityRenderState.extractBase(be, state, crumbling);
+        if (be.getTier() != com.cosmicchew.terminalmod.block.GeneratorTier.BASIC_FLUID) {
+            state.fluid = Fluids.EMPTY;
+            state.amount = 0;
+            state.capacity = 0;
+            return;
+        }
         state.fluid = be.getLockedFluid();
         state.amount = be.getStoredAmount();
         state.capacity = be.getTankCapacity();

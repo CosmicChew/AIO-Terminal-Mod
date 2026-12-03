@@ -1,9 +1,0 @@
-Manifest-Version: 1.0
-Specification-Title: terminalmod
-Specification-Vendor: CosmicChew
-Specification-Version: 1
-Implementation-Title: Terminal Storage
-Implementation-Version: 1.0.1
-Implementation-Vendor: CosmicChew
-Implementation-Timestamp: 2026-11-07T12:30:18-0500
-

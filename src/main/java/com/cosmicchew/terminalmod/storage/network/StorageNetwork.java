@@ -18,6 +18,11 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
@@ -190,9 +195,11 @@ public class StorageNetwork {
         }
         BlockEntity be = level.getBlockEntity(pos);
         if (be instanceof TerminalBlockEntity || be instanceof IItemConduit || be instanceof DriveBayBlockEntity) return false;
-        if (be instanceof BasicCrusherBlockEntity || be instanceof InductionCrusherBlockEntity) return true;
-        if (level.getCapability(Capabilities.Item.BLOCK, pos, side) != null) return true;
-        return be instanceof Container;
+        if (level.getCapability(Capabilities.Item.BLOCK, pos, side) != null
+                || level.getCapability(Capabilities.Item.BLOCK, pos, null) != null) {
+            return true;
+        }
+        return be instanceof net.minecraft.world.WorldlyContainer || be instanceof Container;
     }
 
     public synchronized List<DriveBayBlockEntity> getConnectedDriveBays(Level level) {
@@ -339,125 +346,219 @@ public class StorageNetwork {
         return total;
     }
 
+    @SuppressWarnings("deprecation")
+    private static Transaction openTransaction(@Nullable TransactionContext tx) {
+        if (tx != null) {
+            return Transaction.open(tx);
+        }
+        if (Transaction.getLifecycle() == Transaction.Lifecycle.OPEN) {
+            return Transaction.open(Transaction.getCurrentOpenedTransaction());
+        }
+        return Transaction.open(null);
+    }
+
     public ItemStack insertItemToAttached(Level level, ItemStack stack, boolean simulate) {
+        return insertItemToAttached(level, stack, simulate, null);
+    }
+
+    public ItemStack insertItemToAttached(Level level, ItemStack stack, boolean simulate, @Nullable TransactionContext tx) {
         if (stack.isEmpty() || level == null) return stack;
         ItemStack remainder = stack.copy();
 
         synchronized (this) {
-            // Pass 1: Try merging into existing matching stacks in attached inventories
-            for (AttachedStorageBus bus : buses) {
-                BlockEntity targetBe = level.getBlockEntity(bus.getTargetPos());
-                if (targetBe instanceof BasicCrusherBlockEntity || targetBe instanceof InductionCrusherBlockEntity) {
-                    continue; // Crushers only expose output to the network; never accept general storage deposits
-                }
-                IItemConduit c = bus.getConduit(level);
-                if (c != null && (!c.canConductItems() || !c.canConnectItemSide(bus.getTargetSide().getOpposite()) || !c.canIndexSideAsStorage(bus.getTargetSide().getOpposite()))) {
-                    continue;
-                }
-                if (!bus.shouldTransfer(remainder, level)) continue;
-                IItemHandler handler = bus.getHandler(level);
-                if (handler == null) continue;
+            List<AttachedStorageBus> modifiedBuses = simulate ? null : new ArrayList<>();
+            try (Transaction nested = openTransaction(tx)) {
+                // Pass 1: Try merging into existing matching stacks in attached inventories
+                for (AttachedStorageBus bus : buses) {
+                    BlockEntity targetBe = level.getBlockEntity(bus.getTargetPos());
+                    if (targetBe instanceof BasicCrusherBlockEntity || targetBe instanceof InductionCrusherBlockEntity) {
+                        continue; // Crushers only expose output to the network; never accept general storage deposits
+                    }
+                    IItemConduit c = bus.getConduit(level);
+                    if (c != null && (!c.canConductItems() || !c.canConnectItemSide(bus.getTargetSide().getOpposite()) || !c.canIndexSideAsStorage(bus.getTargetSide().getOpposite()))) {
+                        continue;
+                    }
+                    if (!bus.shouldTransfer(remainder, level)) continue;
+                    ResourceHandler<ItemResource> handler = bus.getResourceHandler(level);
+                    if (handler == null) continue;
 
-                int slots = handler.getSlots();
-                for (int s = 0; s < slots; s++) {
-                    ItemStack inSlot = handler.getStackInSlot(s);
-                    if (!inSlot.isEmpty() && ItemStack.isSameItemSameComponents(inSlot, remainder)) {
-                        remainder = handler.insertItem(s, remainder, simulate);
-                        if (remainder.isEmpty()) {
-                            if (!simulate) {
-                                bus.checkAndUpdateHash(level);
-                                markDirty();
+                    ItemResource resource = ItemResource.of(remainder);
+                    int slots = handler.size();
+                    boolean busModified = false;
+                    for (int s = 0; s < slots && !remainder.isEmpty(); s++) {
+                        ItemResource inSlot = handler.getResource(s);
+                        if (!inSlot.isEmpty() && handler.getAmountAsLong(s) > 0L && inSlot.equals(resource)) {
+                            int inserted = handler.insert(s, resource, remainder.getCount(), nested);
+                            if (inserted > 0) {
+                                remainder.shrink(inserted);
+                                busModified = true;
                             }
-                            return ItemStack.EMPTY;
+                        }
+                    }
+                    if (busModified && modifiedBuses != null) {
+                        modifiedBuses.add(bus);
+                    }
+                    if (remainder.isEmpty()) {
+                        break;
+                    }
+                }
+
+                // Pass 2: Try inserting into empty slots in attached inventories
+                if (!remainder.isEmpty()) {
+                    for (AttachedStorageBus bus : buses) {
+                        BlockEntity targetBe = level.getBlockEntity(bus.getTargetPos());
+                        if (targetBe instanceof BasicCrusherBlockEntity || targetBe instanceof InductionCrusherBlockEntity) {
+                            continue; // Crushers only expose output to the network; never accept general storage deposits
+                        }
+                        IItemConduit c = bus.getConduit(level);
+                        if (c != null && (!c.canConductItems() || !c.canConnectItemSide(bus.getTargetSide().getOpposite()) || !c.canIndexSideAsStorage(bus.getTargetSide().getOpposite()))) {
+                            continue;
+                        }
+                        if (!bus.shouldTransfer(remainder, level)) continue;
+                        ResourceHandler<ItemResource> handler = bus.getResourceHandler(level);
+                        if (handler == null) continue;
+
+                        ItemResource resource = ItemResource.of(remainder);
+                        int slots = handler.size();
+                        boolean busModified = false;
+                        for (int s = 0; s < slots && !remainder.isEmpty(); s++) {
+                            ItemResource inSlot = handler.getResource(s);
+                            if (inSlot.isEmpty() || handler.getAmountAsLong(s) <= 0L) {
+                                int inserted = handler.insert(s, resource, remainder.getCount(), nested);
+                                if (inserted > 0) {
+                                    remainder.shrink(inserted);
+                                    busModified = true;
+                                }
+                            }
+                        }
+                        if (busModified && modifiedBuses != null) {
+                            modifiedBuses.add(bus);
+                        }
+                        if (remainder.isEmpty()) {
+                            break;
                         }
                     }
                 }
-            }
 
-            // Pass 2: Try inserting into empty slots in attached inventories
-            for (AttachedStorageBus bus : buses) {
-                BlockEntity targetBe = level.getBlockEntity(bus.getTargetPos());
-                if (targetBe instanceof BasicCrusherBlockEntity || targetBe instanceof InductionCrusherBlockEntity) {
-                    continue; // Crushers only expose output to the network; never accept general storage deposits
-                }
-                IItemConduit c = bus.getConduit(level);
-                if (c != null && (!c.canConductItems() || !c.canConnectItemSide(bus.getTargetSide().getOpposite()) || !c.canIndexSideAsStorage(bus.getTargetSide().getOpposite()))) {
-                    continue;
-                }
-                if (!bus.shouldTransfer(remainder, level)) continue;
-                IItemHandler handler = bus.getHandler(level);
-                if (handler == null) continue;
-
-                int slots = handler.getSlots();
-                for (int s = 0; s < slots; s++) {
-                    ItemStack inSlot = handler.getStackInSlot(s);
-                    if (inSlot.isEmpty()) {
-                        remainder = handler.insertItem(s, remainder, simulate);
-                        if (remainder.isEmpty()) {
-                            if (!simulate) {
-                                bus.checkAndUpdateHash(level);
-                                markDirty();
-                            }
-                            return ItemStack.EMPTY;
-                        }
-                    }
+                if (!simulate && remainder.getCount() != stack.getCount()) {
+                    nested.commit();
                 }
             }
 
             if (!simulate && remainder.getCount() != stack.getCount()) {
+                if (modifiedBuses != null) {
+                    for (AttachedStorageBus bus : modifiedBuses) {
+                        bus.checkAndUpdateHash(level);
+                    }
+                }
                 markDirty();
             }
         }
 
-        return remainder;
+        return remainder.isEmpty() ? ItemStack.EMPTY : remainder;
     }
 
     public ItemStack extractItemFromAttached(Level level, ItemStack prototype, int amount, boolean simulate) {
-        return extractItemFromAttached(level, prototype, amount, simulate, true);
+        return extractItemFromAttached(level, prototype, amount, simulate, true, null);
     }
 
     public ItemStack extractItemFromAttached(Level level, ItemStack prototype, int amount, boolean simulate, boolean matchComponents) {
+        return extractItemFromAttached(level, prototype, amount, simulate, matchComponents, null);
+    }
+
+    public ItemStack extractItemFromAttached(Level level, ItemStack prototype, int amount, boolean simulate, boolean matchComponents, @Nullable TransactionContext tx) {
         if (prototype.isEmpty() || amount <= 0 || level == null) return ItemStack.EMPTY;
         int needed = amount;
         ItemStack totalExtracted = ItemStack.EMPTY;
 
         synchronized (this) {
-            for (AttachedStorageBus bus : buses) {
-                IItemConduit c = bus.getConduit(level);
-                if (c != null && (!c.canConductItems() || !c.canConnectItemSide(bus.getTargetSide().getOpposite()) || !c.canIndexSideAsStorage(bus.getTargetSide().getOpposite()))) {
-                    continue;
-                }
-                if (!bus.shouldTransfer(prototype, level)) continue;
-                IItemHandler handler = bus.getHandler(level);
-                if (handler == null) continue;
+            List<AttachedStorageBus> modifiedBuses = simulate ? null : new ArrayList<>();
+            try (Transaction nested = openTransaction(tx)) {
+                for (AttachedStorageBus bus : buses) {
+                    IItemConduit c = bus.getConduit(level);
+                    if (c != null && (!c.canConductItems() || !c.canConnectItemSide(bus.getTargetSide().getOpposite()) || !c.canIndexSideAsStorage(bus.getTargetSide().getOpposite()))) {
+                        continue;
+                    }
+                    if (!bus.shouldTransfer(prototype, level)) continue;
 
-                int slots = handler.getSlots();
-                for (int s = 0; s < slots; s++) {
-                    ItemStack inSlot = handler.getStackInSlot(s);
-                    if (!inSlot.isEmpty()) {
-                        boolean match = matchComponents
-                                ? ItemStack.isSameItemSameComponents(inSlot, prototype)
-                                : ItemStack.isSameItem(inSlot, prototype);
-                        if (match) {
-                            ItemStack extracted = handler.extractItem(s, needed, simulate);
-                            if (!extracted.isEmpty()) {
-                                if (totalExtracted.isEmpty()) {
-                                    totalExtracted = extracted.copy();
-                                } else {
-                                    totalExtracted.grow(extracted.getCount());
+                    BlockEntity targetBe = level.getBlockEntity(bus.getTargetPos());
+                    if (targetBe instanceof BasicCrusherBlockEntity || targetBe instanceof InductionCrusherBlockEntity) {
+                        IItemHandler crusherHandler = bus.getHandler(level);
+                        if (crusherHandler == null) continue;
+                        ItemStack inSlot = crusherHandler.getStackInSlot(0);
+                        if (!inSlot.isEmpty()) {
+                            boolean match = matchComponents
+                                    ? ItemStack.isSameItemSameComponents(inSlot, prototype)
+                                    : ItemStack.isSameItem(inSlot, prototype);
+                            if (match) {
+                                ItemStack extracted = crusherHandler.extractItem(0, needed, simulate);
+                                if (!extracted.isEmpty()) {
+                                    if (totalExtracted.isEmpty()) {
+                                        totalExtracted = extracted.copy();
+                                    } else {
+                                        totalExtracted.grow(extracted.getCount());
+                                    }
+                                    needed -= extracted.getCount();
+                                    if (modifiedBuses != null) {
+                                        modifiedBuses.add(bus);
+                                    }
+                                    if (needed <= 0) {
+                                        break;
+                                    }
                                 }
-                                needed -= extracted.getCount();
-                                if (!simulate) {
-                                    bus.checkAndUpdateHash(level);
-                                    markDirty();
-                                }
-                                if (needed <= 0) {
-                                    return totalExtracted;
+                            }
+                        }
+                        continue;
+                    }
+
+                    ResourceHandler<ItemResource> handler = bus.getResourceHandler(level);
+                    if (handler == null) continue;
+
+                    int slots = handler.size();
+                    boolean busModified = false;
+                    for (int s = 0; s < slots && needed > 0; s++) {
+                        ItemResource inSlotRes = handler.getResource(s);
+                        long inSlotAmt = handler.getAmountAsLong(s);
+                        if (!inSlotRes.isEmpty() && inSlotAmt > 0L) {
+                            ItemStack inSlotStack = inSlotRes.toStack(1);
+                            boolean match = matchComponents
+                                    ? ItemStack.isSameItemSameComponents(inSlotStack, prototype)
+                                    : ItemStack.isSameItem(inSlotStack, prototype);
+                            if (match) {
+                                int toExtract = (int) Math.min((long) needed, inSlotAmt);
+                                int extracted = handler.extract(s, inSlotRes, toExtract, nested);
+                                if (extracted > 0) {
+                                    if (totalExtracted.isEmpty()) {
+                                        totalExtracted = inSlotRes.toStack(extracted);
+                                    } else {
+                                        totalExtracted.grow(extracted);
+                                    }
+                                    needed -= extracted;
+                                    busModified = true;
                                 }
                             }
                         }
                     }
+                    if (busModified && modifiedBuses != null) {
+                        modifiedBuses.add(bus);
+                    }
+                    if (needed <= 0) {
+                        break;
+                    }
                 }
+
+                if (!simulate && !totalExtracted.isEmpty()) {
+                    nested.commit();
+                }
+            }
+
+            if (!simulate && !totalExtracted.isEmpty()) {
+                if (modifiedBuses != null) {
+                    for (AttachedStorageBus bus : modifiedBuses) {
+                        bus.checkAndUpdateHash(level);
+                    }
+                }
+                markDirty();
             }
         }
 
