@@ -43,7 +43,7 @@ An all-in-one logistics, storage, fluid, energy, and modular agriculture mod bui
    ```
 
 3. Built release artifact:
-   - Output JAR: `build/libs/terminalmod-1.0.8.jar`
+   - Output JAR: `build/libs/terminalmod-1.0.9.jar`
 
 ---
 
