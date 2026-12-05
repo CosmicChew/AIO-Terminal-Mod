@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": "terminalmod:carbon_plate",
+    "E": "terminalmod:exoskeleton_frame",
+    "H": "terminalmod:hydraulic_actuator",
+    "W": "#c:plates/tungsten_carbide",
+    "K": "terminalmod:mek_power_core",
+    "L": "terminalmod:ballistic_liner"
+  },
+  "pattern": [
+    "WKW",
+    "HEH",
+    "CLC"
+  ],
+  "result": { "id": "terminalmod:aio_mek_chestplate", "count": 1 }
+}

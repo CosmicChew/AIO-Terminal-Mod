@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": "#c:gems/industrial_diamond",
+    "A": "terminalmod:aramid_weave",
+    "M": "terminalmod:elite_liquid_mixer",
+    "W": "#c:plates/tungsten_carbide",
+    "H": "terminalmod:heavy_water_bucket",
+    "U": "#c:ingots/uranium",
+    "S": "terminalmod:silk_fabric"
+  },
+  "pattern": [
+    "WDW",
+    "UMH",
+    "SAS"
+  ],
+  "result": { "id": "terminalmod:ultimate_liquid_mixer", "count": 1 }
+}

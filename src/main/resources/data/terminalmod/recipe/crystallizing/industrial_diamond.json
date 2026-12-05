@@ -1,0 +1,11 @@
+{
+  "type": "terminalmod:crystallizing",
+  "fluid_input": { "ingredient": "#c:heavy_water", "amount": 1000 },
+  "item_inputs": [
+    { "ingredient": "terminalmod:graphite_dust", "count": 8 }
+  ],
+  "result": { "id": "terminalmod:industrial_diamond", "count": 1 },
+  "processing_time": 320,
+  "energy": 32000,
+  "min_tier": 1
+}

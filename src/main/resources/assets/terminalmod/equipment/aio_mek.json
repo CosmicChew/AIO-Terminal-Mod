@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "terminalmod:aio_mek"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "terminalmod:aio_mek"
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "terminalmod:crushing",
+  "ingredient": "#c:ingots/brass",
+  "result": {
+    "count": 1,
+    "id": "terminalmod:brass_dust"
+  },
+  "processing_time": 80,
+  "pressure_cost": 15
+}

@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "terminalmod:uranium_ore",
+    "terminalmod:deepslate_uranium_ore"
+  ]
+}

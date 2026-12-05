@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "L": "#c:plates/lead",
+    "S": "#c:plates/steel",
+    "U": "#c:ingots/uranium"
+  },
+  "pattern": [
+    "LUL",
+    "SUS",
+    "LUL"
+  ],
+  "result": { "id": "terminalmod:uranium_fuel_rod", "count": 1 }
+}

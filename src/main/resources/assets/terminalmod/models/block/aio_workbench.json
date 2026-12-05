@@ -1,0 +1,336 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "terminalmod:block/aio_workbench_metal",
+    "metal": "terminalmod:block/aio_workbench_metal",
+    "dark": "terminalmod:block/aio_workbench_dark",
+    "screen_left": "terminalmod:block/aio_workbench_screen_left",
+    "screen_center": "terminalmod:block/aio_workbench_screen_center",
+    "screen_right": "terminalmod:block/aio_workbench_screen_right",
+    "workspace": "terminalmod:block/aio_workbench_workspace",
+    "pedestal": "terminalmod:block/aio_workbench_pedestal",
+    "wires": "terminalmod:block/aio_workbench_wires",
+    "tools": "terminalmod:block/aio_workbench_tools"
+  },
+  "elements": [
+    {
+      "name": "leg_front_left",
+      "from": [0.5, 0, 1.5],
+      "to": [2.2, 8, 3.2],
+      "faces": {
+        "north": { "uv": [0, 0, 4, 16], "texture": "#dark" },
+        "south": { "uv": [0, 0, 4, 16], "texture": "#dark" },
+        "east": { "uv": [0, 0, 4, 16], "texture": "#dark" },
+        "west": { "uv": [0, 0, 4, 16], "texture": "#dark" },
+        "down": { "uv": [0, 0, 4, 4], "texture": "#dark" }
+      }
+    },
+    {
+      "name": "leg_back_left",
+      "from": [0.5, 0, 12.8],
+      "to": [2.2, 8, 14.5],
+      "faces": {
+        "north": { "uv": [0, 0, 4, 16], "texture": "#dark" },
+        "south": { "uv": [0, 0, 4, 16], "texture": "#dark" },
+        "east": { "uv": [0, 0, 4, 16], "texture": "#dark" },
+        "west": { "uv": [0, 0, 4, 16], "texture": "#dark" },
+        "down": { "uv": [0, 0, 4, 4], "texture": "#dark" }
+      }
+    },
+    {
+      "name": "leg_front_right",
+      "from": [13.8, 0, 1.5],
+      "to": [15.5, 8, 3.2],
+      "faces": {
+        "north": { "uv": [0, 0, 4, 16], "texture": "#dark" },
+        "south": { "uv": [0, 0, 4, 16], "texture": "#dark" },
+        "east": { "uv": [0, 0, 4, 16], "texture": "#dark" },
+        "west": { "uv": [0, 0, 4, 16], "texture": "#dark" },
+        "down": { "uv": [0, 0, 4, 4], "texture": "#dark" }
+      }
+    },
+    {
+      "name": "leg_back_right",
+      "from": [13.8, 0, 12.8],
+      "to": [15.5, 8, 14.5],
+      "faces": {
+        "north": { "uv": [0, 0, 4, 16], "texture": "#dark" },
+        "south": { "uv": [0, 0, 4, 16], "texture": "#dark" },
+        "east": { "uv": [0, 0, 4, 16], "texture": "#dark" },
+        "west": { "uv": [0, 0, 4, 16], "texture": "#dark" },
+        "down": { "uv": [0, 0, 4, 4], "texture": "#dark" }
+      }
+    },
+    {
+      "name": "left_brace_rail",
+      "from": [0.8, 2.2, 3.2],
+      "to": [2.0, 3.4, 12.8],
+      "faces": {
+        "east": { "uv": [0, 0, 16, 3], "texture": "#metal" },
+        "west": { "uv": [0, 0, 16, 3], "texture": "#metal" },
+        "up": { "uv": [0, 0, 3, 16], "texture": "#metal" },
+        "down": { "uv": [0, 0, 3, 16], "texture": "#metal" }
+      }
+    },
+    {
+      "name": "lower_back_brace",
+      "from": [2.2, 2.0, 13.0],
+      "to": [13.8, 3.5, 14.2],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 4], "texture": "#metal" },
+        "south": { "uv": [0, 0, 16, 4], "texture": "#metal" },
+        "up": { "uv": [0, 0, 16, 4], "texture": "#metal" },
+        "down": { "uv": [0, 0, 16, 4], "texture": "#metal" }
+      }
+    },
+    {
+      "name": "right_drawer_cabinet",
+      "from": [10.0, 1.0, 2.2],
+      "to": [14.8, 8.0, 13.4],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 16], "texture": "#tools" },
+        "south": { "uv": [0, 0, 16, 16], "texture": "#dark" },
+        "east": { "uv": [0, 0, 16, 16], "texture": "#metal" },
+        "west": { "uv": [0, 0, 16, 16], "texture": "#metal" },
+        "down": { "uv": [0, 0, 16, 16], "texture": "#dark" }
+      }
+    },
+    {
+      "name": "under_desk_wiring_harness",
+      "from": [1.8, 3.5, 3.5],
+      "to": [9.8, 7.6, 5.2],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 16], "texture": "#wires" },
+        "south": { "uv": [0, 0, 16, 16], "texture": "#wires" },
+        "east": { "uv": [0, 0, 6, 16], "texture": "#wires" },
+        "west": { "uv": [0, 0, 6, 16], "texture": "#wires" },
+        "down": { "uv": [0, 0, 16, 6], "texture": "#wires" }
+      }
+    },
+    {
+      "name": "side_exposed_cable_bundle",
+      "from": [0.4, 3.4, 5.0],
+      "to": [1.8, 7.5, 11.8],
+      "faces": {
+        "north": { "uv": [0, 0, 6, 16], "texture": "#wires" },
+        "south": { "uv": [0, 0, 6, 16], "texture": "#wires" },
+        "west": { "uv": [0, 0, 16, 16], "texture": "#wires" },
+        "east": { "uv": [0, 0, 16, 16], "texture": "#wires" },
+        "down": { "uv": [0, 0, 6, 16], "texture": "#wires" }
+      }
+    },
+    {
+      "name": "workbench_tabletop",
+      "from": [0, 8.0, 1.0],
+      "to": [16, 9.6, 15.0],
+      "faces": {
+        "north": { "uv": [0, 12, 16, 16], "texture": "#metal" },
+        "south": { "uv": [0, 12, 16, 16], "texture": "#metal" },
+        "east": { "uv": [0, 12, 16, 16], "texture": "#metal" },
+        "west": { "uv": [0, 12, 16, 16], "texture": "#metal" },
+        "up": { "uv": [0, 0, 16, 16], "texture": "#metal" },
+        "down": { "uv": [0, 0, 16, 16], "texture": "#dark" }
+      }
+    },
+    {
+      "name": "holo_interface_bezel",
+      "from": [4.2, 9.6, 3.0],
+      "to": [11.8, 9.85, 9.8],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 2], "texture": "#dark" },
+        "south": { "uv": [0, 0, 16, 2], "texture": "#dark" },
+        "east": { "uv": [0, 0, 16, 2], "texture": "#dark" },
+        "west": { "uv": [0, 0, 16, 2], "texture": "#dark" },
+        "up": { "uv": [0, 0, 16, 16], "texture": "#dark" }
+      }
+    },
+    {
+      "name": "workspace_blueprint_mat",
+      "from": [4.7, 9.85, 3.5],
+      "to": [11.3, 10.0, 9.3],
+      "faces": {
+        "up": { "uv": [0, 0, 16, 16], "rotation": 180, "texture": "#workspace" },
+        "north": { "uv": [0, 0, 16, 1], "texture": "#workspace" },
+        "south": { "uv": [0, 0, 16, 1], "texture": "#workspace" },
+        "east": { "uv": [0, 0, 16, 1], "texture": "#workspace" },
+        "west": { "uv": [0, 0, 16, 1], "texture": "#workspace" }
+      }
+    },
+    {
+      "name": "left_tool_tray",
+      "from": [0.8, 9.6, 2.8],
+      "to": [3.8, 10.2, 9.5],
+      "faces": {
+        "north": { "uv": [0, 0, 12, 3], "texture": "#dark" },
+        "south": { "uv": [0, 0, 12, 3], "texture": "#dark" },
+        "east": { "uv": [0, 0, 16, 3], "texture": "#dark" },
+        "west": { "uv": [0, 0, 16, 3], "texture": "#dark" },
+        "up": { "uv": [0, 0, 16, 16], "texture": "#tools" }
+      }
+    },
+    {
+      "name": "precision_wrench_tool",
+      "from": [1.4, 10.2, 3.6],
+      "to": [2.2, 10.55, 8.6],
+      "rotation": { "angle": 22.5, "axis": "y", "origin": [1.8, 10.35, 6.1] },
+      "faces": {
+        "north": { "uv": [2, 2, 6, 4], "texture": "#metal" },
+        "south": { "uv": [2, 2, 6, 4], "texture": "#metal" },
+        "east": { "uv": [0, 2, 16, 4], "texture": "#metal" },
+        "west": { "uv": [0, 2, 16, 4], "texture": "#metal" },
+        "up": { "uv": [0, 0, 4, 16], "texture": "#metal" }
+      }
+    },
+    {
+      "name": "right_calibration_vise_base",
+      "from": [12.3, 9.6, 5.2],
+      "to": [15.2, 10.8, 10.0],
+      "faces": {
+        "north": { "uv": [0, 0, 12, 6], "texture": "#dark" },
+        "south": { "uv": [0, 0, 12, 6], "texture": "#dark" },
+        "east": { "uv": [0, 0, 16, 6], "texture": "#dark" },
+        "west": { "uv": [0, 0, 16, 6], "texture": "#dark" },
+        "up": { "uv": [0, 0, 12, 16], "texture": "#metal" }
+      }
+    },
+    {
+      "name": "left_cybernetic_pedestal_top",
+      "from": [13.0, 10.8, 6.6],
+      "to": [14.6, 12.6, 8.6],
+      "faces": {
+        "north": { "uv": [0, 0, 8, 10], "texture": "#metal" },
+        "south": { "uv": [0, 0, 8, 10], "texture": "#metal" },
+        "east": { "uv": [0, 0, 8, 10], "texture": "#metal" },
+        "west": { "uv": [0, 0, 8, 10], "texture": "#metal" },
+        "up": { "uv": [0, 0, 16, 16], "texture": "#pedestal" }
+      }
+    },
+    {
+      "name": "rear_gantry_left_pillar",
+      "from": [0.4, 9.6, 13.0],
+      "to": [1.8, 15.8, 14.8],
+      "faces": {
+        "north": { "uv": [0, 0, 5, 16], "texture": "#dark" },
+        "south": { "uv": [0, 0, 5, 16], "texture": "#dark" },
+        "east": { "uv": [0, 0, 5, 16], "texture": "#dark" },
+        "west": { "uv": [0, 0, 5, 16], "texture": "#dark" },
+        "up": { "uv": [0, 0, 5, 5], "texture": "#metal" }
+      }
+    },
+    {
+      "name": "rear_gantry_right_pillar",
+      "from": [14.2, 9.6, 13.0],
+      "to": [15.6, 15.8, 14.8],
+      "faces": {
+        "north": { "uv": [0, 0, 5, 16], "texture": "#dark" },
+        "south": { "uv": [0, 0, 5, 16], "texture": "#dark" },
+        "east": { "uv": [0, 0, 5, 16], "texture": "#dark" },
+        "west": { "uv": [0, 0, 5, 16], "texture": "#dark" },
+        "up": { "uv": [0, 0, 5, 5], "texture": "#metal" }
+      }
+    },
+    {
+      "name": "rear_gantry_backplate",
+      "from": [1.4, 10.6, 13.4],
+      "to": [14.6, 15.6, 14.6],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 16], "texture": "#dark" },
+        "south": { "uv": [0, 0, 16, 16], "texture": "#metal" },
+        "up": { "uv": [0, 0, 16, 4], "texture": "#metal" },
+        "down": { "uv": [0, 0, 16, 4], "texture": "#dark" }
+      }
+    },
+    {
+      "name": "rear_gantry_top_rail",
+      "from": [0.2, 15.4, 12.6],
+      "to": [15.8, 16.0, 15.0],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 3], "texture": "#metal" },
+        "south": { "uv": [0, 0, 16, 3], "texture": "#metal" },
+        "east": { "uv": [0, 0, 6, 3], "texture": "#metal" },
+        "west": { "uv": [0, 0, 6, 3], "texture": "#metal" },
+        "up": { "uv": [0, 0, 16, 6], "texture": "#metal" },
+        "down": { "uv": [0, 0, 16, 6], "texture": "#dark" }
+      }
+    },
+    {
+      "name": "monitor_right_telemetry",
+      "from": [1.0, 11.2, 12.2],
+      "to": [4.6, 14.8, 13.4],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 16], "texture": "#screen_right" },
+        "east": { "uv": [0, 0, 4, 12], "texture": "#dark" },
+        "west": { "uv": [0, 0, 4, 12], "texture": "#dark" },
+        "up": { "uv": [0, 0, 12, 4], "texture": "#dark" },
+        "down": { "uv": [0, 0, 12, 4], "texture": "#dark" }
+      }
+    },
+    {
+      "name": "monitor_center_main",
+      "from": [5.1, 11.0, 12.0],
+      "to": [10.9, 15.0, 13.4],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 16], "texture": "#screen_center" },
+        "east": { "uv": [0, 0, 4, 14], "texture": "#dark" },
+        "west": { "uv": [0, 0, 4, 14], "texture": "#dark" },
+        "up": { "uv": [0, 0, 16, 4], "texture": "#dark" },
+        "down": { "uv": [0, 0, 16, 4], "texture": "#dark" }
+      }
+    },
+    {
+      "name": "monitor_left_diagnostic",
+      "from": [11.4, 11.2, 12.2],
+      "to": [15.0, 14.8, 13.4],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 16], "texture": "#screen_left" },
+        "east": { "uv": [0, 0, 4, 12], "texture": "#dark" },
+        "west": { "uv": [0, 0, 4, 12], "texture": "#dark" },
+        "up": { "uv": [0, 0, 12, 4], "texture": "#dark" },
+        "down": { "uv": [0, 0, 12, 4], "texture": "#dark" }
+      }
+    },
+    {
+      "name": "console_vertical_cables",
+      "from": [3.0, 9.6, 12.6],
+      "to": [13.0, 11.2, 13.4],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 8], "texture": "#wires" },
+        "south": { "uv": [0, 0, 16, 8], "texture": "#wires" },
+        "east": { "uv": [0, 0, 4, 8], "texture": "#wires" },
+        "west": { "uv": [0, 0, 4, 8], "texture": "#wires" }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [30, 135, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.625, 0.625, 0.625]
+    },
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 3, 0],
+      "scale": [0.25, 0.25, 0.25]
+    },
+    "fixed": {
+      "rotation": [0, 180, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "thirdperson_righthand": {
+      "rotation": [75, 135, 0],
+      "translation": [0, 2.5, 0],
+      "scale": [0.375, 0.375, 0.375]
+    },
+    "firstperson_righthand": {
+      "rotation": [0, 135, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.4, 0.4, 0.4]
+    },
+    "firstperson_lefthand": {
+      "rotation": [0, 135, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.4, 0.4, 0.4]
+    }
+  }
+}

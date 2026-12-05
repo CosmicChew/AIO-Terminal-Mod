@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "F": "#c:ingots/ferro_copper",
+    "W": "terminalmod:silicon_wafer",
+    "B": "#c:plates/brass",
+    "S": "#c:ingots/solder"
+  },
+  "pattern": [
+    "BWB",
+    "FSF",
+    "BWB"
+  ],
+  "result": { "id": "terminalmod:micro_servo", "count": 1 }
+}

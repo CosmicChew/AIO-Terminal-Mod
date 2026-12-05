@@ -458,6 +458,7 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
         setChanged();
         if (level != null && !level.isClientSide()) {
             level.invalidateCapabilities(worldPosition);
+            level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
             ItemPipeBlock.notifyConnectedTerminals(level, worldPosition);
         }
     }
@@ -468,6 +469,7 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
         setChanged();
         if (level != null && !level.isClientSide()) {
             level.invalidateCapabilities(worldPosition);
+            level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
         }
     }
 
@@ -477,6 +479,7 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
         setChanged();
         if (level != null && !level.isClientSide()) {
             level.invalidateCapabilities(worldPosition);
+            level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
         }
     }
 
@@ -531,6 +534,9 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
                 level.setBlock(worldPosition, newState, 3);
             }
             level.invalidateCapabilities(worldPosition);
+            BlockPos neighborPos = worldPosition.relative(direction);
+            level.updateNeighborsAt(worldPosition, state.getBlock());
+            level.updateNeighborsAt(neighborPos, level.getBlockState(neighborPos).getBlock());
             ItemPipeBlock.notifyConnectedTerminals(level, worldPosition);
         }
     }
@@ -789,6 +795,9 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
 
             for (Direction dir : Direction.values()) {
                 if (curCable.equals(startPos) && fromDir != null && dir == fromDir) continue;
+                if (curUni != null && (!curUni.isItemChannelEnabled(dir) || curUni.getSideMode(dir) == CableSideMode.DISABLED)) {
+                    continue;
+                }
                 BlockPos nPos = curCable.relative(dir);
                 if (!level.isLoaded(nPos)) continue;
 
@@ -1768,6 +1777,9 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
                 if (curCable.equals(startPos) && fromDir != null && dir == fromDir) {
                     continue;
                 }
+                if (curUni != null && (!curUni.isItemChannelEnabled(dir) || curUni.getSideMode(dir) == CableSideMode.DISABLED)) {
+                    continue;
+                }
 
                 BlockPos neighborPos = curCable.relative(dir);
                 if (!level.isLoaded(neighborPos)) continue;
@@ -1942,11 +1954,21 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
             ItemPipeBlockEntity curIp = (curBe instanceof ItemPipeBlockEntity ip) ? ip : null;
 
             for (Direction d : Direction.values()) {
+                if (curUni != null && (!curUni.isItemChannelEnabled(d) || curUni.getSideMode(d) == CableSideMode.DISABLED)) {
+                    continue;
+                }
                 BlockPos nPos = curCable.relative(d);
                 if (!level.isLoaded(nPos)) continue;
 
                 Block nBlock = level.getBlockState(nPos).getBlock();
-                if (nBlock instanceof UniversalCableBlock || nBlock instanceof ItemPipeBlock) {
+                if (nBlock instanceof UniversalCableBlock) {
+                    if (level.getBlockEntity(nPos) instanceof UniversalCableBlockEntity peer
+                            && peer.isItemChannelEnabled(d.getOpposite())
+                            && peer.getSideMode(d.getOpposite()) != CableSideMode.DISABLED) {
+                        if (visited.add(nPos)) queue.add(nPos);
+                    }
+                    continue;
+                } else if (nBlock instanceof ItemPipeBlock) {
                     if (visited.add(nPos)) queue.add(nPos);
                     continue;
                 }

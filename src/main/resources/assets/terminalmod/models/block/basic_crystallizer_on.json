@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "terminalmod:block/machine_top_basic",
+    "side": "terminalmod:block/machine_side_basic",
+    "front": "terminalmod:block/basic_crystallizer_front_on"
+  }
+}

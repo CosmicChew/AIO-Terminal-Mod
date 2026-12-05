@@ -1,13 +1,35 @@
 package com.cosmicchew.terminalmod.init;
 
 import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.block.ChargeStationPlateBlock;
+import com.cosmicchew.terminalmod.block.IndustrialCropBlock;
+import com.cosmicchew.terminalmod.block.MachineTier;
+import com.cosmicchew.terminalmod.block.MachineType;
+import com.cosmicchew.terminalmod.block.NuclearReactorBlock;
+import com.cosmicchew.terminalmod.block.RubberLogBlock;
+import com.cosmicchew.terminalmod.block.SolarPanelBlock;
 import com.cosmicchew.terminalmod.block.TerminalBlock;
+import com.cosmicchew.terminalmod.block.TieredMachineBlock;
+import com.cosmicchew.terminalmod.material.AlloyType;
+import com.cosmicchew.terminalmod.material.FluidType;
+import com.cosmicchew.terminalmod.material.MetalType;
+import com.cosmicchew.terminalmod.material.MineralOreType;
+import com.cosmicchew.terminalmod.worldgen.ModTreeGrowers;
+import net.minecraft.core.particles.ColorParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.SaplingBlock;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.UntintedParticleLeavesBlock;
+import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -271,6 +293,15 @@ public class ModBlocks {
                     .sound(SoundType.NETHERITE_BLOCK)
     );
 
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.AioWorkbenchBlock> AIO_WORKBENCH = BLOCKS.registerBlock(
+            "aio_workbench",
+            com.cosmicchew.terminalmod.block.AioWorkbenchBlock::new,
+            p -> p.mapColor(MapColor.METAL)
+                    .strength(2.5F, 16.0F)
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .noOcclusion()
+    );
+
     public static final DeferredBlock<com.cosmicchew.terminalmod.block.DriveBayBlock> DRIVE_BAY = BLOCKS.registerBlock(
             "drive_bay",
             com.cosmicchew.terminalmod.block.DriveBayBlock::new,
@@ -313,40 +344,250 @@ public class ModBlocks {
                     .lightLevel(state -> state.getValue(com.cosmicchew.terminalmod.block.InductionCrusherBlock.LIT) ? 13 : 0)
     );
 
-    // Tin Ores and Metal Blocks
-    public static final DeferredBlock<Block> TIN_ORE = BLOCKS.registerBlock(
-            "tin_ore",
-            Block::new,
-            p -> p.mapColor(MapColor.STONE)
-                    .strength(3.0F, 3.0F)
-                    .requiresCorrectToolForDrops()
-                    .sound(SoundType.STONE)
+    // Chemical Factory Expansion: Rubber Tree Wood Set
+    public static final DeferredBlock<SaplingBlock> RUBBER_SAPLING = BLOCKS.registerBlock(
+            "rubber_sapling",
+            p -> new SaplingBlock(ModTreeGrowers.RUBBER, p),
+            p -> p.mapColor(MapColor.PLANT)
+                    .noCollision()
+                    .randomTicks()
+                    .instabreak()
+                    .sound(SoundType.GRASS)
+                    .pushReaction(PushReaction.DESTROY)
     );
 
-    public static final DeferredBlock<Block> DEEPSLATE_TIN_ORE = BLOCKS.registerBlock(
-            "deepslate_tin_ore",
-            Block::new,
-            p -> p.mapColor(MapColor.DEEPSLATE)
-                    .strength(4.5F, 3.0F)
-                    .requiresCorrectToolForDrops()
-                    .sound(SoundType.DEEPSLATE)
+    public static final DeferredBlock<RubberLogBlock> RUBBER_LOG = BLOCKS.registerBlock(
+            "rubber_log",
+            RubberLogBlock::new,
+            p -> p.mapColor(MapColor.PODZOL)
+                    .instrument(NoteBlockInstrument.BASS)
+                    .strength(2.0F)
+                    .sound(SoundType.WOOD)
+                    .ignitedByLava()
     );
 
-    public static final DeferredBlock<Block> RAW_TIN_BLOCK = BLOCKS.registerBlock(
-            "raw_tin_block",
-            Block::new,
-            p -> p.mapColor(MapColor.RAW_IRON)
-                    .strength(5.0F, 6.0F)
-                    .requiresCorrectToolForDrops()
-                    .sound(SoundType.STONE)
+    public static final DeferredBlock<RotatedPillarBlock> STRIPPED_RUBBER_LOG = BLOCKS.registerBlock(
+            "stripped_rubber_log",
+            RotatedPillarBlock::new,
+            p -> p.mapColor(MapColor.WOOD)
+                    .instrument(NoteBlockInstrument.BASS)
+                    .strength(2.0F)
+                    .sound(SoundType.WOOD)
+                    .ignitedByLava()
     );
 
-    public static final DeferredBlock<Block> TIN_BLOCK = BLOCKS.registerBlock(
-            "tin_block",
-            Block::new,
-            p -> p.mapColor(MapColor.METAL)
-                    .strength(5.0F, 6.0F)
-                    .requiresCorrectToolForDrops()
-                    .sound(SoundType.METAL)
+    public static final DeferredBlock<UntintedParticleLeavesBlock> RUBBER_LEAVES = BLOCKS.registerBlock(
+            "rubber_leaves",
+            p -> new UntintedParticleLeavesBlock(0.01F, ColorParticleOption.create(ParticleTypes.TINTED_LEAVES, 0xFF3E7A38), p),
+            p -> p.mapColor(MapColor.PLANT)
+                    .strength(0.2F)
+                    .randomTicks()
+                    .sound(SoundType.GRASS)
+                    .noOcclusion()
+                    .isValidSpawn((state, getter, pos, entityType) -> false)
+                    .isSuffocating((state, getter, pos) -> false)
+                    .isViewBlocking((state, getter, pos) -> false)
+                    .ignitedByLava()
+                    .pushReaction(PushReaction.DESTROY)
+                    .isRedstoneConductor((state, getter, pos) -> false)
     );
+
+    public static final DeferredBlock<Block> RUBBER_PLANKS = BLOCKS.registerBlock(
+            "rubber_planks",
+            Block::new,
+            p -> p.mapColor(MapColor.WOOD)
+                    .instrument(NoteBlockInstrument.BASS)
+                    .strength(2.0F, 3.0F)
+                    .sound(SoundType.WOOD)
+                    .ignitedByLava()
+    );
+
+    // Industrial Crops: Industrial Hemp & Mulberry (8-stage CropBlocks)
+    public static final DeferredBlock<IndustrialCropBlock> INDUSTRIAL_HEMP_CROP = BLOCKS.registerBlock(
+            "industrial_hemp_crop",
+            p -> new IndustrialCropBlock(p, ModItems.INDUSTRIAL_HEMP_SEEDS),
+            p -> p.mapColor(MapColor.PLANT)
+                    .noCollision()
+                    .randomTicks()
+                    .instabreak()
+                    .sound(SoundType.CROP)
+                    .pushReaction(PushReaction.DESTROY)
+    );
+
+    public static final DeferredBlock<IndustrialCropBlock> MULBERRY_CROP = BLOCKS.registerBlock(
+            "mulberry_crop",
+            p -> new IndustrialCropBlock(p, ModItems.MULBERRY_SEEDS),
+            p -> p.mapColor(MapColor.PLANT)
+                    .noCollision()
+                    .randomTicks()
+                    .instabreak()
+                    .sound(SoundType.CROP)
+                    .pushReaction(PushReaction.DESTROY)
+    );
+
+    // Enum-Driven Real-World Metals: Stone/Deepslate Ores, Raw Metal Blocks, and Storage Blocks (includes Tin)
+    public static final Map<MetalType, DeferredBlock<Block>> METAL_ORES = new EnumMap<>(MetalType.class);
+    public static final Map<MetalType, DeferredBlock<Block>> DEEPSLATE_METAL_ORES = new EnumMap<>(MetalType.class);
+    public static final Map<MetalType, DeferredBlock<Block>> RAW_METAL_BLOCKS = new EnumMap<>(MetalType.class);
+    public static final Map<MetalType, DeferredBlock<Block>> METAL_BLOCKS = new EnumMap<>(MetalType.class);
+
+    // Enum-Driven Mineral & Gem Ores (Graphite, Corundum, Kimberlite)
+    public static final Map<MineralOreType, DeferredBlock<Block>> MINERAL_ORES = new EnumMap<>(MineralOreType.class);
+    public static final Map<MineralOreType, DeferredBlock<Block>> DEEPSLATE_MINERAL_ORES = new EnumMap<>(MineralOreType.class);
+
+    // Enum-Driven Alloy Storage Blocks
+    public static final Map<AlloyType, DeferredBlock<Block>> ALLOY_BLOCKS = new EnumMap<>(AlloyType.class);
+
+    // Enum-Driven Industrial Fluid Blocks
+    public static final Map<FluidType, DeferredBlock<LiquidBlock>> FLUID_BLOCKS = new EnumMap<>(FluidType.class);
+
+    // Enum-Driven Tiered Processing Machines (5 MachineTypes x 4 MachineTiers = 20 Blocks)
+    public static final Map<MachineType, Map<MachineTier, DeferredBlock<TieredMachineBlock>>> TIERED_MACHINES =
+            new EnumMap<>(MachineType.class);
+
+    // Phase 3: Tiered Solar Panels, Nuclear Reactors & Charge Station Plates
+    public static final Map<MachineTier, DeferredBlock<SolarPanelBlock>> SOLAR_PANELS = new EnumMap<>(MachineTier.class);
+    public static final Map<MachineTier, DeferredBlock<NuclearReactorBlock>> NUCLEAR_REACTORS = new EnumMap<>(MachineTier.class);
+    public static final Map<MachineTier, DeferredBlock<ChargeStationPlateBlock>> CHARGE_STATION_PLATES = new EnumMap<>(MachineTier.class);
+
+    static {
+        for (MetalType metal : MetalType.values()) {
+            METAL_ORES.put(metal, BLOCKS.registerBlock(
+                    metal.getOreId(),
+                    Block::new,
+                    p -> p.mapColor(MapColor.STONE)
+                            .strength(metal.getOreHardness(), Math.max(3.0F, metal.getOreHardness()))
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.STONE)
+            ));
+
+            DEEPSLATE_METAL_ORES.put(metal, BLOCKS.registerBlock(
+                    metal.getDeepslateOreId(),
+                    Block::new,
+                    p -> p.mapColor(MapColor.DEEPSLATE)
+                            .strength(metal.getDeepslateOreHardness(), Math.max(3.0F, metal.getDeepslateOreHardness()))
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.DEEPSLATE)
+            ));
+
+            RAW_METAL_BLOCKS.put(metal, BLOCKS.registerBlock(
+                    metal.getRawBlockId(),
+                    Block::new,
+                    p -> p.mapColor(MapColor.RAW_IRON)
+                            .strength(metal.getBlockHardness(), Math.max(6.0F, metal.getBlockHardness()))
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.STONE)
+            ));
+
+            METAL_BLOCKS.put(metal, BLOCKS.registerBlock(
+                    metal.getStorageBlockId(),
+                    Block::new,
+                    p -> p.mapColor(metal.getMapColor())
+                            .strength(metal.getBlockHardness(), Math.max(6.0F, metal.getBlockHardness()))
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.METAL)
+            ));
+        }
+
+        for (MineralOreType mineral : MineralOreType.values()) {
+            MINERAL_ORES.put(mineral, BLOCKS.registerBlock(
+                    mineral.getOreId(),
+                    Block::new,
+                    p -> p.mapColor(MapColor.STONE)
+                            .strength(mineral.getOreHardness(), Math.max(3.0F, mineral.getOreHardness()))
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.STONE)
+            ));
+
+            DEEPSLATE_MINERAL_ORES.put(mineral, BLOCKS.registerBlock(
+                    mineral.getDeepslateOreId(),
+                    Block::new,
+                    p -> p.mapColor(MapColor.DEEPSLATE)
+                            .strength(mineral.getDeepslateOreHardness(), Math.max(3.0F, mineral.getDeepslateOreHardness()))
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.DEEPSLATE)
+            ));
+        }
+
+        for (AlloyType alloy : AlloyType.values()) {
+            ALLOY_BLOCKS.put(alloy, BLOCKS.registerBlock(
+                    alloy.getStorageBlockId(),
+                    Block::new,
+                    p -> p.mapColor(alloy.getMapColor())
+                            .strength(alloy.getBlockHardness(), Math.max(6.0F, alloy.getBlockHardness()))
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.METAL)
+            ));
+        }
+
+        for (FluidType fluid : FluidType.values()) {
+            FLUID_BLOCKS.put(fluid, BLOCKS.registerBlock(
+                    fluid.getId(),
+                    p -> new LiquidBlock(ModFluids.SOURCES.get(fluid).get(), p),
+                    p -> p.mapColor(fluid.getMapColor())
+                            .replaceable()
+                            .noCollision()
+                            .strength(100.0F)
+                            .pushReaction(PushReaction.DESTROY)
+                            .noLootTable()
+                            .liquid()
+                            .sound(SoundType.EMPTY)
+            ));
+        }
+
+        for (MachineType machineType : MachineType.values()) {
+            Map<MachineTier, DeferredBlock<TieredMachineBlock>> tierMap = new EnumMap<>(MachineTier.class);
+            for (MachineTier tier : MachineTier.values()) {
+                tierMap.put(tier, BLOCKS.registerBlock(
+                        machineType.getBlockId(tier),
+                        p -> new TieredMachineBlock(p, machineType, tier),
+                        p -> p.mapColor(MapColor.METAL)
+                                .strength(3.0F + tier.getTierIndex() * 1.5F, 12.0F + tier.getTierIndex() * 6.0F)
+                                .requiresCorrectToolForDrops()
+                                .sound(SoundType.METAL)
+                                .lightLevel(state -> state.getValue(TieredMachineBlock.LIT) ? 13 : 0)
+                ));
+            }
+            TIERED_MACHINES.put(machineType, tierMap);
+        }
+
+        for (MachineTier tier : MachineTier.values()) {
+            SOLAR_PANELS.put(tier, BLOCKS.registerBlock(
+                    tier.getId() + "_solar_panel",
+                    p -> new SolarPanelBlock(p, tier),
+                    p -> p.mapColor(MapColor.COLOR_BLUE)
+                            .strength(2.5F + tier.getTierIndex(), 10.0F)
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.METAL)
+                            .noOcclusion()
+            ));
+
+            NUCLEAR_REACTORS.put(tier, BLOCKS.registerBlock(
+                    tier.getId() + "_nuclear_reactor",
+                    p -> new NuclearReactorBlock(p, tier),
+                    p -> p.mapColor(MapColor.METAL)
+                            .strength(5.0F + tier.getTierIndex() * 2.0F, 30.0F + tier.getTierIndex() * 15.0F)
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.NETHERITE_BLOCK)
+                            .lightLevel(state -> state.getValue(NuclearReactorBlock.LIT) ? 13 : 0)
+            ));
+
+            CHARGE_STATION_PLATES.put(tier, BLOCKS.registerBlock(
+                    tier.getId() + "_charge_station_plate",
+                    p -> new ChargeStationPlateBlock(p, tier),
+                    p -> p.mapColor(MapColor.METAL)
+                            .strength(2.5F + tier.getTierIndex(), 10.0F)
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.METAL)
+                            .noOcclusion()
+                            .lightLevel(state -> state.getValue(ChargeStationPlateBlock.CHARGING) ? 10 : 0)
+            ));
+        }
+    }
+
+    // Backwards-compatible aliases for Tin blocks (unified under MetalType.TIN)
+    public static final DeferredBlock<Block> TIN_ORE = METAL_ORES.get(MetalType.TIN);
+    public static final DeferredBlock<Block> DEEPSLATE_TIN_ORE = DEEPSLATE_METAL_ORES.get(MetalType.TIN);
+    public static final DeferredBlock<Block> RAW_TIN_BLOCK = RAW_METAL_BLOCKS.get(MetalType.TIN);
+    public static final DeferredBlock<Block> TIN_BLOCK = METAL_BLOCKS.get(MetalType.TIN);
 }

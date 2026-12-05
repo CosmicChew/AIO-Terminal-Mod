@@ -1,7 +1,16 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:raw_tin",
-    "#c:raw_materials/tin"
+    "#c:raw_materials/tin",
+    "#c:raw_materials/zinc",
+    "#c:raw_materials/lead",
+    "#c:raw_materials/aluminum",
+    "#c:raw_materials/silver",
+    "#c:raw_materials/nickel",
+    "#c:raw_materials/lithium",
+    "#c:raw_materials/titanium",
+    "#c:raw_materials/tungsten",
+    "#c:raw_materials/uranium",
+    "terminalmod:raw_graphite"
   ]
 }

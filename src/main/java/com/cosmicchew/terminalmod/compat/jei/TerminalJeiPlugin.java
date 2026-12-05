@@ -1,16 +1,38 @@
 package com.cosmicchew.terminalmod.compat.jei;
 
 import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.block.MachineTier;
+import com.cosmicchew.terminalmod.block.MachineType;
+import com.cosmicchew.terminalmod.client.AlloySmelterScreen;
 import com.cosmicchew.terminalmod.client.BasicCrusherScreen;
+import com.cosmicchew.terminalmod.client.CentrifugeScreen;
+import com.cosmicchew.terminalmod.client.CrystallizerScreen;
+import com.cosmicchew.terminalmod.client.DistillationRefineryScreen;
+import com.cosmicchew.terminalmod.client.ElectrolyzerScreen;
+import com.cosmicchew.terminalmod.client.LiquidMixerScreen;
+import com.cosmicchew.terminalmod.client.SlicerScreen;
 import com.cosmicchew.terminalmod.client.TerminalScreen;
 import com.cosmicchew.terminalmod.init.ModBlocks;
 import com.cosmicchew.terminalmod.init.ModItems;
 import com.cosmicchew.terminalmod.init.ModMenuTypes;
 import com.cosmicchew.terminalmod.init.ModRecipeTypes;
+import com.cosmicchew.terminalmod.menu.AlloySmelterMenu;
+import com.cosmicchew.terminalmod.menu.CentrifugeMenu;
+import com.cosmicchew.terminalmod.menu.CrystallizerMenu;
+import com.cosmicchew.terminalmod.menu.ElectrolyzerMenu;
 import com.cosmicchew.terminalmod.menu.LeftPanel;
+import com.cosmicchew.terminalmod.menu.LiquidMixerMenu;
 import com.cosmicchew.terminalmod.menu.ModuleType;
+import com.cosmicchew.terminalmod.menu.SlicerMenu;
 import com.cosmicchew.terminalmod.menu.TerminalMenu;
+import com.cosmicchew.terminalmod.recipe.AlloySmeltingRecipe;
+import com.cosmicchew.terminalmod.recipe.CentrifugingRecipe;
 import com.cosmicchew.terminalmod.recipe.CrushingRecipe;
+import com.cosmicchew.terminalmod.recipe.CrystallizingRecipe;
+import com.cosmicchew.terminalmod.recipe.DistillingRecipe;
+import com.cosmicchew.terminalmod.recipe.ElectrolyzingRecipe;
+import com.cosmicchew.terminalmod.recipe.LiquidMixingRecipe;
+import com.cosmicchew.terminalmod.recipe.SlicingRecipe;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.RecipeTypes;
@@ -45,43 +67,93 @@ public class TerminalJeiPlugin implements IModPlugin {
 
     public static final RecipeType<CrushingRecipe> CRUSHING_TYPE =
             RecipeType.create(TerminalMod.MODID, "crushing", CrushingRecipe.class);
+    public static final RecipeType<AlloySmeltingRecipe> ALLOY_SMELTING_TYPE =
+            RecipeType.create(TerminalMod.MODID, "alloy_smelting", AlloySmeltingRecipe.class);
+    public static final RecipeType<LiquidMixingRecipe> LIQUID_MIXING_TYPE =
+            RecipeType.create(TerminalMod.MODID, "liquid_mixing", LiquidMixingRecipe.class);
+    public static final RecipeType<CentrifugingRecipe> CENTRIFUGING_TYPE =
+            RecipeType.create(TerminalMod.MODID, "centrifuging", CentrifugingRecipe.class);
+    public static final RecipeType<CrystallizingRecipe> CRYSTALLIZING_TYPE =
+            RecipeType.create(TerminalMod.MODID, "crystallizing", CrystallizingRecipe.class);
+    public static final RecipeType<SlicingRecipe> SLICING_TYPE =
+            RecipeType.create(TerminalMod.MODID, "slicing", SlicingRecipe.class);
+    public static final RecipeType<ElectrolyzingRecipe> ELECTROLYZING_TYPE =
+            RecipeType.create(TerminalMod.MODID, "electrolyzing", ElectrolyzingRecipe.class);
+    public static final RecipeType<DistillingRecipe> DISTILLING_TYPE =
+            RecipeType.create(TerminalMod.MODID, "distilling", DistillingRecipe.class);
 
     private static mezz.jei.api.runtime.IJeiRuntime jeiRuntime = null;
 
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
-        registration.addRecipeCategories(new CrushingRecipeCategory(registration.getJeiHelpers().getGuiHelper()));
+        var guiHelper = registration.getJeiHelpers().getGuiHelper();
+        registration.addRecipeCategories(
+                new CrushingRecipeCategory(guiHelper),
+                new TieredMachineRecipeCategories.AlloySmeltingCategory(guiHelper),
+                new TieredMachineRecipeCategories.LiquidMixingCategory(guiHelper),
+                new TieredMachineRecipeCategories.CentrifugingCategory(guiHelper),
+                new TieredMachineRecipeCategories.CrystallizingCategory(guiHelper),
+                new TieredMachineRecipeCategories.SlicingCategory(guiHelper),
+                new TieredMachineRecipeCategories.ElectrolyzingCategory(guiHelper),
+                new TieredMachineRecipeCategories.DistillingCategory(guiHelper)
+        );
     }
 
-    @Override
-    public void registerRecipes(IRecipeRegistration registration) {
-        List<CrushingRecipe> recipes = new ArrayList<>();
+    private static <I extends net.minecraft.world.item.crafting.RecipeInput, R extends net.minecraft.world.item.crafting.Recipe<I>> List<R> collectRecipes(
+            net.minecraft.world.item.crafting.RecipeType<R> mcType,
+            Class<R> clazz
+    ) {
+        List<R> recipes = new ArrayList<>();
         try {
             net.minecraft.world.item.crafting.RecipeMap recipeMap = mezz.jei.common.Internal.getClientSyncedRecipes();
             if (recipeMap != null && !recipeMap.values().isEmpty()) {
-                recipes.addAll(recipeMap.byType(ModRecipeTypes.CRUSHING.get())
-                        .stream()
-                        .map(RecipeHolder::value)
-                        .toList());
+                recipes.addAll(recipeMap.byType(mcType).stream().map(RecipeHolder::value).toList());
             }
         } catch (Throwable ignored) {}
-
         if (recipes.isEmpty()) {
             try {
                 Minecraft mc = Minecraft.getInstance();
                 if (mc.getSingleplayerServer() != null && mc.getSingleplayerServer().getRecipeManager() != null) {
                     recipes.addAll(mc.getSingleplayerServer().getRecipeManager()
-                            .getRecipes()
-                            .stream()
+                            .getRecipes().stream()
                             .map(RecipeHolder::value)
-                            .filter(CrushingRecipe.class::isInstance)
-                            .map(CrushingRecipe.class::cast)
+                            .filter(clazz::isInstance)
+                            .map(clazz::cast)
                             .toList());
                 }
             } catch (Throwable ignored) {}
         }
-        if (!recipes.isEmpty()) {
-            registration.addRecipes(CRUSHING_TYPE, recipes);
+        return recipes;
+    }
+
+    @Override
+    public void registerRecipes(IRecipeRegistration registration) {
+        registerIfNotEmpty(registration, CRUSHING_TYPE, collectRecipes(ModRecipeTypes.CRUSHING.get(), CrushingRecipe.class));
+        registerIfNotEmpty(registration, ALLOY_SMELTING_TYPE, collectRecipes(ModRecipeTypes.ALLOY_SMELTING.get(), AlloySmeltingRecipe.class));
+        registerIfNotEmpty(registration, LIQUID_MIXING_TYPE, collectRecipes(ModRecipeTypes.LIQUID_MIXING.get(), LiquidMixingRecipe.class));
+        registerIfNotEmpty(registration, CENTRIFUGING_TYPE, collectRecipes(ModRecipeTypes.CENTRIFUGING.get(), CentrifugingRecipe.class));
+        registerIfNotEmpty(registration, CRYSTALLIZING_TYPE, collectRecipes(ModRecipeTypes.CRYSTALLIZING.get(), CrystallizingRecipe.class));
+        registerIfNotEmpty(registration, SLICING_TYPE, collectRecipes(ModRecipeTypes.SLICING.get(), SlicingRecipe.class));
+        registerIfNotEmpty(registration, ELECTROLYZING_TYPE, collectRecipes(ModRecipeTypes.ELECTROLYZING.get(), ElectrolyzingRecipe.class));
+        registerIfNotEmpty(registration, DISTILLING_TYPE, collectRecipes(ModRecipeTypes.DISTILLING.get(), DistillingRecipe.class));
+
+        // JEI info pages for AIO Workbench Tier Upgrades & Modular Suit Cards
+        registration.addIngredientInfo(
+                List.of(
+                        new ItemStack(ModItems.MEK_SOLAR_MODULE.get()),
+                        new ItemStack(ModItems.MEK_NUCLEAR_MODULE.get()),
+                        new ItemStack(ModItems.AIO_WORKBENCH.get())
+                ),
+                mezz.jei.api.constants.VanillaTypes.ITEM_STACK,
+                net.minecraft.network.chat.Component.literal(
+                        "Dock any AIO Mek Suit piece (Helmet, Chestplate, Leggings, or Boots) in an AIO Workbench to install Charge Tier Upgrades (Solar / Nuclear) and per-piece Modular Cards. All stored FE, modules, enchantments, and names are preserved. Solar tier and higher enable passive FE/AE/J Inventory Power Sharing."
+                )
+        );
+    }
+
+    private static <R> void registerIfNotEmpty(IRecipeRegistration registration, RecipeType<R> type, List<R> list) {
+        if (!list.isEmpty()) {
+            registration.addRecipes(type, list);
         }
     }
 
@@ -132,6 +204,17 @@ public class TerminalJeiPlugin implements IModPlugin {
         ItemStack inductionCrusher = new ItemStack(ModItems.INDUCTION_CRUSHER_BLOCK_ITEM.get());
         registration.addCraftingStation(CRUSHING_TYPE, basicCrusher);
         registration.addCraftingStation(CRUSHING_TYPE, inductionCrusher);
+
+        // Phase 2 Tiered Processing Machines (all 4 tiers per category)
+        for (MachineTier tier : MachineTier.values()) {
+            registration.addCraftingStation(ALLOY_SMELTING_TYPE, new ItemStack(ModItems.TIERED_MACHINE_ITEMS.get(MachineType.ALLOY_SMELTER).get(tier).get()));
+            registration.addCraftingStation(LIQUID_MIXING_TYPE, new ItemStack(ModItems.TIERED_MACHINE_ITEMS.get(MachineType.LIQUID_MIXER).get(tier).get()));
+            registration.addCraftingStation(CENTRIFUGING_TYPE, new ItemStack(ModItems.TIERED_MACHINE_ITEMS.get(MachineType.CENTRIFUGE).get(tier).get()));
+            registration.addCraftingStation(CRYSTALLIZING_TYPE, new ItemStack(ModItems.TIERED_MACHINE_ITEMS.get(MachineType.CRYSTALLIZER).get(tier).get()));
+            registration.addCraftingStation(SLICING_TYPE, new ItemStack(ModItems.TIERED_MACHINE_ITEMS.get(MachineType.SLICER).get(tier).get()));
+            registration.addCraftingStation(ELECTROLYZING_TYPE, new ItemStack(ModItems.TIERED_MACHINE_ITEMS.get(MachineType.ELECTROLYZER).get(tier).get()));
+            registration.addCraftingStation(DISTILLING_TYPE, new ItemStack(ModItems.TIERED_MACHINE_ITEMS.get(MachineType.DISTILLATION_REFINERY).get(tier).get()));
+        }
     }
 
     @Override
@@ -148,6 +231,20 @@ public class TerminalJeiPlugin implements IModPlugin {
                 TerminalMenu.PLAYER_INVENTORY_SLOT_START,
                 TerminalMenu.PLAYER_INVENTORY_SLOT_COUNT
         );
+
+        // Phase 2 Tiered Processing Machine '+' Transfer Handlers
+        registration.addRecipeTransferHandler(AlloySmelterMenu.class, ModMenuTypes.ALLOY_SMELTER_MENU.get(),
+                ALLOY_SMELTING_TYPE, AlloySmelterMenu.INPUT_START, AlloySmelterMenu.INPUT_COUNT, AlloySmelterMenu.INV_START, 36);
+        registration.addRecipeTransferHandler(LiquidMixerMenu.class, ModMenuTypes.LIQUID_MIXER_MENU.get(),
+                LIQUID_MIXING_TYPE, LiquidMixerMenu.INPUT_START, LiquidMixerMenu.INPUT_COUNT, LiquidMixerMenu.INV_START, 36);
+        registration.addRecipeTransferHandler(CentrifugeMenu.class, ModMenuTypes.CENTRIFUGE_MENU.get(),
+                CENTRIFUGING_TYPE, CentrifugeMenu.INPUT_START, CentrifugeMenu.INPUT_COUNT, CentrifugeMenu.INV_START, 36);
+        registration.addRecipeTransferHandler(CrystallizerMenu.class, ModMenuTypes.CRYSTALLIZER_MENU.get(),
+                CRYSTALLIZING_TYPE, CrystallizerMenu.INPUT_START, CrystallizerMenu.INPUT_COUNT, CrystallizerMenu.INV_START, 36);
+        registration.addRecipeTransferHandler(SlicerMenu.class, ModMenuTypes.SLICER_MENU.get(),
+                SLICING_TYPE, SlicerMenu.INPUT_START, SlicerMenu.INPUT_COUNT, SlicerMenu.INV_START, 36);
+        registration.addRecipeTransferHandler(ElectrolyzerMenu.class, ModMenuTypes.ELECTROLYZER_MENU.get(),
+                ELECTROLYZING_TYPE, ElectrolyzerMenu.INPUT_START, ElectrolyzerMenu.INPUT_COUNT, ElectrolyzerMenu.INV_START, 36);
     }
 
     @Override
@@ -168,8 +265,14 @@ public class TerminalJeiPlugin implements IModPlugin {
                 int left = screen.getScreenLeftPos();
                 int top = screen.getScreenTopPos();
 
-                // External Left Tab Strip (Upgrades, Trading Hall, Farm, Ranching, Sort, JEI Sync)
-                areas.add(new Rect2i(left - TerminalScreen.SIDE_TAB_WIDTH, top + 20, TerminalScreen.SIDE_TAB_WIDTH, 135));
+                // External Left Tab Strip (Upgrades, Trading Hall, Farm, Ranching, Sort, JEI Sync, Mek Rail tab)
+                areas.add(new Rect2i(left - TerminalScreen.SIDE_TAB_WIDTH, top + 20, TerminalScreen.SIDE_TAB_WIDTH,
+                        screen.getMenu().isMekSuitTerminal() ? 170 : 148));
+
+                // AIO Mek Suit Modular Adjustment Rail (exclusively when opened via Mek Suit Terminal)
+                if (screen.isMekSuitRailVisible()) {
+                    areas.add(screen.getMekSuitRailBounds());
+                }
 
                 // External Right Tab Strip (Workstations toggle + Height toggle)
                 areas.add(new Rect2i(left + TerminalScreen.CHASSIS_WIDTH, top + 20, TerminalScreen.SIDE_TAB_WIDTH, 48));
@@ -231,5 +334,14 @@ public class TerminalJeiPlugin implements IModPlugin {
         // Basic Crusher & Induction Crusher Progress Arrow Recipe Click Area
         registration.addRecipeClickArea(BasicCrusherScreen.class, 119, 34, 24, 16, CRUSHING_TYPE);
         registration.addRecipeClickArea(com.cosmicchew.terminalmod.client.InductionCrusherScreen.class, 119, 34, 24, 16, CRUSHING_TYPE);
+
+        // Phase 2 Tiered Processing Machine Progress Arrow Recipe Click Areas
+        registration.addRecipeClickArea(AlloySmelterScreen.class, 100, 35, 24, 16, ALLOY_SMELTING_TYPE);
+        registration.addRecipeClickArea(LiquidMixerScreen.class, 88, 35, 24, 16, LIQUID_MIXING_TYPE);
+        registration.addRecipeClickArea(CentrifugeScreen.class, 68, 35, 24, 16, CENTRIFUGING_TYPE);
+        registration.addRecipeClickArea(CrystallizerScreen.class, 86, 35, 24, 16, CRYSTALLIZING_TYPE);
+        registration.addRecipeClickArea(SlicerScreen.class, 82, 35, 24, 16, SLICING_TYPE);
+        registration.addRecipeClickArea(ElectrolyzerScreen.class, 68, 35, 24, 16, ELECTROLYZING_TYPE);
+        registration.addRecipeClickArea(DistillationRefineryScreen.class, 56, 35, 24, 16, DISTILLING_TYPE);
     }
 }

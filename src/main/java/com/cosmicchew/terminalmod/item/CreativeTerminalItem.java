@@ -148,7 +148,7 @@ public class CreativeTerminalItem extends TerminalItem {
             modified = true;
         }
 
-        // 8. Agriculture Chips (all 28 chips)
+        // 8. Agriculture Chips (all 30 chips)
         Item[] farmChips = new Item[] {
                 ModItems.WHEAT_FARM_CHIP.get(),
                 ModItems.CARROT_FARM_CHIP.get(),
@@ -177,16 +177,18 @@ public class CreativeTerminalItem extends TerminalItem {
                 ModItems.DARK_OAK_FOREST_CHIP.get(),
                 ModItems.CHERRY_FOREST_CHIP.get(),
                 ModItems.MANGROVE_FOREST_CHIP.get(),
-                ModItems.PALE_OAK_FOREST_CHIP.get()
+                ModItems.PALE_OAK_FOREST_CHIP.get(),
+                ModItems.INDUSTRIAL_HEMP_FARM_CHIP.get(),
+                ModItems.MULBERRY_FARM_CHIP.get()
         };
         ListTag agList = tag.getList("AgricultureChips").orElse(new ListTag());
-        boolean[] hasAgSlot = new boolean[28];
+        boolean[] hasAgSlot = new boolean[farmChips.length];
         for (int i = 0; i < agList.size(); i++) {
             CompoundTag at = agList.getCompound(i).orElse(new CompoundTag());
             int s = at.getIntOr("Slot", -1);
-            if (s >= 0 && s < 28) hasAgSlot[s] = true;
+            if (s >= 0 && s < farmChips.length) hasAgSlot[s] = true;
         }
-        for (int i = 0; i < 28; i++) {
+        for (int i = 0; i < farmChips.length; i++) {
             if (!hasAgSlot[i]) {
                 CompoundTag at = new CompoundTag();
                 at.putInt("Slot", i);

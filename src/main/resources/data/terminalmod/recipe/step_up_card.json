@@ -1,0 +1,19 @@
+{
+    "type":  "minecraft:crafting_shaped",
+    "category":  "equipment",
+    "key":  {
+                "C":  "terminalmod:basic_chip",
+                "T":  "#c:plates/titanium",
+                "P":  "minecraft:piston",
+                "H":  "terminalmod:hydraulic_actuator"
+            },
+    "pattern":  [
+                    "TPT",
+                    "HCH",
+                    "TPT"
+                ],
+    "result":  {
+                   "id":  "terminalmod:step_up_card",
+                   "count":  1
+               }
+}

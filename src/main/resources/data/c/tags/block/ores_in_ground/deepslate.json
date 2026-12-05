@@ -1,0 +1,18 @@
+{
+  "replace": false,
+  "values": [
+    "terminalmod:deepslate_tin_ore",
+    "terminalmod:deepslate_zinc_ore",
+    "terminalmod:deepslate_lead_ore",
+    "terminalmod:deepslate_aluminum_ore",
+    "terminalmod:deepslate_silver_ore",
+    "terminalmod:deepslate_nickel_ore",
+    "terminalmod:deepslate_lithium_ore",
+    "terminalmod:deepslate_titanium_ore",
+    "terminalmod:deepslate_tungsten_ore",
+    "terminalmod:deepslate_uranium_ore",
+    "terminalmod:deepslate_graphite_ore",
+    "terminalmod:deepslate_corundum_ore",
+    "terminalmod:deepslate_kimberlite_ore"
+  ]
+}

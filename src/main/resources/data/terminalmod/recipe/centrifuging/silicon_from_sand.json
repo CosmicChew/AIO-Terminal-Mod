@@ -1,0 +1,10 @@
+{
+  "type": "terminalmod:centrifuging",
+  "item_input": { "ingredient": "#c:sands", "count": 2 },
+  "item_outputs": [
+    { "item": { "id": "terminalmod:silicon_dust", "count": 2 }, "chance": 1.0 },
+    { "item": { "id": "terminalmod:fiberglass_thread", "count": 1 }, "chance": 0.25 }
+  ],
+  "processing_time": 120,
+  "energy": 2400
+}

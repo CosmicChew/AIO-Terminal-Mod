@@ -1,6 +1,19 @@
 package com.cosmicchew.terminalmod.init;
 
 import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.block.MachineTier;
+import com.cosmicchew.terminalmod.block.MachineType;
+import com.cosmicchew.terminalmod.item.AioMekArmorItem;
+import com.cosmicchew.terminalmod.item.DrillTier;
+import com.cosmicchew.terminalmod.item.MiningDrillItem;
+import com.cosmicchew.terminalmod.item.SuitChargeModule;
+import com.cosmicchew.terminalmod.material.AlloyType;
+import com.cosmicchew.terminalmod.material.FluidType;
+import com.cosmicchew.terminalmod.material.GemType;
+import com.cosmicchew.terminalmod.material.HammerTier;
+import com.cosmicchew.terminalmod.material.MetalType;
+import com.cosmicchew.terminalmod.material.MineralOreType;
+import com.cosmicchew.terminalmod.material.VanillaPlateType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -119,6 +132,8 @@ public class ModCreativeTabs {
                         output.accept(ModItems.CHERRY_FOREST_CHIP.get());
                         output.accept(ModItems.MANGROVE_FOREST_CHIP.get());
                         output.accept(ModItems.PALE_OAK_FOREST_CHIP.get());
+                        output.accept(ModItems.INDUSTRIAL_HEMP_FARM_CHIP.get());
+                        output.accept(ModItems.MULBERRY_FARM_CHIP.get());
 
                         // Modular Mob Grinding System
                         output.accept(ModItems.MOB_GRIND_MODULE.get());
@@ -126,22 +141,129 @@ public class ModCreativeTabs {
                         output.accept(ModItems.ESSENCE_CHAMBER_BLOCK_ITEM.get());
                         output.accept(ModItems.COMPRESSION_MACHINE_BLOCK_ITEM.get());
 
-                        // Basic Crusher, Induction Crusher & Ore Dusts
+                        // Basic Crusher, Induction Crusher & Vanilla Dusts/Plates
                         output.accept(ModItems.BASIC_CRUSHER_BLOCK_ITEM.get());
                         output.accept(ModItems.INDUCTION_CRUSHER_BLOCK_ITEM.get());
+
+                        // Tiered Processing Machines (Basic -> Ultimate)
+                        for (MachineType machineType : MachineType.values()) {
+                            for (MachineTier tier : MachineTier.values()) {
+                                output.accept(ModItems.TIERED_MACHINE_ITEMS.get(machineType).get(tier).get());
+                            }
+                        }
+
                         output.accept(ModItems.IRON_DUST.get());
                         output.accept(ModItems.COPPER_DUST.get());
                         output.accept(ModItems.GOLD_DUST.get());
+                        for (VanillaPlateType vanillaPlate : VanillaPlateType.values()) {
+                            output.accept(ModItems.VANILLA_PLATES.get(vanillaPlate).get());
+                        }
 
-                        // Tin Materials & Blocks
-                        output.accept(ModItems.RAW_TIN.get());
-                        output.accept(ModItems.TIN_INGOT.get());
-                        output.accept(ModItems.TIN_DUST.get());
-                        output.accept(ModItems.TIN_NUGGET.get());
-                        output.accept(ModItems.TIN_ORE_BLOCK_ITEM.get());
-                        output.accept(ModItems.DEEPSLATE_TIN_ORE_BLOCK_ITEM.get());
-                        output.accept(ModItems.RAW_TIN_BLOCK_ITEM.get());
-                        output.accept(ModItems.TIN_BLOCK_ITEM.get());
+                        // Tiered Industrial Hammers
+                        for (HammerTier hammer : HammerTier.values()) {
+                            output.accept(ModItems.HAMMERS.get(hammer).get());
+                        }
+
+                        // Tiered Powered Mining Drills (Uncharged & Pre-Charged in Creative)
+                        for (DrillTier drillTier : DrillTier.values()) {
+                            MiningDrillItem drillItem = ModItems.MINING_DRILLS.get(drillTier).get();
+                            output.accept(drillItem);
+                            output.accept(MiningDrillItem.createChargedStack(drillItem));
+                        }
+
+                        // Phase 4: AIO Mek Suit Sub-Components, Modules & 4-Piece Suit
+                        output.accept(ModItems.MICRO_SERVO.get());
+                        output.accept(ModItems.HYDRAULIC_ACTUATOR.get());
+                        output.accept(ModItems.BALLISTIC_LINER.get());
+                        output.accept(ModItems.EXOSKELETON_FRAME.get());
+                        output.accept(ModItems.MEK_POWER_CORE.get());
+                        output.accept(ModItems.MEK_SOLAR_MODULE.get());
+                        output.accept(ModItems.MEK_NUCLEAR_MODULE.get());
+                        output.accept(ModItems.AIO_MEK_HELMET.get());
+                        output.accept(ModItems.AIO_MEK_CHESTPLATE.get());
+                        output.accept(ModItems.AIO_MEK_LEGGINGS.get());
+                        output.accept(ModItems.AIO_MEK_BOOTS.get());
+                        output.accept(AioMekArmorItem.createChargedStack(ModItems.AIO_MEK_HELMET.get(), SuitChargeModule.STANDARD));
+                        output.accept(AioMekArmorItem.createChargedStack(ModItems.AIO_MEK_CHESTPLATE.get(), SuitChargeModule.STANDARD));
+                        output.accept(AioMekArmorItem.createChargedStack(ModItems.AIO_MEK_CHESTPLATE.get(), SuitChargeModule.SOLAR));
+                        output.accept(AioMekArmorItem.createChargedStack(ModItems.AIO_MEK_CHESTPLATE.get(), SuitChargeModule.NUCLEAR));
+                        output.accept(AioMekArmorItem.createChargedStack(ModItems.AIO_MEK_LEGGINGS.get(), SuitChargeModule.STANDARD));
+                        output.accept(AioMekArmorItem.createChargedStack(ModItems.AIO_MEK_BOOTS.get(), SuitChargeModule.STANDARD));
+                        output.accept(ModItems.AIO_WORKBENCH.get());
+                        for (var suitCard : ModItems.ALL_MEK_UPGRADE_CARDS) {
+                            output.accept(suitCard.get());
+                        }
+
+                        // Nuclear Fuel Rods
+                        output.accept(ModItems.URANIUM_FUEL_ROD.get());
+                        output.accept(ModItems.DEPLETED_URANIUM_ROD.get());
+
+                        // Tiered Solar Panels, Nuclear Reactors & Charge Station Plates
+                        for (MachineTier tier : MachineTier.values()) {
+                            output.accept(ModItems.SOLAR_PANEL_ITEMS.get(tier).get());
+                        }
+                        for (MachineTier tier : MachineTier.values()) {
+                            output.accept(ModItems.NUCLEAR_REACTOR_ITEMS.get(tier).get());
+                        }
+                        for (MachineTier tier : MachineTier.values()) {
+                            output.accept(ModItems.CHARGE_STATION_PLATE_ITEMS.get(tier).get());
+                        }
+
+                        // Real-World Metal Ores & Storage Blocks (includes Tin)
+                        for (MetalType metal : MetalType.values()) {
+                            output.accept(ModItems.METAL_ORE_ITEMS.get(metal).get());
+                            output.accept(ModItems.DEEPSLATE_METAL_ORE_ITEMS.get(metal).get());
+                            output.accept(ModItems.RAW_METAL_BLOCK_ITEMS.get(metal).get());
+                            output.accept(ModItems.METAL_BLOCK_ITEMS.get(metal).get());
+                        }
+
+                        // Mineral & Gem Ores (Graphite, Corundum, Kimberlite)
+                        for (MineralOreType mineral : MineralOreType.values()) {
+                            output.accept(ModItems.MINERAL_ORE_ITEMS.get(mineral).get());
+                            output.accept(ModItems.DEEPSLATE_MINERAL_ORE_ITEMS.get(mineral).get());
+                        }
+
+                        // Real-World Metal Materials (Raw, Dust, Ingot, Nugget, Plate)
+                        for (MetalType metal : MetalType.values()) {
+                            output.accept(ModItems.RAW_METALS.get(metal).get());
+                            output.accept(ModItems.METAL_DUSTS.get(metal).get());
+                            output.accept(ModItems.METAL_INGOTS.get(metal).get());
+                            output.accept(ModItems.METAL_NUGGETS.get(metal).get());
+                            output.accept(ModItems.METAL_PLATES.get(metal).get());
+                        }
+
+                        // Real-World Alloys (Storage Block, Ingot, Nugget, Dust, Plate)
+                        for (AlloyType alloy : AlloyType.values()) {
+                            output.accept(ModItems.ALLOY_BLOCK_ITEMS.get(alloy).get());
+                            output.accept(ModItems.ALLOY_INGOTS.get(alloy).get());
+                            output.accept(ModItems.ALLOY_NUGGETS.get(alloy).get());
+                            output.accept(ModItems.ALLOY_DUSTS.get(alloy).get());
+                            output.accept(ModItems.ALLOY_PLATES.get(alloy).get());
+                        }
+
+                        // Gems, Carbon, Fabrics, Fibers & Plastics
+                        for (GemType gem : GemType.values()) {
+                            output.accept(ModItems.GEMS_AND_MATERIALS.get(gem).get());
+                        }
+
+                        // Industrial Fluid Buckets
+                        for (FluidType fluid : FluidType.values()) {
+                            output.accept(ModItems.FLUID_BUCKETS.get(fluid).get());
+                        }
+
+                        // Rubber Tree Wood Set & Unprocessed Resin
+                        output.accept(ModItems.RUBBER_SAPLING_ITEM.get());
+                        output.accept(ModItems.RUBBER_LOG_ITEM.get());
+                        output.accept(ModItems.STRIPPED_RUBBER_LOG_ITEM.get());
+                        output.accept(ModItems.RUBBER_LEAVES_ITEM.get());
+                        output.accept(ModItems.RUBBER_PLANKS_ITEM.get());
+                        output.accept(ModItems.UNPROCESSED_RESIN.get());
+
+                        // Industrial Crops: Industrial Hemp & Mulberry
+                        output.accept(ModItems.INDUSTRIAL_HEMP_SEEDS.get());
+                        output.accept(ModItems.HEMP_FIBER.get());
+                        output.accept(ModItems.MULBERRY_SEEDS.get());
+                        output.accept(ModItems.MULBERRY_LEAF.get());
 
                         // Mob Essences, Cores, and Canisters
                         for (var type : com.cosmicchew.terminalmod.mobgrind.MobGrindType.values()) {

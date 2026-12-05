@@ -1,0 +1,10 @@
+{
+  "type": "terminalmod:electrolyzing",
+  "item_input": { "ingredient": "#c:dusts/lithium", "count": 1 },
+  "fluid_input": { "ingredient": "#c:water", "amount": 4000 },
+  "fluid_outputs": [
+    { "id": "terminalmod:heavy_water", "amount": 1000 }
+  ],
+  "processing_time": 120,
+  "energy": 3600
+}

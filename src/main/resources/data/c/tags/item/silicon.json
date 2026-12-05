@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "terminalmod:silicon_boule",
+    "terminalmod:silicon_wafer"
+  ]
+}

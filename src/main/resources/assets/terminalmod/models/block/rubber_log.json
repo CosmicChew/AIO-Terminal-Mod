@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "terminalmod:block/rubber_log_top",
+    "side": "terminalmod:block/rubber_log"
+  }
+}

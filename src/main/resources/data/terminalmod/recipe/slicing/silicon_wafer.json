@@ -1,0 +1,7 @@
+{
+  "type": "terminalmod:slicing",
+  "input": { "ingredient": "terminalmod:silicon_boule", "count": 1 },
+  "result": { "id": "terminalmod:silicon_wafer", "count": 8 },
+  "processing_time": 120,
+  "energy": 2400
+}

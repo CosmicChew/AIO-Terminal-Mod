@@ -182,6 +182,7 @@ public class TerminalMenu extends AbstractContainerMenu {
     private final ItemStack terminalStack;
     private final com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity blockEntity;
     private boolean isBlock;
+    private boolean isMekSuitTerminal;
     private volatile boolean menuOpen = true;
     private boolean updatingContainers = false;
     private boolean isLoading = false;
@@ -709,6 +710,7 @@ public class TerminalMenu extends AbstractContainerMenu {
         this.terminalStack = ItemStack.EMPTY;
         this.blockEntity = null;
         this.isBlock = (initialData != null && initialData.getBooleanOr("IsBlock", false));
+        this.isMekSuitTerminal = (initialData != null && initialData.getBooleanOr("IsMekSuitTerminal", false));
 
         this.upgradeContainer = new SimpleContainer(UPGRADE_SLOTS_COUNT);
         this.modularCardContainer = new SimpleContainer(1);
@@ -780,6 +782,7 @@ public class TerminalMenu extends AbstractContainerMenu {
         this.terminalStack = terminalStack;
         this.blockEntity = null;
         this.isBlock = false;
+        this.isMekSuitTerminal = terminalStack.getItem() instanceof AioMekArmorItem;
 
         this.upgradeContainer = new SimpleContainer(UPGRADE_SLOTS_COUNT) {
             @Override
@@ -879,6 +882,7 @@ public class TerminalMenu extends AbstractContainerMenu {
         this.terminalStack = ItemStack.EMPTY;
         this.blockEntity = blockEntity;
         this.isBlock = true;
+        this.isMekSuitTerminal = false;
 
         // Direct container binding: slots point directly to the persistent BlockEntity containers in memory
         this.driveContainer = (blockEntity != null) ? blockEntity.getDriveContainer() : new SimpleContainer(2);
@@ -932,6 +936,10 @@ public class TerminalMenu extends AbstractContainerMenu {
         return isBlock;
     }
 
+    public boolean isMekSuitTerminal() {
+        return isMekSuitTerminal;
+    }
+
     public TerminalBlockEntity getBlockEntity() {
         return this.remoteBlockEntity != null ? this.remoteBlockEntity : this.blockEntity;
     }
@@ -941,10 +949,16 @@ public class TerminalMenu extends AbstractContainerMenu {
     }
 
     public ItemStack findLiveTerminalStack() {
-        if (this.terminalStack != null && !this.terminalStack.isEmpty() && this.terminalStack.getItem() instanceof TerminalItem) {
+        if (this.terminalStack != null && !this.terminalStack.isEmpty()
+                && (this.terminalStack.getItem() instanceof TerminalItem
+                || this.terminalStack.getItem() instanceof com.cosmicchew.terminalmod.item.AioMekArmorItem)) {
             return this.terminalStack;
         }
         if (player != null) {
+            ItemStack helmet = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD);
+            if (helmet.getItem() instanceof com.cosmicchew.terminalmod.item.AioMekArmorItem && this.terminalStack != null && this.terminalStack.getItem() instanceof com.cosmicchew.terminalmod.item.AioMekArmorItem) {
+                return helmet;
+            }
             ItemStack main = player.getMainHandItem();
             if (main.getItem() instanceof TerminalItem) return main;
             ItemStack off = player.getOffhandItem();
@@ -1013,6 +1027,9 @@ public class TerminalMenu extends AbstractContainerMenu {
             if (remoteBlockEntity != null) {
                 return remoteBlockEntity.getTotalEnergyStored();
             }
+            if (terminalStack.getItem() instanceof com.cosmicchew.terminalmod.item.AioMekArmorItem) {
+                return (long) com.cosmicchew.terminalmod.item.AioMekArmorItem.getStoredEnergy(terminalStack);
+            }
             return (long) TerminalItem.getEnergy(terminalStack);
         }
     }
@@ -1026,6 +1043,9 @@ public class TerminalMenu extends AbstractContainerMenu {
         } else {
             if (remoteBlockEntity != null) {
                 return remoteBlockEntity.getTotalEnergyCapacity();
+            }
+            if (terminalStack.getItem() instanceof com.cosmicchew.terminalmod.item.AioMekArmorItem) {
+                return (long) com.cosmicchew.terminalmod.item.AioMekArmorItem.MAX_ENERGY;
             }
             return (long) TerminalItem.MAX_ENERGY;
         }
@@ -1060,6 +1080,8 @@ public class TerminalMenu extends AbstractContainerMenu {
         } else {
             if (remoteBlockEntity != null) {
                 remoteBlockEntity.consumeEnergy(amount);
+            } else if (terminalStack.getItem() instanceof com.cosmicchew.terminalmod.item.AioMekArmorItem) {
+                com.cosmicchew.terminalmod.item.AioMekArmorItem.consumeEnergy(terminalStack, amount);
             } else {
                 TerminalItem.consumeEnergy(terminalStack, amount);
             }
@@ -4042,6 +4064,7 @@ public class TerminalMenu extends AbstractContainerMenu {
     public static CompoundTag createFullSyncTag(Level level, HolderLookup.Provider registries, ItemStack terminalStack, @Nullable Player viewer) {
         CompoundTag tag = new CompoundTag();
         if (terminalStack.isEmpty()) return tag;
+        tag.putBoolean("IsMekSuitTerminal", terminalStack.getItem() instanceof AioMekArmorItem);
 
         CustomData customData = terminalStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
         CompoundTag termTag = customData.copyTag();
@@ -5395,6 +5418,9 @@ public class TerminalMenu extends AbstractContainerMenu {
             if (tag.contains("IsBlock")) {
                 this.isBlock = tag.getBooleanOr("IsBlock", this.isBlock);
             }
+            if (tag.contains("IsMekSuitTerminal")) {
+                this.isMekSuitTerminal = tag.getBooleanOr("IsMekSuitTerminal", this.isMekSuitTerminal);
+            }
             this.blockMagnetMode = tag.getIntOr("BlockMagnetMode", 0);
             this.handheldMagnetMode = tag.getIntOr("HandheldMagnetMode", tag.getBooleanOr("MagnetPickupToTerminal", true) ? 0 : 1);
             this.magnetPickupToTerminal = isBlock ? (this.blockMagnetMode == 0) : (this.handheldMagnetMode == 0);
@@ -5666,6 +5692,7 @@ public class TerminalMenu extends AbstractContainerMenu {
         CompoundTag tag = new CompoundTag();
         tag.putInt("TotalCapacity", totalStorageCapacity);
         tag.putBoolean("IsBlock", this.isBlock);
+        tag.putBoolean("IsMekSuitTerminal", this.isMekSuitTerminal);
         tag.putInt("Energy", getEnergy());
         tag.putInt("MaxEnergy", getMaxEnergy());
         tag.putLong("EnergyLong", getEnergyLong());

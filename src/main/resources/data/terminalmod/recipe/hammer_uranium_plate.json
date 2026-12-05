@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#terminalmod:hammers/tier_3",
+    "#c:ingots/uranium",
+    "#c:ingots/uranium"
+  ],
+  "result": {
+    "count": 1,
+    "id": "terminalmod:uranium_plate"
+  }
+}

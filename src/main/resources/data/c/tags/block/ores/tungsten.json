@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "terminalmod:tungsten_ore",
+    "terminalmod:deepslate_tungsten_ore"
+  ]
+}

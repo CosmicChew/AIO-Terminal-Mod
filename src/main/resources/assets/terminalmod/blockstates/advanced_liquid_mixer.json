@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "facing=north,lit=false": { "model": "terminalmod:block/advanced_liquid_mixer" },
+    "facing=east,lit=false":  { "model": "terminalmod:block/advanced_liquid_mixer", "y": 90 },
+    "facing=south,lit=false": { "model": "terminalmod:block/advanced_liquid_mixer", "y": 180 },
+    "facing=west,lit=false":  { "model": "terminalmod:block/advanced_liquid_mixer", "y": 270 },
+    "facing=north,lit=true":  { "model": "terminalmod:block/advanced_liquid_mixer_on" },
+    "facing=east,lit=true":   { "model": "terminalmod:block/advanced_liquid_mixer_on", "y": 90 },
+    "facing=south,lit=true":  { "model": "terminalmod:block/advanced_liquid_mixer_on", "y": 180 },
+    "facing=west,lit=true":   { "model": "terminalmod:block/advanced_liquid_mixer_on", "y": 270 }
+  }
+}

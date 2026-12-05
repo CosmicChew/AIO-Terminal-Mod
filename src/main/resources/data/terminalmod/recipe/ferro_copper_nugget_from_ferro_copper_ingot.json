@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#c:ingots/ferro_copper"
+  ],
+  "result": {
+    "count": 9,
+    "id": "terminalmod:ferro_copper_nugget"
+  }
+}

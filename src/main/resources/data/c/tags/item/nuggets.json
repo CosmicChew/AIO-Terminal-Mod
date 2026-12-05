@@ -1,7 +1,23 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:tin_nugget",
-    "#c:nuggets/tin"
+    "#c:nuggets/tin",
+    "#c:nuggets/zinc",
+    "#c:nuggets/lead",
+    "#c:nuggets/aluminum",
+    "#c:nuggets/silver",
+    "#c:nuggets/nickel",
+    "#c:nuggets/lithium",
+    "#c:nuggets/titanium",
+    "#c:nuggets/tungsten",
+    "#c:nuggets/uranium",
+    "#c:nuggets/bronze",
+    "#c:nuggets/brass",
+    "#c:nuggets/steel",
+    "#c:nuggets/ferro_copper",
+    "#c:nuggets/solder",
+    "#c:nuggets/electrum",
+    "#c:nuggets/invar",
+    "#c:nuggets/tungsten_carbide"
   ]
 }

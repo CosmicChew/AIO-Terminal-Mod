@@ -1,0 +1,11 @@
+{
+  "type": "terminalmod:electrolyzing",
+  "item_input": { "ingredient": "#c:dusts/aluminum", "count": 2 },
+  "fluid_input": { "ingredient": "#c:water", "amount": 500 },
+  "item_outputs": [
+    { "item": { "id": "terminalmod:aluminum_ingot", "count": 2 }, "chance": 1.0 },
+    { "item": { "id": "terminalmod:iron_dust", "count": 1 }, "chance": 0.25 }
+  ],
+  "processing_time": 140,
+  "energy": 2800
+}

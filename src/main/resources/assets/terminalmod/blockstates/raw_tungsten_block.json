@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "terminalmod:block/raw_tungsten_block"
+    }
+  }
+}

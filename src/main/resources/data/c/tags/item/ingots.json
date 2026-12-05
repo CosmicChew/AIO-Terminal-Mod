@@ -1,7 +1,23 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:tin_ingot",
-    "#c:ingots/tin"
+    "#c:ingots/tin",
+    "#c:ingots/zinc",
+    "#c:ingots/lead",
+    "#c:ingots/aluminum",
+    "#c:ingots/silver",
+    "#c:ingots/nickel",
+    "#c:ingots/lithium",
+    "#c:ingots/titanium",
+    "#c:ingots/tungsten",
+    "#c:ingots/uranium",
+    "#c:ingots/bronze",
+    "#c:ingots/brass",
+    "#c:ingots/steel",
+    "#c:ingots/ferro_copper",
+    "#c:ingots/solder",
+    "#c:ingots/electrum",
+    "#c:ingots/invar",
+    "#c:ingots/tungsten_carbide"
   ]
 }

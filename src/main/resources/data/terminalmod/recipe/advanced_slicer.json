@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "M": "terminalmod:basic_slicer",
+    "I": "#c:plates/invar",
+    "W": "terminalmod:silicon_wafer",
+    "F": "#c:ingots/ferro_copper",
+    "E": "#c:ingots/electrum",
+    "C": "terminalmod:fiberglass_sheet",
+    "A": "#c:plates/aluminum",
+    "P": "terminalmod:polyethylene_sheet"
+  },
+  "pattern": [
+    "IAI",
+    "WME",
+    "FPC"
+  ],
+  "result": { "id": "terminalmod:advanced_slicer", "count": 1 }
+}

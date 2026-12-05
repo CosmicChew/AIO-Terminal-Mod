@@ -1,0 +1,10 @@
+{
+  "type": "terminalmod:crushing",
+  "ingredient": "#c:storage_blocks/raw_zinc",
+  "result": {
+    "count": 18,
+    "id": "terminalmod:zinc_dust"
+  },
+  "processing_time": 200,
+  "pressure_cost": 50
+}

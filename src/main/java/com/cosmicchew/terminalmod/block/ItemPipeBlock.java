@@ -246,6 +246,13 @@ public class ItemPipeBlock extends Block implements EntityBlock, LiquidBlockCont
             pipeBe.loadFromItem(stack);
         }
         if (!level.isClientSide()) {
+            BlockState updated = state;
+            for (Direction dir : Direction.values()) {
+                updated = updated.setValue(getPropertyForDirection(dir), canConnectTo(level, pos, dir));
+            }
+            if (updated != state) {
+                level.setBlock(pos, updated, 3);
+            }
             level.invalidateCapabilities(pos);
             level.updateNeighborsAt(pos, this);
             notifyConnectedTerminals(level, pos);

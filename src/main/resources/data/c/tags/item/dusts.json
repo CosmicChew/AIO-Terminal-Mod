@@ -1,13 +1,28 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:iron_dust",
-    "terminalmod:copper_dust",
-    "terminalmod:gold_dust",
-    "terminalmod:tin_dust",
     "#c:dusts/iron",
     "#c:dusts/copper",
     "#c:dusts/gold",
-    "#c:dusts/tin"
+    "#c:dusts/tin",
+    "#c:dusts/zinc",
+    "#c:dusts/lead",
+    "#c:dusts/aluminum",
+    "#c:dusts/silver",
+    "#c:dusts/nickel",
+    "#c:dusts/lithium",
+    "#c:dusts/titanium",
+    "#c:dusts/tungsten",
+    "#c:dusts/uranium",
+    "#c:dusts/bronze",
+    "#c:dusts/brass",
+    "#c:dusts/steel",
+    "#c:dusts/ferro_copper",
+    "#c:dusts/solder",
+    "#c:dusts/electrum",
+    "#c:dusts/invar",
+    "#c:dusts/tungsten_carbide",
+    "terminalmod:graphite_dust",
+    "terminalmod:silicon_dust"
   ]
 }

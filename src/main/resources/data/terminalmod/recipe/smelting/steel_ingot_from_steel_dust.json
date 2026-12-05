@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 0.5,
+  "ingredient": "terminalmod:steel_dust",
+  "result": {
+    "count": 1,
+    "id": "terminalmod:steel_ingot"
+  }
+}

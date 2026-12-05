@@ -1,0 +1,7 @@
+{
+  "type": "terminalmod:slicing",
+  "input": { "ingredient": "terminalmod:carbon_mesh", "count": 1 },
+  "result": { "id": "terminalmod:carbon_plate", "count": 2 },
+  "processing_time": 120,
+  "energy": 2400
+}

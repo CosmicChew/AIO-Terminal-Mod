@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "terminalmod:carbon_fiber_thread",
+    "terminalmod:raw_silk",
+    "terminalmod:aramid_fiber",
+    "terminalmod:fiberglass_thread",
+    "#c:fibers/hemp"
+  ]
+}

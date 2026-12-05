@@ -1,0 +1,10 @@
+{
+  "type": "terminalmod:liquid_mixing",
+  "fluid_inputs": [
+    { "ingredient": "#c:liquid_polymer", "amount": 500 },
+    { "ingredient": "#c:water", "amount": 250 }
+  ],
+  "item_output": { "id": "terminalmod:polyethylene_pellet", "count": 4 },
+  "processing_time": 100,
+  "energy": 2000
+}

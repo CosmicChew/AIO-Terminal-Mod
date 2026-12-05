@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "terminalmod:block/machine_top_advanced",
+    "side": "terminalmod:block/machine_side_advanced",
+    "front": "terminalmod:block/advanced_slicer_front"
+  }
+}

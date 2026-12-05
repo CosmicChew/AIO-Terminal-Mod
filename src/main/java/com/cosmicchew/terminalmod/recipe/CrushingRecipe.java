@@ -78,8 +78,13 @@ public class CrushingRecipe implements Recipe<SingleRecipeInput> {
     }
 
     @Override
+    public boolean isSpecial() {
+        return true;
+    }
+
+    @Override
     public PlacementInfo placementInfo() {
-        return PlacementInfo.create(this.input);
+        return PlacementInfo.NOT_PLACEABLE;
     }
 
     @Override

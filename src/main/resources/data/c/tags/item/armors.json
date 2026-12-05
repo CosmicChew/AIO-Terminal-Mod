@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "terminalmod:aio_mek_helmet",
+    "terminalmod:aio_mek_chestplate",
+    "terminalmod:aio_mek_leggings",
+    "terminalmod:aio_mek_boots"
+  ]
+}

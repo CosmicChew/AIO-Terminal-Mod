@@ -1,0 +1,12 @@
+{
+  "type": "terminalmod:distilling",
+  "fluid_input": { "ingredient": "#c:crude_oil", "amount": 1000 },
+  "fluid_outputs": [
+    { "id": "terminalmod:naphtha", "amount": 500 },
+    { "id": "terminalmod:ethylene", "amount": 400 },
+    { "id": "terminalmod:hydraulic_fluid", "amount": 100 }
+  ],
+  "byproduct": { "item": { "id": "terminalmod:graphite_dust", "count": 1 }, "chance": 0.15 },
+  "processing_time": 160,
+  "energy": 3600
+}

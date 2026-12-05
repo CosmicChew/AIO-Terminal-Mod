@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "terminalmod:latex",
+    "terminalmod:flowing_latex"
+  ]
+}

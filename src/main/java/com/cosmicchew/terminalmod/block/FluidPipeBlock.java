@@ -234,6 +234,13 @@ public class FluidPipeBlock extends Block implements EntityBlock, LiquidBlockCon
             pipeBe.loadFromItem(stack);
         }
         if (!level.isClientSide()) {
+            BlockState updated = state;
+            for (Direction dir : Direction.values()) {
+                updated = updated.setValue(getPropertyForDirection(dir), canConnectTo(level, pos, dir));
+            }
+            if (updated != state) {
+                level.setBlock(pos, updated, 3);
+            }
             level.invalidateCapabilities(pos);
             level.updateNeighborsAt(pos, this);
             notifyConnectedPipes(level, pos);

@@ -281,19 +281,8 @@ public class WirelessChargingManager {
     }
 
     private static int chargeItemEnergy(ItemStack stack, int maxAmount) {
-        if (stack.isEmpty() || maxAmount <= 0) return 0;
-        ItemAccess itemAccess = ItemAccess.forStack(stack);
-        EnergyHandler itemEnergy = itemAccess.getCapability(Capabilities.Energy.ITEM);
-        if (itemEnergy != null) {
-            try (Transaction tx = Transaction.open(null)) {
-                int accepted = itemEnergy.insert(maxAmount, tx);
-                if (accepted > 0) {
-                    tx.commit();
-                    return accepted;
-                }
-            }
-        }
-        return 0;
+        // In-place mutation of the live stack (inventory, armor, offhand, Curios); never replaces the slot.
+        return com.cosmicchew.terminalmod.item.EnergyChargeHelper.chargeInPlace(stack, maxAmount);
     }
 
     public record CardTarget(BlockPos pos, ResourceKey<Level> dimension) {}

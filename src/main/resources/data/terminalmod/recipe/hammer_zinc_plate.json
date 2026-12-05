@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#terminalmod:hammers/tier_1",
+    "#c:ingots/zinc",
+    "#c:ingots/zinc"
+  ],
+  "result": {
+    "count": 1,
+    "id": "terminalmod:zinc_plate"
+  }
+}

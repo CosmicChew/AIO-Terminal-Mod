@@ -186,7 +186,9 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                 com.cosmicchew.terminalmod.init.ModItems.DARK_OAK_FOREST_CHIP.get(),
                 com.cosmicchew.terminalmod.init.ModItems.CHERRY_FOREST_CHIP.get(),
                 com.cosmicchew.terminalmod.init.ModItems.MANGROVE_FOREST_CHIP.get(),
-                com.cosmicchew.terminalmod.init.ModItems.PALE_OAK_FOREST_CHIP.get()
+                com.cosmicchew.terminalmod.init.ModItems.PALE_OAK_FOREST_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.INDUSTRIAL_HEMP_FARM_CHIP.get(),
+                com.cosmicchew.terminalmod.init.ModItems.MULBERRY_FARM_CHIP.get()
         };
         for (int i = 0; i < Math.min(AGRICULTURE_SLOTS_COUNT, farmChips.length); i++) {
             if (agricultureContainer.getItem(i).isEmpty()) {
@@ -832,7 +834,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
     // Modular Farm & Forest System (1 chip slot, 1 bone meal slot, 9x9 grid = 81 slots per FarmType)
     public static final int FARM_GRID_SIZE = 81;
     public static final int WATER_SLOT_INDEX = 40; // Center slot (row 4, col 4)
-    public static final int AGRICULTURE_SLOTS_COUNT = 28;
+    public static final int AGRICULTURE_SLOTS_COUNT = 30;
 
     private final SimpleContainer farmChipContainer = new SimpleContainer(1) {
         @Override
@@ -2459,6 +2461,14 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                 case BROWN_MUSHROOM -> drops.add(new ItemStack(Items.BROWN_MUSHROOM, 1 + sl.getRandom().nextInt(3)));
                 case CRIMSON_FUNGUS -> drops.add(new ItemStack(Items.CRIMSON_FUNGUS, 1 + sl.getRandom().nextInt(3)));
                 case WARPED_FUNGUS -> drops.add(new ItemStack(Items.WARPED_FUNGUS, 1 + sl.getRandom().nextInt(3)));
+                case INDUSTRIAL_HEMP -> {
+                    drops.add(new ItemStack(com.cosmicchew.terminalmod.init.ModItems.HEMP_FIBER.get(), 2 + sl.getRandom().nextInt(2)));
+                    drops.add(new ItemStack(com.cosmicchew.terminalmod.init.ModItems.INDUSTRIAL_HEMP_SEEDS.get(), 1 + sl.getRandom().nextInt(2)));
+                }
+                case MULBERRY -> {
+                    drops.add(new ItemStack(com.cosmicchew.terminalmod.init.ModItems.MULBERRY_LEAF.get(), 2 + sl.getRandom().nextInt(2)));
+                    drops.add(new ItemStack(com.cosmicchew.terminalmod.init.ModItems.MULBERRY_SEEDS.get(), 1 + sl.getRandom().nextInt(2)));
+                }
                 default -> {
                     drops.add(new ItemStack(farmType.getPrimaryDrop(), 2));
                     drops.add(new ItemStack(farmType.getSeedItem(), 1));

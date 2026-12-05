@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "#c:buckets/crude_oil",
+    "#c:buckets/naphtha",
+    "#c:buckets/ethylene",
+    "#c:buckets/liquid_polymer",
+    "#c:buckets/sulfuric_acid",
+    "#c:buckets/hydraulic_fluid",
+    "#c:buckets/heavy_water",
+    "#c:buckets/latex"
+  ]
+}

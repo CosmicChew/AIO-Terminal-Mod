@@ -3,17 +3,37 @@ package com.cosmicchew.terminalmod.init;
 import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.item.CreativeTerminalItem;
 import com.cosmicchew.terminalmod.item.DriveTier;
+import com.cosmicchew.terminalmod.block.MachineTier;
+import com.cosmicchew.terminalmod.block.MachineType;
+import com.cosmicchew.terminalmod.item.AioMekArmorItem;
+import com.cosmicchew.terminalmod.item.MekSuitUpgrade;
+import com.cosmicchew.terminalmod.item.MekSuitUpgradeCardItem;
+import com.cosmicchew.terminalmod.item.DrillTier;
 import com.cosmicchew.terminalmod.item.FluidDiskDriveItem;
+import com.cosmicchew.terminalmod.item.HammerItem;
 import com.cosmicchew.terminalmod.item.ItemDiskDriveItem;
+import com.cosmicchew.terminalmod.item.MachineBlockItem;
+import com.cosmicchew.terminalmod.item.MiningDrillItem;
+import net.minecraft.world.item.equipment.ArmorType;
 import com.cosmicchew.terminalmod.item.TerminalItem;
 import com.cosmicchew.terminalmod.item.UpgradeCardItem;
 import com.cosmicchew.terminalmod.item.UpgradeType;
 import com.cosmicchew.terminalmod.item.WirelessCardItem;
+import com.cosmicchew.terminalmod.material.AlloyType;
+import com.cosmicchew.terminalmod.material.FluidType;
+import com.cosmicchew.terminalmod.material.GemType;
+import com.cosmicchew.terminalmod.material.HammerTier;
+import com.cosmicchew.terminalmod.material.MetalType;
+import com.cosmicchew.terminalmod.material.MineralOreType;
+import com.cosmicchew.terminalmod.material.VanillaPlateType;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -335,6 +355,16 @@ public class ModItems {
             p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.PALE_OAK),
             p -> p.stacksTo(1)
     );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> INDUSTRIAL_HEMP_FARM_CHIP = ITEMS.registerItem(
+            "industrial_hemp_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.INDUSTRIAL_HEMP),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FarmChipItem> MULBERRY_FARM_CHIP = ITEMS.registerItem(
+            "mulberry_farm_chip",
+            p -> new com.cosmicchew.terminalmod.item.FarmChipItem(p, com.cosmicchew.terminalmod.item.FarmType.MULBERRY),
+            p -> p.stacksTo(1)
+    );
 
     // Engineer's Wrench
     public static final DeferredItem<com.cosmicchew.terminalmod.item.WrenchItem> WRENCH = ITEMS.registerItem(
@@ -561,44 +591,365 @@ public class ModItems {
             ModBlocks.INDUCTION_CRUSHER
     );
 
-    // Tin Materials & Block Items
-    public static final DeferredItem<Item> RAW_TIN = ITEMS.registerItem(
-            "raw_tin",
-            Item::new,
+    // Enum-Driven Real-World Metals (unified, includes Tin)
+    public static final Map<MetalType, DeferredItem<Item>> RAW_METALS = new EnumMap<>(MetalType.class);
+    public static final Map<MetalType, DeferredItem<Item>> METAL_DUSTS = new EnumMap<>(MetalType.class);
+    public static final Map<MetalType, DeferredItem<Item>> METAL_INGOTS = new EnumMap<>(MetalType.class);
+    public static final Map<MetalType, DeferredItem<Item>> METAL_NUGGETS = new EnumMap<>(MetalType.class);
+    public static final Map<MetalType, DeferredItem<Item>> METAL_PLATES = new EnumMap<>(MetalType.class);
+    public static final Map<MetalType, DeferredItem<BlockItem>> METAL_ORE_ITEMS = new EnumMap<>(MetalType.class);
+    public static final Map<MetalType, DeferredItem<BlockItem>> DEEPSLATE_METAL_ORE_ITEMS = new EnumMap<>(MetalType.class);
+    public static final Map<MetalType, DeferredItem<BlockItem>> RAW_METAL_BLOCK_ITEMS = new EnumMap<>(MetalType.class);
+    public static final Map<MetalType, DeferredItem<BlockItem>> METAL_BLOCK_ITEMS = new EnumMap<>(MetalType.class);
+
+    // Enum-Driven Mineral & Gem Ore Block Items (Graphite, Corundum, Kimberlite)
+    public static final Map<MineralOreType, DeferredItem<BlockItem>> MINERAL_ORE_ITEMS = new EnumMap<>(MineralOreType.class);
+    public static final Map<MineralOreType, DeferredItem<BlockItem>> DEEPSLATE_MINERAL_ORE_ITEMS = new EnumMap<>(MineralOreType.class);
+
+    // Enum-Driven Vanilla Metal Plates (Copper, Iron, Gold, Netherite)
+    public static final Map<VanillaPlateType, DeferredItem<Item>> VANILLA_PLATES = new EnumMap<>(VanillaPlateType.class);
+
+    // Enum-Driven Real-World Alloys
+    public static final Map<AlloyType, DeferredItem<Item>> ALLOY_INGOTS = new EnumMap<>(AlloyType.class);
+    public static final Map<AlloyType, DeferredItem<Item>> ALLOY_NUGGETS = new EnumMap<>(AlloyType.class);
+    public static final Map<AlloyType, DeferredItem<Item>> ALLOY_DUSTS = new EnumMap<>(AlloyType.class);
+    public static final Map<AlloyType, DeferredItem<Item>> ALLOY_PLATES = new EnumMap<>(AlloyType.class);
+    public static final Map<AlloyType, DeferredItem<BlockItem>> ALLOY_BLOCK_ITEMS = new EnumMap<>(AlloyType.class);
+
+    // Enum-Driven Gems, Carbon, Fabrics, Fibers & Plastics
+    public static final Map<GemType, DeferredItem<Item>> GEMS_AND_MATERIALS = new EnumMap<>(GemType.class);
+
+    // Enum-Driven Industrial Fluid Buckets
+    public static final Map<FluidType, DeferredItem<BucketItem>> FLUID_BUCKETS = new EnumMap<>(FluidType.class);
+
+    // Enum-Driven Tiered Hammers
+    public static final Map<HammerTier, DeferredItem<HammerItem>> HAMMERS = new EnumMap<>(HammerTier.class);
+
+    // Enum-Driven Tiered Processing Machine Block Items
+    public static final Map<MachineType, Map<MachineTier, DeferredItem<MachineBlockItem>>> TIERED_MACHINE_ITEMS =
+            new EnumMap<>(MachineType.class);
+
+    // Phase 3: Tiered Powered Drills, Nuclear Fuel Rods, Solar Panels, Nuclear Reactors & Charge Station Plates
+    public static final Map<DrillTier, DeferredItem<MiningDrillItem>> MINING_DRILLS = new EnumMap<>(DrillTier.class);
+    public static final DeferredItem<Item> URANIUM_FUEL_ROD = ITEMS.registerItem("uranium_fuel_rod", Item::new, p -> p.stacksTo(16));
+    public static final DeferredItem<Item> DEPLETED_URANIUM_ROD = ITEMS.registerItem("depleted_uranium_rod", Item::new, p -> p.stacksTo(16));
+    public static final Map<MachineTier, DeferredItem<BlockItem>> SOLAR_PANEL_ITEMS = new EnumMap<>(MachineTier.class);
+    public static final Map<MachineTier, DeferredItem<BlockItem>> NUCLEAR_REACTOR_ITEMS = new EnumMap<>(MachineTier.class);
+    public static final Map<MachineTier, DeferredItem<BlockItem>> CHARGE_STATION_PLATE_ITEMS = new EnumMap<>(MachineTier.class);
+
+    // Chemical Factory Expansion: Rubber Tree Wood Set & Unprocessed Resin
+    public static final DeferredItem<BlockItem> RUBBER_SAPLING_ITEM = ITEMS.registerSimpleBlockItem("rubber_sapling", ModBlocks.RUBBER_SAPLING);
+    public static final DeferredItem<BlockItem> RUBBER_LOG_ITEM = ITEMS.registerSimpleBlockItem("rubber_log", ModBlocks.RUBBER_LOG);
+    public static final DeferredItem<BlockItem> STRIPPED_RUBBER_LOG_ITEM = ITEMS.registerSimpleBlockItem("stripped_rubber_log", ModBlocks.STRIPPED_RUBBER_LOG);
+    public static final DeferredItem<BlockItem> RUBBER_LEAVES_ITEM = ITEMS.registerSimpleBlockItem("rubber_leaves", ModBlocks.RUBBER_LEAVES);
+    public static final DeferredItem<BlockItem> RUBBER_PLANKS_ITEM = ITEMS.registerSimpleBlockItem("rubber_planks", ModBlocks.RUBBER_PLANKS);
+    public static final DeferredItem<Item> UNPROCESSED_RESIN = ITEMS.registerItem("unprocessed_resin", Item::new, p -> p.stacksTo(64));
+
+    // Industrial Crops: Industrial Hemp & Mulberry Seeds & Harvested Materials
+    public static final DeferredItem<BlockItem> INDUSTRIAL_HEMP_SEEDS = ITEMS.registerItem(
+            "industrial_hemp_seeds",
+            p -> new BlockItem(ModBlocks.INDUSTRIAL_HEMP_CROP.get(), p),
             p -> p.stacksTo(64)
     );
-    public static final DeferredItem<Item> TIN_INGOT = ITEMS.registerItem(
-            "tin_ingot",
-            Item::new,
+    public static final DeferredItem<Item> HEMP_FIBER = ITEMS.registerItem("hemp_fiber", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<BlockItem> MULBERRY_SEEDS = ITEMS.registerItem(
+            "mulberry_seeds",
+            p -> new BlockItem(ModBlocks.MULBERRY_CROP.get(), p),
             p -> p.stacksTo(64)
     );
-    public static final DeferredItem<Item> TIN_DUST = ITEMS.registerItem(
-            "tin_dust",
-            Item::new,
-            p -> p.stacksTo(64)
-    );
-    public static final DeferredItem<Item> TIN_NUGGET = ITEMS.registerItem(
-            "tin_nugget",
-            Item::new,
-            p -> p.stacksTo(64)
+    public static final DeferredItem<Item> MULBERRY_LEAF = ITEMS.registerItem("mulberry_leaf", Item::new, p -> p.stacksTo(64));
+
+    // Phase 4: AIO Mek Suit Sub-Components, Charging Modules & 4-Piece Armor Set
+    public static final DeferredItem<Item> MICRO_SERVO = ITEMS.registerItem("micro_servo", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> HYDRAULIC_ACTUATOR = ITEMS.registerItem("hydraulic_actuator", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> BALLISTIC_LINER = ITEMS.registerItem("ballistic_liner", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> EXOSKELETON_FRAME = ITEMS.registerItem("exoskeleton_frame", Item::new, p -> p.stacksTo(16));
+    public static final DeferredItem<Item> MEK_POWER_CORE = ITEMS.registerItem("mek_power_core", Item::new, p -> p.stacksTo(16));
+
+    public static final DeferredItem<Item> MEK_SOLAR_MODULE = ITEMS.registerItem(
+            "mek_solar_module",
+            p -> new Item(p) {
+                @Override
+                public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context,
+                                            net.minecraft.world.item.component.TooltipDisplay display,
+                                            java.util.function.Consumer<net.minecraft.network.chat.Component> tooltipAdder,
+                                            net.minecraft.world.item.TooltipFlag flag) {
+                    super.appendHoverText(stack, context, display, tooltipAdder, flag);
+                    tooltipAdder.accept(net.minecraft.network.chat.Component.literal("Install onto any AIO Mek Suit piece in an AIO Workbench")
+                            .withStyle(net.minecraft.ChatFormatting.AQUA));
+                    tooltipAdder.accept(net.minecraft.network.chat.Component.literal(
+                            String.format(java.util.Locale.US, "Generates +%,d FE/t in daylight & unlocks FE/AE/J Inventory Power Sharing",
+                                    com.cosmicchew.terminalmod.config.CommonConfig.getMekSuitSolarFePerTick()))
+                            .withStyle(net.minecraft.ChatFormatting.YELLOW));
+                }
+            },
+            p -> p.stacksTo(1)
     );
 
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> TIN_ORE_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(
-            "tin_ore",
-            ModBlocks.TIN_ORE
+    public static final DeferredItem<Item> MEK_NUCLEAR_MODULE = ITEMS.registerItem(
+            "mek_nuclear_module",
+            p -> new Item(p) {
+                @Override
+                public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context,
+                                            net.minecraft.world.item.component.TooltipDisplay display,
+                                            java.util.function.Consumer<net.minecraft.network.chat.Component> tooltipAdder,
+                                            net.minecraft.world.item.TooltipFlag flag) {
+                    super.appendHoverText(stack, context, display, tooltipAdder, flag);
+                    tooltipAdder.accept(net.minecraft.network.chat.Component.literal("Install onto any AIO Mek Suit piece in an AIO Workbench")
+                            .withStyle(net.minecraft.ChatFormatting.AQUA));
+                    tooltipAdder.accept(net.minecraft.network.chat.Component.literal(
+                            String.format(java.util.Locale.US, "Generates +%,d FE/t continuously & unlocks FE/AE/J Inventory Power Sharing",
+                                    com.cosmicchew.terminalmod.config.CommonConfig.getMekSuitNuclearFePerTick()))
+                            .withStyle(net.minecraft.ChatFormatting.GREEN));
+                }
+            },
+            p -> p.stacksTo(1)
     );
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> DEEPSLATE_TIN_ORE_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(
-            "deepslate_tin_ore",
-            ModBlocks.DEEPSLATE_TIN_ORE
+
+    public static final DeferredItem<AioMekArmorItem> AIO_MEK_HELMET = ITEMS.registerItem(
+            "aio_mek_helmet",
+            p -> new AioMekArmorItem(ArmorType.HELMET, p),
+            p -> p.humanoidArmor(AioMekArmorItem.AIO_MEK_MATERIAL, ArmorType.HELMET).fireResistant()
     );
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> RAW_TIN_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(
-            "raw_tin_block",
-            ModBlocks.RAW_TIN_BLOCK
+    public static final DeferredItem<AioMekArmorItem> AIO_MEK_CHESTPLATE = ITEMS.registerItem(
+            "aio_mek_chestplate",
+            p -> new AioMekArmorItem(ArmorType.CHESTPLATE, p),
+            p -> p.humanoidArmor(AioMekArmorItem.AIO_MEK_MATERIAL, ArmorType.CHESTPLATE).fireResistant()
     );
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> TIN_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(
-            "tin_block",
-            ModBlocks.TIN_BLOCK
+    public static final DeferredItem<AioMekArmorItem> AIO_MEK_LEGGINGS = ITEMS.registerItem(
+            "aio_mek_leggings",
+            p -> new AioMekArmorItem(ArmorType.LEGGINGS, p),
+            p -> p.humanoidArmor(AioMekArmorItem.AIO_MEK_MATERIAL, ArmorType.LEGGINGS).fireResistant()
     );
+    public static final DeferredItem<AioMekArmorItem> AIO_MEK_BOOTS = ITEMS.registerItem(
+            "aio_mek_boots",
+            p -> new AioMekArmorItem(ArmorType.BOOTS, p),
+            p -> p.humanoidArmor(AioMekArmorItem.AIO_MEK_MATERIAL, ArmorType.BOOTS).fireResistant()
+    );
+
+    public static final java.util.List<DeferredItem<AioMekArmorItem>> ALL_MEK_ARMOR = java.util.List.of(
+            AIO_MEK_HELMET, AIO_MEK_CHESTPLATE, AIO_MEK_LEGGINGS, AIO_MEK_BOOTS
+    );
+
+    // AIO Workbench Block Item & 9 AIO Mek Suit Modular Upgrade Cards
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> AIO_WORKBENCH = ITEMS.registerSimpleBlockItem(
+            "aio_workbench",
+            ModBlocks.AIO_WORKBENCH
+    );
+
+    public static final DeferredItem<MekSuitUpgradeCardItem> NIGHTVISION_CARD = ITEMS.registerItem(
+            "nightvision_card",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.NIGHTVISION, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<MekSuitUpgradeCardItem> WATERBREATHING_CARD = ITEMS.registerItem(
+            "waterbreathing_card",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.WATERBREATHING, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<MekSuitUpgradeCardItem> FIRE_RESIST_CARD = ITEMS.registerItem(
+            "fire_resist_card",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.FIRE_RESIST, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<MekSuitUpgradeCardItem> AUTO_FEED_CARD = ITEMS.registerItem(
+            "auto_feed_card",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.AUTO_FEED, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<MekSuitUpgradeCardItem> KNOCKBACK_RESIST_CARD = ITEMS.registerItem(
+            "knockback_resist_card",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.KNOCKBACK_RESIST, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<MekSuitUpgradeCardItem> CREATIVE_FLIGHT_CARD = ITEMS.registerItem(
+            "creative_flight_card",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.CREATIVE_FLIGHT, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<MekSuitUpgradeCardItem> LIQUID_WALKING_CARD = ITEMS.registerItem(
+            "liquid_walking_card",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.LIQUID_WALKING, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<MekSuitUpgradeCardItem> SPEED_CARD = ITEMS.registerItem(
+            "speed_card",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.SPEED, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<MekSuitUpgradeCardItem> STEP_UP_CARD = ITEMS.registerItem(
+            "step_up_card",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.STEP_UP, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<MekSuitUpgradeCardItem> SONAR_PULSE_CARD = ITEMS.registerItem(
+            "sonar_pulse_card",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.SONAR_PULSE, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<MekSuitUpgradeCardItem> STRENGTH_CARD = ITEMS.registerItem(
+            "strength_card",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.STRENGTH, p),
+            p -> p.stacksTo(1)
+    );
+
+    public static final java.util.List<DeferredItem<MekSuitUpgradeCardItem>> ALL_MEK_UPGRADE_CARDS = java.util.List.of(
+            NIGHTVISION_CARD, WATERBREATHING_CARD, FIRE_RESIST_CARD,
+            AUTO_FEED_CARD, KNOCKBACK_RESIST_CARD, CREATIVE_FLIGHT_CARD,
+            LIQUID_WALKING_CARD, SPEED_CARD, STEP_UP_CARD, SONAR_PULSE_CARD, STRENGTH_CARD
+    );
+
+    static {
+        for (MetalType metal : MetalType.values()) {
+            RAW_METALS.put(metal, ITEMS.registerItem(metal.getRawItemId(), Item::new, p -> p.stacksTo(64)));
+            METAL_DUSTS.put(metal, ITEMS.registerItem(metal.getDustId(), Item::new, p -> p.stacksTo(64)));
+            METAL_INGOTS.put(metal, ITEMS.registerItem(metal.getIngotId(), Item::new, p -> p.stacksTo(64)));
+            METAL_NUGGETS.put(metal, ITEMS.registerItem(metal.getNuggetId(), Item::new, p -> p.stacksTo(64)));
+            METAL_PLATES.put(metal, ITEMS.registerItem(metal.getPlateId(), Item::new, p -> p.stacksTo(64)));
+
+            METAL_ORE_ITEMS.put(metal, ITEMS.registerSimpleBlockItem(metal.getOreId(), ModBlocks.METAL_ORES.get(metal)));
+            DEEPSLATE_METAL_ORE_ITEMS.put(metal, ITEMS.registerSimpleBlockItem(metal.getDeepslateOreId(), ModBlocks.DEEPSLATE_METAL_ORES.get(metal)));
+            RAW_METAL_BLOCK_ITEMS.put(metal, ITEMS.registerSimpleBlockItem(metal.getRawBlockId(), ModBlocks.RAW_METAL_BLOCKS.get(metal)));
+            METAL_BLOCK_ITEMS.put(metal, ITEMS.registerSimpleBlockItem(metal.getStorageBlockId(), ModBlocks.METAL_BLOCKS.get(metal)));
+        }
+
+        for (MineralOreType mineral : MineralOreType.values()) {
+            MINERAL_ORE_ITEMS.put(mineral, ITEMS.registerSimpleBlockItem(mineral.getOreId(), ModBlocks.MINERAL_ORES.get(mineral)));
+            DEEPSLATE_MINERAL_ORE_ITEMS.put(mineral, ITEMS.registerSimpleBlockItem(mineral.getDeepslateOreId(), ModBlocks.DEEPSLATE_MINERAL_ORES.get(mineral)));
+        }
+
+        for (VanillaPlateType vanillaPlate : VanillaPlateType.values()) {
+            VANILLA_PLATES.put(vanillaPlate, ITEMS.registerItem(
+                    vanillaPlate.getPlateId(),
+                    Item::new,
+                    p -> vanillaPlate == VanillaPlateType.NETHERITE ? p.stacksTo(64).fireResistant() : p.stacksTo(64)
+            ));
+        }
+
+        for (AlloyType alloy : AlloyType.values()) {
+            ALLOY_INGOTS.put(alloy, ITEMS.registerItem(alloy.getIngotId(), Item::new, p -> p.stacksTo(64)));
+            ALLOY_NUGGETS.put(alloy, ITEMS.registerItem(alloy.getNuggetId(), Item::new, p -> p.stacksTo(64)));
+            ALLOY_DUSTS.put(alloy, ITEMS.registerItem(alloy.getDustId(), Item::new, p -> p.stacksTo(64)));
+            ALLOY_PLATES.put(alloy, ITEMS.registerItem(alloy.getPlateId(), Item::new, p -> p.stacksTo(64)));
+            ALLOY_BLOCK_ITEMS.put(alloy, ITEMS.registerSimpleBlockItem(alloy.getStorageBlockId(), ModBlocks.ALLOY_BLOCKS.get(alloy)));
+        }
+
+        for (GemType gem : GemType.values()) {
+            GEMS_AND_MATERIALS.put(gem, ITEMS.registerItem(gem.getId(), Item::new, p -> p.stacksTo(64)));
+        }
+
+        for (FluidType fluid : FluidType.values()) {
+            FLUID_BUCKETS.put(fluid, ITEMS.registerItem(
+                    fluid.getBucketId(),
+                    p -> new BucketItem(ModFluids.SOURCES.get(fluid).get(), p),
+                    p -> p.craftRemainder(Items.BUCKET).stacksTo(1)
+            ));
+        }
+
+        for (HammerTier tier : HammerTier.values()) {
+            HAMMERS.put(tier, ITEMS.registerItem(
+                    tier.getId(),
+                    p -> new HammerItem(tier, p),
+                    p -> p.stacksTo(1).durability(tier.getDurability())
+            ));
+        }
+
+        for (MachineType machineType : MachineType.values()) {
+            Map<MachineTier, DeferredItem<MachineBlockItem>> tierMap = new EnumMap<>(MachineTier.class);
+            for (MachineTier tier : MachineTier.values()) {
+                tierMap.put(tier, ITEMS.registerItem(
+                        machineType.getBlockId(tier),
+                        p -> new MachineBlockItem(ModBlocks.TIERED_MACHINES.get(machineType).get(tier).get(), p),
+                        Item.Properties::useBlockDescriptionPrefix
+                ));
+            }
+            TIERED_MACHINE_ITEMS.put(machineType, tierMap);
+        }
+
+        for (DrillTier drillTier : DrillTier.values()) {
+            MINING_DRILLS.put(drillTier, ITEMS.registerItem(
+                    drillTier.getId(),
+                    p -> new MiningDrillItem(drillTier, p),
+                    p -> p.stacksTo(1)
+            ));
+        }
+
+        for (MachineTier tier : MachineTier.values()) {
+            SOLAR_PANEL_ITEMS.put(tier, ITEMS.registerItem(
+                    tier.getId() + "_solar_panel",
+                    p -> new BlockItem(ModBlocks.SOLAR_PANELS.get(tier).get(), p) {
+                        @Override
+                        public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context,
+                                                    net.minecraft.world.item.component.TooltipDisplay display,
+                                                    java.util.function.Consumer<net.minecraft.network.chat.Component> tooltipAdder,
+                                                    net.minecraft.world.item.TooltipFlag flag) {
+                            super.appendHoverText(stack, context, display, tooltipAdder, flag);
+                            tooltipAdder.accept(net.minecraft.network.chat.Component.literal(
+                                    String.format(java.util.Locale.US, "Peak Output: %,d FE/t | Buffer: %,d FE",
+                                            com.cosmicchew.terminalmod.block.entity.SolarPanelBlockEntity.getPeakGeneration(tier),
+                                            com.cosmicchew.terminalmod.block.entity.SolarPanelBlockEntity.getMaxEnergy(tier)))
+                                    .withStyle(tier.getChatColor()));
+                        }
+                    },
+                    Item.Properties::useBlockDescriptionPrefix
+            ));
+
+            NUCLEAR_REACTOR_ITEMS.put(tier, ITEMS.registerItem(
+                    tier.getId() + "_nuclear_reactor",
+                    p -> new BlockItem(ModBlocks.NUCLEAR_REACTORS.get(tier).get(), p) {
+                        @Override
+                        public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context,
+                                                    net.minecraft.world.item.component.TooltipDisplay display,
+                                                    java.util.function.Consumer<net.minecraft.network.chat.Component> tooltipAdder,
+                                                    net.minecraft.world.item.TooltipFlag flag) {
+                            super.appendHoverText(stack, context, display, tooltipAdder, flag);
+                            tooltipAdder.accept(net.minecraft.network.chat.Component.literal(
+                                    String.format(java.util.Locale.US, "Output: %,d FE/t | Buffer: %,d FE",
+                                            com.cosmicchew.terminalmod.block.entity.NuclearReactorBlockEntity.getPeakGeneration(tier),
+                                            com.cosmicchew.terminalmod.block.entity.NuclearReactorBlockEntity.getMaxEnergy(tier)))
+                                    .withStyle(tier.getChatColor()));
+                            tooltipAdder.accept(net.minecraft.network.chat.Component.literal(
+                                    "Requires Uranium Fuel Rods + Heavy Water Coolant (Safe Throttling)")
+                                    .withStyle(net.minecraft.ChatFormatting.GRAY));
+                        }
+                    },
+                    Item.Properties::useBlockDescriptionPrefix
+            ));
+
+            CHARGE_STATION_PLATE_ITEMS.put(tier, ITEMS.registerItem(
+                    tier.getId() + "_charge_station_plate",
+                    p -> new BlockItem(ModBlocks.CHARGE_STATION_PLATES.get(tier).get(), p) {
+                        @Override
+                        public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context,
+                                                    net.minecraft.world.item.component.TooltipDisplay display,
+                                                    java.util.function.Consumer<net.minecraft.network.chat.Component> tooltipAdder,
+                                                    net.minecraft.world.item.TooltipFlag flag) {
+                            super.appendHoverText(stack, context, display, tooltipAdder, flag);
+                            tooltipAdder.accept(net.minecraft.network.chat.Component.literal(
+                                    String.format(java.util.Locale.US, "Transfer: %,d FE/t | Buffer: %,d FE",
+                                            com.cosmicchew.terminalmod.block.entity.ChargeStationPlateBlockEntity.getTransferRate(tier),
+                                            com.cosmicchew.terminalmod.block.entity.ChargeStationPlateBlockEntity.getMaxEnergy(tier)))
+                                    .withStyle(tier.getChatColor()));
+                            tooltipAdder.accept(net.minecraft.network.chat.Component.literal(
+                                    "Stand on pad to rapidly charge equipped armor, drills & inventory")
+                                    .withStyle(net.minecraft.ChatFormatting.GRAY));
+                        }
+                    },
+                    Item.Properties::useBlockDescriptionPrefix
+            ));
+        }
+    }
+
+    // Backwards-compatible aliases for Tin materials & block items (unified under MetalType.TIN)
+    public static final DeferredItem<Item> RAW_TIN = RAW_METALS.get(MetalType.TIN);
+    public static final DeferredItem<Item> TIN_INGOT = METAL_INGOTS.get(MetalType.TIN);
+    public static final DeferredItem<Item> TIN_DUST = METAL_DUSTS.get(MetalType.TIN);
+    public static final DeferredItem<Item> TIN_NUGGET = METAL_NUGGETS.get(MetalType.TIN);
+    public static final DeferredItem<Item> TIN_PLATE = METAL_PLATES.get(MetalType.TIN);
+    public static final DeferredItem<BlockItem> TIN_ORE_BLOCK_ITEM = METAL_ORE_ITEMS.get(MetalType.TIN);
+    public static final DeferredItem<BlockItem> DEEPSLATE_TIN_ORE_BLOCK_ITEM = DEEPSLATE_METAL_ORE_ITEMS.get(MetalType.TIN);
+    public static final DeferredItem<BlockItem> RAW_TIN_BLOCK_ITEM = RAW_METAL_BLOCK_ITEMS.get(MetalType.TIN);
+    public static final DeferredItem<BlockItem> TIN_BLOCK_ITEM = METAL_BLOCK_ITEMS.get(MetalType.TIN);
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> ESSENCE_CHAMBER_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(
             "essence_chamber",

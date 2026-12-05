@@ -1,0 +1,11 @@
+{
+  "type": "terminalmod:crystallizing",
+  "fluid_input": { "ingredient": "#c:sulfuric_acid", "amount": 250 },
+  "item_inputs": [
+    { "ingredient": "#c:dusts/aluminum", "count": 4 },
+    { "ingredient": "minecraft:redstone", "count": 1 }
+  ],
+  "result": { "id": "terminalmod:ruby", "count": 1 },
+  "processing_time": 220,
+  "energy": 6000
+}

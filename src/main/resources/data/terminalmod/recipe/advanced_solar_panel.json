@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "M": "terminalmod:basic_solar_panel",
+    "W": "terminalmod:silicon_wafer",
+    "E": "#c:ingots/electrum",
+    "P": "terminalmod:polyethylene_sheet",
+    "I": "#c:plates/invar"
+  },
+  "pattern": [
+    "WIW",
+    "EME",
+    "PIP"
+  ],
+  "result": { "id": "terminalmod:advanced_solar_panel", "count": 1 }
+}

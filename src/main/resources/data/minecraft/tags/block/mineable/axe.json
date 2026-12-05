@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "terminalmod:rubber_log",
+    "terminalmod:stripped_rubber_log",
+    "terminalmod:rubber_planks"
+  ]
+}

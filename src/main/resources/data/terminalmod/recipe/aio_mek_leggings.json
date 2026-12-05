@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "L": "terminalmod:ballistic_liner",
+    "C": "terminalmod:carbon_plate",
+    "E": "terminalmod:exoskeleton_frame",
+    "H": "terminalmod:hydraulic_actuator",
+    "S": "terminalmod:micro_servo"
+  },
+  "pattern": [
+    "CEC",
+    "HLH",
+    "S S"
+  ],
+  "result": { "id": "terminalmod:aio_mek_leggings", "count": 1 }
+}

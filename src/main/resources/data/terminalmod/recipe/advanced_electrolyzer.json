@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IWI",
+    "AMA",
+    "FPA"
+  ],
+  "key": {
+    "I": "#c:plates/invar",
+    "W": "#c:wafers/silicon",
+    "A": "#c:plates/aluminum",
+    "M": "terminalmod:basic_electrolyzer",
+    "F": "#c:ingots/ferro_copper",
+    "P": "#c:sheets/polyethylene"
+  },
+  "result": { "id": "terminalmod:advanced_electrolyzer", "count": 1 }
+}

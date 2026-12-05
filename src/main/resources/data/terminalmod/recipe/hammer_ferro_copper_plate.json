@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#terminalmod:hammers/tier_2",
+    "#c:ingots/ferro_copper",
+    "#c:ingots/ferro_copper"
+  ],
+  "result": {
+    "count": 1,
+    "id": "terminalmod:ferro_copper_plate"
+  }
+}

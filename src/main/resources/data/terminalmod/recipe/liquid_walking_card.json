@@ -1,0 +1,19 @@
+{
+    "type":  "minecraft:crafting_shaped",
+    "category":  "equipment",
+    "key":  {
+                "C":  "terminalmod:basic_chip",
+                "L":  "minecraft:lily_pad",
+                "T":  "#c:plates/titanium",
+                "I":  "minecraft:blue_ice"
+            },
+    "pattern":  [
+                    "TLT",
+                    "ICI",
+                    "TLT"
+                ],
+    "result":  {
+                   "id":  "terminalmod:liquid_walking_card",
+                   "count":  1
+               }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "terminalmod:crushing",
+  "ingredient": "#c:storage_blocks/raw_titanium",
+  "result": {
+    "count": 18,
+    "id": "terminalmod:titanium_dust"
+  },
+  "processing_time": 200,
+  "pressure_cost": 50
+}

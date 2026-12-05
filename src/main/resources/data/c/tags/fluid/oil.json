@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "terminalmod:crude_oil",
+    "terminalmod:flowing_crude_oil"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "terminalmod:sulfuric_acid",
+    "terminalmod:flowing_sulfuric_acid"
+  ]
+}

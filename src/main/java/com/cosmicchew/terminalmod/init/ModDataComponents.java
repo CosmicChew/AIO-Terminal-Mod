@@ -32,4 +32,21 @@ public class ModDataComponents {
             DATA_COMPONENTS.registerComponentType("canister_damage", builder ->
                     builder.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT)
             );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> DRILL_AOE_MODE =
+            DATA_COMPONENTS.registerComponentType("drill_aoe_mode", builder ->
+                    builder.persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.cosmicchew.terminalmod.item.SuitChargeModule>> SUIT_CHARGE_MODULE =
+            DATA_COMPONENTS.registerComponentType("suit_charge_module", builder ->
+                    builder.persistent(com.cosmicchew.terminalmod.item.SuitChargeModule.CODEC)
+                            .networkSynchronized(com.cosmicchew.terminalmod.item.SuitChargeModule.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.cosmicchew.terminalmod.item.MekSuitUpgradeData>> MEK_SUIT_UPGRADES =
+            DATA_COMPONENTS.registerComponentType("mek_suit_upgrades", builder ->
+                    builder.persistent(com.cosmicchew.terminalmod.item.MekSuitUpgradeData.CODEC)
+                            .networkSynchronized(com.cosmicchew.terminalmod.item.MekSuitUpgradeData.STREAM_CODEC)
+            );
 }

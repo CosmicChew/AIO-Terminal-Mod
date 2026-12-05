@@ -1,0 +1,30 @@
+{
+  "replace": false,
+  "values": [
+    "terminalmod:lithium_ore",
+    "terminalmod:deepslate_lithium_ore",
+    "terminalmod:raw_lithium_block",
+    "terminalmod:lithium_block",
+    "terminalmod:tungsten_carbide_block",
+    "terminalmod:elite_alloy_smelter",
+    "terminalmod:ultimate_alloy_smelter",
+    "terminalmod:elite_liquid_mixer",
+    "terminalmod:ultimate_liquid_mixer",
+    "terminalmod:elite_centrifuge",
+    "terminalmod:ultimate_centrifuge",
+    "terminalmod:elite_crystallizer",
+    "terminalmod:ultimate_crystallizer",
+    "terminalmod:elite_slicer",
+    "terminalmod:ultimate_slicer",
+    "terminalmod:elite_solar_panel",
+    "terminalmod:elite_nuclear_reactor",
+    "terminalmod:elite_charge_station_plate",
+    "terminalmod:ultimate_solar_panel",
+    "terminalmod:ultimate_nuclear_reactor",
+    "terminalmod:ultimate_charge_station_plate",
+    "terminalmod:elite_electrolyzer",
+    "terminalmod:elite_distillation_refinery",
+    "terminalmod:ultimate_electrolyzer",
+    "terminalmod:ultimate_distillation_refinery"
+  ]
+}

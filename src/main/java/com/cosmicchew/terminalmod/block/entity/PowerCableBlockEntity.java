@@ -69,6 +69,18 @@ public class PowerCableBlockEntity extends BlockEntity {
     public void setSideMode(Direction direction, CableSideMode mode) {
         sideModes[direction.get3DDataValue()] = mode;
         setChanged();
+        if (level != null && !level.isClientSide()) {
+            BlockState state = getBlockState();
+            boolean shouldConnect = (mode != CableSideMode.DISABLED) && PowerCableBlock.canConnectTo(level, worldPosition, direction);
+            BlockState newState = state.setValue(PowerCableBlock.getPropertyForDirection(direction), shouldConnect);
+            if (newState != state) {
+                level.setBlock(worldPosition, newState, 3);
+            }
+            level.invalidateCapabilities(worldPosition);
+            BlockPos neighborPos = worldPosition.relative(direction);
+            level.updateNeighborsAt(worldPosition, state.getBlock());
+            level.updateNeighborsAt(neighborPos, level.getBlockState(neighborPos).getBlock());
+        }
     }
 
     public CableSideMode cycleSideMode(Direction side, @Nullable Player player) {

@@ -1,0 +1,11 @@
+{
+  "type": "terminalmod:alloy_smelting",
+  "ingredients": [
+    { "ingredient": "#c:dusts/tungsten", "count": 1 },
+{ "ingredient": "terminalmod:graphite_dust", "count": 1 }
+  ],
+  "result": { "id": "terminalmod:tungsten_carbide_ingot", "count": 1 },
+  "processing_time": 240,
+  "energy": 28000,
+  "min_tier": 2
+}

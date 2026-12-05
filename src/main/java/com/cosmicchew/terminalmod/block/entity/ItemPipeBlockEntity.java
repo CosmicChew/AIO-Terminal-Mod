@@ -565,8 +565,13 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
         while (!queue.isEmpty() && checked < maxSearch) {
             BlockPos current = queue.poll();
             checked++;
+            BlockEntity currentBe = level.getBlockEntity(current);
+            UniversalCableBlockEntity currentUni = (currentBe instanceof UniversalCableBlockEntity uc) ? uc : null;
 
             for (Direction dir : Direction.values()) {
+                if (currentUni != null && (!currentUni.isItemChannelEnabled(dir) || currentUni.getSideMode(dir) == CableSideMode.DISABLED)) {
+                    continue;
+                }
                 BlockPos neighborPos = current.relative(dir);
                 if (visited.contains(neighborPos) || !level.isLoaded(neighborPos)) continue;
 
@@ -576,7 +581,14 @@ public class ItemPipeBlockEntity extends BlockEntity implements MenuProvider, II
                     if (level.getBlockEntity(neighborPos) instanceof TerminalBlockEntity terminalBe) {
                         return terminalBe;
                     }
-                } else if (block instanceof ItemPipeBlock || block instanceof UniversalCableBlock || block instanceof IItemConduitBlock) {
+                } else if (block instanceof UniversalCableBlock) {
+                    if (level.getBlockEntity(neighborPos) instanceof UniversalCableBlockEntity peerUni
+                            && peerUni.isItemChannelEnabled(dir.getOpposite())
+                            && peerUni.getSideMode(dir.getOpposite()) != CableSideMode.DISABLED) {
+                        visited.add(neighborPos);
+                        queue.add(neighborPos);
+                    }
+                } else if (block instanceof ItemPipeBlock || block instanceof IItemConduitBlock) {
                     visited.add(neighborPos);
                     queue.add(neighborPos);
                 }

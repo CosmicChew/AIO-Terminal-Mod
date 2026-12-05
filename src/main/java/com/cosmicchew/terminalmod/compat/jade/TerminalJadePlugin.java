@@ -2,6 +2,10 @@ package com.cosmicchew.terminalmod.compat.jade;
 
 import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.block.*;
+import com.cosmicchew.terminalmod.block.entity.AbstractTieredMachineBlockEntity;
+import com.cosmicchew.terminalmod.block.entity.ChargeStationPlateBlockEntity;
+import com.cosmicchew.terminalmod.block.entity.NuclearReactorBlockEntity;
+import com.cosmicchew.terminalmod.block.entity.SolarPanelBlockEntity;
 import net.minecraft.resources.Identifier;
 import snownee.jade.api.IWailaClientRegistration;
 import snownee.jade.api.IWailaCommonRegistration;
@@ -17,6 +21,10 @@ public class TerminalJadePlugin implements IWailaPlugin {
 
     @Override
     public void register(IWailaCommonRegistration registration) {
+        registration.registerBlockDataProvider(MachineDataProvider.INSTANCE, AbstractTieredMachineBlockEntity.class);
+        registration.registerBlockDataProvider(PowerDataProvider.INSTANCE, SolarPanelBlockEntity.class);
+        registration.registerBlockDataProvider(PowerDataProvider.INSTANCE, NuclearReactorBlockEntity.class);
+        registration.registerBlockDataProvider(PowerDataProvider.INSTANCE, ChargeStationPlateBlockEntity.class);
     }
 
     @Override
@@ -38,5 +46,13 @@ public class TerminalJadePlugin implements IWailaPlugin {
         // Tanks & Valves
         registration.registerBlockComponent(TankComponentProvider.INSTANCE, FluidTankBlock.class);
         registration.registerBlockComponent(TankComponentProvider.INSTANCE, TankValveBlock.class);
+
+        // Phase 2 Tiered Processing Machines
+        registration.registerBlockComponent(MachineComponentProvider.INSTANCE, TieredMachineBlock.class);
+
+        // Phase 3 Power Blocks (Solar Panels, Nuclear Reactors, Charge Station Plates)
+        registration.registerBlockComponent(PowerComponentProvider.INSTANCE, SolarPanelBlock.class);
+        registration.registerBlockComponent(PowerComponentProvider.INSTANCE, NuclearReactorBlock.class);
+        registration.registerBlockComponent(PowerComponentProvider.INSTANCE, ChargeStationPlateBlock.class);
     }
 }

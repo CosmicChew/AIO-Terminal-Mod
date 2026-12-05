@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "facing=north,lit=false": { "model": "terminalmod:block/ultimate_electrolyzer" },
+    "facing=east,lit=false":  { "model": "terminalmod:block/ultimate_electrolyzer", "y": 90 },
+    "facing=south,lit=false": { "model": "terminalmod:block/ultimate_electrolyzer", "y": 180 },
+    "facing=west,lit=false":  { "model": "terminalmod:block/ultimate_electrolyzer", "y": 270 },
+    "facing=north,lit=true":  { "model": "terminalmod:block/ultimate_electrolyzer_on" },
+    "facing=east,lit=true":   { "model": "terminalmod:block/ultimate_electrolyzer_on", "y": 90 },
+    "facing=south,lit=true":  { "model": "terminalmod:block/ultimate_electrolyzer_on", "y": 180 },
+    "facing=west,lit=true":   { "model": "terminalmod:block/ultimate_electrolyzer_on", "y": 270 }
+  }
+}

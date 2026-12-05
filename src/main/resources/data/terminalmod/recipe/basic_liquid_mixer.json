@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "K": "terminalmod:basic_chip",
+    "C": "terminalmod:fluid_tank",
+    "B": "#c:plates/bronze",
+    "A": "#c:plates/brass",
+    "S": "#c:ingots/solder"
+  },
+  "pattern": [
+    "BAB",
+    "SCS",
+    "BKB"
+  ],
+  "result": { "id": "terminalmod:basic_liquid_mixer", "count": 1 }
+}

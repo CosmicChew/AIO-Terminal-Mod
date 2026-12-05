@@ -1,0 +1,425 @@
+package com.cosmicchew.terminalmod.menu;
+
+import com.cosmicchew.terminalmod.block.entity.AioWorkbenchBlockEntity;
+import com.cosmicchew.terminalmod.init.ModItems;
+import com.cosmicchew.terminalmod.init.ModMenuTypes;
+import com.cosmicchew.terminalmod.item.AioMekArmorItem;
+import com.cosmicchew.terminalmod.item.MekSuitUpgrade;
+import com.cosmicchew.terminalmod.item.MekSuitUpgradeCardItem;
+import com.cosmicchew.terminalmod.item.MekSuitUpgradeData;
+import com.cosmicchew.terminalmod.item.SuitChargeModule;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.equipment.ArmorType;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+
+/**
+ * Dynamic per-piece container menu for the AIO Workbench:
+ * - Slot 0: Suit Dock (accepts any {@link AioMekArmorItem}: Helmet, Chestplate, Leggings, or Boots)
+ * - Slot 1: Charge Tier Upgrade Slot (accepts Solar Charging Module or Nuclear Core Module for any of the 4 suit pieces,
+ *           preserving 100% of stored FE, installed modular cards, toggle states, enchantments, and custom names)
+ * - Slots 2..5: Up to 4 dynamic module slots active strictly for the docked armor piece:
+ *   - Helmet (4): Nightvision, Auto-Feed, Waterbreathing, Sonar Pulse
+ *   - Chestplate (4): Fire Resist, Knockback Resist, Strength, Creative Flight
+ *   - Leggings (2): Step-Up, Speed (slots 3-4 hidden/locked)
+ *   - Boots (2): Liquid Walking, Fire Resist (slots 3-4 hidden/locked)
+ *   - Empty (0): Tier slot & all 4 module slots hidden/locked
+ * - Slots 6..41: Player inventory & hotbar
+ */
+public class AioWorkbenchMenu extends AbstractContainerMenu {
+    public static final int SLOT_SUIT = 0;
+    public static final int SLOT_TIER = 1;
+    public static final int MODULE_SLOT_COUNT = MekSuitUpgrade.MAX_SLOTS_PER_PIECE; // 4
+    public static final int UPGRADE_SLOT_START = 2;
+    public static final int UPGRADE_SLOT_END = UPGRADE_SLOT_START + MODULE_SLOT_COUNT; // 6 (exclusive)
+    public static final int PLAYER_INV_START = UPGRADE_SLOT_END; // 6
+    public static final int PLAYER_INV_END = PLAYER_INV_START + 36; // 42
+
+    public static final int IMAGE_WIDTH = 256;
+    public static final int IMAGE_HEIGHT = 240;
+
+    // Left panel Suit Dock & Charge Tier Upgrade slots
+    public static final int SUIT_SLOT_X = 24;
+    public static final int SUIT_SLOT_Y = 38;
+    public static final int TIER_SLOT_X = 68;
+    public static final int TIER_SLOT_Y = 38;
+
+    // 2x2 dynamic module slot grid inside right panel (x: 106..248, y: 23..146)
+    public static final int[] MODULE_SLOT_X = new int[]{136, 198, 136, 198};
+    public static final int[] MODULE_SLOT_Y = new int[]{46, 46, 98, 98};
+
+    // Centered player inventory & hotbar
+    public static final int INV_X = 47;
+    public static final int INV_Y = 158;
+    public static final int HOTBAR_Y = 216;
+
+    private final Container suitContainer;
+    private final SimpleContainer tierMirror;
+    private final SimpleContainer upgradeMirror;
+    @Nullable
+    private final AioWorkbenchBlockEntity blockEntity;
+    private boolean syncing = false;
+
+    // Client-side constructor
+    public AioWorkbenchMenu(int containerId, Inventory playerInventory, CompoundTag data) {
+        this(containerId, playerInventory, getBlockEntityFromData(playerInventory.player, data));
+    }
+
+    // Server-side constructor
+    public AioWorkbenchMenu(int containerId, Inventory playerInventory, @Nullable AioWorkbenchBlockEntity blockEntity) {
+        super(ModMenuTypes.AIO_WORKBENCH_MENU.get(), containerId);
+        this.blockEntity = blockEntity;
+        this.suitContainer = blockEntity != null ? blockEntity : new SimpleContainer(1);
+        this.tierMirror = new SimpleContainer(1);
+        this.upgradeMirror = new SimpleContainer(MODULE_SLOT_COUNT);
+
+        // Slot 0: AIO Mek Suit Dock
+        this.addSlot(new Slot(this.suitContainer, 0, SUIT_SLOT_X, SUIT_SLOT_Y) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return stack.getItem() instanceof AioMekArmorItem;
+            }
+
+            @Override
+            public int getMaxStackSize() {
+                return 1;
+            }
+
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                syncAllSlotsFromSuit();
+            }
+
+            @Override
+            public void onTake(Player player, ItemStack stack) {
+                super.onTake(player, stack);
+                syncAllSlotsFromSuit();
+            }
+        });
+
+        // Slot 1: Dedicated Charge Tier Upgrade Slot (valid for all 4 AIO Mek Suit pieces)
+        this.addSlot(new Slot(this.tierMirror, 0, TIER_SLOT_X, TIER_SLOT_Y) {
+            @Override
+            public boolean isActive() {
+                return !getDockedSuit().isEmpty() && getDockedSuit().getItem() instanceof AioMekArmorItem;
+            }
+
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                if (!isActive()) return false;
+                return isTierUpgradeItem(stack);
+            }
+
+            @Override
+            public boolean mayPickup(Player p) {
+                return isActive();
+            }
+
+            @Override
+            public int getMaxStackSize() {
+                return 1;
+            }
+
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                if (!syncing) {
+                    applyTierSlotToSuit(this.getItem());
+                }
+            }
+
+            @Override
+            public void onTake(Player player, ItemStack stack) {
+                super.onTake(player, stack);
+                if (!syncing) {
+                    applyTierSlotToSuit(this.getItem());
+                }
+            }
+        });
+
+        // Slots 2..5: Dynamic Modular Upgrade Slots matching the docked armor piece
+        for (int i = 0; i < MODULE_SLOT_COUNT; i++) {
+            final int slotIndex = i;
+            this.addSlot(new Slot(this.upgradeMirror, slotIndex, MODULE_SLOT_X[slotIndex], MODULE_SLOT_Y[slotIndex]) {
+                @Override
+                public boolean isActive() {
+                    return getUpgradeForSlot(slotIndex) != null;
+                }
+
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    MekSuitUpgrade expected = getUpgradeForSlot(slotIndex);
+                    if (expected == null) return false;
+                    if (MekSuitUpgrade.fromStack(stack) != expected) return false;
+                    ItemStack suit = getDockedSuit();
+                    if (suit.isEmpty() || !(suit.getItem() instanceof AioMekArmorItem)) return false;
+                    return !AioMekArmorItem.getUpgradeData(suit).isInstalled(expected);
+                }
+
+                @Override
+                public boolean mayPickup(Player p) {
+                    return getUpgradeForSlot(slotIndex) != null;
+                }
+
+                @Override
+                public int getMaxStackSize() {
+                    return 1;
+                }
+
+                @Override
+                public void setChanged() {
+                    super.setChanged();
+                    if (!syncing) {
+                        applySlotChangeToSuit(slotIndex, this.getItem());
+                    }
+                }
+
+                @Override
+                public void onTake(Player player, ItemStack stack) {
+                    super.onTake(player, stack);
+                    if (!syncing) {
+                        applySlotChangeToSuit(slotIndex, this.getItem());
+                    }
+                }
+            });
+        }
+
+        // Player Inventory (3 rows x 9)
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, INV_X + col * 18, INV_Y + row * 18));
+            }
+        }
+
+        // Player Hotbar (1 row x 9)
+        for (int col = 0; col < 9; col++) {
+            this.addSlot(new Slot(playerInventory, col, INV_X + col * 18, HOTBAR_Y));
+        }
+
+        syncAllSlotsFromSuit();
+    }
+
+    @Nullable
+    private static AioWorkbenchBlockEntity getBlockEntityFromData(Player player, CompoundTag data) {
+        if (data != null && data.contains("BlockPos")) {
+            BlockPos pos = BlockPos.of(data.getLongOr("BlockPos", 0L));
+            if (player.level().getBlockEntity(pos) instanceof AioWorkbenchBlockEntity be) {
+                return be;
+            }
+        }
+        return null;
+    }
+
+    public static boolean isTierUpgradeItem(ItemStack stack) {
+        return !stack.isEmpty() && (stack.is(ModItems.MEK_SOLAR_MODULE.get()) || stack.is(ModItems.MEK_NUCLEAR_MODULE.get()));
+    }
+
+    private static SuitChargeModule moduleFromTierItem(ItemStack stack) {
+        if (stack.is(ModItems.MEK_NUCLEAR_MODULE.get())) return SuitChargeModule.NUCLEAR;
+        if (stack.is(ModItems.MEK_SOLAR_MODULE.get())) return SuitChargeModule.SOLAR;
+        return SuitChargeModule.STANDARD;
+    }
+
+    private static ItemStack tierItemFromModule(SuitChargeModule module) {
+        return switch (module) {
+            case SOLAR -> new ItemStack(ModItems.MEK_SOLAR_MODULE.get());
+            case NUCLEAR -> new ItemStack(ModItems.MEK_NUCLEAR_MODULE.get());
+            default -> ItemStack.EMPTY;
+        };
+    }
+
+    public ItemStack getDockedSuit() {
+        return this.suitContainer.getItem(0);
+    }
+
+    @Nullable
+    public ArmorType getDockedArmorType() {
+        ItemStack suit = getDockedSuit();
+        return (suit.getItem() instanceof AioMekArmorItem armor) ? armor.getArmorType() : null;
+    }
+
+    public List<MekSuitUpgrade> getAllowedUpgradesForDockedSuit() {
+        return MekSuitUpgrade.getAllowedUpgrades(getDockedArmorType());
+    }
+
+    @Nullable
+    public MekSuitUpgrade getUpgradeForSlot(int moduleIndex) {
+        List<MekSuitUpgrade> allowed = getAllowedUpgradesForDockedSuit();
+        return (moduleIndex >= 0 && moduleIndex < allowed.size()) ? allowed.get(moduleIndex) : null;
+    }
+
+    public void syncAllSlotsFromSuit() {
+        if (syncing) return;
+        syncing = true;
+        try {
+            ItemStack suit = getDockedSuit();
+            boolean hasSuit = !suit.isEmpty() && suit.getItem() instanceof AioMekArmorItem;
+
+            // Sync Tier Upgrade Slot
+            if (hasSuit) {
+                this.tierMirror.setItem(0, tierItemFromModule(AioMekArmorItem.getChargeModule(suit)));
+            } else {
+                this.tierMirror.setItem(0, ItemStack.EMPTY);
+            }
+
+            // Sync Modular Upgrade Card Slots
+            List<MekSuitUpgrade> allowed = getAllowedUpgradesForDockedSuit();
+            MekSuitUpgradeData data = hasSuit ? AioMekArmorItem.getUpgradeData(suit) : MekSuitUpgradeData.EMPTY;
+            for (int i = 0; i < MODULE_SLOT_COUNT; i++) {
+                if (i < allowed.size() && data.isInstalled(allowed.get(i))) {
+                    this.upgradeMirror.setItem(i, allowed.get(i).createStack());
+                } else {
+                    this.upgradeMirror.setItem(i, ItemStack.EMPTY);
+                }
+            }
+        } finally {
+            syncing = false;
+        }
+    }
+
+    private void applyTierSlotToSuit(ItemStack slotStack) {
+        ItemStack suit = getDockedSuit();
+        if (suit.isEmpty() || !(suit.getItem() instanceof AioMekArmorItem)) {
+            return;
+        }
+        SuitChargeModule nextModule = moduleFromTierItem(slotStack);
+        SuitChargeModule current = AioMekArmorItem.getChargeModule(suit);
+        if (current != nextModule) {
+            // Mutates ONLY the SUIT_CHARGE_MODULE DataComponent — strictly preserving stored FE,
+            // installed modular cards, toggle states, sonar mode, enchantments, and custom names.
+            AioMekArmorItem.setChargeModule(suit, nextModule);
+            this.suitContainer.setChanged();
+            if (this.blockEntity != null && this.blockEntity.getLevel() != null && !this.blockEntity.getLevel().isClientSide()) {
+                this.blockEntity.getLevel().playSound(
+                        null,
+                        this.blockEntity.getBlockPos(),
+                        nextModule != SuitChargeModule.STANDARD ? SoundEvents.ANVIL_USE : SoundEvents.ITEM_PICKUP,
+                        SoundSource.BLOCKS,
+                        0.45F,
+                        nextModule != SuitChargeModule.STANDARD ? 1.35F : 0.9F
+                );
+            }
+        }
+    }
+
+    private void applySlotChangeToSuit(int moduleIndex, ItemStack slotStack) {
+        ItemStack suit = getDockedSuit();
+        if (suit.isEmpty() || !(suit.getItem() instanceof AioMekArmorItem)) {
+            return;
+        }
+        MekSuitUpgrade upgrade = getUpgradeForSlot(moduleIndex);
+        if (upgrade == null) {
+            return;
+        }
+
+        boolean installed = !slotStack.isEmpty() && MekSuitUpgrade.fromStack(slotStack) == upgrade;
+        MekSuitUpgradeData current = AioMekArmorItem.getUpgradeData(suit);
+        if (current.isInstalled(upgrade) != installed) {
+            AioMekArmorItem.setUpgradeData(suit, current.withInstalled(upgrade, installed));
+            this.suitContainer.setChanged();
+            if (this.blockEntity != null && this.blockEntity.getLevel() != null && !this.blockEntity.getLevel().isClientSide()) {
+                this.blockEntity.getLevel().playSound(
+                        null,
+                        this.blockEntity.getBlockPos(),
+                        installed ? SoundEvents.UI_STONECUTTER_TAKE_RESULT : SoundEvents.ITEM_PICKUP,
+                        SoundSource.BLOCKS,
+                        0.45F,
+                        installed ? 1.4F : 0.9F
+                );
+            }
+        }
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return this.suitContainer.stillValid(player);
+    }
+
+    @Override
+    public ItemStack quickMoveStack(Player player, int index) {
+        Slot slot = this.slots.get(index);
+        if (slot == null || !slot.hasItem()) {
+            return ItemStack.EMPTY;
+        }
+
+        ItemStack stack = slot.getItem();
+        ItemStack copied = stack.copy();
+
+        if (index == SLOT_SUIT) {
+            if (!this.moveItemStackTo(stack, PLAYER_INV_START, PLAYER_INV_END, true)) {
+                return ItemStack.EMPTY;
+            }
+        } else if (index == SLOT_TIER) {
+            if (!slot.isActive() || !this.moveItemStackTo(stack, PLAYER_INV_START, PLAYER_INV_END, true)) {
+                return ItemStack.EMPTY;
+            }
+        } else if (index >= UPGRADE_SLOT_START && index < UPGRADE_SLOT_END) {
+            if (!slot.isActive() || !this.moveItemStackTo(stack, PLAYER_INV_START, PLAYER_INV_END, true)) {
+                return ItemStack.EMPTY;
+            }
+        } else {
+            // Moving from player inventory into workbench
+            if (stack.getItem() instanceof AioMekArmorItem) {
+                if (!this.moveItemStackTo(stack, SLOT_SUIT, SLOT_SUIT + 1, false)) {
+                    return ItemStack.EMPTY;
+                }
+            } else if (isTierUpgradeItem(stack)) {
+                Slot tierSlot = this.slots.get(SLOT_TIER);
+                if (!tierSlot.isActive() || tierSlot.hasItem() || !tierSlot.mayPlace(stack)) {
+                    return ItemStack.EMPTY;
+                }
+                if (!this.moveItemStackTo(stack, SLOT_TIER, SLOT_TIER + 1, false)) {
+                    return ItemStack.EMPTY;
+                }
+            } else if (stack.getItem() instanceof MekSuitUpgradeCardItem cardItem) {
+                List<MekSuitUpgrade> allowed = getAllowedUpgradesForDockedSuit();
+                MekSuitUpgrade cardUpgrade = cardItem.getUpgrade();
+                int moduleIndex = allowed.indexOf(cardUpgrade);
+                if (moduleIndex < 0) {
+                    return ItemStack.EMPTY;
+                }
+                int targetSlotIndex = UPGRADE_SLOT_START + moduleIndex;
+                Slot targetSlot = this.slots.get(targetSlotIndex);
+                if (!targetSlot.isActive() || targetSlot.hasItem() || !targetSlot.mayPlace(stack)) {
+                    return ItemStack.EMPTY;
+                }
+                if (!this.moveItemStackTo(stack, targetSlotIndex, targetSlotIndex + 1, false)) {
+                    return ItemStack.EMPTY;
+                }
+            } else if (index >= PLAYER_INV_START && index < PLAYER_INV_START + 27) {
+                if (!this.moveItemStackTo(stack, PLAYER_INV_START + 27, PLAYER_INV_END, false)) {
+                    return ItemStack.EMPTY;
+                }
+            } else if (index >= PLAYER_INV_START + 27 && index < PLAYER_INV_END) {
+                if (!this.moveItemStackTo(stack, PLAYER_INV_START, PLAYER_INV_START + 27, false)) {
+                    return ItemStack.EMPTY;
+                }
+            }
+        }
+
+        if (stack.isEmpty()) {
+            slot.setByPlayer(ItemStack.EMPTY);
+        } else {
+            slot.setChanged();
+        }
+
+        if (stack.getCount() == copied.getCount()) {
+            return ItemStack.EMPTY;
+        }
+
+        slot.onTake(player, stack);
+        return copied;
+    }
+}

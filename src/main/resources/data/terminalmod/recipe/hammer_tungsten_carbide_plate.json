@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#terminalmod:hammers/tier_4",
+    "#c:ingots/tungsten_carbide",
+    "#c:ingots/tungsten_carbide"
+  ],
+  "result": {
+    "count": 1,
+    "id": "terminalmod:tungsten_carbide_plate"
+  }
+}

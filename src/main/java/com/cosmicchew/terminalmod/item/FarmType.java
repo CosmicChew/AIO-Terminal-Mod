@@ -79,7 +79,19 @@ public enum FarmType {
     MANGROVE("Mangrove Forest Chip", Category.FOREST, () -> Items.MANGROVE_PROPAGULE, () -> Items.MANGROVE_LOG,
             () -> Blocks.MANGROVE_LOG.defaultBlockState(), 2, false, Substrate.DIRT_OR_GRASS),
     PALE_OAK("Pale Oak Forest Chip", Category.FOREST, () -> Items.PALE_OAK_SAPLING, () -> Items.PALE_OAK_LOG,
-            () -> Blocks.PALE_OAK_LOG.defaultBlockState(), 2, false, Substrate.DIRT_OR_GRASS);
+            () -> Blocks.PALE_OAK_LOG.defaultBlockState(), 2, false, Substrate.DIRT_OR_GRASS),
+
+    // Industrial Crops (appended after existing ordinals to preserve saved worlds & slot indices)
+    INDUSTRIAL_HEMP("Industrial Hemp Farm Chip", Category.FARM,
+            () -> com.cosmicchew.terminalmod.init.ModItems.INDUSTRIAL_HEMP_SEEDS.get(),
+            () -> com.cosmicchew.terminalmod.init.ModItems.HEMP_FIBER.get(),
+            () -> com.cosmicchew.terminalmod.init.ModBlocks.INDUSTRIAL_HEMP_CROP.get().defaultBlockState().setValue(CropBlock.AGE, 7),
+            7, true, Substrate.FARMLAND),
+    MULBERRY("Mulberry Farm Chip", Category.FARM,
+            () -> com.cosmicchew.terminalmod.init.ModItems.MULBERRY_SEEDS.get(),
+            () -> com.cosmicchew.terminalmod.init.ModItems.MULBERRY_LEAF.get(),
+            () -> com.cosmicchew.terminalmod.init.ModBlocks.MULBERRY_CROP.get().defaultBlockState().setValue(CropBlock.AGE, 7),
+            7, true, Substrate.FARMLAND);
 
     public enum Category {
         FARM,
@@ -122,7 +134,8 @@ public enum FarmType {
             BEETROOT, SUGAR_CANE, CACTUS, BAMBOO, SWEET_BERRY,
             COCOA, KELP, GLOW_BERRY, TORCHFLOWER,
             NETHER_WART, RED_MUSHROOM, BROWN_MUSHROOM, CRIMSON_FUNGUS, WARPED_FUNGUS,
-            OAK, BIRCH, SPRUCE, JUNGLE, ACACIA, DARK_OAK, CHERRY, MANGROVE, PALE_OAK
+            OAK, BIRCH, SPRUCE, JUNGLE, ACACIA, DARK_OAK, CHERRY, MANGROVE, PALE_OAK,
+            INDUSTRIAL_HEMP, MULBERRY
     };
 
     private final String displayName;

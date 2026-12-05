@@ -93,7 +93,11 @@ public final class NetworkSecurityHelper {
                 || block instanceof SolidGeneratorBlock
                 || block instanceof FluidGeneratorBlock
                 || block instanceof FluidTankBlock
-                || block instanceof TankValveBlock;
+                || block instanceof TankValveBlock
+                || block instanceof TieredMachineBlock
+                || block instanceof SolarPanelBlock
+                || block instanceof NuclearReactorBlock
+                || block instanceof ChargeStationPlateBlock;
     }
 
     /**

@@ -88,6 +88,9 @@ public class GuidebookRecipeData {
             case "terminalmod:creative_energy_cell" -> "§eCreative Mode Only§r\nInfinite Forge Energy (FE) power cell actively pushing power across all 6 block faces.";
             case "terminalmod:animal_capture_capsule" -> null;
             case "terminalmod:animal_capture_capsule_filled" -> "§aObtained in World§r\nRight-click any supported adult passive animal (Cow, Sheep, Chicken, Bee, Squid, Frog, or Sniffer) with an empty Animal Capture Capsule to capture it.";
+            case "terminalmod:mek_solar_module" -> "§eAIO Workbench Tier Upgrade§r\nDock any AIO Mek Suit piece (Helmet, Chestplate, Leggings, or Boots) in an AIO Workbench and insert this module into the Tier slot. Preserves all FE, modular cards, and enchantments; unlocks passive FE/AE/J Inventory Power Sharing!";
+            case "terminalmod:mek_nuclear_module" -> "§aAIO Workbench Tier Upgrade§r\nDock any AIO Mek Suit piece (Helmet, Chestplate, Leggings, or Boots) in an AIO Workbench and insert this module into the Tier slot. Preserves all FE, modular cards, and enchantments; unlocks passive FE/AE/J Inventory Power Sharing!";
+            case "terminalmod:aio_workbench" -> "§bAIO Mek Suit Hardware Station§r\nDock any AIO Mek Suit piece to install Charge Tier Upgrades (Solar / Nuclear) and per-piece Modular Upgrade Cards while preserving all stored FE, enchantments, and custom data.";
             case "terminalmod:water_source", "terminalmod:lava_source", "terminalmod:milk_source", "terminalmod:xp_source" -> "§bSystem Component§r\nInternal infinite fluid source block used in creative systems and fluid interfaces.";
             default -> null;
         };

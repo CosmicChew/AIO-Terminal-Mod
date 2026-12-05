@@ -103,6 +103,11 @@ public class ModBlockEntities {
                     new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.DiskWorkbenchBlockEntity::new, ModBlocks.DISK_WORKBENCH.get())
             );
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.AioWorkbenchBlockEntity>> AIO_WORKBENCH_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("aio_workbench", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.AioWorkbenchBlockEntity::new, ModBlocks.AIO_WORKBENCH.get())
+            );
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.DriveBayBlockEntity>> DRIVE_BAY_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("drive_bay", () ->
                     new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.DriveBayBlockEntity::new, ModBlocks.DRIVE_BAY.get())
@@ -126,5 +131,71 @@ public class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.InductionCrusherBlockEntity>> INDUCTION_CRUSHER_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("induction_crusher", () ->
                     new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.InductionCrusherBlockEntity::new, ModBlocks.INDUCTION_CRUSHER.get())
+            );
+
+    private static Block[] tieredBlocks(com.cosmicchew.terminalmod.block.MachineType type) {
+        return ModBlocks.TIERED_MACHINES.get(type).values().stream()
+                .map(net.neoforged.neoforge.registries.DeferredBlock::get)
+                .toArray(Block[]::new);
+    }
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.AlloySmelterBlockEntity>> ALLOY_SMELTER_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("alloy_smelter", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.AlloySmelterBlockEntity::new,
+                            tieredBlocks(com.cosmicchew.terminalmod.block.MachineType.ALLOY_SMELTER))
+            );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.LiquidMixerBlockEntity>> LIQUID_MIXER_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("liquid_mixer", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.LiquidMixerBlockEntity::new,
+                            tieredBlocks(com.cosmicchew.terminalmod.block.MachineType.LIQUID_MIXER))
+            );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.CentrifugeBlockEntity>> CENTRIFUGE_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("centrifuge", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.CentrifugeBlockEntity::new,
+                            tieredBlocks(com.cosmicchew.terminalmod.block.MachineType.CENTRIFUGE))
+            );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.CrystallizerBlockEntity>> CRYSTALLIZER_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("crystallizer", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.CrystallizerBlockEntity::new,
+                            tieredBlocks(com.cosmicchew.terminalmod.block.MachineType.CRYSTALLIZER))
+            );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.SlicerBlockEntity>> SLICER_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("slicer", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.SlicerBlockEntity::new,
+                            tieredBlocks(com.cosmicchew.terminalmod.block.MachineType.SLICER))
+            );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.ElectrolyzerBlockEntity>> ELECTROLYZER_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("electrolyzer", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.ElectrolyzerBlockEntity::new,
+                            tieredBlocks(com.cosmicchew.terminalmod.block.MachineType.ELECTROLYZER))
+            );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.DistillationRefineryBlockEntity>> DISTILLATION_REFINERY_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("distillation_refinery", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.DistillationRefineryBlockEntity::new,
+                            tieredBlocks(com.cosmicchew.terminalmod.block.MachineType.DISTILLATION_REFINERY))
+            );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.SolarPanelBlockEntity>> SOLAR_PANEL_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("solar_panel", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.SolarPanelBlockEntity::new,
+                            ModBlocks.SOLAR_PANELS.values().stream().map(net.neoforged.neoforge.registries.DeferredBlock::get).toArray(Block[]::new))
+            );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.NuclearReactorBlockEntity>> NUCLEAR_REACTOR_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("nuclear_reactor", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.NuclearReactorBlockEntity::new,
+                            ModBlocks.NUCLEAR_REACTORS.values().stream().map(net.neoforged.neoforge.registries.DeferredBlock::get).toArray(Block[]::new))
+            );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.ChargeStationPlateBlockEntity>> CHARGE_STATION_PLATE_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("charge_station_plate", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.ChargeStationPlateBlockEntity::new,
+                            ModBlocks.CHARGE_STATION_PLATES.values().stream().map(net.neoforged.neoforge.registries.DeferredBlock::get).toArray(Block[]::new))
             );
 }

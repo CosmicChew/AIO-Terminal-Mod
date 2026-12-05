@@ -1,0 +1,9 @@
+{
+  "type": "terminalmod:centrifuging",
+  "item_input": { "ingredient": "#c:crops/mulberry", "count": 4 },
+  "item_outputs": [
+    { "item": { "id": "terminalmod:raw_silk", "count": 2 }, "chance": 1.0 }
+  ],
+  "processing_time": 120,
+  "energy": 2400
+}

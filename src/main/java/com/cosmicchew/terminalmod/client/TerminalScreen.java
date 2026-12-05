@@ -297,6 +297,32 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     public static final int CHASSIS_WIDTH = 180;
     public static final int SIDE_TAB_WIDTH = 22;
     public static final int SIDE_PANEL_WIDTH = 220;
+    public static final int MEK_RAIL_WIDTH = 78;
+
+    public boolean isMekSuitRailVisible() {
+        return this.menu.isMekSuitTerminal()
+                && this.menu.getActiveLeftPanel() == LeftPanel.NONE
+                && this.minecraft != null
+                && this.minecraft.player != null;
+    }
+
+    public Rect2i getMekSuitRailBounds() {
+        int railX = this.leftPos - SIDE_TAB_WIDTH - MEK_RAIL_WIDTH - 2;
+        int railY = this.topPos + 2;
+        if (this.minecraft == null || this.minecraft.player == null) {
+            return new Rect2i(railX, railY, MEK_RAIL_WIDTH, 60);
+        }
+        com.cosmicchew.terminalmod.item.MekSuitUpgradeData data =
+                com.cosmicchew.terminalmod.item.AioMekArmorItem.getAggregatedSuitUpgrades(this.minecraft.player);
+        int count = data.installedCount();
+        int h;
+        if (count == 0) {
+            h = 56;
+        } else {
+            h = 18 + count * 20 + (data.isInstalled(com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED) ? 15 : 0) + 5;
+        }
+        return new Rect2i(railX, railY, MEK_RAIL_WIDTH, h);
+    }
 
     public int getLeftPanelX() {
         return this.leftPos - SIDE_TAB_WIDTH - SIDE_PANEL_WIDTH;
@@ -640,6 +666,21 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
                 com.cosmicchew.terminalmod.compat.jei.TerminalJeiPlugin.setJeiFilterText(this.searchBox.getValue());
             }
             return true;
+        }
+
+        // 0b. AIO Mek Suit Terminal Left-Side Modular Adjustment Rail Clicks (strictly Mek Suit Terminal only)
+        if (this.menu.isMekSuitTerminal()) {
+            if (event.button() == 0 && insideMekSuitRailTab(event.x(), event.y())) {
+                if (this.menu.getActiveLeftPanel() != LeftPanel.NONE) {
+                    this.menu.setActiveLeftPanel(LeftPanel.NONE);
+                    ClientPacketDistributor.sendToServer(new TerminalToggleLeftPanelPayload(this.menu.containerId, LeftPanel.NONE.ordinal()));
+                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                }
+                return true;
+            }
+            if (isMekSuitRailVisible() && handleMekSuitRailClick(event.x(), event.y(), event.button())) {
+                return true;
+            }
         }
 
         // Search Bar Click Handling: Focus on Left-Click, Clear on Right-Click
@@ -1566,7 +1607,13 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop) {
         boolean inLeftTabs = mouseX >= guiLeft - SIDE_TAB_WIDTH && mouseX < guiLeft
-                && mouseY >= guiTop + 18 && mouseY < guiTop + 106;
+                && mouseY >= guiTop + 18 && mouseY < guiTop + (this.menu.isMekSuitTerminal() ? 188 : 168);
+        boolean inMekRail = false;
+        if (isMekSuitRailVisible()) {
+            Rect2i rail = getMekSuitRailBounds();
+            inMekRail = mouseX >= rail.getX() && mouseX < rail.getX() + rail.getWidth()
+                    && mouseY >= rail.getY() && mouseY < rail.getY() + rail.getHeight();
+        }
         boolean inRightTabs = mouseX >= guiLeft + CHASSIS_WIDTH && mouseX < guiLeft + CHASSIS_WIDTH + SIDE_TAB_WIDTH
                 && mouseY >= guiTop + 1 && mouseY < guiTop + 146;
         boolean inLeftPanel = this.menu.getActiveLeftPanel() != LeftPanel.NONE
@@ -1575,7 +1622,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         boolean inRightPanel = this.menu.isWorkstationPanelOpen()
                 && mouseX >= getRightPanelX() && mouseX < getRightPanelX() + SIDE_PANEL_WIDTH
                 && mouseY >= guiTop && mouseY < guiTop + getCurrentScreenHeight();
-        if (inLeftTabs || inRightTabs || inLeftPanel || inRightPanel) {
+        if (inLeftTabs || inMekRail || inRightTabs || inLeftPanel || inRightPanel) {
             return false;
         }
         return super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop);
@@ -2217,6 +2264,14 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         graphics.fill(jbx, jby, jbx + 18, jby + 14, jHovered ? 0xFF2A3644 : 0xFF1C2228);
         drawBoxOutline(graphics, jbx, jby, 18, 14, jeiSyncMode.getColor());
         drawFlatCenteredText(graphics, jeiSyncMode.getLabel(), jbx + 9, jby + 3, jeiSyncMode.getColor());
+
+        // External Left Rail: 8. AIO Mek Suit Modular Adjustment Rail (exclusively for AIO Mek Suit Terminal)
+        if (this.menu.isMekSuitTerminal()) {
+            renderMekSuitRailTab(graphics, mouseX, mouseY);
+            if (isMekSuitRailVisible()) {
+                renderMekSuitModularRail(graphics, mouseX, mouseY);
+            }
+        }
 
         // Storage Viewport Slot Backgrounds (dynamic rows x 9 columns, x: 5..167)
         for (int r = 0; r < this.menu.getVisibleRows(); r++) {
@@ -4635,6 +4690,21 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             return;
         }
 
+        // AIO Mek Suit Modular Adjustment Rail Tooltips (strictly Mek Suit Terminal only)
+        if (this.menu.isMekSuitTerminal()) {
+            if (insideMekSuitRailTab(mouseX, mouseY)) {
+                List<Component> tip = List.of(
+                        Component.literal("AIO Mek Suit Modules").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                        Component.literal("Toggle installed modular upgrade cards ON/OFF.").withStyle(ChatFormatting.GRAY)
+                );
+                graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                return;
+            }
+            if (isMekSuitRailVisible() && renderMekSuitRailTooltip(graphics, mouseX, mouseY)) {
+                return;
+            }
+        }
+
         // Upgrades Radio Button / Socket Tooltip
         if (insideUpgradesRadioButton(mouseX, mouseY)) {
             List<Component> tooltip = new ArrayList<>();
@@ -4791,7 +4861,7 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
                 tooltip.add(Component.literal("Modular Harvest Card Installed").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
                 tooltip.add(Component.literal("• Click with empty hand to toggle Agriculture Sockets").withStyle(ChatFormatting.GREEN));
                 tooltip.add(Component.literal("• Shift-click to extract card and all installed chips").withStyle(ChatFormatting.GRAY));
-                tooltip.add(Component.literal("• Sockets: 28 High-Yield Agriculture Module bays").withStyle(ChatFormatting.YELLOW));
+                tooltip.add(Component.literal("• Sockets: " + com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity.AGRICULTURE_SLOTS_COUNT + " High-Yield Agriculture Module bays").withStyle(ChatFormatting.YELLOW));
             } else if (this.menu.hasFarmChip()) {
                 FarmType ft = this.menu.getActiveFarmType();
                 String chipName = (ft != null) ? ft.getDisplayName() + (ft.isTree() ? " Forest Chip" : " Farm Chip") : "Farm & Forest Chip";
@@ -5696,5 +5766,294 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             this.menu.openRightFarmStation(ft);
             ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSelectFarmPayload(this.menu.containerId, ft.ordinal()));
         }
+    }
+
+    // ==================== AIO MEK SUIT MODULAR ADJUSTMENT RAIL ====================
+
+    private boolean insideMekSuitRailTab(double mouseX, double mouseY) {
+        int tx = this.leftPos - 20;
+        int ty = this.topPos + 168;
+        return mouseX >= tx && mouseX < tx + 18 && mouseY >= ty && mouseY < ty + 18;
+    }
+
+    private void renderMekSuitRailTab(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        int tx = this.leftPos - 20;
+        int ty = this.topPos + 168;
+        boolean hovered = insideMekSuitRailTab(mouseX, mouseY);
+        boolean active = isMekSuitRailVisible();
+        graphics.fill(tx, ty, tx + 18, ty + 18, active ? 0xFF1A2C38 : (hovered ? 0xFF2A3644 : 0xFF182028));
+        drawBoxOutline(graphics, tx, ty, 18, 18, active ? 0xFF00E5FF : (hovered ? 0xFF5A6E82 : 0xFF3A4450));
+        graphics.fill(tx - 2, ty + 4, tx, ty + 14, active ? 0xFF00E5FF : 0xFF555555);
+        graphics.item(new ItemStack(ModItems.AIO_MEK_CHESTPLATE.get()), tx + 1, ty + 1);
+    }
+
+    private void renderMekSuitModularRail(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if (this.minecraft == null || this.minecraft.player == null) return;
+        Rect2i bounds = getMekSuitRailBounds();
+        int rx = bounds.getX();
+        int ry = bounds.getY();
+        int rw = bounds.getWidth();
+        int rh = bounds.getHeight();
+
+        // Dark futuristic metallic chassis matching the AIO Mek Suit Terminal
+        graphics.fill(rx + 1, ry, rx + rw - 1, ry + rh, 0xFF10151C);
+        graphics.fill(rx, ry + 1, rx + rw, ry + rh - 1, 0xFF10151C);
+        drawBoxOutline(graphics, rx, ry, rw, rh, 0xFF3A4450);
+        graphics.fill(rx + 1, ry + 1, rx + rw - 1, ry + rh - 1, 0xFF161D26);
+        // Cyan top accent bar + connector bridge to left tab rail
+        graphics.fill(rx + 2, ry + 1, rx + rw - 2, ry + 2, 0xFF00E5FF);
+        graphics.fill(rx + rw, ry + 10, rx + rw + 2, ry + rh - 10, 0xFF2B3847);
+
+        // Header
+        graphics.fill(rx + 2, ry + 2, rx + rw - 2, ry + 15, 0xFF111820);
+        drawFlatCenteredText(graphics, "SUIT MODS", rx + rw / 2, ry + 5, 0xFF00E5FF);
+
+        com.cosmicchew.terminalmod.item.MekSuitUpgradeData data =
+                com.cosmicchew.terminalmod.item.AioMekArmorItem.getAggregatedSuitUpgrades(this.minecraft.player);
+
+        if (data.isEmpty()) {
+            drawFlatCenteredText(graphics, "No Chips", rx + rw / 2, ry + 24, 0xFF7F8C8D);
+            drawFlatCenteredText(graphics, "Use AIO", rx + rw / 2, ry + 35, 0xFF5A6674);
+            drawFlatCenteredText(graphics, "Workbench", rx + rw / 2, ry + 44, 0xFF5A6674);
+            return;
+        }
+
+        int curY = ry + 18;
+        for (com.cosmicchew.terminalmod.item.MekSuitUpgrade upgrade : com.cosmicchew.terminalmod.item.MekSuitUpgrade.values()) {
+            if (!data.isInstalled(upgrade)) continue;
+
+            boolean enabled = data.isEnabled(upgrade);
+            // Row slot background
+            graphics.fill(rx + 3, curY, rx + rw - 3, curY + 18, 0xFF0E141B);
+            drawBoxOutline(graphics, rx + 3, curY, rw - 6, 18, 0xFF25303D);
+
+            // Upgrade card 16x16 sprite
+            graphics.item(upgrade.createStack(), rx + 5, curY + 1);
+
+            // Clickable ON / OFF toggle button (or 5-mode cycle for Sonar Pulse Card)
+            int btnX = rx + 24;
+            int btnY = curY + 2;
+            int btnW = rw - 29;
+            int btnH = 14;
+            boolean btnHover = insideRect(mouseX, mouseY, btnX, btnY, btnW, btnH);
+
+            if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SONAR_PULSE) {
+                com.cosmicchew.terminalmod.item.SonarPulseMode mode = data.getSonarPulseMode();
+                int bg = switch (mode) {
+                    case OFF -> btnHover ? 0xFF8C2D2D : 0xFF5E1D1D;
+                    case MOBS -> btnHover ? 0xFF259950 : 0xFF1B783E;
+                    case ORES -> btnHover ? 0xFF116D82 : 0xFF0C4E5E;
+                    case PLAYERS -> btnHover ? 0xFF9E6414 : 0xFF70450C;
+                    case ALL -> btnHover ? 0xFF6B2D9E : 0xFF4B1E70;
+                };
+                int border = mode.getColor();
+                int txtColor = mode == com.cosmicchew.terminalmod.item.SonarPulseMode.OFF ? 0xFFFFCDD2 : 0xFFFFFFFF;
+
+                graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, bg);
+                drawBoxOutline(graphics, btnX, btnY, btnW, btnH, border);
+                drawFlatCenteredText(graphics, mode.getCompactLabel(), btnX + btnW / 2, btnY + 3, txtColor);
+            } else {
+                int bg = enabled
+                        ? (btnHover ? 0xFF259950 : 0xFF1B783E)
+                        : (btnHover ? 0xFF8C2D2D : 0xFF5E1D1D);
+                int border = enabled
+                        ? (btnHover ? 0xFF58F287 : 0xFF2ECC71)
+                        : (btnHover ? 0xFFFF6B6B : 0xFFC0392B);
+                int txtColor = enabled ? 0xFFFFFFFF : 0xFFFFCDD2;
+
+                graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, bg);
+                drawBoxOutline(graphics, btnX, btnY, btnW, btnH, border);
+                drawFlatCenteredText(graphics, enabled ? "ON" : "OFF", btnX + btnW / 2, btnY + 3, txtColor);
+            }
+
+            curY += 20;
+
+            // Speed Card 1x..10x scaling controls
+            if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED) {
+                int speed = data.speedLevel();
+                int subY = curY - 1;
+                int minusX = rx + 4;
+                int minusW = 15;
+                int valX = rx + 21;
+                int valW = rw - 42;
+                int plusX = rx + rw - 19;
+                int plusW = 15;
+                int subH = 13;
+
+                boolean minusHover = insideRect(mouseX, mouseY, minusX, subY, minusW, subH);
+                boolean valHover = insideRect(mouseX, mouseY, valX, subY, valW, subH);
+                boolean plusHover = insideRect(mouseX, mouseY, plusX, subY, plusW, subH);
+
+                graphics.fill(minusX, subY, minusX + minusW, subY + subH, minusHover ? 0xFF2C3E50 : 0xFF18222C);
+                drawBoxOutline(graphics, minusX, subY, minusW, subH, minusHover ? 0xFFFFD700 : 0xFF3A4856);
+                drawFlatCenteredText(graphics, "-", minusX + minusW / 2, subY + 3, 0xFFFFD700);
+
+                graphics.fill(valX, subY, valX + valW, subY + subH, valHover ? 0xFF2C2612 : 0xFF1B180E);
+                drawBoxOutline(graphics, valX, subY, valW, subH, enabled ? 0xFFFFD700 : 0xFF5A5238);
+                drawFlatCenteredText(graphics, speed + "x", valX + valW / 2, subY + 3, enabled ? 0xFFFFE066 : 0xFF8C8060);
+
+                graphics.fill(plusX, subY, plusX + plusW, subY + subH, plusHover ? 0xFF2C3E50 : 0xFF18222C);
+                drawBoxOutline(graphics, plusX, subY, plusW, subH, plusHover ? 0xFFFFD700 : 0xFF3A4856);
+                drawFlatCenteredText(graphics, "+", plusX + plusW / 2, subY + 3, 0xFFFFD700);
+
+                curY += 15;
+            }
+        }
+    }
+
+    private boolean handleMekSuitRailClick(double mouseX, double mouseY, int button) {
+        if (this.minecraft == null || this.minecraft.player == null) return false;
+        Rect2i bounds = getMekSuitRailBounds();
+        int rx = bounds.getX();
+        int ry = bounds.getY();
+        int rw = bounds.getWidth();
+        int rh = bounds.getHeight();
+        if (!insideRect(mouseX, mouseY, rx, ry, rw, rh)) {
+            return false;
+        }
+
+        com.cosmicchew.terminalmod.item.MekSuitUpgradeData data =
+                com.cosmicchew.terminalmod.item.AioMekArmorItem.getAggregatedSuitUpgrades(this.minecraft.player);
+        if (data.isEmpty()) {
+            return true;
+        }
+
+        int curY = ry + 18;
+        for (com.cosmicchew.terminalmod.item.MekSuitUpgrade upgrade : com.cosmicchew.terminalmod.item.MekSuitUpgrade.values()) {
+            if (!data.isInstalled(upgrade)) continue;
+
+            if (insideRect(mouseX, mouseY, rx + 3, curY, rw - 6, 18) && (button == 0 || button == 1)) {
+                if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SONAR_PULSE) {
+                    com.cosmicchew.terminalmod.item.SonarPulseMode currentMode = data.getSonarPulseMode();
+                    com.cosmicchew.terminalmod.item.SonarPulseMode nextMode =
+                            (button == 1) ? currentMode.previous() : currentMode.next();
+                    com.cosmicchew.terminalmod.item.AioMekArmorItem.setSonarPulseMode(this.minecraft.player, nextMode);
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.MekSuitUpgradeTogglePayload(
+                            upgrade.ordinal(),
+                            com.cosmicchew.terminalmod.network.MekSuitUpgradeTogglePayload.ACTION_SET_SONAR_MODE,
+                            nextMode.ordinal()
+                    ));
+                } else {
+                    com.cosmicchew.terminalmod.item.AioMekArmorItem.toggleSuitUpgrade(this.minecraft.player, upgrade);
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.MekSuitUpgradeTogglePayload(
+                            upgrade.ordinal(), com.cosmicchew.terminalmod.network.MekSuitUpgradeTogglePayload.ACTION_TOGGLE, 0
+                    ));
+                }
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                return true;
+            }
+
+            curY += 20;
+
+            if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED) {
+                int speed = data.speedLevel();
+                int subY = curY - 1;
+                int minusX = rx + 4;
+                int minusW = 15;
+                int valX = rx + 21;
+                int valW = rw - 42;
+                int plusX = rx + rw - 19;
+                int plusW = 15;
+                int subH = 13;
+
+                int nextSpeed = -1;
+                if (insideRect(mouseX, mouseY, minusX, subY, minusW, subH)) {
+                    nextSpeed = Math.max(com.cosmicchew.terminalmod.item.MekSuitUpgradeData.MIN_SPEED, speed - 1);
+                } else if (insideRect(mouseX, mouseY, plusX, subY, plusW, subH)) {
+                    nextSpeed = Math.min(com.cosmicchew.terminalmod.item.MekSuitUpgradeData.MAX_SPEED, speed + 1);
+                } else if (insideRect(mouseX, mouseY, valX, subY, valW, subH)) {
+                    if (button == 1) {
+                        nextSpeed = speed <= com.cosmicchew.terminalmod.item.MekSuitUpgradeData.MIN_SPEED
+                                ? com.cosmicchew.terminalmod.item.MekSuitUpgradeData.MAX_SPEED
+                                : speed - 1;
+                    } else {
+                        nextSpeed = speed >= com.cosmicchew.terminalmod.item.MekSuitUpgradeData.MAX_SPEED
+                                ? com.cosmicchew.terminalmod.item.MekSuitUpgradeData.MIN_SPEED
+                                : speed + 1;
+                    }
+                }
+
+                if (nextSpeed != -1 && nextSpeed != speed) {
+                    com.cosmicchew.terminalmod.item.AioMekArmorItem.setSuitSpeedLevel(this.minecraft.player, nextSpeed);
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.MekSuitUpgradeTogglePayload(
+                            upgrade.ordinal(), com.cosmicchew.terminalmod.network.MekSuitUpgradeTogglePayload.ACTION_SET_SPEED, nextSpeed
+                    ));
+                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.15F));
+                    return true;
+                }
+                curY += 15;
+            }
+        }
+        return true;
+    }
+
+    private boolean renderMekSuitRailTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if (this.minecraft == null || this.minecraft.player == null) return false;
+        Rect2i bounds = getMekSuitRailBounds();
+        int rx = bounds.getX();
+        int ry = bounds.getY();
+        int rw = bounds.getWidth();
+        int rh = bounds.getHeight();
+        if (!insideRect(mouseX, mouseY, rx, ry, rw, rh)) {
+            return false;
+        }
+
+        com.cosmicchew.terminalmod.item.MekSuitUpgradeData data =
+                com.cosmicchew.terminalmod.item.AioMekArmorItem.getAggregatedSuitUpgrades(this.minecraft.player);
+        if (data.isEmpty()) {
+            List<Component> tip = List.of(
+                    Component.literal("AIO Mek Suit Modular Rail").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                    Component.literal("Install Modular Upgrade Cards into your AIO Mek Suit")
+                            .withStyle(ChatFormatting.GRAY),
+                    Component.literal("at an AIO Workbench to toggle abilities here.")
+                            .withStyle(ChatFormatting.YELLOW)
+            );
+            graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+            return true;
+        }
+
+        int curY = ry + 18;
+        for (com.cosmicchew.terminalmod.item.MekSuitUpgrade upgrade : com.cosmicchew.terminalmod.item.MekSuitUpgrade.values()) {
+            if (!data.isInstalled(upgrade)) continue;
+
+            boolean enabled = data.isEnabled(upgrade);
+            int rowH = (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED) ? 35 : 20;
+            if (insideRect(mouseX, mouseY, rx + 3, curY, rw - 6, rowH)) {
+                List<Component> tip = new ArrayList<>();
+                if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SONAR_PULSE) {
+                    com.cosmicchew.terminalmod.item.SonarPulseMode sm = data.getSonarPulseMode();
+                    tip.add(Component.literal(upgrade.getDisplayName())
+                            .withStyle(upgrade.getChatColor(), ChatFormatting.BOLD)
+                            .append(Component.literal(" [" + sm.getDisplayName() + "]")
+                                    .withStyle(sm.getChatColor(), ChatFormatting.BOLD)));
+                    tip.add(Component.literal(upgrade.getDescription()).withStyle(ChatFormatting.GRAY));
+                    tip.add(Component.literal("Cycle: OFF -> MOBS -> ORES -> PLAYERS -> ALL")
+                            .withStyle(ChatFormatting.AQUA));
+                    String sonarKey = KeyBindings.SONAR_PULSE_KEY.getTranslatedKeyMessage().getString();
+                    tip.add(Component.literal("Press [" + sonarKey + "] to emit pulse ("
+                                    + String.format(java.util.Locale.US, "%,d FE", com.cosmicchew.terminalmod.config.CommonConfig.getSonarPulseFeCost())
+                                    + ")")
+                            .withStyle(ChatFormatting.YELLOW));
+                } else {
+                    tip.add(Component.literal(upgrade.getDisplayName())
+                            .withStyle(upgrade.getChatColor(), ChatFormatting.BOLD)
+                            .append(Component.literal(enabled ? " [ON]" : " [OFF]")
+                                    .withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.RED, ChatFormatting.BOLD)));
+                    tip.add(Component.literal(upgrade.getDescription()).withStyle(ChatFormatting.GRAY));
+                    if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED) {
+                        tip.add(Component.literal("Selected Speed Scale: " + data.speedLevel() + "x (1x - 10x)")
+                                .withStyle(ChatFormatting.YELLOW));
+                        tip.add(Component.literal("Click [-] / [+] or speed badge to adjust.")
+                                .withStyle(ChatFormatting.DARK_GRAY));
+                    } else {
+                        tip.add(Component.literal("Click to toggle ON / OFF.").withStyle(ChatFormatting.DARK_GRAY));
+                    }
+                }
+                graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                return true;
+            }
+            curY += rowH;
+        }
+        return false;
     }
 }

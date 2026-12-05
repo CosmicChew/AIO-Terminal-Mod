@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "terminalmod:item/sonar_pulse_card"
+  }
+}

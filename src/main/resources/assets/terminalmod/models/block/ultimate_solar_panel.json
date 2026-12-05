@@ -1,0 +1,23 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "terminalmod:block/solar_panel_top_ultimate",
+    "top": "terminalmod:block/solar_panel_top_ultimate",
+    "side": "terminalmod:block/solar_panel_side_ultimate",
+    "bottom": "terminalmod:block/machine_top_ultimate"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 4, 16],
+      "faces": {
+        "down":  { "texture": "#bottom", "cullface": "down" },
+        "up":    { "texture": "#top" },
+        "north": { "uv": [0, 12, 16, 16], "texture": "#side", "cullface": "north" },
+        "south": { "uv": [0, 12, 16, 16], "texture": "#side", "cullface": "south" },
+        "west":  { "uv": [0, 12, 16, 16], "texture": "#side", "cullface": "west" },
+        "east":  { "uv": [0, 12, 16, 16], "texture": "#side", "cullface": "east" }
+      }
+    }
+  ]
+}

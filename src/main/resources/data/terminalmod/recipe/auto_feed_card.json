@@ -1,0 +1,19 @@
+{
+    "type":  "minecraft:crafting_shaped",
+    "category":  "equipment",
+    "key":  {
+                "C":  "terminalmod:basic_chip",
+                "W":  "minecraft:wheat",
+                "T":  "#c:plates/titanium",
+                "A":  "minecraft:golden_apple"
+            },
+    "pattern":  [
+                    "TWT",
+                    "ACA",
+                    "TWT"
+                ],
+    "result":  {
+                   "id":  "terminalmod:auto_feed_card",
+                   "count":  1
+               }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "terminalmod:distilling",
+  "fluid_input": { "ingredient": "#c:latex", "amount": 1000 },
+  "fluid_outputs": [
+    { "id": "terminalmod:liquid_polymer", "amount": 500 },
+    { "id": "minecraft:water", "amount": 250 }
+  ],
+  "processing_time": 140,
+  "energy": 2800
+}

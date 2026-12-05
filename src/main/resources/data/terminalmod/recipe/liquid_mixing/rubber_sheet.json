@@ -1,0 +1,10 @@
+{
+  "type": "terminalmod:liquid_mixing",
+  "fluid_inputs": [
+    { "ingredient": "#c:latex", "amount": 1000 },
+    { "ingredient": "#c:sulfuric_acid", "amount": 250 }
+  ],
+  "item_output": { "id": "terminalmod:rubber_sheet", "count": 4 },
+  "processing_time": 120,
+  "energy": 2400
+}

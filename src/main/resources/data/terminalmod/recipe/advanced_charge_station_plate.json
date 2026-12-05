@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "M": "terminalmod:basic_charge_station_plate",
+    "W": "terminalmod:silicon_wafer",
+    "E": "#c:ingots/electrum",
+    "F": "#c:ingots/ferro_copper",
+    "P": "terminalmod:polyethylene_sheet"
+  },
+  "pattern": [
+    "EFE",
+    "WMW",
+    "PFP"
+  ],
+  "result": { "id": "terminalmod:advanced_charge_station_plate", "count": 1 }
+}

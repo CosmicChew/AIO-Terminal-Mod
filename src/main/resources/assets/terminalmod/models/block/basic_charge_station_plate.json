@@ -1,0 +1,23 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "terminalmod:block/charge_plate_top_basic",
+    "top": "terminalmod:block/charge_plate_top_basic",
+    "side": "terminalmod:block/charge_plate_side_basic",
+    "bottom": "terminalmod:block/machine_top_basic"
+  },
+  "elements": [
+    {
+      "from": [1, 0, 1],
+      "to": [15, 2, 15],
+      "faces": {
+        "down":  { "texture": "#bottom", "cullface": "down" },
+        "up":    { "texture": "#top" },
+        "north": { "uv": [1, 14, 15, 16], "texture": "#side" },
+        "south": { "uv": [1, 14, 15, 16], "texture": "#side" },
+        "west":  { "uv": [1, 14, 15, 16], "texture": "#side" },
+        "east":  { "uv": [1, 14, 15, 16], "texture": "#side" }
+      }
+    }
+  ]
+}

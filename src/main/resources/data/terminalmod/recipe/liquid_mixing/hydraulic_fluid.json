@@ -1,0 +1,10 @@
+{
+  "type": "terminalmod:liquid_mixing",
+  "fluid_inputs": [
+    { "ingredient": "#c:naphtha", "amount": 1000 },
+    { "ingredient": "#c:sulfuric_acid", "amount": 250 }
+  ],
+  "fluid_output": { "id": "terminalmod:hydraulic_fluid", "amount": 1000 },
+  "processing_time": 120,
+  "energy": 2400
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "F": "#c:ingots/ferro_copper",
+    "S": "#c:plates/steel",
+    "T": "#c:plates/titanium",
+    "R": "terminalmod:rubber_sheet",
+    "W": "terminalmod:silicon_wafer",
+    "K": "#c:ingots/solder"
+  },
+  "pattern": [
+    " T ",
+    "SWS",
+    "FRK"
+  ],
+  "result": { "id": "terminalmod:titanium_drill", "count": 1 }
+}

@@ -1,0 +1,370 @@
+package com.cosmicchew.terminalmod.client;
+
+import com.cosmicchew.terminalmod.init.ModItems;
+import com.cosmicchew.terminalmod.item.AioMekArmorItem;
+import com.cosmicchew.terminalmod.item.MekSuitUpgrade;
+import com.cosmicchew.terminalmod.item.MekSuitUpgradeData;
+import com.cosmicchew.terminalmod.item.SuitChargeModule;
+import com.cosmicchew.terminalmod.menu.AioWorkbenchMenu;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.equipment.ArmorType;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Dynamic per-piece GUI screen for the AIO Workbench:
+ * - Left panel: AIO Mek Suit dock + Charge Tier Upgrade slot (Solar/Nuclear, works on all 4 suit pieces) + telemetry
+ * - Right panel: Dynamically renders ONLY the valid module slots for the docked piece
+ *   (4 for Helmet, 4 for Chestplate, 2 for Leggings, 2 for Boots, 0 when empty)
+ */
+public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu> {
+
+    public AioWorkbenchScreen(AioWorkbenchMenu menu, Inventory playerInventory, Component title) {
+        super(menu, playerInventory, title, AioWorkbenchMenu.IMAGE_WIDTH, AioWorkbenchMenu.IMAGE_HEIGHT);
+        this.titleLabelX = 1000;
+        this.inventoryLabelX = 1000;
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        this.leftPos = (this.width - this.imageWidth) / 2;
+        this.topPos = (this.height - this.imageHeight) / 2;
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        int x = this.leftPos;
+        int y = this.topPos;
+        int w = this.imageWidth;
+        int h = this.imageHeight;
+
+        drawMainChassis(graphics, x, y, w, h);
+
+        // Header bar
+        graphics.fill(x + 6, y + 5, x + w - 6, y + 19, 0xFF141B24);
+        drawBoxOutline(graphics, x + 6, y + 5, w - 12, 14, 0xFF2D3E50);
+        graphics.fill(x + 7, y + 5, x + w - 7, y + 6, 0xFF00E5FF);
+        drawCenteredText(graphics, "AIO MEK SUIT WORKBENCH", x + w / 2, y + 8, 0xFF00E5FF);
+
+        // Left Suit Inspection & Tier Upgrade Panel (x: 8..102, y: 23..146)
+        int leftPanelX = x + 8;
+        int leftPanelY = y + 23;
+        int leftPanelW = 94;
+        int leftPanelH = 123;
+        graphics.fill(leftPanelX, leftPanelY, leftPanelX + leftPanelW, leftPanelY + leftPanelH, 0xFF121820);
+        drawBoxOutline(graphics, leftPanelX, leftPanelY, leftPanelW, leftPanelH, 0xFF2B3847);
+
+        ItemStack dockedSuit = this.menu.getDockedSuit();
+        boolean hasSuit = !dockedSuit.isEmpty() && dockedSuit.getItem() instanceof AioMekArmorItem;
+        List<MekSuitUpgrade> allowed = this.menu.getAllowedUpgradesForDockedSuit();
+
+        int suitSlotX = x + AioWorkbenchMenu.SUIT_SLOT_X;
+        int suitSlotY = y + AioWorkbenchMenu.SUIT_SLOT_Y;
+        int tierSlotX = x + AioWorkbenchMenu.TIER_SLOT_X;
+        int tierSlotY = y + AioWorkbenchMenu.TIER_SLOT_Y;
+
+        drawCenteredText(graphics, "SUIT", suitSlotX + 8, leftPanelY + 4, 0xFF8CA0B3);
+        drawTechSlot(graphics, suitSlotX, suitSlotY, hasSuit ? 0xFF00E5FF : 0xFF3A4450);
+
+        if (hasSuit) {
+            AioMekArmorItem armorItem = (AioMekArmorItem) dockedSuit.getItem();
+            int energy = AioMekArmorItem.getStoredEnergy(dockedSuit);
+            float pct = Math.clamp((float) energy / (float) AioMekArmorItem.MAX_ENERGY, 0.0F, 1.0F);
+            MekSuitUpgradeData data = AioMekArmorItem.getUpgradeData(dockedSuit);
+            SuitChargeModule chargeMod = AioMekArmorItem.getChargeModule(dockedSuit);
+
+            // Tier Upgrade Slot (active for all 4 AIO Mek Suit pieces)
+            drawCenteredText(graphics, "TIER", tierSlotX + 8, leftPanelY + 4,
+                    chargeMod.supportsInventoryPowerSharing() ? 0xFFFFD43B : 0xFF8CA0B3);
+            drawCenteredText(graphics, "<-", (suitSlotX + 16 + tierSlotX) / 2, suitSlotY + 4, 0xFF00E5FF);
+
+            int tierBorder = switch (chargeMod) {
+                case SOLAR -> 0xFFFFD43B;
+                case NUCLEAR -> 0xFF2ECC71;
+                default -> insideRect(mouseX, mouseY, tierSlotX - 1, tierSlotY - 1, 18, 18) ? 0xFFFFD43B : 0xFF3A4856;
+            };
+            drawTechSlot(graphics, tierSlotX, tierSlotY, tierBorder);
+            if (chargeMod == SuitChargeModule.STANDARD) {
+                graphics.item(new ItemStack(ModItems.MEK_SOLAR_MODULE.get()), tierSlotX, tierSlotY);
+                graphics.fill(tierSlotX, tierSlotY, tierSlotX + 16, tierSlotY + 16, 0xA80E141B);
+            }
+
+            String pieceLabel = switch (armorItem.getArmorType()) {
+                case HELMET -> "MEK HELMET";
+                case CHESTPLATE -> "MEK CHESTPLATE";
+                case LEGGINGS -> "MEK LEGGINGS";
+                case BOOTS -> "MEK BOOTS";
+                default -> "MEK ARMOR";
+            };
+            drawCenteredText(graphics, pieceLabel, leftPanelX + leftPanelW / 2, suitSlotY + 21, 0xFFE2E8F0);
+
+            // Energy meter bar
+            int barX = leftPanelX + 8;
+            int barY = suitSlotY + 33;
+            int barW = leftPanelW - 16;
+            int barH = 8;
+            graphics.fill(barX, barY, barX + barW, barY + barH, 0xFF0A0F14);
+            drawBoxOutline(graphics, barX, barY, barW, barH, 0xFF2E4052);
+            int fillW = Math.round((barW - 2) * pct);
+            if (fillW > 0) {
+                int barColor = pct > 0.5F ? 0xFF00E5FF : (pct > 0.15F ? 0xFFFFD43B : 0xFFE74C3C);
+                graphics.fill(barX + 1, barY + 1, barX + 1 + fillW, barY + barH - 1, barColor);
+            }
+            String feText = String.format(Locale.US, "%.1f%% FE", pct * 100.0F);
+            drawCenteredText(graphics, feText, leftPanelX + leftPanelW / 2, barY + 11, 0xFF67E8F9);
+
+            // Installed module counter (exact per-piece capacity)
+            int modCount = data.installedCount();
+            drawCenteredText(graphics, "Mods: " + modCount + " / " + allowed.size(), leftPanelX + leftPanelW / 2, barY + 22,
+                    modCount > 0 ? 0xFF2ECC71 : 0xFF7F8C8D);
+
+            // Charge tier & Inventory Power Sharing status
+            int tierColor = switch (chargeMod) {
+                case SOLAR -> 0xFFFFD43B;
+                case NUCLEAR -> 0xFF2ECC71;
+                default -> 0xFF8CA0B3;
+            };
+            String tierText = switch (chargeMod) {
+                case SOLAR -> "Tier: Solar";
+                case NUCLEAR -> "Tier: Nuclear";
+                default -> "Tier: Standard";
+            };
+            drawCenteredText(graphics, tierText, leftPanelX + leftPanelW / 2, barY + 34, tierColor);
+            drawCenteredText(
+                    graphics,
+                    chargeMod.supportsInventoryPowerSharing() ? "Inv Share: ON" : "Inv Share: OFF",
+                    leftPanelX + leftPanelW / 2,
+                    barY + 45,
+                    chargeMod.supportsInventoryPowerSharing() ? 0xFF00E5FF : 0xFF556372
+            );
+        } else {
+            drawCenteredText(graphics, "TIER", tierSlotX + 8, leftPanelY + 4, 0xFF475360);
+            drawTechSlot(graphics, tierSlotX, tierSlotY, 0xFF242E38);
+            drawCenteredText(graphics, "Insert an", leftPanelX + leftPanelW / 2, suitSlotY + 26, 0xFF687888);
+            drawCenteredText(graphics, "AIO Mek Suit", leftPanelX + leftPanelW / 2, suitSlotY + 36, 0xFF00B8CC);
+            drawCenteredText(graphics, "armor piece", leftPanelX + leftPanelW / 2, suitSlotY + 46, 0xFF687888);
+            drawCenteredText(graphics, "for Tier &", leftPanelX + leftPanelW / 2, suitSlotY + 60, 0xFF556372);
+            drawCenteredText(graphics, "Module bays", leftPanelX + leftPanelW / 2, suitSlotY + 70, 0xFF556372);
+        }
+
+        // Right Dynamic Modular Upgrade Panel (x: 106..248, y: 23..146)
+        int rightPanelX = x + 106;
+        int rightPanelY = y + 23;
+        int rightPanelW = 142;
+        int rightPanelH = 123;
+        graphics.fill(rightPanelX, rightPanelY, rightPanelX + rightPanelW, rightPanelY + rightPanelH, 0xFF121820);
+        drawBoxOutline(graphics, rightPanelX, rightPanelY, rightPanelW, rightPanelH, 0xFF2B3847);
+
+        if (!hasSuit) {
+            drawCenteredText(graphics, "MODULE SLOTS LOCKED", rightPanelX + rightPanelW / 2, rightPanelY + 6, 0xFF687888);
+            drawGroove(graphics, rightPanelX + 8, rightPanelY + 18, rightPanelW - 16);
+            drawCenteredText(graphics, "Per-Piece Module Bays", rightPanelX + rightPanelW / 2, rightPanelY + 28, 0xFF00D2D3);
+            graphics.text(this.font, "Helmet: 4 Slots", rightPanelX + 14, rightPanelY + 46, 0xFF9FB3C8, false);
+            graphics.text(this.font, "Chestplate: 4 Slots", rightPanelX + 14, rightPanelY + 60, 0xFF9FB3C8, false);
+            graphics.text(this.font, "Leggings: 2 Slots", rightPanelX + 14, rightPanelY + 74, 0xFF9FB3C8, false);
+            graphics.text(this.font, "Boots: 2 Slots", rightPanelX + 14, rightPanelY + 88, 0xFF9FB3C8, false);
+            drawCenteredText(graphics, "All 4 accept Tier Upgrades", rightPanelX + rightPanelW / 2, rightPanelY + 107, 0xFFFFD43B);
+        } else {
+            ArmorType armorType = ((AioMekArmorItem) dockedSuit.getItem()).getArmorType();
+            String header = switch (armorType) {
+                case HELMET -> "HELMET MODULES (4)";
+                case CHESTPLATE -> "CHESTPLATE MODULES (4)";
+                case LEGGINGS -> "LEGGINGS MODULES (2)";
+                case BOOTS -> "BOOTS MODULES (2)";
+                default -> "SUIT MODULES";
+            };
+            drawCenteredText(graphics, header, rightPanelX + rightPanelW / 2, rightPanelY + 5, 0xFF00E5FF);
+
+            MekSuitUpgradeData suitData = AioMekArmorItem.getUpgradeData(dockedSuit);
+            for (int i = 0; i < allowed.size(); i++) {
+                MekSuitUpgrade upgrade = allowed.get(i);
+                int sx = x + AioWorkbenchMenu.MODULE_SLOT_X[i];
+                int sy = y + AioWorkbenchMenu.MODULE_SLOT_Y[i];
+
+                boolean installed = suitData.isInstalled(upgrade);
+                boolean enabled = suitData.isEnabled(upgrade);
+                boolean hovered = insideRect(mouseX, mouseY, sx - 1, sy - 1, 18, 18);
+
+                graphics.fill(sx - 22, sy - 6, sx + 38, sy + 32, 0xFF0E141B);
+                drawBoxOutline(graphics, sx - 22, sy - 6, 60, 38,
+                        installed ? upgrade.getAccentColor() : (hovered ? 0xFF4A6078 : 0xFF202A36));
+
+                int borderColor = installed
+                        ? (enabled ? upgrade.getAccentColor() : 0xFF7F8C8D)
+                        : (hovered ? upgrade.getAccentColor() : 0xFF3A4856);
+                drawTechSlot(graphics, sx, sy, borderColor);
+
+                if (!installed) {
+                    graphics.item(upgrade.createStack(), sx, sy);
+                    graphics.fill(sx, sy, sx + 16, sy + 16, 0xA80E141B);
+                } else {
+                    int ledCol = enabled ? 0xFF2ECC71 : 0xFFE74C3C;
+                    if (upgrade == MekSuitUpgrade.SONAR_PULSE) {
+                        ledCol = suitData.getSonarPulseMode().getColor();
+                    }
+                    graphics.fill(sx + 14, sy - 2, sx + 17, sy + 1, ledCol);
+                }
+
+                int labelColor = installed ? upgrade.getAccentColor() : 0xFF8CA0B3;
+                drawCenteredMiniLabel(graphics, upgrade.getShortName(), sx + 8, sy + 20, labelColor);
+            }
+
+            if (allowed.size() == 2) {
+                int boxX = rightPanelX + 10;
+                int boxY = y + 92;
+                int boxW = rightPanelW - 20;
+                int boxH = 44;
+                graphics.fill(boxX, boxY, boxX + boxW, boxY + boxH, 0xFF0D131A);
+                drawBoxOutline(graphics, boxX, boxY, boxW, boxH, 0xFF22303E);
+                if (armorType == ArmorType.LEGGINGS) {
+                    drawCenteredText(graphics, "Mobility Bay", boxX + boxW / 2, boxY + 8, 0xFFFFD700);
+                    drawCenteredText(graphics, "Accepts Step-Up &", boxX + boxW / 2, boxY + 20, 0xFF7A8B9C);
+                    drawCenteredText(graphics, "Movement Speed Cards", boxX + boxW / 2, boxY + 30, 0xFF7A8B9C);
+                } else {
+                    drawCenteredText(graphics, "Terrain & Thermal Bay", boxX + boxW / 2, boxY + 8, 0xFF38BDF8);
+                    drawCenteredText(graphics, "Accepts Liquid Walk &", boxX + boxW / 2, boxY + 20, 0xFF7A8B9C);
+                    drawCenteredText(graphics, "Fire Resist Cards", boxX + boxW / 2, boxY + 30, 0xFF7A8B9C);
+                }
+            }
+        }
+
+        drawGroove(graphics, x + 6, y + 150, w - 12);
+
+        int invX = x + AioWorkbenchMenu.INV_X;
+        int invY = y + AioWorkbenchMenu.INV_Y;
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 9; c++) {
+                drawTechSlot(graphics, invX + c * 18, invY + r * 18, 0xFF3A4450);
+            }
+        }
+        int hotbarY = y + AioWorkbenchMenu.HOTBAR_Y;
+        graphics.fill(invX, hotbarY - 3, invX + 162, hotbarY - 2, 0xFF3A4450);
+        for (int c = 0; c < 9; c++) {
+            drawTechSlot(graphics, invX + c * 18, hotbarY, 0xFF3A4450);
+        }
+    }
+
+    @Override
+    protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        int x = this.leftPos;
+        int y = this.topPos;
+        ItemStack dockedSuit = this.menu.getDockedSuit();
+        boolean hasSuit = !dockedSuit.isEmpty() && dockedSuit.getItem() instanceof AioMekArmorItem;
+        List<MekSuitUpgrade> allowed = this.menu.getAllowedUpgradesForDockedSuit();
+
+        // Empty Tier Upgrade Slot tooltip
+        int tierSlotX = x + AioWorkbenchMenu.TIER_SLOT_X;
+        int tierSlotY = y + AioWorkbenchMenu.TIER_SLOT_Y;
+        if (insideRect(mouseX, mouseY, tierSlotX - 1, tierSlotY - 1, 18, 18)) {
+            ItemStack tierStack = this.menu.getSlot(AioWorkbenchMenu.SLOT_TIER).getItem();
+            if (tierStack.isEmpty()) {
+                List<Component> tip = new ArrayList<>();
+                tip.add(Component.literal("Suit Charge Tier Slot").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                if (!hasSuit) {
+                    tip.add(Component.literal("Dock any AIO Mek Suit piece first.").withStyle(ChatFormatting.RED));
+                } else {
+                    tip.add(Component.literal("Insert a Solar Charging Module or Nuclear Core Module")
+                            .withStyle(ChatFormatting.AQUA));
+                    tip.add(Component.literal("• Solar+ enables passive FE/AE/J Inventory Power Sharing")
+                            .withStyle(ChatFormatting.GREEN));
+                    tip.add(Component.literal("• Preserves all FE, modular cards, enchantments & names")
+                            .withStyle(ChatFormatting.GRAY));
+                }
+                graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                return;
+            }
+        }
+
+        if (hasSuit) {
+            for (int i = 0; i < allowed.size(); i++) {
+                int sx = x + AioWorkbenchMenu.MODULE_SLOT_X[i];
+                int sy = y + AioWorkbenchMenu.MODULE_SLOT_Y[i];
+                if (insideRect(mouseX, mouseY, sx - 1, sy - 1, 18, 18)) {
+                    ItemStack slotStack = this.menu.getSlot(AioWorkbenchMenu.UPGRADE_SLOT_START + i).getItem();
+                    if (slotStack.isEmpty()) {
+                        MekSuitUpgrade upgrade = allowed.get(i);
+                        List<Component> tip = new ArrayList<>();
+                        tip.add(Component.literal(upgrade.getDisplayName() + " Slot")
+                                .withStyle(upgrade.getChatColor(), ChatFormatting.BOLD));
+                        tip.add(Component.literal(upgrade.getDescription()).withStyle(ChatFormatting.GRAY));
+                        tip.add(Component.literal("Accepts: " + upgrade.getDisplayName())
+                                .withStyle(ChatFormatting.AQUA));
+                        graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                        return;
+                    }
+                }
+            }
+        } else {
+            int suitSlotX = x + AioWorkbenchMenu.SUIT_SLOT_X;
+            int suitSlotY = y + AioWorkbenchMenu.SUIT_SLOT_Y;
+            if (insideRect(mouseX, mouseY, suitSlotX - 1, suitSlotY - 1, 18, 18)) {
+                List<Component> tip = List.of(
+                        Component.literal("AIO Mek Suit Dock").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                        Component.literal("Place any AIO Mek Suit piece (Helmet, Chestplate, Leggings, or Boots)")
+                                .withStyle(ChatFormatting.GRAY),
+                        Component.literal("to install Charge Tier Upgrades and modular cards.").withStyle(ChatFormatting.GRAY)
+                );
+                graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                return;
+            }
+        }
+
+        super.extractTooltip(graphics, mouseX, mouseY);
+    }
+
+    private void drawMainChassis(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
+        graphics.fill(x + 2, y, x + w - 2, y + h, 0xFF10151C);
+        graphics.fill(x, y + 2, x + w, y + h - 2, 0xFF10151C);
+        graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF3A4450);
+        graphics.fill(x + 2, y + 2, x + w - 2, y + h - 2, 0xFF1A222C);
+        graphics.fill(x + 3, y + 3, x + 5, y + 5, 0xFF00E5FF);
+        graphics.fill(x + w - 5, y + 3, x + w - 3, y + 5, 0xFF00E5FF);
+        graphics.fill(x + 3, y + h - 5, x + 5, y + h - 3, 0xFF00E5FF);
+        graphics.fill(x + w - 5, y + h - 5, x + w - 3, y + h - 3, 0xFF00E5FF);
+    }
+
+    private void drawTechSlot(GuiGraphicsExtractor graphics, int sx, int sy, int borderColor) {
+        graphics.fill(sx - 1, sy - 1, sx + 17, sy + 17, borderColor);
+        graphics.fill(sx, sy, sx + 16, sy + 16, 0xFF0E141B);
+    }
+
+    private void drawBoxOutline(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color) {
+        graphics.fill(x, y, x + w, y + 1, color);
+        graphics.fill(x, y + h - 1, x + w, y + h, color);
+        graphics.fill(x, y, x + 1, y + h, color);
+        graphics.fill(x + w - 1, y, x + w, y + h, color);
+    }
+
+    private void drawGroove(GuiGraphicsExtractor graphics, int x, int y, int w) {
+        graphics.fill(x, y, x + w, y + 1, 0xFF0B0F14);
+        graphics.fill(x, y + 1, x + w, y + 2, 0xFF2D3946);
+    }
+
+    private void drawCenteredText(GuiGraphicsExtractor graphics, String text, int centerX, int y, int color) {
+        int tw = this.font.width(text);
+        graphics.text(this.font, text, centerX - tw / 2, y, color, false);
+    }
+
+    private void drawCenteredMiniLabel(GuiGraphicsExtractor graphics, String text, int centerX, int y, int color) {
+        String label = text;
+        if (this.font.width(label) > 56) {
+            while (label.length() > 3 && this.font.width(label) > 56) {
+                label = label.substring(0, label.length() - 1);
+            }
+        }
+        int tw = this.font.width(label);
+        graphics.text(this.font, label, centerX - tw / 2, y, color, false);
+    }
+
+    private boolean insideRect(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+}

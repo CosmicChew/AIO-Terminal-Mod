@@ -1,0 +1,7 @@
+{
+  "type": "terminalmod:slicing",
+  "input": { "ingredient": "terminalmod:polyethylene_pellet", "count": 2 },
+  "result": { "id": "terminalmod:polyethylene_sheet", "count": 1 },
+  "processing_time": 80,
+  "energy": 1600
+}

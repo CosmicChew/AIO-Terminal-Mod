@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "M": "terminalmod:titanium_drill",
+    "W": "#c:plates/tungsten_carbide",
+    "C": "terminalmod:carbon_plate",
+    "P": "terminalmod:polycarbonate_plate",
+    "I": "#c:plates/invar"
+  },
+  "pattern": [
+    "WCW",
+    "IMI",
+    "CPC"
+  ],
+  "result": { "id": "terminalmod:tungsten_carbide_drill", "count": 1 }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "terminalmod:alloy_smelting",
+  "ingredients": [
+    { "ingredient": "#c:ingots/copper", "count": 3 },
+{ "ingredient": "#c:ingots/zinc", "count": 1 }
+  ],
+  "result": { "id": "terminalmod:brass_ingot", "count": 4 },
+  "processing_time": 160,
+  "energy": 3200,
+  "min_tier": 0
+}

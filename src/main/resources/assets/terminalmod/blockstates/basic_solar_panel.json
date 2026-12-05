@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "terminalmod:block/basic_solar_panel" }
+  }
+}

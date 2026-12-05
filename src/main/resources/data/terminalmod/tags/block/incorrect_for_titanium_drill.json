@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "#terminalmod:needs_tungsten_drill",
+    "#terminalmod:needs_diamond_drill"
+  ]
+}

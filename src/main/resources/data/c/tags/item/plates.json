@@ -1,0 +1,30 @@
+{
+  "replace": false,
+  "values": [
+    "#c:plates/tin",
+    "#c:plates/zinc",
+    "#c:plates/lead",
+    "#c:plates/aluminum",
+    "#c:plates/silver",
+    "#c:plates/nickel",
+    "#c:plates/lithium",
+    "#c:plates/titanium",
+    "#c:plates/tungsten",
+    "#c:plates/uranium",
+    "#c:plates/copper",
+    "#c:plates/iron",
+    "#c:plates/gold",
+    "#c:plates/netherite",
+    "#c:plates/bronze",
+    "#c:plates/brass",
+    "#c:plates/steel",
+    "#c:plates/ferro_copper",
+    "#c:plates/solder",
+    "#c:plates/electrum",
+    "#c:plates/invar",
+    "#c:plates/tungsten_carbide",
+    "terminalmod:carbon_plate",
+    "terminalmod:fiberglass_sheet",
+    "terminalmod:polycarbonate_plate"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "terminalmod:hydraulic_fluid",
+    "terminalmod:flowing_hydraulic_fluid"
+  ]
+}

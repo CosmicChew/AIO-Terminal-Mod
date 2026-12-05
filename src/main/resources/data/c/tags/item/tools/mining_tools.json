@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "terminalmod:titanium_drill",
+    "terminalmod:tungsten_carbide_drill",
+    "terminalmod:industrial_diamond_drill",
+    "terminalmod:ultimate_drill"
+  ]
+}

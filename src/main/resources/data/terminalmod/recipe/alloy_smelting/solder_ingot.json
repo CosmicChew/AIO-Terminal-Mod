@@ -1,0 +1,11 @@
+{
+  "type": "terminalmod:alloy_smelting",
+  "ingredients": [
+    { "ingredient": "#c:ingots/tin", "count": 1 },
+{ "ingredient": "#c:ingots/lead", "count": 1 }
+  ],
+  "result": { "id": "terminalmod:solder_ingot", "count": 2 },
+  "processing_time": 120,
+  "energy": 2400,
+  "min_tier": 0
+}
