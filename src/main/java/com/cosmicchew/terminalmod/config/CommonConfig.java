@@ -18,6 +18,8 @@ public class CommonConfig {
     private static final ModConfigSpec.IntValue SONAR_PULSE_COOLDOWN_TICKS;
     private static final ModConfigSpec.IntValue SONAR_PULSE_SCAN_RADIUS;
     private static final ModConfigSpec.IntValue SONAR_PULSE_DURATION_TICKS;
+    private static final ModConfigSpec.IntValue MEK_SUIT_TRUE_INVISIBILITY_FE_PER_TICK;
+    private static final ModConfigSpec.IntValue MEK_SUIT_STANDARD_INVISIBILITY_FE_PER_TICK;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -53,6 +55,12 @@ public class CommonConfig {
         SONAR_PULSE_DURATION_TICKS = builder
                 .comment("Highlight duration in ticks for Sonar Pulse targets (600 ticks = 30 seconds)")
                 .defineInRange("sonarPulseDurationTicks", 600, 20, 6_000);
+        MEK_SUIT_TRUE_INVISIBILITY_FE_PER_TICK = builder
+                .comment("FE/t consumed while True Invisibility is active (requires Solar or Nuclear module on Chestplate)")
+                .defineInRange("mekSuitTrueInvisibilityFePerTick", 1_600, 0, 1_000_000);
+        MEK_SUIT_STANDARD_INVISIBILITY_FE_PER_TICK = builder
+                .comment("FE/t consumed while Standard Invisibility is active (Standard Chestplate without generator module)")
+                .defineInRange("mekSuitStandardInvisibilityFePerTick", 250, 0, 1_000_000);
         builder.pop();
 
         SPEC = builder.build();
@@ -105,6 +113,20 @@ public class CommonConfig {
             if (SPEC.isLoaded()) return SONAR_PULSE_FE_COST.get();
         } catch (Exception ignored) {}
         return 5_000;
+    }
+
+    public static int getMekSuitTrueInvisibilityFePerTick() {
+        try {
+            if (SPEC.isLoaded()) return MEK_SUIT_TRUE_INVISIBILITY_FE_PER_TICK.get();
+        } catch (Exception ignored) {}
+        return 1_600;
+    }
+
+    public static int getMekSuitStandardInvisibilityFePerTick() {
+        try {
+            if (SPEC.isLoaded()) return MEK_SUIT_STANDARD_INVISIBILITY_FE_PER_TICK.get();
+        } catch (Exception ignored) {}
+        return 250;
     }
 
     public static int getSonarPulseCooldownTicks() {

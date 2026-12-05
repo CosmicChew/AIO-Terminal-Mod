@@ -20,6 +20,7 @@ public record MekSuitUpgradeTogglePayload(int upgradeOrdinal, int action, int va
     public static final int ACTION_TOGGLE = 0;
     public static final int ACTION_SET_SPEED = 1;
     public static final int ACTION_SET_SONAR_MODE = 2;
+    public static final int ACTION_SET_FLIGHT_SPEED = 3;
 
     public static final Type<MekSuitUpgradeTogglePayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(TerminalMod.MODID, "mek_suit_upgrade_toggle"));
@@ -51,6 +52,8 @@ public record MekSuitUpgradeTogglePayload(int upgradeOrdinal, int action, int va
                 AioMekArmorItem.setSuitSpeedLevel(player, payload.value);
             } else if (payload.action == ACTION_SET_SONAR_MODE) {
                 AioMekArmorItem.setSonarPulseMode(player, SonarPulseMode.fromOrdinal(payload.value));
+            } else if (payload.action == ACTION_SET_FLIGHT_SPEED) {
+                AioMekArmorItem.setSuitFlightSpeedLevel(player, payload.value);
             }
         });
     }

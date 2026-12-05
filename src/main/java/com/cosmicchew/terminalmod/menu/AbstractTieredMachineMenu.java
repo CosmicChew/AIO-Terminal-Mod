@@ -110,6 +110,14 @@ public abstract class AbstractTieredMachineMenu extends AbstractContainerMenu {
         return tankCount;
     }
 
+    public int getInputSlotCount() {
+        return inputSlotCount;
+    }
+
+    public int getTotalMachineSlots() {
+        return totalMachineSlots;
+    }
+
     public int getTankCapacity() {
         return AbstractTieredMachineBlockEntity.DEFAULT_TANK_CAPACITY;
     }

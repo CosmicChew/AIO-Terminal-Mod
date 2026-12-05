@@ -61,8 +61,15 @@ public class UniversalCableBlock extends Block implements EntityBlock, LiquidBlo
     private static final VoxelShape WEST_SHAPE = Block.box(0.0, 5.0, 5.0, 5.0, 11.0, 11.0);
     private static final VoxelShape EAST_SHAPE = Block.box(11.0, 5.0, 5.0, 16.0, 11.0, 11.0);
 
+    private final UniversalCableTier tier;
+
     public UniversalCableBlock(Properties properties) {
+        this(properties, UniversalCableTier.BASIC);
+    }
+
+    public UniversalCableBlock(Properties properties, UniversalCableTier tier) {
         super(properties);
+        this.tier = tier;
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(NORTH, false)
                 .setValue(SOUTH, false)
@@ -77,6 +84,8 @@ public class UniversalCableBlock extends Block implements EntityBlock, LiquidBlo
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(NORTH, SOUTH, EAST, WEST, UP, DOWN);
     }
+
+    public UniversalCableTier getTier() { return tier; }
 
     public static BooleanProperty getPropertyForDirection(Direction dir) {
         return switch (dir) {

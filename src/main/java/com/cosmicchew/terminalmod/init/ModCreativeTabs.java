@@ -295,6 +295,37 @@ public class ModCreativeTabs {
                         // Power & Cables
                         output.accept(ModItems.POWER_CABLE_ITEM.get());
                         output.accept(ModItems.UNIVERSAL_CABLE_ITEM.get());
+                        // Tiered Fluid Pipes & Voltage Power/Universal Cables
+                        output.accept(ModItems.COPPER_FLUID_PIPE_ITEM.get());
+                        output.accept(ModItems.PVC_FLUID_PIPE_ITEM.get());
+                        output.accept(ModItems.SILICONE_FLUID_PIPE_ITEM.get());
+                        output.accept(ModItems.INSULATED_POWER_CABLE_ITEM.get());
+                        output.accept(ModItems.JACKETED_POWER_CABLE_ITEM.get());
+                        output.accept(ModItems.ARMORED_HV_POWER_CABLE_ITEM.get());
+                        output.accept(ModItems.SHIELDED_EHV_POWER_CABLE_ITEM.get());
+                        output.accept(ModItems.INSULATED_UNIVERSAL_CABLE_ITEM.get());
+                        output.accept(ModItems.JACKETED_UNIVERSAL_CABLE_ITEM.get());
+                        output.accept(ModItems.ARMORED_HV_UNIVERSAL_CABLE_ITEM.get());
+                        output.accept(ModItems.SHIELDED_EHV_UNIVERSAL_CABLE_ITEM.get());
+                        // Tin Snippers, Copper Wire & Multiblock Nuclear Reactor Components (3x3x3 to 18x18x18)
+                        output.accept(ModItems.TIN_SNIPPERS.get());
+                        output.accept(ModItems.COPPER_WIRE.get());
+                        output.accept(ModItems.REACTOR_CASING_ITEM.get());
+                        output.accept(ModItems.REACTOR_GLASS_ITEM.get());
+                        output.accept(ModItems.GRAPHITE_MODERATOR_ITEM.get());
+                        output.accept(ModItems.REACTOR_PORT_ITEM.get());
+                        output.accept(ModItems.REACTOR_FUEL_ROD_ITEM.get());
+                        output.accept(ModItems.REACTOR_CONTROL_ROD_ITEM.get());
+                        output.accept(ModItems.REACTOR_COPPER_BUSBAR_ITEM.get());
+                        // Multi-Tier Multiblock Capacitor & Transformer Bank (3x3x3 to 18x18x18)
+                        output.accept(ModItems.TRANSFORMER_CASING_ITEM.get());
+                        output.accept(ModItems.TRANSFORMER_CORE_ITEM.get());
+                        output.accept(ModItems.TRANSFORMER_BUSHING_ITEM.get());
+                        output.accept(ModItems.POWER_BANK_PORT_ITEM.get());
+                        output.accept(ModItems.LEAD_ACID_POWER_BANK_ITEM.get());
+                        output.accept(ModItems.LITHIUM_ION_POWER_BANK_ITEM.get());
+                        output.accept(ModItems.CRYO_SUPERCAP_BANK_ITEM.get());
+                        output.accept(ModItems.TUNGSTEN_GRID_BANK_ITEM.get());
                         output.accept(ModItems.ENERGY_CELL_ITEM.get());
                         output.accept(ModItems.CREATIVE_ENERGY_CELL_ITEM.get());
                         output.accept(ModItems.TERMINAL_GENERATOR_ITEM.get());

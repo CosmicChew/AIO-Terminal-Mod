@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["CWC","WMW","CWC"],"key":{"C":"terminalmod:reactor_casing","W":"terminalmod:copper_wire","M":"terminalmod:basic_chip"},"result":{"id":"terminalmod:reactor_port","count":2}}

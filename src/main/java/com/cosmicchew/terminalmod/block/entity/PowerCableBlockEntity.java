@@ -42,8 +42,19 @@ public class PowerCableBlockEntity extends BlockEntity {
     private final long[] lastReceivedTick = new long[]{-100L, -100L, -100L, -100L, -100L, -100L};
     private final long[] lastPushedToTick = new long[]{-100L, -100L, -100L, -100L, -100L, -100L};
 
-    private static int getEffectiveCapacity() {
-        return Math.max(MAX_CAPACITY, Math.max(getMaxTransfer(), EnergyCellBlockEntity.MAX_TRANSFER) * 4);
+    public com.cosmicchew.terminalmod.block.PowerCableTier getTier() {
+        if (getBlockState().getBlock() instanceof PowerCableBlock b) {
+            return b.getTier();
+        }
+        return com.cosmicchew.terminalmod.block.PowerCableTier.BASIC;
+    }
+
+    public int getTierMaxTransfer() {
+        return getTier().getTransferRate();
+    }
+
+    private int getEffectiveCapacity() {
+        return getTier().getCapacity();
     }
 
     public PowerCableBlockEntity(BlockPos pos, BlockState blockState) {
@@ -145,7 +156,7 @@ public class PowerCableBlockEntity extends BlockEntity {
 
                 int cap = getEffectiveCapacity();
                 int space = Math.max(0, cap - storedEnergy);
-                int maxIn = Math.max(getMaxTransfer(), com.cosmicchew.terminalmod.config.ServerConfig.getEnergyCellTransferRate());
+                int maxIn = getTierMaxTransfer();
                 int toInsert = Math.min(amount, Math.min(space, maxIn));
                 if (toInsert <= 0) return 0;
 
@@ -166,7 +177,7 @@ public class PowerCableBlockEntity extends BlockEntity {
                     return 0; // EXTRACT mode only pulls in from neighbor, rejects external extract
                 }
 
-                int maxOut = Math.max(getMaxTransfer(), com.cosmicchew.terminalmod.config.ServerConfig.getEnergyCellTransferRate());
+                int maxOut = getTierMaxTransfer();
                 int toExtract = Math.min(amount, Math.min(storedEnergy, maxOut));
                 if (toExtract <= 0) return 0;
 
@@ -201,7 +212,7 @@ public class PowerCableBlockEntity extends BlockEntity {
         boolean changed = false;
         long now = level.getGameTime();
         int cap = getEffectiveCapacity();
-        int maxTransfer = Math.max(getMaxTransfer(), com.cosmicchew.terminalmod.config.ServerConfig.getEnergyCellTransferRate());
+        int maxTransfer = getTierMaxTransfer();
         EnumSet<Direction> pulledFromThisTick = EnumSet.noneOf(Direction.class);
 
         // 1. EXTRACT PHASE:
@@ -367,7 +378,7 @@ public class PowerCableBlockEntity extends BlockEntity {
                         if (this.storedEnergy > peerCable.storedEnergy) {
                             int diff = (this.storedEnergy - peerCable.storedEnergy) / 2;
                             int toSend = Math.min(diff, Math.min(this.storedEnergy, maxTransfer));
-                            int peerSpace = Math.max(0, cap - peerCable.storedEnergy);
+                            int peerSpace = Math.max(0, peerCable.getEffectiveCapacity() - peerCable.storedEnergy);
                             toSend = Math.min(toSend, peerSpace);
                             if (toSend > 0) {
                                 this.storedEnergy -= toSend;

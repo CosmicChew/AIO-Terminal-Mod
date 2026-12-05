@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["PFP","EUE","PFP"],"key":{"P":"terminalmod:jacketed_power_cable","F":"terminalmod:pvc_fluid_pipe","E":"#c:plates/electrum","U":"terminalmod:insulated_universal_cable"},"result":{"id":"terminalmod:jacketed_universal_cable","count":4}}

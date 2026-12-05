@@ -86,6 +86,9 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
     private int activeGeneration = 0;
     private int status = STATUS_IDLE;
     private int redstoneMode = REDSTONE_IGNORED;
+    private com.cosmicchew.terminalmod.block.multiblock.NuclearReactorMultiblock.ValidationResult multiblock =
+            com.cosmicchew.terminalmod.block.multiblock.NuclearReactorMultiblock.ValidationResult.invalid("Standalone 1x1x1");
+    private int multiblockScanTicks = 0;
 
     protected final ContainerData dataAccess = new ContainerData() {
         @Override
@@ -231,19 +234,19 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
 
     public static int getPeakGeneration(MachineTier tier) {
         return switch (tier) {
-            case BASIC -> 1_500;
-            case ADVANCED -> 6_000;
-            case ELITE -> 24_000;
-            case ULTIMATE -> 100_000;
+            case BASIC -> 4_800_000;
+            case ADVANCED -> 12_000_000;
+            case ELITE -> 25_000_000;
+            case ULTIMATE -> 50_000_000;
         };
     }
 
     public static int getMaxEnergy(MachineTier tier) {
         return switch (tier) {
-            case BASIC -> 500_000;
-            case ADVANCED -> 2_000_000;
-            case ELITE -> 10_000_000;
-            case ULTIMATE -> 50_000_000;
+            case BASIC -> 250_000_000;
+            case ADVANCED -> 500_000_000;
+            case ELITE -> 1_000_000_000;
+            case ULTIMATE -> 2_000_000_000;
         };
     }
 
@@ -265,7 +268,28 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
         };
     }
 
-    public int getPeakGeneration() { return getPeakGeneration(tier); }
+    public com.cosmicchew.terminalmod.block.multiblock.NuclearReactorMultiblock.ValidationResult revalidateMultiblock() {
+        if (level == null) return multiblock;
+        var res = com.cosmicchew.terminalmod.block.multiblock.NuclearReactorMultiblock.validate(level, worldPosition);
+        this.multiblock = res;
+        if (res.valid()) {
+            for (BlockPos pPos : res.portPositions()) {
+                if (level.getBlockEntity(pPos) instanceof ReactorPortBlockEntity portBe) {
+                    portBe.setControllerPos(worldPosition);
+                }
+            }
+        }
+        return res;
+    }
+
+    public com.cosmicchew.terminalmod.block.multiblock.NuclearReactorMultiblock.ValidationResult getMultiblock() {
+        return multiblock;
+    }
+
+    public int getPeakGeneration() {
+        long scaled = Math.round((double) getPeakGeneration(tier) * multiblock.computeOutputMultiplier());
+        return (int) Math.min(200_000_000L, Math.max(getPeakGeneration(tier), scaled));
+    }
     public int getMaxEnergy() { return getMaxEnergy(tier); }
     public int getMaxExtract() { return getPeakGeneration() * 4; }
 
@@ -313,6 +337,10 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
     public void tick(Level level, BlockPos pos, BlockState state) {
         boolean changed = false;
         boolean wasLit = state.getValue(NuclearReactorBlock.LIT);
+        if (++this.multiblockScanTicks >= 40) {
+            this.multiblockScanTicks = 0;
+            revalidateMultiblock();
+        }
         int maxE = getMaxEnergy();
 
         boolean powered = level.hasNeighborSignal(pos);
@@ -355,7 +383,7 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
                     this.fuelBurnRemaining--;
                     int gen = getPeakGeneration();
                     this.activeGeneration = gen;
-                    this.storedEnergy = Math.min(maxE, this.storedEnergy + gen);
+                    this.storedEnergy = (int) Math.min((long) maxE, (long) this.storedEnergy + gen);
                     // Stabilize temperature near optimal 650 (65C)
                     if (this.temperature < 650) this.temperature = Math.min(650, this.temperature + 4);
                     else if (this.temperature > 650) this.temperature = Math.max(650, this.temperature - 6);
@@ -369,7 +397,7 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
                     this.status = STATUS_OVERHEAT_THROTTLED;
                     int trickle = Math.max(10, getPeakGeneration() / 10);
                     this.activeGeneration = trickle;
-                    this.storedEnergy = Math.min(maxE, this.storedEnergy + trickle);
+                    this.storedEnergy = (int) Math.min((long) maxE, (long) this.storedEnergy + trickle);
                     if (this.temperature < 950) {
                         this.temperature = Math.min(950, this.temperature + 5);
                     }

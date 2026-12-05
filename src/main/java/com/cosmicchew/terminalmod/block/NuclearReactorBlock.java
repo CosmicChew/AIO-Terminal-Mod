@@ -74,6 +74,15 @@ public class NuclearReactorBlock extends Block implements EntityBlock {
                     player.sendOverlayMessage(Component.literal("Access Denied: Protected by Terminal Security.").withStyle(ChatFormatting.RED));
                     return InteractionResult.FAIL;
                 }
+                if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.TinSnippersItem) {
+                    var mb = reactor.revalidateMultiblock();
+                    if (mb.valid()) {
+                        player.sendSystemMessage(Component.literal(mb.message() + " | Peak: " + String.format(java.util.Locale.US, "%,d", reactor.getPeakGeneration()) + " FE/t").withStyle(ChatFormatting.GREEN));
+                    } else {
+                        player.sendSystemMessage(Component.literal("Reactor Status: " + mb.message() + " | Base Peak: " + String.format(java.util.Locale.US, "%,d", reactor.getPeakGeneration()) + " FE/t").withStyle(ChatFormatting.YELLOW));
+                    }
+                    return InteractionResult.SUCCESS;
+                }
                 if (reactor.tryFillCoolantBucket(player, hand, stack)) {
                     return InteractionResult.SUCCESS;
                 }

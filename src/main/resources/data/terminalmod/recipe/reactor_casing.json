@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"building","pattern":["SLS","LTL","SLS"],"key":{"S":"#c:plates/steel","L":"#c:plates/lead","T":"terminalmod:tin_snippers"},"result":{"id":"terminalmod:reactor_casing","count":4}}

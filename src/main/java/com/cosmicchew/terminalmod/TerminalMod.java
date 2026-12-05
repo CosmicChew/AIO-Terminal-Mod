@@ -354,6 +354,31 @@ public class TerminalMod {
                     ModBlockEntities.CHARGE_STATION_PLATE_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
             );
+            event.registerBlockEntity(
+                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    ModBlockEntities.REACTOR_PORT_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
+            event.registerBlockEntity(
+                    net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,
+                    ModBlockEntities.REACTOR_PORT_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getFluidResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
+                    ModBlockEntities.REACTOR_PORT_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getItemResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    ModBlockEntities.POWER_BANK_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
+            event.registerBlockEntity(
+                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    ModBlockEntities.POWER_BANK_PORT_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
         });
 
         // Server player tick: background smelting, brewing, magnet & wireless FE charging

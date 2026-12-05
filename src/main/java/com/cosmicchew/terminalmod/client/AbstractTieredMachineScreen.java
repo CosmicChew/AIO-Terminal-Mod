@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 import java.util.List;
@@ -89,7 +90,9 @@ public abstract class AbstractTieredMachineScreen<T extends AbstractTieredMachin
             int cap = this.menu.getTankCapacity(tw.tankIndex);
             int tx = x + tw.relX;
             int ty = y + tw.relY;
-            drawBoxOutline(graphics, tx - 1, ty - 1, tw.width + 2, tw.height + 2, 0xFF373737);
+            boolean isInputTank = tw.label.toLowerCase(java.util.Locale.ROOT).contains("input") || tw.label.toLowerCase(java.util.Locale.ROOT).contains("feedstock");
+            int tankBorder = isInputTank ? 0xFF38BDF8 : 0xFFF59E0B;
+            drawBoxOutline(graphics, tx - 1, ty - 1, tw.width + 2, tw.height + 2, tankBorder);
             graphics.fill(tx, ty, tx + tw.width, ty + tw.height, 0xFF14181F);
 
             FluidStack fs = this.menu.getFluidInTank(tw.tankIndex);
@@ -121,6 +124,20 @@ public abstract class AbstractTieredMachineScreen<T extends AbstractTieredMachin
             graphics.fill(tx, q1, tx + 3, q1 + 1, 0x70FFFFFF);
             graphics.fill(tx, q2, tx + 5, q2 + 1, 0x99FFFFFF);
             graphics.fill(tx, q3, tx + 3, q3 + 1, 0x70FFFFFF);
+        }
+
+        // Color-coded Machine Item Slots (Cyan = Input, Amber = Output)
+        int totalSlots = this.menu.getTotalMachineSlots();
+        int inSlots = this.menu.getInputSlotCount();
+        for (int i = 0; i < totalSlots && i < this.menu.slots.size(); i++) {
+            Slot s = this.menu.slots.get(i);
+            int sx = x + s.x;
+            int sy = y + s.y;
+            boolean isInput = i < inSlots;
+            int borderCol = isInput ? 0xFF38BDF8 : 0xFFF59E0B;
+            int tintCol = isInput ? 0x2238BDF8 : 0x22F59E0B;
+            drawBoxOutline(graphics, sx - 1, sy - 1, 18, 18, borderCol);
+            graphics.fill(sx, sy, sx + 16, sy + 16, tintCol);
         }
 
         // Progress Arrow
@@ -184,6 +201,32 @@ public abstract class AbstractTieredMachineScreen<T extends AbstractTieredMachin
                             Component.literal(tw.label + ": ").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
                                     .append(fs.getHoverName().copy().withStyle(ChatFormatting.WHITE)),
                             Component.literal(String.format("%,d / %,d mB", fs.getAmount(), cap)).withStyle(ChatFormatting.YELLOW)
+                    ), mouseX, mouseY);
+                }
+                return;
+            }
+        }
+
+        // Empty Machine Item Slot Tooltips
+        int totalSlots = this.menu.getTotalMachineSlots();
+        int inSlots = this.menu.getInputSlotCount();
+        for (int i = 0; i < totalSlots && i < this.menu.slots.size(); i++) {
+            Slot s = this.menu.slots.get(i);
+            if (!s.hasItem() && insideRect(mouseX, mouseY, x + s.x, y + s.y, 16, 16)) {
+                boolean isInput = i < inSlots;
+                if (isInput) {
+                    String label = inSlots > 1 ? ("Item Input Slot " + (i + 1)) : "Item Input Slot";
+                    graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                            Component.literal(label).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                            Component.literal("Insert processing materials here or pipe in.").withStyle(ChatFormatting.GRAY)
+                    ), mouseX, mouseY);
+                } else {
+                    int outIdx = i - inSlots + 1;
+                    int outTotal = totalSlots - inSlots;
+                    String label = outTotal > 1 ? ("Item Output Slot " + outIdx) : "Item Output Slot";
+                    graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                            Component.literal(label).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                            Component.literal("Processed products appear here (pipe out).").withStyle(ChatFormatting.GRAY)
                     ), mouseX, mouseY);
                 }
                 return;

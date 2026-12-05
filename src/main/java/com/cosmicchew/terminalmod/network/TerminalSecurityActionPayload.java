@@ -4,6 +4,7 @@ import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity;
 import com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat;
 import com.cosmicchew.terminalmod.item.AccessCardItem;
+import com.cosmicchew.terminalmod.item.AioMekArmorItem;
 import com.cosmicchew.terminalmod.item.TerminalItem;
 import com.cosmicchew.terminalmod.menu.TerminalMenu;
 import com.cosmicchew.terminalmod.security.AccessEntry;
@@ -124,7 +125,7 @@ public record TerminalSecurityActionPayload(
                     }
                 } else {
                     ItemStack stack = menu.findLiveTerminalStack();
-                    if (!stack.isEmpty() && stack.getItem() instanceof TerminalItem) {
+                    if (!stack.isEmpty() && (stack.getItem() instanceof TerminalItem || stack.getItem() instanceof AioMekArmorItem)) {
                         AccessRole role = TerminalItem.getStandaloneAccessRole(stack, serverPlayer);
                         boolean isOp = serverPlayer.level().getServer() != null && serverPlayer.level().getServer().getPlayerList().isOp(serverPlayer.nameAndId());
 

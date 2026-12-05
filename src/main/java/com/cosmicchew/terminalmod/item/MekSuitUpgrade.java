@@ -45,7 +45,7 @@ public enum MekSuitUpgrade {
             0xFFFF5722,
             ChatFormatting.RED,
             () -> ModItems.FIRE_RESIST_CARD.get(),
-            ArmorType.CHESTPLATE, ArmorType.BOOTS
+            ArmorType.CHESTPLATE
     ),
     AUTO_FEED(
             "auto_feed_card",
@@ -126,22 +126,42 @@ public enum MekSuitUpgrade {
             ChatFormatting.RED,
             () -> ModItems.STRENGTH_CARD.get(),
             ArmorType.CHESTPLATE
+    ),
+    SOUL_SPEED(
+            "soul_speed_card",
+            "Soul Speed",
+            "Soul Speed Card",
+            "Grants Soul Speed III movement boost on Soul Sand and Soul Soil.",
+            0xFF38BDF8,
+            ChatFormatting.AQUA,
+            () -> ModItems.SOUL_SPEED_CARD.get(),
+            ArmorType.BOOTS
+    ),
+    INVISIBILITY(
+            "invisibility_card",
+            "Invisibility",
+            "Invisibility Card",
+            "True Invisibility (1,600 FE/t) with Solar/Nuclear, or Standard Invisibility (250 FE/t).",
+            0xFFA855F7,
+            ChatFormatting.LIGHT_PURPLE,
+            () -> ModItems.INVISIBILITY_CARD.get(),
+            ArmorType.CHESTPLATE
     );
 
     public static final int COUNT = values().length;
-    public static final int MAX_SLOTS_PER_PIECE = 4;
+    public static final int MAX_SLOTS_PER_PIECE = 5;
 
     private static final List<MekSuitUpgrade> HELMET_UPGRADES = List.of(
             NIGHTVISION, AUTO_FEED, WATERBREATHING, SONAR_PULSE
     );
     private static final List<MekSuitUpgrade> CHESTPLATE_UPGRADES = List.of(
-            FIRE_RESIST, KNOCKBACK_RESIST, STRENGTH, CREATIVE_FLIGHT
+            FIRE_RESIST, KNOCKBACK_RESIST, STRENGTH, CREATIVE_FLIGHT, INVISIBILITY
     );
     private static final List<MekSuitUpgrade> LEGGINGS_UPGRADES = List.of(
             STEP_UP, SPEED
     );
     private static final List<MekSuitUpgrade> BOOTS_UPGRADES = List.of(
-            LIQUID_WALKING, FIRE_RESIST
+            LIQUID_WALKING, SOUL_SPEED
     );
 
     private final String itemId;

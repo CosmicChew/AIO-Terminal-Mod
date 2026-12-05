@@ -5869,8 +5869,9 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             curY += 20;
 
             // Speed Card 1x..10x scaling controls
-            if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED) {
-                int speed = data.speedLevel();
+            if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED || upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.CREATIVE_FLIGHT) {
+                boolean isFlight = (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.CREATIVE_FLIGHT);
+                int speed = isFlight ? data.flightSpeedLevel() : data.speedLevel();
                 int subY = curY - 1;
                 int minusX = rx + 4;
                 int minusW = 15;
@@ -5945,8 +5946,9 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
 
             curY += 20;
 
-            if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED) {
-                int speed = data.speedLevel();
+            if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED || upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.CREATIVE_FLIGHT) {
+                boolean isFlight = (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.CREATIVE_FLIGHT);
+                int speed = isFlight ? data.flightSpeedLevel() : data.speedLevel();
                 int subY = curY - 1;
                 int minusX = rx + 4;
                 int minusW = 15;
@@ -5974,9 +5976,14 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
                 }
 
                 if (nextSpeed != -1 && nextSpeed != speed) {
-                    com.cosmicchew.terminalmod.item.AioMekArmorItem.setSuitSpeedLevel(this.minecraft.player, nextSpeed);
+                    if (isFlight) {
+                        com.cosmicchew.terminalmod.item.AioMekArmorItem.setSuitFlightSpeedLevel(this.minecraft.player, nextSpeed);
+                    } else {
+                        com.cosmicchew.terminalmod.item.AioMekArmorItem.setSuitSpeedLevel(this.minecraft.player, nextSpeed);
+                    }
+                    int actionId = isFlight ? com.cosmicchew.terminalmod.network.MekSuitUpgradeTogglePayload.ACTION_SET_FLIGHT_SPEED : com.cosmicchew.terminalmod.network.MekSuitUpgradeTogglePayload.ACTION_SET_SPEED;
                     ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.MekSuitUpgradeTogglePayload(
-                            upgrade.ordinal(), com.cosmicchew.terminalmod.network.MekSuitUpgradeTogglePayload.ACTION_SET_SPEED, nextSpeed
+                            upgrade.ordinal(), actionId, nextSpeed
                     ));
                     Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.15F));
                     return true;
@@ -6017,7 +6024,7 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             if (!data.isInstalled(upgrade)) continue;
 
             boolean enabled = data.isEnabled(upgrade);
-            int rowH = (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED) ? 35 : 20;
+            int rowH = (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED || upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.CREATIVE_FLIGHT) ? 35 : 20;
             if (insideRect(mouseX, mouseY, rx + 3, curY, rw - 6, rowH)) {
                 List<Component> tip = new ArrayList<>();
                 if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SONAR_PULSE) {
@@ -6043,6 +6050,11 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
                     if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED) {
                         tip.add(Component.literal("Selected Speed Scale: " + data.speedLevel() + "x (1x - 10x)")
                                 .withStyle(ChatFormatting.YELLOW));
+                        tip.add(Component.literal("Click [-] / [+] or speed badge to adjust.")
+                                .withStyle(ChatFormatting.DARK_GRAY));
+                    } else if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.CREATIVE_FLIGHT) {
+                        tip.add(Component.literal("Selected Flight Speed: " + data.flightSpeedLevel() + "x (1x - 10x)")
+                                .withStyle(ChatFormatting.AQUA));
                         tip.add(Component.literal("Click [-] / [+] or speed badge to adjust.")
                                 .withStyle(ChatFormatting.DARK_GRAY));
                     } else {

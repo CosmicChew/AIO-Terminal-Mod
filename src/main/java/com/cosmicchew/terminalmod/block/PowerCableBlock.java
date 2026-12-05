@@ -59,8 +59,15 @@ public class PowerCableBlock extends Block implements EntityBlock, LiquidBlockCo
     private static final VoxelShape WEST_SHAPE = Block.box(0.0, 5.0, 5.0, 5.0, 11.0, 11.0);
     private static final VoxelShape EAST_SHAPE = Block.box(11.0, 5.0, 5.0, 16.0, 11.0, 11.0);
 
+    private final PowerCableTier tier;
+
     public PowerCableBlock(Properties properties) {
+        this(properties, PowerCableTier.BASIC);
+    }
+
+    public PowerCableBlock(Properties properties, PowerCableTier tier) {
         super(properties);
+        this.tier = tier;
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(NORTH, false)
                 .setValue(SOUTH, false)
@@ -75,6 +82,8 @@ public class PowerCableBlock extends Block implements EntityBlock, LiquidBlockCo
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(NORTH, SOUTH, EAST, WEST, UP, DOWN);
     }
+
+    public PowerCableTier getTier() { return tier; }
 
     public static BooleanProperty getPropertyForDirection(Direction dir) {
         return switch (dir) {

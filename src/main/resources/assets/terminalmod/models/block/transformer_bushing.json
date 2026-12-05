@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": { "particle": "terminalmod:block/transformer_bushing", "tex": "terminalmod:block/transformer_bushing" },
+  "elements": [
+    {
+      "from": [4, 0, 4],
+      "to": [12, 10, 12],
+      "faces": {
+        "down": { "texture": "#tex" }, "up": { "texture": "#tex" },
+        "north": { "texture": "#tex" }, "south": { "texture": "#tex" },
+        "west": { "texture": "#tex" }, "east": { "texture": "#tex" }
+      }
+    }
+  ]
+}

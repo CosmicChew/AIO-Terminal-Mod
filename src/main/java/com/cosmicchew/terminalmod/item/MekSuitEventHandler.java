@@ -76,6 +76,10 @@ public final class MekSuitEventHandler {
             Identifier.fromNamespaceAndPath(TerminalMod.MODID, "mek_suit_creative_flight");
     private static final Identifier MOD_SPEED_BOOST =
             Identifier.fromNamespaceAndPath(TerminalMod.MODID, "mek_suit_speed_boost");
+    private static final Identifier MOD_SOUL_SPEED =
+            Identifier.fromNamespaceAndPath(TerminalMod.MODID, "mek_suit_soul_speed");
+    private static final Identifier MOD_WAYPOINT_STEALTH =
+            Identifier.fromNamespaceAndPath(TerminalMod.MODID, "mek_suit_waypoint_stealth");
     private static final Identifier MOD_STEP_UP =
             Identifier.fromNamespaceAndPath(TerminalMod.MODID, "mek_suit_step_up");
 
@@ -89,12 +93,34 @@ public final class MekSuitEventHandler {
         gameBus.addListener(MekSuitEventHandler::onHarvestCheck);
         gameBus.addListener(MekSuitEventHandler::onBreakSpeed);
         gameBus.addListener(MekSuitEventHandler::onBreakBlock);
+        gameBus.addListener(MekSuitEventHandler::onLivingVisibility);
+        gameBus.addListener(MekSuitEventHandler::onLivingChangeTarget);
     }
 
     /** Fire Resist Card is valid in EITHER Chestplate or Boots. */
+    public static boolean isTrueInvisibilityActive(Player player) {
+        ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
+        if (!(chest.getItem() instanceof AioMekArmorItem)) return false;
+        if (!AioMekArmorItem.getUpgradeData(chest).isEnabled(MekSuitUpgrade.INVISIBILITY)) return false;
+        if (!AioMekArmorItem.getChargeModule(chest).supportsInventoryPowerSharing()) return false;
+        int cost = CommonConfig.getMekSuitTrueInvisibilityFePerTick();
+        return player.getAbilities().instabuild || AioMekArmorItem.getTotalSuitEnergy(player) >= cost;
+    }
+
+    private static void onLivingVisibility(net.neoforged.neoforge.event.entity.living.LivingEvent.LivingVisibilityEvent event) {
+        if (event.getEntity() instanceof Player player && isTrueInvisibilityActive(player)) {
+            event.modifyVisibility(0.0);
+        }
+    }
+
+    private static void onLivingChangeTarget(net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent event) {
+        if (event.getNewAboutToBeSetTarget() instanceof Player player && isTrueInvisibilityActive(player)) {
+            event.setCanceled(true);
+        }
+    }
+
     private static boolean isFireResistActive(Player player) {
-        return AioMekArmorItem.isUpgradeEnabledInSlot(player, EquipmentSlot.CHEST, MekSuitUpgrade.FIRE_RESIST)
-                || AioMekArmorItem.isUpgradeEnabledInSlot(player, EquipmentSlot.FEET, MekSuitUpgrade.FIRE_RESIST);
+        return AioMekArmorItem.isUpgradeEnabledInSlot(player, EquipmentSlot.CHEST, MekSuitUpgrade.FIRE_RESIST);
     }
 
     private static void onArmorHurt(ArmorHurtEvent event) {
@@ -420,6 +446,13 @@ public final class MekSuitEventHandler {
                 && survivalOrAdventure;
         syncTransientModifier(player, NeoForgeMod.CREATIVE_FLIGHT, MOD_CREATIVE_FLIGHT,
                 flightEnabled, 1.0, AttributeModifier.Operation.ADD_VALUE);
+        if (survivalOrAdventure) {
+            float targetFlySpeed = flightEnabled ? (0.05F * AioMekArmorItem.getSuitFlightSpeedLevel(player)) : 0.05F;
+            if (Float.compare(player.getAbilities().getFlyingSpeed(), targetFlySpeed) != 0) {
+                player.getAbilities().setFlyingSpeed(targetFlySpeed);
+                player.onUpdateAbilities();
+            }
+        }
 
         // --- LEGGINGS: Speed (1x to 10x selectable in Suit Terminal UI) ---
         boolean speedEnabled = AioMekArmorItem.isUpgradeEnabledInSlot(player, EquipmentSlot.LEGS, MekSuitUpgrade.SPEED);
@@ -432,6 +465,57 @@ public final class MekSuitEventHandler {
         boolean stepUpEnabled = AioMekArmorItem.isUpgradeEnabledInSlot(player, EquipmentSlot.LEGS, MekSuitUpgrade.STEP_UP);
         syncTransientModifier(player, Attributes.STEP_HEIGHT, MOD_STEP_UP,
                 stepUpEnabled, 0.65, AttributeModifier.Operation.ADD_VALUE);
+
+        // --- BOOTS: Soul Speed III on Soul Sand / Soul Soil ---
+        boolean onSoulBlock = player.level().getBlockState(player.getBlockPosBelowThatAffectsMyMovement()).is(net.minecraft.tags.BlockTags.SOUL_SPEED_BLOCKS);
+        boolean soulSpeedActive = onSoulBlock && AioMekArmorItem.isUpgradeEnabledInSlot(player, EquipmentSlot.FEET, MekSuitUpgrade.SOUL_SPEED);
+        syncTransientModifier(player, Attributes.MOVEMENT_SPEED, MOD_SOUL_SPEED,
+                soulSpeedActive, 0.0615, AttributeModifier.Operation.ADD_VALUE);
+
+        // --- CHESTPLATE: True Invisibility (Solar/Nuclear) vs Standard Invisibility ---
+        ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
+        boolean invisRequested = chest.getItem() instanceof AioMekArmorItem
+                && AioMekArmorItem.getUpgradeData(chest).isEnabled(MekSuitUpgrade.INVISIBILITY);
+        boolean trueInvisActive = false;
+        if (invisRequested) {
+            boolean hasGenerator = AioMekArmorItem.getChargeModule(chest).supportsInventoryPowerSharing();
+            int feCost = hasGenerator
+                    ? CommonConfig.getMekSuitTrueInvisibilityFePerTick()
+                    : CommonConfig.getMekSuitStandardInvisibilityFePerTick();
+            boolean creative = player.getAbilities().instabuild;
+            if (creative || AioMekArmorItem.getTotalSuitEnergy(player) >= feCost) {
+                if (!creative && feCost > 0) {
+                    AioMekArmorItem.consumeSuitEnergy(player, feCost);
+                }
+                MobEffectInstance curInvis = player.getEffect(MobEffects.INVISIBILITY);
+                if (curInvis == null || curInvis.getDuration() < 30) {
+                    player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 60, 0, true, false, false));
+                }
+                if (hasGenerator) {
+                    trueInvisActive = true;
+                    if (player.tickCount % 5 == 0) {
+                        AABB scan = player.getBoundingBox().inflate(32.0);
+                        for (net.minecraft.world.entity.Mob mob : player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, scan)) {
+                            if (mob.getTarget() == player) {
+                                mob.setTarget(null);
+                            }
+                        }
+                    }
+                }
+            } else {
+                MobEffectInstance curInvis = player.getEffect(MobEffects.INVISIBILITY);
+                if (curInvis != null && curInvis.isAmbient() && curInvis.getDuration() <= 60) {
+                    player.removeEffect(MobEffects.INVISIBILITY);
+                }
+            }
+        } else {
+            MobEffectInstance curInvis = player.getEffect(MobEffects.INVISIBILITY);
+            if (curInvis != null && curInvis.isAmbient() && curInvis.getDuration() <= 60) {
+                player.removeEffect(MobEffects.INVISIBILITY);
+            }
+        }
+        syncTransientModifier(player, Attributes.WAYPOINT_TRANSMIT_RANGE, MOD_WAYPOINT_STEALTH,
+                trueInvisActive, -1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
     }
 
     private static void syncTransientModifier(

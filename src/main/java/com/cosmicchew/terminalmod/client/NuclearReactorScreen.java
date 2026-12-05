@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 
 import java.util.List;
 import java.util.Locale;
@@ -78,7 +79,7 @@ public class NuclearReactorScreen extends AbstractContainerScreen<NuclearReactor
 
         // 2. Heavy Water Coolant Tank (26, 18, 14x48)
         int cx = x + 26, cy = y + 18, cw = 14, ch = 48;
-        drawOutline(graphics, cx - 1, cy - 1, cw + 2, ch + 2, 0xFF373737);
+        drawOutline(graphics, cx - 1, cy - 1, cw + 2, ch + 2, 0xFF38BDF8);
         graphics.fill(cx, cy, cx + cw, cy + ch, 0xFF101920);
         int coolant = this.menu.getCoolant();
         if (coolant > 0) {
@@ -119,6 +120,17 @@ public class NuclearReactorScreen extends AbstractContainerScreen<NuclearReactor
             int fFill = Math.max(1, Math.round(fw * fRatio));
             int fColor = (this.menu.getStatus() == NuclearReactorBlockEntity.STATUS_OVERHEAT_THROTTLED) ? 0xFFE88A24 : 0xFF56E042;
             graphics.fill(fx, fy, fx + fFill, fy + fh, fColor);
+        }
+
+        // 4b. Color-coded Fuel Input (Cyan) & Depleted Output (Amber) Slots
+        if (this.menu.slots.size() > NuclearReactorMenu.SLOT_DEPLETED) {
+            Slot fuelSlot = this.menu.slots.get(NuclearReactorMenu.SLOT_FUEL);
+            drawOutline(graphics, x + fuelSlot.x - 1, y + fuelSlot.y - 1, 18, 18, 0xFF38BDF8);
+            graphics.fill(x + fuelSlot.x, y + fuelSlot.y, x + fuelSlot.x + 16, y + fuelSlot.y + 16, 0x2238BDF8);
+
+            Slot depSlot = this.menu.slots.get(NuclearReactorMenu.SLOT_DEPLETED);
+            drawOutline(graphics, x + depSlot.x - 1, y + depSlot.y - 1, 18, 18, 0xFFF59E0B);
+            graphics.fill(x + depSlot.x, y + depSlot.y, x + depSlot.x + 16, y + depSlot.y + 16, 0x22F59E0B);
         }
 
         // 5. Status Line
@@ -175,6 +187,20 @@ public class NuclearReactorScreen extends AbstractContainerScreen<NuclearReactor
                     Component.literal(rsText).withStyle(ChatFormatting.WHITE),
                     Component.literal("Click to cycle mode").withStyle(ChatFormatting.GRAY)
             ), mouseX, mouseY);
+        } else if (this.menu.slots.size() > NuclearReactorMenu.SLOT_DEPLETED) {
+            Slot fuelSlot = this.menu.slots.get(NuclearReactorMenu.SLOT_FUEL);
+            Slot depSlot = this.menu.slots.get(NuclearReactorMenu.SLOT_DEPLETED);
+            if (!fuelSlot.hasItem() && inside(mouseX, mouseY, x + fuelSlot.x, y + fuelSlot.y, 16, 16)) {
+                graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                        Component.literal("Fuel Input Slot").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                        Component.literal("Insert Uranium Fuel Rods here or pipe in.").withStyle(ChatFormatting.GRAY)
+                ), mouseX, mouseY);
+            } else if (!depSlot.hasItem() && inside(mouseX, mouseY, x + depSlot.x, y + depSlot.y, 16, 16)) {
+                graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                        Component.literal("Depleted Fuel Output").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                        Component.literal("Spent fuel rods appear here (pipe out).").withStyle(ChatFormatting.GRAY)
+                ), mouseX, mouseY);
+            }
         }
     }
 

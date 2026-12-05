@@ -78,10 +78,10 @@ public class SolarPanelBlockEntity extends BlockEntity {
 
     public static int getPeakGeneration(MachineTier tier) {
         return switch (tier) {
-            case BASIC -> 64;
-            case ADVANCED -> 256;
-            case ELITE -> 1_024;
-            case ULTIMATE -> 4_096;
+            case BASIC -> 200_000;
+            case ADVANCED -> 400_000;
+            case ELITE -> 800_000;
+            case ULTIMATE -> 1_600_000;
         };
     }
 
@@ -91,10 +91,10 @@ public class SolarPanelBlockEntity extends BlockEntity {
 
     public static int getMaxEnergy(MachineTier tier) {
         return switch (tier) {
-            case BASIC -> 50_000;
-            case ADVANCED -> 200_000;
-            case ELITE -> 1_000_000;
-            case ULTIMATE -> 5_000_000;
+            case BASIC -> 10_000_000;
+            case ADVANCED -> 25_000_000;
+            case ELITE -> 50_000_000;
+            case ULTIMATE -> 100_000_000;
         };
     }
 
@@ -131,7 +131,7 @@ public class SolarPanelBlockEntity extends BlockEntity {
 
         int maxE = getMaxEnergy();
         if (gen > 0 && this.storedEnergy < maxE) {
-            this.storedEnergy = Math.min(maxE, this.storedEnergy + gen);
+            this.storedEnergy = (int) Math.min((long) maxE, (long) this.storedEnergy + gen);
             changed = true;
         }
 

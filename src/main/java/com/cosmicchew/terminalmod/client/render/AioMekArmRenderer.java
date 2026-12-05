@@ -23,7 +23,11 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import com.cosmicchew.terminalmod.item.MekSuitEventHandler;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.client.event.RenderArmEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 
 /**
  * Renders the AIO Mek Chestplate's mechanical armor sleeve in first-person view
@@ -128,6 +132,11 @@ public final class AioMekArmRenderer {
             return;
         }
 
+        if (MekSuitEventHandler.isTrueInvisibilityActive(player)) {
+            event.setCanceled(true);
+            return;
+        }
+
         ItemStack chestStack = player.getItemBySlot(EquipmentSlot.CHEST);
         if (!chestStack.is(ModItems.AIO_MEK_CHESTPLATE.get())) {
             return;
@@ -165,5 +174,15 @@ public final class AioMekArmRenderer {
 
         // Cancel vanilla arm render so player skin and sleeve do not Z-fight or clip through the suit arm
         event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void onRenderPlayerPre(RenderPlayerEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        if (event.getRenderState() instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState avatarState && mc.level.getEntity(avatarState.id) instanceof Player player
+                && MekSuitEventHandler.isTrueInvisibilityActive(player)) {
+            event.setCanceled(true);
+        }
     }
 }

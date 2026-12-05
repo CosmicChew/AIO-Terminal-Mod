@@ -792,11 +792,21 @@ public class ModItems {
             p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.STRENGTH, p),
             p -> p.stacksTo(1)
     );
+    public static final DeferredItem<MekSuitUpgradeCardItem> SOUL_SPEED_CARD = ITEMS.registerItem(
+            "soul_speed_card",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.SOUL_SPEED, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<MekSuitUpgradeCardItem> INVISIBILITY_CARD = ITEMS.registerItem(
+            "invisibility_card",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.INVISIBILITY, p),
+            p -> p.stacksTo(1)
+    );
 
     public static final java.util.List<DeferredItem<MekSuitUpgradeCardItem>> ALL_MEK_UPGRADE_CARDS = java.util.List.of(
             NIGHTVISION_CARD, WATERBREATHING_CARD, FIRE_RESIST_CARD,
             AUTO_FEED_CARD, KNOCKBACK_RESIST_CARD, CREATIVE_FLIGHT_CARD,
-            LIQUID_WALKING_CARD, SPEED_CARD, STEP_UP_CARD, SONAR_PULSE_CARD, STRENGTH_CARD
+            LIQUID_WALKING_CARD, SPEED_CARD, STEP_UP_CARD, SONAR_PULSE_CARD, STRENGTH_CARD, SOUL_SPEED_CARD, INVISIBILITY_CARD
     );
 
     static {
@@ -1021,4 +1031,48 @@ public class ModItems {
                 p -> p.stacksTo(1)
         );
     }
+
+    // Tiered Fluid Pipes (Copper, PVC, Silicone)
+    public static final DeferredItem<BlockItem> COPPER_FLUID_PIPE_ITEM = ITEMS.registerSimpleBlockItem("copper_fluid_pipe", ModBlocks.COPPER_FLUID_PIPE);
+    public static final DeferredItem<BlockItem> PVC_FLUID_PIPE_ITEM = ITEMS.registerSimpleBlockItem("pvc_fluid_pipe", ModBlocks.PVC_FLUID_PIPE);
+    public static final DeferredItem<BlockItem> SILICONE_FLUID_PIPE_ITEM = ITEMS.registerSimpleBlockItem("silicone_fluid_pipe", ModBlocks.SILICONE_FLUID_PIPE);
+
+    // Tiered Voltage Power Cables (Insulated, Jacketed, Armored HV, Shielded EHV)
+    public static final DeferredItem<BlockItem> INSULATED_POWER_CABLE_ITEM = ITEMS.registerSimpleBlockItem("insulated_power_cable", ModBlocks.INSULATED_POWER_CABLE);
+    public static final DeferredItem<BlockItem> JACKETED_POWER_CABLE_ITEM = ITEMS.registerSimpleBlockItem("jacketed_power_cable", ModBlocks.JACKETED_POWER_CABLE);
+    public static final DeferredItem<BlockItem> ARMORED_HV_POWER_CABLE_ITEM = ITEMS.registerSimpleBlockItem("armored_hv_power_cable", ModBlocks.ARMORED_HV_POWER_CABLE);
+    public static final DeferredItem<BlockItem> SHIELDED_EHV_POWER_CABLE_ITEM = ITEMS.registerSimpleBlockItem("shielded_ehv_power_cable", ModBlocks.SHIELDED_EHV_POWER_CABLE);
+
+    // Tiered Universal Cables (Insulated, Jacketed, Armored HV, Shielded EHV)
+    public static final DeferredItem<BlockItem> INSULATED_UNIVERSAL_CABLE_ITEM = ITEMS.registerSimpleBlockItem("insulated_universal_cable", ModBlocks.INSULATED_UNIVERSAL_CABLE);
+    public static final DeferredItem<BlockItem> JACKETED_UNIVERSAL_CABLE_ITEM = ITEMS.registerSimpleBlockItem("jacketed_universal_cable", ModBlocks.JACKETED_UNIVERSAL_CABLE);
+    public static final DeferredItem<BlockItem> ARMORED_HV_UNIVERSAL_CABLE_ITEM = ITEMS.registerSimpleBlockItem("armored_hv_universal_cable", ModBlocks.ARMORED_HV_UNIVERSAL_CABLE);
+    public static final DeferredItem<BlockItem> SHIELDED_EHV_UNIVERSAL_CABLE_ITEM = ITEMS.registerSimpleBlockItem("shielded_ehv_universal_cable", ModBlocks.SHIELDED_EHV_UNIVERSAL_CABLE);
+
+    // Tin Snippers Tool & Copper Wire
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.TinSnippersItem> TIN_SNIPPERS = ITEMS.registerItem(
+            "tin_snippers",
+            com.cosmicchew.terminalmod.item.TinSnippersItem::new,
+            p -> p.durability(256).stacksTo(1)
+    );
+    public static final DeferredItem<Item> COPPER_WIRE = ITEMS.registerItem("copper_wire", Item::new, p -> p);
+
+    // Multiblock Nuclear Reactor BlockItems (3x3x3 to 18x18x18)
+    public static final DeferredItem<BlockItem> REACTOR_CASING_ITEM = ITEMS.registerSimpleBlockItem("reactor_casing", ModBlocks.REACTOR_CASING);
+    public static final DeferredItem<BlockItem> REACTOR_GLASS_ITEM = ITEMS.registerSimpleBlockItem("reactor_glass", ModBlocks.REACTOR_GLASS);
+    public static final DeferredItem<BlockItem> GRAPHITE_MODERATOR_ITEM = ITEMS.registerSimpleBlockItem("graphite_moderator", ModBlocks.GRAPHITE_MODERATOR);
+    public static final DeferredItem<BlockItem> REACTOR_PORT_ITEM = ITEMS.registerSimpleBlockItem("reactor_port", ModBlocks.REACTOR_PORT);
+    public static final DeferredItem<BlockItem> REACTOR_FUEL_ROD_ITEM = ITEMS.registerSimpleBlockItem("reactor_fuel_rod", ModBlocks.REACTOR_FUEL_ROD);
+    public static final DeferredItem<BlockItem> REACTOR_CONTROL_ROD_ITEM = ITEMS.registerSimpleBlockItem("reactor_control_rod", ModBlocks.REACTOR_CONTROL_ROD);
+    public static final DeferredItem<BlockItem> REACTOR_COPPER_BUSBAR_ITEM = ITEMS.registerSimpleBlockItem("reactor_copper_busbar", ModBlocks.REACTOR_COPPER_BUSBAR);
+
+    // Multi-Tier Multiblock Power Bank & Transformer BlockItems
+    public static final DeferredItem<BlockItem> TRANSFORMER_CASING_ITEM = ITEMS.registerSimpleBlockItem("transformer_casing", ModBlocks.TRANSFORMER_CASING);
+    public static final DeferredItem<BlockItem> TRANSFORMER_CORE_ITEM = ITEMS.registerSimpleBlockItem("transformer_core", ModBlocks.TRANSFORMER_CORE);
+    public static final DeferredItem<BlockItem> TRANSFORMER_BUSHING_ITEM = ITEMS.registerSimpleBlockItem("transformer_bushing", ModBlocks.TRANSFORMER_BUSHING);
+    public static final DeferredItem<BlockItem> POWER_BANK_PORT_ITEM = ITEMS.registerSimpleBlockItem("power_bank_port", ModBlocks.POWER_BANK_PORT);
+    public static final DeferredItem<BlockItem> LEAD_ACID_POWER_BANK_ITEM = ITEMS.registerSimpleBlockItem("lead_acid_power_bank", ModBlocks.LEAD_ACID_POWER_BANK);
+    public static final DeferredItem<BlockItem> LITHIUM_ION_POWER_BANK_ITEM = ITEMS.registerSimpleBlockItem("lithium_ion_power_bank", ModBlocks.LITHIUM_ION_POWER_BANK);
+    public static final DeferredItem<BlockItem> CRYO_SUPERCAP_BANK_ITEM = ITEMS.registerSimpleBlockItem("cryo_supercap_bank", ModBlocks.CRYO_SUPERCAP_BANK);
+    public static final DeferredItem<BlockItem> TUNGSTEN_GRID_BANK_ITEM = ITEMS.registerSimpleBlockItem("tungsten_grid_bank", ModBlocks.TUNGSTEN_GRID_BANK);
 }

@@ -96,3 +96,7 @@ tasks.named('jar', Jar).configure {
         ])
     }
 }
+
+
+// Keep Gradle build output outside Google Drive to prevent file-lock errors
+layout.buildDirectory.set(file("C:/Temp/aio-terminal-build"))

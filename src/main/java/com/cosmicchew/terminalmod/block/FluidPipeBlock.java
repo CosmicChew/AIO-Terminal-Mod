@@ -53,8 +53,15 @@ public class FluidPipeBlock extends Block implements EntityBlock, LiquidBlockCon
     private static final VoxelShape WEST_SHAPE = Block.box(0.0, 5.0, 5.0, 5.0, 11.0, 11.0);
     private static final VoxelShape EAST_SHAPE = Block.box(11.0, 5.0, 5.0, 16.0, 11.0, 11.0);
 
+    private final FluidPipeTier tier;
+
     public FluidPipeBlock(Properties properties) {
+        this(properties, FluidPipeTier.BASIC);
+    }
+
+    public FluidPipeBlock(Properties properties, FluidPipeTier tier) {
         super(properties);
+        this.tier = tier;
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(NORTH, false)
                 .setValue(SOUTH, false)
@@ -69,6 +76,8 @@ public class FluidPipeBlock extends Block implements EntityBlock, LiquidBlockCon
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(NORTH, SOUTH, EAST, WEST, UP, DOWN);
     }
+
+    public FluidPipeTier getTier() { return tier; }
 
     public static BooleanProperty getPropertyForDirection(Direction dir) {
         return switch (dir) {

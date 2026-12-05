@@ -168,7 +168,7 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
             drawGroove(graphics, rightPanelX + 8, rightPanelY + 18, rightPanelW - 16);
             drawCenteredText(graphics, "Per-Piece Module Bays", rightPanelX + rightPanelW / 2, rightPanelY + 28, 0xFF00D2D3);
             graphics.text(this.font, "Helmet: 4 Slots", rightPanelX + 14, rightPanelY + 46, 0xFF9FB3C8, false);
-            graphics.text(this.font, "Chestplate: 4 Slots", rightPanelX + 14, rightPanelY + 60, 0xFF9FB3C8, false);
+            graphics.text(this.font, "Chestplate: 5 Slots", rightPanelX + 14, rightPanelY + 60, 0xFF9FB3C8, false);
             graphics.text(this.font, "Leggings: 2 Slots", rightPanelX + 14, rightPanelY + 74, 0xFF9FB3C8, false);
             graphics.text(this.font, "Boots: 2 Slots", rightPanelX + 14, rightPanelY + 88, 0xFF9FB3C8, false);
             drawCenteredText(graphics, "All 4 accept Tier Upgrades", rightPanelX + rightPanelW / 2, rightPanelY + 107, 0xFFFFD43B);
@@ -176,7 +176,7 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
             ArmorType armorType = ((AioMekArmorItem) dockedSuit.getItem()).getArmorType();
             String header = switch (armorType) {
                 case HELMET -> "HELMET MODULES (4)";
-                case CHESTPLATE -> "CHESTPLATE MODULES (4)";
+                case CHESTPLATE -> "CHESTPLATE MODULES (5)";
                 case LEGGINGS -> "LEGGINGS MODULES (2)";
                 case BOOTS -> "BOOTS MODULES (2)";
                 default -> "SUIT MODULES";
@@ -193,8 +193,8 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
                 boolean enabled = suitData.isEnabled(upgrade);
                 boolean hovered = insideRect(mouseX, mouseY, sx - 1, sy - 1, 18, 18);
 
-                graphics.fill(sx - 22, sy - 6, sx + 38, sy + 32, 0xFF0E141B);
-                drawBoxOutline(graphics, sx - 22, sy - 6, 60, 38,
+                graphics.fill(sx - 13, sy - 6, sx + 29, sy + 32, 0xFF0E141B);
+                drawBoxOutline(graphics, sx - 13, sy - 6, 42, 38,
                         installed ? upgrade.getAccentColor() : (hovered ? 0xFF4A6078 : 0xFF202A36));
 
                 int borderColor = installed
@@ -231,7 +231,7 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
                 } else {
                     drawCenteredText(graphics, "Terrain & Thermal Bay", boxX + boxW / 2, boxY + 8, 0xFF38BDF8);
                     drawCenteredText(graphics, "Accepts Liquid Walk &", boxX + boxW / 2, boxY + 20, 0xFF7A8B9C);
-                    drawCenteredText(graphics, "Fire Resist Cards", boxX + boxW / 2, boxY + 30, 0xFF7A8B9C);
+                    drawCenteredText(graphics, "Soul Speed Cards", boxX + boxW / 2, boxY + 30, 0xFF7A8B9C);
                 }
             }
         }
@@ -355,8 +355,8 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
 
     private void drawCenteredMiniLabel(GuiGraphicsExtractor graphics, String text, int centerX, int y, int color) {
         String label = text;
-        if (this.font.width(label) > 56) {
-            while (label.length() > 3 && this.font.width(label) > 56) {
+        if (this.font.width(label) > 38) {
+            while (label.length() > 3 && this.font.width(label) > 38) {
                 label = label.substring(0, label.length() - 1);
             }
         }

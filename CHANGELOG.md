@@ -6,7 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## ## [1.0.8] - 2026-12-04
+## ## [1.0.9] - 2026-12-05
+
+### Added
+- **Tiered Voltage Power Cables & Universal Cables:** Added 4 new tiers across Power Cables and Universal Cables (**Insulated**, **Jacketed**, **Armored HV**, and **Shielded EHV**) scaling up to **200,000,000 FE/t** energy transfer and up to **512,000 mB/t** fluid transfer on Universal Cables, crafted exclusively from modded materials (`rubber_sheet`, `copper_wire`, `basic_chip`, and `#c:plates/*` for Bronze, Aluminum, Electrum, Steel, Titanium, Silver, and Tungsten Carbide) with zero vanilla shortcuts and fast-break, no-tool-required block properties.
+- **Tiered Fluid Pipes:** Added **Copper Fluid Pipe** (`8,000 mB/t`), **PVC Fluid Pipe** (`32,000 mB/t`), and **Silicone Fluid Pipe** (`128,000 mB/t`) with distinct 16×16 pixel-art textures, multipart 3D models/blockstates, self-drop loot tables, and modded-only crafting recipes.
+- **Tin Snippers & Copper Wire:** Added reusable **Tin Snippers** (`256` durability, stays in crafting grid) to cut metal plates into **Copper Wire** and reactor/substation parts, plus right-click multiblock inspection on Nuclear Reactors and Power Banks.
+- **Variable Multiblock Nuclear Reactor (3×3×3 to 18×18×18):** Added **Reactor Casing**, **Leaded Reactor Glass**, **Graphite Moderator Block**, **Reactor I/O Port**, custom-metric **Fuel Rod Assembly** (`8×16×8`), half-slab **Control Rod Cap** (`12×8×12`), and **Copper Reactor Busbar** (`8×6×8`) with dynamic dimension scanning, fuel/graphite/cap/busbar output scaling, and safe overheat throttling.
+- **Multi-Tier Multiblock Capacitor & Transformer Bank (3×3×3 to 18×18×18):** Added **Lead-Acid Capacitor Bank** (`250M` base FE), **Lithium-Ion Battery Bank** (`2.5B` base FE), **Cryo Supercapacitor Bank** (`50B` base FE), and **Tungsten-Carbide Grid Bank** (`1T` base FE) paired with **Transformer Casing**, **Transformer Winding Core**, **Substation Power Port**, and custom-metric **HV Transformer Bushing** (`8×10×8`) using `long`-backed storage and modded-only recipes.
+
+### Changed
+- **Solar Panel & Nuclear Reactor Power Rebalance:** Rebalanced Solar Panels (**200,000** to **1,600,000 FE/t**, 2× the Nether Star Generator base) and Nuclear Reactors (**4,800,000** to **50,000,000 FE/t** base, 3× Ultimate Solar and scaling higher in multiblock mode) with `long`-safe energy addition to prevent integer overflow.
+- **AIO Mek Suit Workbench Grid & Labels:** Updated the Chestplate module bay to a non-overlapping 3-top / 2-bottom 5-slot grid with `42×38` card frames, `CHESTPLATE MODULES (5)` header, and updated bay labels.
+- **Version Bump:** Bumped mod version to `1.0.9`.
+
+### Fixed
+- **Invisibility & Soul Speed Card 2D Graphics:** Replaced duplicate/placeholder card icons with dedicated 16×16 pixel-art textures for **Invisibility Card** (`invisibility_card.png`) and **Soul Speed Card** (`soul_speed_card.png`).
+
+---
+## [1.0.8] - 2026-12-04
 
 ### Added — Materials, Ores & Fluids
 - **Real-World Ores & Custom Harvest Tag Gating:** Added Overworld stone and deepslate ores (with worldgen features & biome modifiers), raw ores, dusts, ingots, nuggets, plates, and storage blocks for **Zinc (Sphalerite)**, **Lead (Galena)**, **Aluminum (Bauxite)**, **Silver**, **Nickel (Pentlandite)**, **Lithium (Spodumene)**, **Graphite**, **Titanium (Ilmenite)** (Netherite Pickaxe), **Tungsten (Wolframite)**, **Uranium (Pitchblende)**, **Corundum** (Ruby & Sapphire), and **Kimberlite** (Industrial Diamond), gated by a custom NeoForge block tag ladder (`terminalmod:needs_titanium_drill`, `terminalmod:needs_tungsten_drill`, `terminalmod:needs_diamond_drill`).

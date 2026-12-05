@@ -54,18 +54,18 @@ public class AioMekArmorItem extends Item {
     private static ArmorMaterial createMaterial() {
         Map<ArmorType, Integer> defense = new EnumMap<>(ArmorType.class);
         // Base unpowered protection when out of FE (powered pieces absorb damage via FE shielding)
-        defense.put(ArmorType.BOOTS, 2);
-        defense.put(ArmorType.LEGGINGS, 4);
-        defense.put(ArmorType.CHESTPLATE, 5);
-        defense.put(ArmorType.HELMET, 2);
+        defense.put(ArmorType.BOOTS, 6);
+        defense.put(ArmorType.LEGGINGS, 12);
+        defense.put(ArmorType.CHESTPLATE, 16);
+        defense.put(ArmorType.HELMET, 6);
         defense.put(ArmorType.BODY, 6);
         return new ArmorMaterial(
                 45,
                 defense,
                 20,
                 SoundEvents.ARMOR_EQUIP_NETHERITE,
-                1.0F,
-                0.1F,
+                6.0F,
+                0.2F,
                 ModTags.Items.commonItemTag("plates/titanium"),
                 EQUIPMENT_ASSET
         );
@@ -139,7 +139,7 @@ public class AioMekArmorItem extends Item {
         if (filteredInstalled == raw.installedMask() && filteredEnabled == raw.enabledMask() && sonar == raw.sonarMode()) {
             return raw;
         }
-        return new MekSuitUpgradeData(filteredInstalled, filteredEnabled, raw.speedLevel(), sonar);
+        return new MekSuitUpgradeData(filteredInstalled, filteredEnabled, raw.speedLevel(), sonar, raw.flightSpeedLevel());
     }
 
     public static void setUpgradeData(ItemStack stack, MekSuitUpgradeData data) {
@@ -155,7 +155,7 @@ public class AioMekArmorItem extends Item {
                 ? data.sonarMode()
                 : SonarPulseMode.OFF.ordinal();
         stack.set(ModDataComponents.MEK_SUIT_UPGRADES.get(),
-                new MekSuitUpgradeData(filteredInstalled, filteredEnabled, data.speedLevel(), sonar));
+                new MekSuitUpgradeData(filteredInstalled, filteredEnabled, data.speedLevel(), sonar, data.flightSpeedLevel()));
     }
 
     /**
@@ -168,6 +168,8 @@ public class AioMekArmorItem extends Item {
         boolean foundSpeed = false;
         int sonarMode = SonarPulseMode.OFF.ordinal();
         boolean foundSonar = false;
+        int flightSpeedLevel = MekSuitUpgradeData.DEFAULT_FLIGHT_SPEED;
+        boolean foundFlightSpeed = false;
         for (EquipmentSlot slot : ARMOR_SLOTS) {
             ItemStack stack = player.getItemBySlot(slot);
             if (stack.getItem() instanceof AioMekArmorItem) {
@@ -182,9 +184,13 @@ public class AioMekArmorItem extends Item {
                     sonarMode = data.sonarMode();
                     foundSonar = true;
                 }
+                if (!foundFlightSpeed && data.isInstalled(MekSuitUpgrade.CREATIVE_FLIGHT)) {
+                    flightSpeedLevel = data.flightSpeedLevel();
+                    foundFlightSpeed = true;
+                }
             }
         }
-        return new MekSuitUpgradeData(installed, enabled, speedLevel, sonarMode);
+        return new MekSuitUpgradeData(installed, enabled, speedLevel, sonarMode, flightSpeedLevel);
     }
 
     public static boolean isUpgradeInstalled(Player player, MekSuitUpgrade upgrade) {
@@ -250,6 +256,34 @@ public class AioMekArmorItem extends Item {
                 MekSuitUpgradeData data = getUpgradeData(stack);
                 if (data.isInstalled(MekSuitUpgrade.SPEED)) {
                     setUpgradeData(stack, data.withSpeedLevel(level));
+                    updated = true;
+                }
+            }
+        }
+        return updated;
+    }
+
+    public static int getSuitFlightSpeedLevel(Player player) {
+        for (EquipmentSlot slot : ARMOR_SLOTS) {
+            ItemStack stack = player.getItemBySlot(slot);
+            if (stack.getItem() instanceof AioMekArmorItem) {
+                MekSuitUpgradeData data = getUpgradeData(stack);
+                if (data.isInstalled(MekSuitUpgrade.CREATIVE_FLIGHT)) {
+                    return data.flightSpeedLevel();
+                }
+            }
+        }
+        return MekSuitUpgradeData.DEFAULT_FLIGHT_SPEED;
+    }
+
+    public static boolean setSuitFlightSpeedLevel(Player player, int level) {
+        boolean updated = false;
+        for (EquipmentSlot slot : ARMOR_SLOTS) {
+            ItemStack stack = player.getItemBySlot(slot);
+            if (stack.getItem() instanceof AioMekArmorItem) {
+                MekSuitUpgradeData data = getUpgradeData(stack);
+                if (data.isInstalled(MekSuitUpgrade.CREATIVE_FLIGHT)) {
+                    setUpgradeData(stack, data.withFlightSpeedLevel(level));
                     updated = true;
                 }
             }

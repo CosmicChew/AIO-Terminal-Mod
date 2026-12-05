@@ -56,8 +56,8 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
     public static final int TIER_SLOT_Y = 38;
 
     // 2x2 dynamic module slot grid inside right panel (x: 106..248, y: 23..146)
-    public static final int[] MODULE_SLOT_X = new int[]{136, 198, 136, 198};
-    public static final int[] MODULE_SLOT_Y = new int[]{46, 46, 98, 98};
+    public static final int[] MODULE_SLOT_X = new int[]{124, 169, 214, 146, 192};
+    public static final int[] MODULE_SLOT_Y = new int[]{48, 48, 48, 96, 96};
 
     // Centered player inventory & hotbar
     public static final int INV_X = 47;

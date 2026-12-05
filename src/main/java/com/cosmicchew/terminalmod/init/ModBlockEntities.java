@@ -42,7 +42,7 @@ public class ModBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.FluidPipeBlockEntity>> FLUID_PIPE_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("fluid_pipe", () ->
-                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.FluidPipeBlockEntity::new, ModBlocks.FLUID_PIPE.get())
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.FluidPipeBlockEntity::new, ModBlocks.FLUID_PIPE.get(), ModBlocks.COPPER_FLUID_PIPE.get(), ModBlocks.PVC_FLUID_PIPE.get(), ModBlocks.SILICONE_FLUID_PIPE.get())
             );
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.ItemPipeBlockEntity>> ITEM_PIPE_BLOCK_ENTITY =
@@ -75,12 +75,12 @@ public class ModBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.PowerCableBlockEntity>> POWER_CABLE_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("power_cable", () ->
-                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.PowerCableBlockEntity::new, ModBlocks.POWER_CABLE.get())
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.PowerCableBlockEntity::new, ModBlocks.POWER_CABLE.get(), ModBlocks.INSULATED_POWER_CABLE.get(), ModBlocks.JACKETED_POWER_CABLE.get(), ModBlocks.ARMORED_HV_POWER_CABLE.get(), ModBlocks.SHIELDED_EHV_POWER_CABLE.get())
             );
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.UniversalCableBlockEntity>> UNIVERSAL_CABLE_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("universal_cable", () ->
-                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.UniversalCableBlockEntity::new, ModBlocks.UNIVERSAL_CABLE.get())
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.UniversalCableBlockEntity::new, ModBlocks.UNIVERSAL_CABLE.get(), ModBlocks.INSULATED_UNIVERSAL_CABLE.get(), ModBlocks.JACKETED_UNIVERSAL_CABLE.get(), ModBlocks.ARMORED_HV_UNIVERSAL_CABLE.get(), ModBlocks.SHIELDED_EHV_UNIVERSAL_CABLE.get())
             );
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.EnergyCellBlockEntity>> ENERGY_CELL_BLOCK_ENTITY =
@@ -197,5 +197,23 @@ public class ModBlockEntities {
             BLOCK_ENTITIES.register("charge_station_plate", () ->
                     new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.ChargeStationPlateBlockEntity::new,
                             ModBlocks.CHARGE_STATION_PLATES.values().stream().map(net.neoforged.neoforge.registries.DeferredBlock::get).toArray(Block[]::new))
+            );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.ReactorPortBlockEntity>> REACTOR_PORT_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("reactor_port", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.ReactorPortBlockEntity::new, ModBlocks.REACTOR_PORT.get())
+            );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.PowerBankBlockEntity>> POWER_BANK_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("power_bank", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.PowerBankBlockEntity::new,
+                            ModBlocks.LEAD_ACID_POWER_BANK.get(),
+                            ModBlocks.LITHIUM_ION_POWER_BANK.get(),
+                            ModBlocks.CRYO_SUPERCAP_BANK.get(),
+                            ModBlocks.TUNGSTEN_GRID_BANK.get())
+            );
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.cosmicchew.terminalmod.block.entity.PowerBankPortBlockEntity>> POWER_BANK_PORT_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("power_bank_port", () ->
+                    new BlockEntityType<>(com.cosmicchew.terminalmod.block.entity.PowerBankPortBlockEntity::new, ModBlocks.POWER_BANK_PORT.get())
             );
 }
