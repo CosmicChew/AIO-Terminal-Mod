@@ -1,11 +1,16 @@
 package com.cosmicchew.terminalmod.item;
 
+import com.cosmicchew.terminalmod.block.ChargeStationPlateBlock;
 import com.cosmicchew.terminalmod.block.TerminalBlock;
+import com.cosmicchew.terminalmod.block.entity.ChargeStationPlateBlockEntity;
 import com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity;
 import com.cosmicchew.terminalmod.init.ModDataComponents;
 import com.cosmicchew.terminalmod.init.ModEntities;
+import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -55,6 +60,27 @@ public class AioSecurityDroneItem extends Item {
             return InteractionResult.SUCCESS;
         }
 
+        if (player != null && player.isShiftKeyDown() && clickedState.getBlock() instanceof ChargeStationPlateBlock) {
+            if (!level.isClientSide()) {
+                if (level.getBlockEntity(clickedPos) instanceof ChargeStationPlateBlockEntity) {
+                    if (!NetworkSecurityHelper.canOpenDriveBay(level, clickedPos, player)) {
+                        player.sendOverlayMessage(Component.literal("Access Denied: Protected by Terminal Security.")
+                                .withStyle(ChatFormatting.RED));
+                        return InteractionResult.FAIL;
+                    }
+                    GlobalPos padPos = GlobalPos.of(level.dimension(), clickedPos.immutable());
+                    setDroneData(stack, getDroneData(stack).withChargePad(padPos));
+                    level.playSound(null, clickedPos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8F, 1.45F);
+                    Component msg = Component.literal("Bound Security Drone to Charge Station Plate at "
+                            + clickedPos.getX() + ", " + clickedPos.getY() + ", " + clickedPos.getZ())
+                            .withStyle(ChatFormatting.GREEN);
+                    player.sendOverlayMessage(msg);
+                    player.sendSystemMessage(msg);
+                }
+            }
+            return InteractionResult.SUCCESS;
+        }
+
         if (level instanceof ServerLevel serverLevel) {
             if (player != null && !player.getAbilities().instabuild) {
                 int cap = com.cosmicchew.terminalmod.config.ServerConfig.getMaxDeployedDronesPerPlayer();
@@ -74,6 +100,9 @@ public class AioSecurityDroneItem extends Item {
                 drone.setOwnerUUID(player.getUUID());
             }
             drone.loadFromData(getDroneData(stack));
+            if (stack.has(DataComponents.CUSTOM_NAME)) {
+                drone.setCustomName(stack.getHoverName());
+            }
             serverLevel.addFreshEntity(drone);
             serverLevel.playSound(null, spawnPos, SoundEvents.IRON_GOLEM_REPAIR, SoundSource.NEUTRAL, 0.8F, 1.5F);
             if (player == null || !player.getAbilities().instabuild) {
@@ -103,5 +132,10 @@ public class AioSecurityDroneItem extends Item {
         } else {
             tooltipAdder.accept(Component.literal("Shift-Right-Click an AIO Terminal Block to link").withStyle(ChatFormatting.YELLOW));
         }
+        data.chargePadPos().ifPresent(gp -> {
+            BlockPos cp = gp.pos();
+            tooltipAdder.accept(Component.literal(String.format("Bound Charge Pad: (%d, %d, %d)",
+                    cp.getX(), cp.getY(), cp.getZ())).withStyle(ChatFormatting.GREEN));
+        });
     }
 }

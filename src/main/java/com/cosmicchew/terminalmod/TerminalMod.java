@@ -767,7 +767,8 @@ public class TerminalMod {
             if (isTerminalBlock || isNetworkDevice) {
                 ItemStack held = event.getItemStack();
                 boolean isFollowerLinker = held.getItem() instanceof com.cosmicchew.terminalmod.item.MekFollowerItem
-                        || held.getItem() instanceof com.cosmicchew.terminalmod.item.AioConstructorRobotItem;
+                        || held.getItem() instanceof com.cosmicchew.terminalmod.item.AioConstructorRobotItem
+                        || held.getItem() instanceof com.cosmicchew.terminalmod.item.AioSecurityDroneItem;
                 boolean isWrench = !isFollowerLinker && (NetworkSecurityHelper.isWrench(held)
                         || (player.isSecondaryUseActive() && !held.isEmpty() && !(held.getItem() instanceof BlockItem) && !(held.getItem() instanceof BucketItem)));
                 if (isWrench) {

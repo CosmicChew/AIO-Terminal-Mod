@@ -92,22 +92,24 @@ public final class SonarPulseClientRenderer {
         long durationMs = Math.max(1000L, payload.durationTicks() * 50L);
         activeDimension = mc.level.dimension();
 
-        // Trigger animated ground ripple centered on caster's pulse origin
-        ACTIVE_RIPPLES.add(new SonarRipple(
-                payload.originX(),
-                payload.originY(),
-                payload.originZ(),
-                Math.max(4.0F, payload.radius()),
-                now
-        ));
+        // Trigger animated ground ripple centered on caster's pulse origin (skip for passive drone threat syncs)
+        if (payload.radius() > 0.0F) {
+            ACTIVE_RIPPLES.add(new SonarRipple(
+                    payload.originX(),
+                    payload.originY(),
+                    payload.originZ(),
+                    Math.max(4.0F, payload.radius()),
+                    now
+            ));
 
-        // Update detected ore block positions (replace with latest scan & refresh 30s timer)
-        HIGHLIGHTED_ORES.clear();
-        if (!payload.orePositions().isEmpty()) {
-            HIGHLIGHTED_ORES.addAll(payload.orePositions());
-            oreExpireMs = now + durationMs;
-        } else {
-            oreExpireMs = 0L;
+            // Update detected ore block positions (replace with latest scan & refresh 30s timer)
+            HIGHLIGHTED_ORES.clear();
+            if (!payload.orePositions().isEmpty()) {
+                HIGHLIGHTED_ORES.addAll(payload.orePositions());
+                oreExpireMs = now + durationMs;
+            } else {
+                oreExpireMs = 0L;
+            }
         }
 
         // Update caster-only pulsed player highlights (replace with latest scan & refresh 30s timer)

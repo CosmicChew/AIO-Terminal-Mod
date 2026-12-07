@@ -60,6 +60,8 @@ public record AioCommandTabletActionPayload(int action, int entityId) implements
                     case ACTION_RECALL_CHARGE -> {
                         if (target instanceof MekFollowerEntity f) {
                             f.setCommandMode(MekFollowerCommandMode.CHARGE);
+                        } else if (target instanceof AioSecurityDroneEntity d) {
+                            d.setFlightMode(AioSecurityDroneEntity.FLIGHT_RETURN);
                         } else if (target instanceof AioConstructorRobotEntity r) {
                             r.returnToChargePad(level);
                         }

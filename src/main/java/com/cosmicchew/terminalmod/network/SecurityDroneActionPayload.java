@@ -3,6 +3,7 @@ package com.cosmicchew.terminalmod.network;
 import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -10,8 +11,24 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-public record SecurityDroneActionPayload(int entityId, int action) implements CustomPacketPayload {
+public record SecurityDroneActionPayload(int entityId, int action, int value, String text) implements CustomPacketPayload {
     public static final int ACTION_CYCLE_MODE = 0;
+    public static final int ACTION_SET_FLIGHT_MODE = 1;
+    public static final int ACTION_SET_PATROL_RADIUS = 2;
+    public static final int ACTION_SET_HOVER_ALTITUDE = 3;
+    public static final int ACTION_TOGGLE_SONAR = 4;
+    public static final int ACTION_TOGGLE_ALERTS = 5;
+    public static final int ACTION_TOGGLE_PVP_ALERT = 6;
+    public static final int ACTION_CYCLE_ACCESS_LOCK = 7;
+    public static final int ACTION_RENAME = 8;
+
+    public SecurityDroneActionPayload(int entityId, int action) {
+        this(entityId, action, 0, "");
+    }
+
+    public SecurityDroneActionPayload(int entityId, int action, int value) {
+        this(entityId, action, value, "");
+    }
 
     public static final Type<SecurityDroneActionPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(TerminalMod.MODID, "security_drone_action"));
@@ -20,6 +37,8 @@ public record SecurityDroneActionPayload(int entityId, int action) implements Cu
             StreamCodec.composite(
                     ByteBufCodecs.VAR_INT, SecurityDroneActionPayload::entityId,
                     ByteBufCodecs.VAR_INT, SecurityDroneActionPayload::action,
+                    ByteBufCodecs.VAR_INT, SecurityDroneActionPayload::value,
+                    ByteBufCodecs.STRING_UTF8, SecurityDroneActionPayload::text,
                     SecurityDroneActionPayload::new
             );
 
@@ -29,9 +48,25 @@ public record SecurityDroneActionPayload(int entityId, int action) implements Cu
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer sp)) return;
             if (sp.level().getEntity(payload.entityId()) instanceof AioSecurityDroneEntity drone
-                    && drone.distanceToSqr(sp) <= 64.0) {
-                if (payload.action() == ACTION_CYCLE_MODE) {
-                    drone.cycleMode();
+                    && drone.distanceToSqr(sp) <= 64.0
+                    && drone.canAccess(sp)) {
+                switch (payload.action()) {
+                    case ACTION_CYCLE_MODE -> drone.cycleMode();
+                    case ACTION_SET_FLIGHT_MODE -> drone.setFlightMode(payload.value());
+                    case ACTION_SET_PATROL_RADIUS -> drone.setPatrolRadius(payload.value());
+                    case ACTION_SET_HOVER_ALTITUDE -> drone.setHoverAltitude(payload.value());
+                    case ACTION_TOGGLE_SONAR -> drone.toggleSonarHighlight();
+                    case ACTION_TOGGLE_ALERTS -> drone.toggleAlertNotifications();
+                    case ACTION_TOGGLE_PVP_ALERT -> drone.togglePvpAlert();
+                    case ACTION_CYCLE_ACCESS_LOCK -> drone.cycleAccessLock();
+                    case ACTION_RENAME -> {
+                        String trimmed = payload.text() == null ? "" : payload.text().trim();
+                        if (trimmed.isEmpty()) {
+                            drone.setCustomName(null);
+                        } else {
+                            drone.setCustomName(Component.literal(trimmed.substring(0, Math.min(32, trimmed.length()))));
+                        }
+                    }
                 }
             }
         });

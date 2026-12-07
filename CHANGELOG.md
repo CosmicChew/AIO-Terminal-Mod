@@ -31,6 +31,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Anti-Spam AIO Mek Sword Special for Mek Followers (`AioMekSwordItem`, `RazorSlashEntity`, `MekFollowerEntity`):**
   - Refactored `AioMekSwordItem.triggerAioSwordSpecial` and `RazorSlashEntity` for non-player `MekFollowerEntity` execution with owner/team friendly-fire protection.
   - Enforced server-side `mekAioSwordSpecialCooldownTicks` (`120` ticks), `mekAioSwordMinBatteryPercent` (`25%`) reserve, line-of-sight, and tactical threat gating (2+ nearby hostiles, `>= 20` HP target, owner peel, or `4–10m` gap-close), plus `Slash: ON/OFF` toggle in the AIO Workbench Mind-Chip Programmer.
+- **AIO Security & Repair Drone AI & QOL Overhaul (`AioSecurityDroneEntity`, `SecurityDroneData`, `SecurityDroneScreen`):**
+  - Replaced tight idle circling with 4 player-selectable flight/duty modes (`Patrol Perimeter`, `Follow Owner`, `Hover Overwatch`, `Return to Pad / Recall`) plus `<=15%` auto-recall to bound `ChargeStationPlateBlockEntity` (or owner inventory fallback) and `Shift + Right-Click` Charge Station Plate `GlobalPos` binding on `AioSecurityDroneItem`.
+  - Added throttled 10-tick perimeter threat scanning (`8–48m` configurable radius, `2–12m` hover altitude) with smooth target tracking, rate-limited `[DRONE ALERT]` Telemetry Visor HUD banners (`MekCalloutPayload`), client-safe Sonar entity highlights (`SonarPulseResultPayload`), `250 FE` / `5s` electric stun/damage arcs, and anti-stuck terrain/water clearance + leaf suffocation immunity.
+  - Overhauled `SecurityDroneScreen` with custom Drone Name editing, `OWNER_ONLY` / `TEAM_LOCKED` / `PUBLIC` access locks, battery runtime estimate, one-click flight & combat mode buttons, radius/altitude steppers, and `Sonar` / `Alerts` / `PvP` toggles.
 - **Decoupled Picture-in-Picture (PiP) Surveillance & Recon Suite:**
   - **Team Body-Cam & Telemetry Visor HUD:** Live offscreen PiP body-cam feed rendering with Night-Vision and Thermal imaging modes.
   - **AIO Security Camera:** Gimbal pan/tilt camera supporting `1x`–`8x` optical zoom, `P1`–`P4` patrol presets, motion-detection cone, and redstone/comparator output.

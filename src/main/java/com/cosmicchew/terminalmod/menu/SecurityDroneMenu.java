@@ -22,7 +22,7 @@ public class SecurityDroneMenu extends AbstractContainerMenu {
     private final AioSecurityDroneEntity serverDrone;
 
     public SecurityDroneMenu(int containerId, Inventory playerInventory, CompoundTag initialData) {
-        this(containerId, playerInventory, new SimpleContainer(1), new SimpleContainerData(6),
+        this(containerId, playerInventory, new SimpleContainer(1), new SimpleContainerData(13),
                 initialData.getIntOr("EntityId", -1), null);
     }
 
@@ -40,18 +40,18 @@ public class SecurityDroneMenu extends AbstractContainerMenu {
         addDataSlots(data);
 
         // Slot 0: Modular Power Cell slot
-        this.addSlot(new Slot(powerCell, 0, 12, 26) {
+        this.addSlot(new Slot(powerCell, 0, 12, 42) {
             @Override public boolean mayPlace(ItemStack stack) { return RobotPowerCellItem.isPowerCell(stack); }
             @Override public int getMaxStackSize() { return 1; }
         });
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, 12 + col * 18, 92 + row * 18));
+                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, 26 + col * 18, 162 + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInventory, col, 12 + col * 18, 150));
+            this.addSlot(new Slot(playerInventory, col, 26 + col * 18, 220));
         }
     }
 

@@ -3,13 +3,18 @@ package com.cosmicchew.terminalmod.entity;
 import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.block.entity.ChargeStationPlateBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity;
+import com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat;
 import com.cosmicchew.terminalmod.init.ModItems;
 import com.cosmicchew.terminalmod.item.AioSecurityDroneItem;
 import com.cosmicchew.terminalmod.item.RobotPowerCellItem;
 import com.cosmicchew.terminalmod.item.RobotPowerCellTier;
 import com.cosmicchew.terminalmod.item.SecurityDroneData;
 import com.cosmicchew.terminalmod.menu.SecurityDroneMenu;
+import com.cosmicchew.terminalmod.network.MekCalloutPayload;
+import com.cosmicchew.terminalmod.network.SonarPulseResultPayload;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -19,14 +24,19 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -34,23 +44,28 @@ import net.minecraft.world.entity.ai.control.FlyingMoveControl;
 import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -60,16 +75,26 @@ import java.util.UUID;
 
 /**
  * Autonomous Sentry & Structural Repair Micro-Drone:
- * - Hot-swappable modular Power Cell slot (15m / 30m / 60m IRL tiers) + <=3% Charge Station Plate docking.
- * - Dual modes: Sentry + Repair (0), Sentry Only (1), Repair Only (2).
- * - Watches ExplosionEvent.Detonate around its anchor and welds damaged blocks using its linked AIO Terminal.
- * - Patrols 24-block perimeter and fires electric stun/damage arcs at hostile Monsters.
+ * - Hot-swappable modular Power Cell slot (15m / 30m / 60m IRL tiers) + <=15% Charge Station Plate docking.
+ * - Combat/Repair modes: Sentry + Repair (0), Sentry Only (1), Repair Only (2).
+ * - Flight/Duty modes: Guard/Patrol Perimeter (0), Escort/Follow Owner (1), Hover/Overwatch (2), Return to Pad/Recall (3).
+ * - Throttled 10-tick threat scanning with client-safe Sonar highlights, Tactical HUD alerts, and 5s 250 FE stun/damage arcs.
+ * - Anti-stuck terrain clearance, leaf suffocation immunity, and lossless Sneak+Right-Click pickup.
  */
 @EventBusSubscriber(modid = TerminalMod.MODID)
 public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvider {
     public static final int MODE_SENTRY_AND_REPAIR = 0;
     public static final int MODE_SENTRY_ONLY = 1;
     public static final int MODE_REPAIR_ONLY = 2;
+
+    public static final int FLIGHT_PATROL = 0;
+    public static final int FLIGHT_FOLLOW = 1;
+    public static final int FLIGHT_HOVER = 2;
+    public static final int FLIGHT_RETURN = 3;
+
+    public static final int ACCESS_OWNER_ONLY = 0;
+    public static final int ACCESS_TEAM_LOCKED = 1;
+    public static final int ACCESS_PUBLIC = 2;
 
     public static final int STATUS_IDLE = 0;
     public static final int STATUS_PATROL = 1;
@@ -83,11 +108,13 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     public static final int ACTIVE_DRAIN_PER_TICK = 20;
     public static final int IDLE_DRAIN_PER_TICK = 2;
     public static final int ARC_SHOT_COST = 250;
+    public static final int ARC_COOLDOWN_TICKS = 100; // 5s cooldown
     public static final int PATROL_RADIUS = 24;
-    public static final float LOW_BATTERY_THRESHOLD = 0.03F;
+    public static final float LOW_BATTERY_THRESHOLD = 0.15F;
 
     private static final DustParticleOptions ARC_CYAN = new DustParticleOptions(0xFF00E5FF, 0.9F);
     private static final DustParticleOptions WELD_AMBER = new DustParticleOptions(0xFFF59E0B, 0.9F);
+    private static final DustParticleOptions ALERT_RED = new DustParticleOptions(0xFFEF4444, 1.0F);
 
     private static final EntityDataAccessor<Integer> DATA_STATUS =
             SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.INT);
@@ -99,6 +126,22 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_MODE =
             SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_FLIGHT_MODE =
+            SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_PATROL_RADIUS =
+            SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_HOVER_ALTITUDE =
+            SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_SONAR_HIGHLIGHT =
+            SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_ALERT_NOTIFICATIONS =
+            SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_PVP_ALERT =
+            SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> DATA_ACCESS_LOCK =
+            SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_HAS_BOUND_PAD =
+            SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.BOOLEAN);
 
     private record RepairTarget(BlockPos pos, BlockState state) {}
 
@@ -111,14 +154,33 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     private final List<RepairTarget> repairQueue = new ArrayList<>();
     private int energy = 0;
     private int mode = MODE_SENTRY_AND_REPAIR;
+    private int flightMode = FLIGHT_PATROL;
+    private int resumeFlightMode = FLIGHT_PATROL;
     private int status = STATUS_NO_POWER_CELL;
     private BlockPos homeAnchor = BlockPos.ZERO;
     @Nullable private BlockPos linkedTerminalPos = null;
     @Nullable private String linkedTerminalDim = null;
+    @Nullable private BlockPos boundChargerPos = null;
     @Nullable private UUID ownerUUID = null;
     @Nullable private BlockPos targetChargerPos = null;
-    private int actionCooldown = 0;
-    private int patrolAngleIdx = 0;
+
+    private int patrolRadius = SecurityDroneData.DEFAULT_PATROL_RADIUS;
+    private int hoverAltitude = SecurityDroneData.DEFAULT_HOVER_ALTITUDE;
+    private boolean sonarHighlight = true;
+    private boolean alertNotifications = true;
+    private boolean pvpAlert = false;
+    private int accessLock = ACCESS_OWNER_ONLY;
+
+    @Nullable private Vec3 hoverLockPos = null;
+    private float hoverYaw = 0.0F;
+    private float hoverPitch = 0.0F;
+
+    private int scanTickCounter = 0;
+    private int patrolWaypointIdx = 0;
+    private int arcCooldownTicks = 0;
+    private int alertCooldownTicks = 0;
+    private int sonarSyncCooldownTicks = 0;
+    @Nullable private LivingEntity activeThreat = null;
 
     private final ContainerData menuData = new ContainerData() {
         @Override
@@ -130,12 +192,19 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
                 case 3 -> status;
                 case 4 -> mode;
                 case 5 -> repairQueue.size();
+                case 6 -> flightMode;
+                case 7 -> patrolRadius;
+                case 8 -> hoverAltitude;
+                case 9 -> sonarHighlight ? 1 : 0;
+                case 10 -> alertNotifications ? 1 : 0;
+                case 11 -> pvpAlert ? 1 : 0;
+                case 12 -> accessLock;
                 default -> 0;
             };
         }
 
         @Override public void set(int index, int value) {}
-        @Override public int getCount() { return 6; }
+        @Override public int getCount() { return 13; }
     };
 
     public AioSecurityDroneEntity(EntityType<? extends PathfinderMob> type, Level level) {
@@ -148,8 +217,8 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     public static AttributeSupplier.Builder createAttributes() {
         return PathfinderMob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 30.0)
-                .add(Attributes.FLYING_SPEED, 0.70)
-                .add(Attributes.MOVEMENT_SPEED, 0.38);
+                .add(Attributes.FLYING_SPEED, 0.78)
+                .add(Attributes.MOVEMENT_SPEED, 0.42);
     }
 
     @Override
@@ -168,6 +237,14 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         builder.define(DATA_MAX_ENERGY, 0);
         builder.define(DATA_CELL_TIER, -1);
         builder.define(DATA_MODE, MODE_SENTRY_AND_REPAIR);
+        builder.define(DATA_FLIGHT_MODE, FLIGHT_PATROL);
+        builder.define(DATA_PATROL_RADIUS, SecurityDroneData.DEFAULT_PATROL_RADIUS);
+        builder.define(DATA_HOVER_ALTITUDE, SecurityDroneData.DEFAULT_HOVER_ALTITUDE);
+        builder.define(DATA_SONAR_HIGHLIGHT, true);
+        builder.define(DATA_ALERT_NOTIFICATIONS, true);
+        builder.define(DATA_PVP_ALERT, false);
+        builder.define(DATA_ACCESS_LOCK, ACCESS_OWNER_ONLY);
+        builder.define(DATA_HAS_BOUND_PAD, false);
     }
 
     public SimpleContainer getPowerCellContainer() { return powerCellContainer; }
@@ -180,14 +257,97 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     public int getEnergy() { return level().isClientSide() ? entityData.get(DATA_ENERGY) : energy; }
     public int getMaxChargeIntake() { return hasPowerCell() ? getPowerCellTier().getMaxChargeIntake() : 0; }
     public int getMode() { return level().isClientSide() ? entityData.get(DATA_MODE) : mode; }
+    public int getFlightMode() { return level().isClientSide() ? entityData.get(DATA_FLIGHT_MODE) : flightMode; }
+    public int getPatrolRadius() { return level().isClientSide() ? entityData.get(DATA_PATROL_RADIUS) : patrolRadius; }
+    public int getHoverAltitude() { return level().isClientSide() ? entityData.get(DATA_HOVER_ALTITUDE) : hoverAltitude; }
+    public boolean isSonarHighlight() { return level().isClientSide() ? entityData.get(DATA_SONAR_HIGHLIGHT) : sonarHighlight; }
+    public boolean isAlertNotifications() { return level().isClientSide() ? entityData.get(DATA_ALERT_NOTIFICATIONS) : alertNotifications; }
+    public boolean isPvpAlert() { return level().isClientSide() ? entityData.get(DATA_PVP_ALERT) : pvpAlert; }
+    public int getAccessLock() { return level().isClientSide() ? entityData.get(DATA_ACCESS_LOCK) : accessLock; }
+    public boolean hasBoundChargerPad() { return level().isClientSide() ? entityData.get(DATA_HAS_BOUND_PAD) : boundChargerPos != null; }
     public int getStatus() { return level().isClientSide() ? entityData.get(DATA_STATUS) : status; }
     public void setHomeAnchor(BlockPos pos) { this.homeAnchor = pos.immutable(); }
     @Nullable public UUID getOwnerUUID() { return ownerUUID; }
     public void setOwnerUUID(@Nullable UUID uuid) { this.ownerUUID = uuid; }
+    @Nullable public BlockPos getBoundChargerPos() { return boundChargerPos; }
+
+    public int getCurrentDrainPerTick() {
+        if (!hasPowerCell() || energy <= 0 || status == STATUS_CHARGING) return 0;
+        int activeDrain = (int) Math.max(0, Math.round(ACTIVE_DRAIN_PER_TICK * com.cosmicchew.terminalmod.config.ServerConfig.getRobotActiveDrainMultiplier()));
+        return (status == STATUS_COMBAT || status == STATUS_REPAIRING || status == STATUS_LOW_BATTERY)
+                ? activeDrain : IDLE_DRAIN_PER_TICK;
+    }
 
     public void cycleMode() {
         this.mode = (this.mode + 1) % 3;
         if (!level().isClientSide()) entityData.set(DATA_MODE, this.mode);
+    }
+
+    public void setFlightMode(int newFlightMode) {
+        int clamped = Math.clamp(newFlightMode, FLIGHT_PATROL, FLIGHT_RETURN);
+        if (clamped != FLIGHT_RETURN) {
+            this.resumeFlightMode = clamped;
+        }
+        this.flightMode = clamped;
+        if (clamped == FLIGHT_HOVER) {
+            this.hoverLockPos = this.position();
+            this.hoverYaw = this.getYRot();
+            this.hoverPitch = this.getXRot();
+        } else if (clamped == FLIGHT_PATROL) {
+            this.homeAnchor = this.blockPosition();
+        }
+        if (!level().isClientSide()) entityData.set(DATA_FLIGHT_MODE, this.flightMode);
+    }
+
+    public void setPatrolRadius(int radius) {
+        this.patrolRadius = Math.clamp(radius, 8, 48);
+        if (!level().isClientSide()) entityData.set(DATA_PATROL_RADIUS, this.patrolRadius);
+    }
+
+    public void setHoverAltitude(int alt) {
+        this.hoverAltitude = Math.clamp(alt, 2, 12);
+        if (!level().isClientSide()) entityData.set(DATA_HOVER_ALTITUDE, this.hoverAltitude);
+    }
+
+    public void toggleSonarHighlight() {
+        this.sonarHighlight = !this.sonarHighlight;
+        if (!level().isClientSide()) entityData.set(DATA_SONAR_HIGHLIGHT, this.sonarHighlight);
+    }
+
+    public void toggleAlertNotifications() {
+        this.alertNotifications = !this.alertNotifications;
+        if (!level().isClientSide()) entityData.set(DATA_ALERT_NOTIFICATIONS, this.alertNotifications);
+    }
+
+    public void togglePvpAlert() {
+        this.pvpAlert = !this.pvpAlert;
+        if (!level().isClientSide()) entityData.set(DATA_PVP_ALERT, this.pvpAlert);
+    }
+
+    public void cycleAccessLock() {
+        this.accessLock = (this.accessLock + 1) % 3;
+        if (!level().isClientSide()) entityData.set(DATA_ACCESS_LOCK, this.accessLock);
+    }
+
+    public boolean canAccess(Player player) {
+        if (player == null) return false;
+        if (accessLock == ACCESS_PUBLIC) return true;
+        if (ownerUUID == null || ownerUUID.equals(player.getUUID())) return true;
+        if (player.getAbilities().instabuild) return true;
+        if (player.level().getServer() != null && player.level().getServer().getPlayerList().isOp(player.nameAndId())) {
+            return true;
+        }
+        if (accessLock == ACCESS_TEAM_LOCKED && player.level() instanceof ServerLevel sl) {
+            Player owner = sl.getServer().getPlayerList().getPlayer(ownerUUID);
+            if (owner != null && owner.isAlliedTo(player)) return true;
+            if (FtbSecurityCompat.isFtbTeamsLoaded() && owner instanceof ServerPlayer ownerSp) {
+                UUID teamId = FtbSecurityCompat.getPlayerTeamId(ownerSp);
+                if (teamId != null && FtbSecurityCompat.isPlayerInOrAlliedWithTeam(teamId, player.getUUID())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void setStatus(int newStatus) {
@@ -195,14 +355,28 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         if (!level().isClientSide()) entityData.set(DATA_STATUS, newStatus);
     }
 
+    private void syncAllEntityData() {
+        if (level().isClientSide()) return;
+        entityData.set(DATA_STATUS, status);
+        entityData.set(DATA_ENERGY, energy);
+        entityData.set(DATA_MAX_ENERGY, getMaxEnergy());
+        entityData.set(DATA_CELL_TIER, hasPowerCell() ? getPowerCellTier().getIndex() : -1);
+        entityData.set(DATA_MODE, mode);
+        entityData.set(DATA_FLIGHT_MODE, flightMode);
+        entityData.set(DATA_PATROL_RADIUS, patrolRadius);
+        entityData.set(DATA_HOVER_ALTITUDE, hoverAltitude);
+        entityData.set(DATA_SONAR_HIGHLIGHT, sonarHighlight);
+        entityData.set(DATA_ALERT_NOTIFICATIONS, alertNotifications);
+        entityData.set(DATA_PVP_ALERT, pvpAlert);
+        entityData.set(DATA_ACCESS_LOCK, accessLock);
+        entityData.set(DATA_HAS_BOUND_PAD, boundChargerPos != null);
+    }
+
     private void syncFromPowerCell() {
         if (level().isClientSide()) return;
         ItemStack cell = getInstalledPowerCell();
         if (RobotPowerCellItem.isPowerCell(cell)) {
             this.energy = RobotPowerCellItem.getStoredEnergy(cell);
-            entityData.set(DATA_MAX_ENERGY, getPowerCellTier().getMaxEnergy());
-            entityData.set(DATA_ENERGY, this.energy);
-            entityData.set(DATA_CELL_TIER, getPowerCellTier().getIndex());
             if (this.energy > 0 && (status == STATUS_NO_POWER_CELL || status == STATUS_DEPLETED)) {
                 setNoGravity(true);
                 setStatus(STATUS_PATROL);
@@ -212,10 +386,8 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             getNavigation().stop();
             setNoGravity(false);
             setStatus(STATUS_NO_POWER_CELL);
-            entityData.set(DATA_MAX_ENERGY, 0);
-            entityData.set(DATA_ENERGY, 0);
-            entityData.set(DATA_CELL_TIER, -1);
         }
+        syncAllEntityData();
     }
 
     private void setCellEnergy(int newEnergy) {
@@ -245,7 +417,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     public static void onExplosionDetonate(ExplosionEvent.Detonate event) {
         if (event.getLevel().isClientSide() || !(event.getLevel() instanceof ServerLevel serverLevel)) return;
         Vec3 center = event.getExplosion().center();
-        AABB box = new AABB(center.x - 28, center.y - 20, center.z - 28, center.x + 28, center.y + 20, center.z + 28);
+        AABB box = new AABB(center.x - 48, center.y - 24, center.z - 48, center.x + 48, center.y + 24, center.z + 48);
         List<AioSecurityDroneEntity> drones = serverLevel.getEntitiesOfClass(AioSecurityDroneEntity.class, box);
         if (drones.isEmpty()) return;
 
@@ -255,7 +427,8 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             for (AioSecurityDroneEntity drone : drones) {
                 if (drone.mode == MODE_SENTRY_ONLY) continue;
                 BlockPos anchor = drone.getEffectiveAnchor();
-                if (bp.distSqr(anchor) <= PATROL_RADIUS * PATROL_RADIUS && drone.repairQueue.size() < 128) {
+                int r = Math.max(PATROL_RADIUS, drone.patrolRadius);
+                if (bp.distSqr(anchor) <= (double) r * r && drone.repairQueue.size() < 128) {
                     drone.repairQueue.add(new RepairTarget(bp.immutable(), bs));
                     break;
                 }
@@ -271,21 +444,21 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     protected void customServerAiStep(ServerLevel serverLevel) {
         super.customServerAiStep(serverLevel);
 
+        if (arcCooldownTicks > 0) arcCooldownTicks--;
+        if (alertCooldownTicks > 0) alertCooldownTicks--;
+        if (sonarSyncCooldownTicks > 0) sonarSyncCooldownTicks--;
+
         if (!hasPowerCell()) {
             getNavigation().stop();
             setNoGravity(false);
             setStatus(STATUS_NO_POWER_CELL);
-            entityData.set(DATA_ENERGY, 0);
-            entityData.set(DATA_MAX_ENERGY, 0);
-            entityData.set(DATA_CELL_TIER, -1);
+            syncAllEntityData();
             return;
         }
 
         boolean isCharging = (status == STATUS_CHARGING);
         if (!isCharging && energy > 0) {
-            int activeDrain = (int) Math.max(0, Math.round(ACTIVE_DRAIN_PER_TICK * com.cosmicchew.terminalmod.config.ServerConfig.getRobotActiveDrainMultiplier()));
-            int drain = (status == STATUS_COMBAT || status == STATUS_REPAIRING || status == STATUS_LOW_BATTERY)
-                    ? activeDrain : IDLE_DRAIN_PER_TICK;
+            int drain = getCurrentDrainPerTick();
             setCellEnergy(Math.max(0, energy - drain));
         }
 
@@ -293,69 +466,83 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             getNavigation().stop();
             setNoGravity(false);
             setStatus(STATUS_DEPLETED);
-            entityData.set(DATA_ENERGY, 0);
+            syncAllEntityData();
             return;
         } else if (!isNoGravity()) {
             setNoGravity(true);
         }
 
         int maxE = getMaxEnergy();
-        entityData.set(DATA_ENERGY, energy);
-        entityData.set(DATA_MAX_ENERGY, maxE);
-        entityData.set(DATA_CELL_TIER, getPowerCellTier().getIndex());
-        entityData.set(DATA_MODE, mode);
+        syncAllEntityData();
 
-        if (++actionCooldown < 5) return;
-        actionCooldown = 0;
+        // Anti-stuck & terrain clearance every tick while airborne
+        applyAntiStuckClearance(serverLevel);
 
         float speedMult = getPowerCellTier().getFlightSpeedMultiplier();
 
         if (status == STATUS_CHARGING) {
             getNavigation().stop();
+            setDeltaMovement(Vec3.ZERO);
             if (energy >= maxE) {
                 setCellEnergy(maxE);
                 targetChargerPos = null;
                 serverLevel.playSound(null, blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.NEUTRAL, 0.7F, 1.5F);
+                if (flightMode == FLIGHT_RETURN) {
+                    setFlightMode(resumeFlightMode);
+                }
                 setStatus(STATUS_PATROL);
             }
             return;
         }
 
+        // Low-battery auto-recall (< 15%)
         if (energy <= Math.round(maxE * LOW_BATTERY_THRESHOLD) && status != STATUS_LOW_BATTERY) {
             setStatus(STATUS_LOW_BATTERY);
-            targetChargerPos = findNearestPoweredChargePlate(serverLevel);
+            targetChargerPos = resolveChargePad(serverLevel);
         }
 
-        if (status == STATUS_LOW_BATTERY) {
-            if (targetChargerPos == null || !(serverLevel.getBlockEntity(targetChargerPos) instanceof ChargeStationPlateBlockEntity p)
-                    || p.getStoredEnergy() <= 0) {
-                targetChargerPos = findNearestPoweredChargePlate(serverLevel);
-            }
-            if (targetChargerPos != null) {
-                Vec3 pad = new Vec3(targetChargerPos.getX() + 0.5, targetChargerPos.getY() + 0.25, targetChargerPos.getZ() + 0.5);
-                if (position().distanceToSqr(pad) > 1.44) {
-                    getNavigation().moveTo(pad.x, pad.y, pad.z, 1.25 * speedMult);
-                } else {
-                    getNavigation().stop();
-                    setPos(pad.x, targetChargerPos.getY() + 0.20, pad.z);
-                    setStatus(STATUS_CHARGING);
-                }
-            }
+        if (status == STATUS_LOW_BATTERY || flightMode == FLIGHT_RETURN) {
+            handleReturnToPadOrRecall(serverLevel, speedMult);
             return;
         }
 
-        BlockPos anchor = getEffectiveAnchor();
+        // 1. Throttled Perimeter Threat Scan (Every 10 Server Ticks)
+        if (++scanTickCounter >= 10) {
+            scanTickCounter = 0;
+            performPerimeterThreatScan(serverLevel);
+        }
 
-        // 1. Structural Repair priority
+        // 2. Smoothly track active visible threat & fire deterrent arc (5s cooldown, 250 FE)
+        if (activeThreat != null && activeThreat.isAlive() && hasLineOfSight(activeThreat)) {
+            lookAtEntitySmooth(activeThreat);
+            setStatus(STATUS_COMBAT);
+            if (serverLevel.getGameTime() % 10 == 0) {
+                serverLevel.sendParticles(ALERT_RED, getX(), getY() + 0.55, getZ(), 2, 0.1, 0.1, 0.1, 0.01);
+            }
+            if (mode != MODE_REPAIR_ONLY && energy >= ARC_SHOT_COST) {
+                if (distanceToSqr(activeThreat) > 100.0 && flightMode != FLIGHT_HOVER) {
+                    Vec3 tPos = activeThreat.position().add(0, 2.5, 0);
+                    safeMoveTo(serverLevel, tPos, 1.3 * speedMult);
+                } else if (arcCooldownTicks <= 0) {
+                    fireElectricArc(serverLevel, activeThreat);
+                    arcCooldownTicks = ARC_COOLDOWN_TICKS;
+                }
+            }
+        }
+
+        // 3. Structural Repair priority (if not actively firing and Repair is enabled)
         if (mode != MODE_SENTRY_ONLY && !repairQueue.isEmpty()) {
             RepairTarget target = repairQueue.get(0);
+            if (!serverLevel.isLoaded(target.pos())) {
+                return;
+            }
             if (!serverLevel.getBlockState(target.pos()).isAir() && !serverLevel.getBlockState(target.pos()).canBeReplaced()) {
                 repairQueue.remove(0);
             } else {
                 setStatus(STATUS_REPAIRING);
                 Vec3 tVec = Vec3.atCenterOf(target.pos());
                 if (distanceToSqr(tVec) > 16.0) {
-                    getNavigation().moveTo(tVec.x, tVec.y + 1.5, tVec.z, 1.2 * speedMult);
+                    safeMoveTo(serverLevel, tVec.add(0, 1.8, 0), 1.2 * speedMult);
                 } else {
                     getNavigation().stop();
                     if (extractBlockFromTerminal(serverLevel, target.state().getBlock().asItem())) {
@@ -371,39 +558,290 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             }
         }
 
-        // 2. Perimeter Defense against hostile Monsters
-        if (mode != MODE_REPAIR_ONLY && energy >= ARC_SHOT_COST) {
-            AABB patrolBox = new AABB(anchor.getX() - PATROL_RADIUS, anchor.getY() - 12, anchor.getZ() - PATROL_RADIUS,
-                    anchor.getX() + PATROL_RADIUS, anchor.getY() + 12, anchor.getZ() + PATROL_RADIUS);
-            List<Monster> hostiles = serverLevel.getEntitiesOfClass(Monster.class, patrolBox, Monster::isAlive);
-            if (!hostiles.isEmpty()) {
-                Monster target = hostiles.get(0);
-                setStatus(STATUS_COMBAT);
-                if (distanceToSqr(target) > 64.0) {
-                    getNavigation().moveTo(target.getX(), target.getY() + 2.0, target.getZ(), 1.3 * speedMult);
-                } else {
-                    getNavigation().stop();
-                    if (serverLevel.getGameTime() % 15 == 0) {
-                        fireElectricArc(serverLevel, target);
-                    }
-                }
-                return;
-            }
-        }
-
-        // 3. Perimeter Patrol orbit
-        setStatus(STATUS_PATROL);
-        if (getNavigation().isDone() || serverLevel.getGameTime() % 40 == 0) {
-            patrolAngleIdx = (patrolAngleIdx + 1) % 8;
-            double angle = (Math.PI * 2.0 * patrolAngleIdx) / 8.0;
-            double px = anchor.getX() + 0.5 + Math.cos(angle) * 6.0;
-            double py = anchor.getY() + 2.5;
-            double pz = anchor.getZ() + 0.5 + Math.sin(angle) * 6.0;
-            getNavigation().moveTo(px, py, pz, 1.0 * speedMult);
+        // 4. Active Flight Duty Mode
+        switch (flightMode) {
+            case FLIGHT_FOLLOW -> handleEscortFollow(serverLevel, speedMult);
+            case FLIGHT_HOVER -> handleHoverOverwatch();
+            default -> handlePerimeterPatrol(serverLevel, speedMult);
         }
     }
 
-    private void fireElectricArc(ServerLevel level, Monster target) {
+    private void handleReturnToPadOrRecall(ServerLevel level, float speedMult) {
+        if (targetChargerPos == null || !level.isLoaded(targetChargerPos)
+                || !(level.getBlockEntity(targetChargerPos) instanceof ChargeStationPlateBlockEntity p)
+                || (p.getStoredEnergy() <= 0 && status == STATUS_LOW_BATTERY)) {
+            targetChargerPos = resolveChargePad(level);
+        }
+
+        if (targetChargerPos != null && level.isLoaded(targetChargerPos)) {
+            Vec3 pad = new Vec3(targetChargerPos.getX() + 0.5, targetChargerPos.getY() + 0.35, targetChargerPos.getZ() + 0.5);
+            if (position().distanceToSqr(pad) > 1.44) {
+                safeMoveTo(level, pad, 1.3 * speedMult);
+            } else {
+                getNavigation().stop();
+                setDeltaMovement(Vec3.ZERO);
+                setPos(pad.x, targetChargerPos.getY() + 0.20, pad.z);
+                this.boundChargerPos = targetChargerPos.immutable();
+                entityData.set(DATA_HAS_BOUND_PAD, true);
+                setStatus(STATUS_CHARGING);
+            }
+            return;
+        }
+
+        // Fallback if recalled manually with no Charge Pad available: return to owner's inventory
+        if (flightMode == FLIGHT_RETURN && ownerUUID != null) {
+            Player owner = level.getServer().getPlayerList().getPlayer(ownerUUID);
+            if (owner != null && owner.level() == level) {
+                Vec3 ownerTarget = owner.position().add(0, 1.4, 0);
+                if (position().distanceToSqr(ownerTarget) > 4.0) {
+                    safeMoveTo(level, ownerTarget, 1.4 * speedMult);
+                } else {
+                    ItemStack drop = new ItemStack(ModItems.AIO_SECURITY_DRONE.get());
+                    AioSecurityDroneItem.setDroneData(drop, saveToData());
+                    if (this.hasCustomName()) drop.set(DataComponents.CUSTOM_NAME, this.getCustomName());
+                    if (!owner.getInventory().add(drop)) {
+                        level.addFreshEntity(new ItemEntity(level, owner.getX(), owner.getY() + 0.3, owner.getZ(), drop));
+                    }
+                    level.playSound(null, owner.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.7F, 1.2F);
+                    this.discard();
+                }
+            }
+        }
+    }
+
+    private void handleEscortFollow(ServerLevel level, float speedMult) {
+        if (activeThreat == null) setStatus(STATUS_PATROL);
+        if (ownerUUID == null) {
+            handlePerimeterPatrol(level, speedMult);
+            return;
+        }
+        Player owner = level.getServer().getPlayerList().getPlayer(ownerUUID);
+        if (owner == null || owner.level() != level) {
+            setStatus(STATUS_IDLE);
+            getNavigation().stop();
+            return;
+        }
+
+        // Shoulder/eye height offset (+2.5 above ground/feet, 3.0 blocks behind/beside look direction)
+        Vec3 look = owner.getLookAngle();
+        Vec3 horizontalLook = new Vec3(look.x, 0, look.z);
+        if (horizontalLook.lengthSqr() < 1.0E-4) horizontalLook = new Vec3(0, 0, 1);
+        horizontalLook = horizontalLook.normalize();
+        Vec3 side = new Vec3(-horizontalLook.z, 0, horizontalLook.x);
+        Vec3 targetPos = owner.position()
+                .subtract(horizontalLook.scale(2.4))
+                .add(side.scale(1.8))
+                .add(0, 2.5, 0);
+
+        double distSq = position().distanceToSqr(targetPos);
+        if (distSq > 2304.0) { // > 48 blocks: safe catchup teleport
+            BlockPos tpPos = BlockPos.containing(targetPos);
+            if (level.isLoaded(tpPos) && level.getBlockState(tpPos).isAir()) {
+                setPos(targetPos.x, targetPos.y, targetPos.z);
+                getNavigation().stop();
+            }
+        } else if (distSq > 4.0) {
+            double catchupMult = distSq > 144.0 ? 1.5 : 1.15;
+            safeMoveTo(level, targetPos, catchupMult * speedMult);
+        } else {
+            getNavigation().stop();
+            if (activeThreat == null) {
+                setYRot(Mth.rotLerp(0.15F, getYRot(), owner.getYRot()));
+            }
+        }
+    }
+
+    private void handleHoverOverwatch() {
+        if (activeThreat == null) setStatus(STATUS_IDLE);
+        if (hoverLockPos == null) {
+            hoverLockPos = position();
+            hoverYaw = getYRot();
+            hoverPitch = getXRot();
+        }
+        if (position().distanceToSqr(hoverLockPos) > 0.35) {
+            getNavigation().moveTo(hoverLockPos.x, hoverLockPos.y, hoverLockPos.z, 1.0);
+        } else {
+            getNavigation().stop();
+            setDeltaMovement(Vec3.ZERO);
+        }
+        if (activeThreat == null) {
+            setYRot(Mth.rotLerp(0.12F, getYRot(), hoverYaw));
+            setXRot(Mth.lerp(0.12F, getXRot(), hoverPitch));
+        }
+    }
+
+    private void handlePerimeterPatrol(ServerLevel level, float speedMult) {
+        if (activeThreat == null) setStatus(STATUS_PATROL);
+        BlockPos anchor = getEffectiveAnchor();
+        double sweepRadius = Math.max(6.0, patrolRadius * 0.65);
+
+        if (getNavigation().isDone() || level.getGameTime() % 60 == 0) {
+            patrolWaypointIdx = (patrolWaypointIdx + 1) % 8;
+            double angle = (Math.PI * 2.0 * patrolWaypointIdx) / 8.0;
+            int px = (int) Math.round(anchor.getX() + 0.5 + Math.cos(angle) * sweepRadius);
+            int pz = (int) Math.round(anchor.getZ() + 0.5 + Math.sin(angle) * sweepRadius);
+            BlockPos col = new BlockPos(px, anchor.getY(), pz);
+            if (!level.isLoaded(col)) return;
+
+            int groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, px, pz);
+            double py = Math.max(groundY, anchor.getY()) + hoverAltitude;
+            safeMoveTo(level, new Vec3(px + 0.5, py, pz + 0.5), 1.05 * speedMult);
+        }
+
+        // Smoothly pan sensor head during patrol
+        if (activeThreat == null) {
+            setYRot(getYRot() + 1.5F);
+        }
+    }
+
+    private void performPerimeterThreatScan(ServerLevel level) {
+        int r = Math.clamp(patrolRadius, 8, 48);
+        Vec3 center = position();
+        AABB scanBox = new AABB(center.x - r, center.y - 20, center.z - r,
+                center.x + r, center.y + 20, center.z + r);
+
+        List<LivingEntity> candidates = level.getEntitiesOfClass(LivingEntity.class, scanBox,
+                e -> e.isAlive() && isHostileThreat(e));
+
+        LivingEntity bestThreat = null;
+        double bestDistSq = Double.MAX_VALUE;
+        List<SonarPulseResultPayload.PulsedPlayerTarget> sonarTargets = new ArrayList<>();
+
+        for (LivingEntity e : candidates) {
+            double dSq = distanceToSqr(e);
+            if (dSq > (double) r * r) continue;
+            if (sonarHighlight) {
+                sonarTargets.add(new SonarPulseResultPayload.PulsedPlayerTarget(e.getId(), e.getX(), e.getY(), e.getZ()));
+            }
+            if (hasLineOfSight(e) && dSq < bestDistSq) {
+                bestDistSq = dSq;
+                bestThreat = e;
+            }
+        }
+
+        this.activeThreat = bestThreat;
+
+        if (bestThreat != null) {
+            if (alertNotifications && alertCooldownTicks <= 0) {
+                alertCooldownTicks = 100; // 5s rate limit
+                level.playSound(null, blockPosition(), SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.NEUTRAL, 0.45F, 1.75F);
+                sendDroneAlertToAuthorized(level, bestThreat);
+            }
+        }
+
+        if (sonarHighlight && !sonarTargets.isEmpty() && sonarSyncCooldownTicks <= 0) {
+            sonarSyncCooldownTicks = 20;
+            sendSonarHighlightsToAuthorized(level, sonarTargets);
+        }
+    }
+
+    private boolean isHostileThreat(LivingEntity entity) {
+        if (isAlliedEntity(entity)) return false;
+        if (entity instanceof Monster || entity instanceof Enemy) return true;
+        if (pvpAlert && entity instanceof Player p && !p.isCreative() && !p.isSpectator()) {
+            return true;
+        }
+        return false;
+    }
+
+    public boolean isAlliedEntity(@Nullable Entity target) {
+        if (target == null) return false;
+        if (target == this) return true;
+        if (ownerUUID != null && target.getUUID().equals(ownerUUID)) return true;
+        if (target instanceof MekFollowerEntity f && ownerUUID != null && ownerUUID.equals(f.getOwnerUUID())) return true;
+        if (target instanceof AioConstructorRobotEntity r && ownerUUID != null && ownerUUID.equals(r.getOwnerUUID())) return true;
+        if (target instanceof AioSecurityDroneEntity d && ownerUUID != null && ownerUUID.equals(d.getOwnerUUID())) return true;
+        if (target instanceof Player targetPlayer && ownerUUID != null && level() instanceof ServerLevel sl) {
+            Player owner = sl.getServer().getPlayerList().getPlayer(ownerUUID);
+            if (owner != null && owner.isAlliedTo(targetPlayer)) return true;
+            if (FtbSecurityCompat.isFtbTeamsLoaded() && owner instanceof ServerPlayer ownerSp) {
+                UUID teamId = FtbSecurityCompat.getPlayerTeamId(ownerSp);
+                if (teamId != null && FtbSecurityCompat.isPlayerInOrAlliedWithTeam(teamId, targetPlayer.getUUID())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void sendDroneAlertToAuthorized(ServerLevel level, LivingEntity threat) {
+        String droneName = getDisplayName().getString();
+        BlockPos tp = threat.blockPosition();
+        String msg = String.format("[DRONE ALERT] %s: %s spotted at %d, %d, %d",
+                droneName, threat.getDisplayName().getString(), tp.getX(), tp.getY(), tp.getZ());
+        int sev = distanceToSqr(threat) <= 100.0
+                ? MekCalloutPayload.Severity.CRITICAL.ordinal()
+                : MekCalloutPayload.Severity.WARNING.ordinal();
+        MekCalloutPayload payload = new MekCalloutPayload(
+                getId(), droneName, 4,
+                MekCalloutPayload.Category.COMBAT_CONTACT.getIdx(),
+                sev, msg, tp, level.getGameTime()
+        );
+        for (ServerPlayer sp : getAuthorizedOnlinePlayers(level)) {
+            PacketDistributor.sendToPlayer(sp, payload);
+        }
+    }
+
+    private void sendSonarHighlightsToAuthorized(ServerLevel level, List<SonarPulseResultPayload.PulsedPlayerTarget> targets) {
+        SonarPulseResultPayload payload = new SonarPulseResultPayload(
+                getX(), getY(), getZ(), 0.0F, 30, List.of(), targets
+        );
+        for (ServerPlayer sp : getAuthorizedOnlinePlayers(level)) {
+            PacketDistributor.sendToPlayer(sp, payload);
+        }
+    }
+
+    private List<ServerPlayer> getAuthorizedOnlinePlayers(ServerLevel level) {
+        List<ServerPlayer> list = new ArrayList<>();
+        if (ownerUUID == null) return list;
+        for (ServerPlayer sp : level.getServer().getPlayerList().getPlayers()) {
+            if (sp.level() != level) continue;
+            if (sp.getUUID().equals(ownerUUID)) {
+                list.add(sp);
+            } else if (accessLock == ACCESS_TEAM_LOCKED && isAlliedEntity(sp)) {
+                list.add(sp);
+            }
+        }
+        return list;
+    }
+
+    private void lookAtEntitySmooth(LivingEntity target) {
+        Vec3 diff = target.getEyePosition().subtract(this.getEyePosition());
+        double horiz = Math.sqrt(diff.x * diff.x + diff.z * diff.z);
+        float targetYaw = (float) (Mth.atan2(diff.z, diff.x) * (180.0 / Math.PI)) - 90.0F;
+        float targetPitch = (float) -(Mth.atan2(diff.y, horiz) * (180.0 / Math.PI));
+        setYRot(Mth.rotLerp(0.35F, getYRot(), targetYaw));
+        setXRot(Mth.lerp(0.35F, getXRot(), targetPitch));
+    }
+
+    private void applyAntiStuckClearance(ServerLevel level) {
+        Vec3 vel = getDeltaMovement();
+        if (isInWater() || level.getBlockState(blockPosition()).liquid()) {
+            setDeltaMovement(vel.x, Math.max(vel.y, 0.14), vel.z);
+            return;
+        }
+        if (vel.lengthSqr() > 0.0005) {
+            Vec3 dir = vel.normalize();
+            Vec3 start = position().add(0, 0.25, 0);
+            Vec3 end = start.add(dir.scale(1.5));
+            var hit = level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+            if (hit.getType() != HitResult.Type.MISS) {
+                BlockPos upPos = blockPosition().above();
+                if (level.isLoaded(upPos) && level.getBlockState(upPos).isAir()) {
+                    setDeltaMovement(vel.x * 0.5, 0.12, vel.z * 0.5);
+                }
+            }
+        }
+    }
+
+    private void safeMoveTo(ServerLevel level, Vec3 target, double speed) {
+        BlockPos bp = BlockPos.containing(target);
+        if (!level.isLoaded(bp)) return;
+        getNavigation().moveTo(target.x, target.y, target.z, speed);
+    }
+
+    private void fireElectricArc(ServerLevel level, LivingEntity target) {
+        if (isAlliedEntity(target)) return;
         setCellEnergy(Math.max(0, energy - ARC_SHOT_COST));
         target.hurtServer(level, level.damageSources().magic(), 8.0F);
         target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 1));
@@ -427,6 +865,15 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         if (net == null) return false;
         ItemStack extracted = net.extractItemFromAttached(level, new ItemStack(item), 1, false);
         return !extracted.isEmpty();
+    }
+
+    @Nullable
+    private BlockPos resolveChargePad(ServerLevel level) {
+        if (boundChargerPos != null && level.isLoaded(boundChargerPos)
+                && level.getBlockEntity(boundChargerPos) instanceof ChargeStationPlateBlockEntity) {
+            return boundChargerPos;
+        }
+        return findNearestPoweredChargePlate(level);
     }
 
     @Nullable
@@ -457,9 +904,16 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (!level().isClientSide() && player instanceof ServerPlayer sp) {
+            if (!canAccess(sp)) {
+                sp.sendOverlayMessage(Component.literal("Access Denied: Drone locked to owner/team.").withStyle(net.minecraft.ChatFormatting.RED));
+                return InteractionResult.FAIL;
+            }
             if (player.isShiftKeyDown() && player.getItemInHand(hand).isEmpty()) {
                 ItemStack drop = new ItemStack(ModItems.AIO_SECURITY_DRONE.get());
                 AioSecurityDroneItem.setDroneData(drop, saveToData());
+                if (this.hasCustomName()) {
+                    drop.set(DataComponents.CUSTOM_NAME, this.getCustomName());
+                }
                 level().addFreshEntity(new ItemEntity(level(), getX(), getY() + 0.3, getZ(), drop));
                 this.discard();
                 return InteractionResult.SUCCESS;
@@ -475,8 +929,26 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
 
     public void loadFromData(SecurityDroneData data) {
         this.mode = data.mode();
+        this.flightMode = Math.clamp(data.flightMode(), FLIGHT_PATROL, FLIGHT_RETURN);
+        this.resumeFlightMode = (this.flightMode == FLIGHT_RETURN) ? FLIGHT_PATROL : this.flightMode;
         this.linkedTerminalPos = data.terminalPos().orElse(null);
         this.linkedTerminalDim = data.terminalDim().orElse(null);
+        this.boundChargerPos = data.chargePadPos()
+                .filter(gp -> this.level() == null || gp.dimension().equals(this.level().dimension()))
+                .map(GlobalPos::pos)
+                .map(BlockPos::immutable)
+                .orElse(null);
+        this.patrolRadius = Math.clamp(data.patrolRadius(), 8, 48);
+        this.hoverAltitude = Math.clamp(data.hoverAltitude(), 2, 12);
+        this.sonarHighlight = data.sonarHighlight();
+        this.alertNotifications = data.alertNotifications();
+        this.pvpAlert = data.pvpAlert();
+        this.accessLock = Math.clamp(data.accessLock(), ACCESS_OWNER_ONLY, ACCESS_PUBLIC);
+        this.hoverYaw = data.hoverYaw();
+        this.hoverPitch = data.hoverPitch();
+        data.customName().ifPresent(name -> {
+            if (!name.isBlank()) this.setCustomName(Component.literal(name));
+        });
         if (data.powerCell().isPresent() && RobotPowerCellItem.isPowerCell(data.powerCell().get())) {
             this.powerCellContainer.setItem(0, data.powerCell().get().copy());
         } else {
@@ -487,12 +959,34 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
 
     public SecurityDroneData saveToData() {
         Optional<ItemStack> cellCopy = hasPowerCell() ? Optional.of(getInstalledPowerCell().copy()) : Optional.empty();
-        return new SecurityDroneData(mode, Optional.ofNullable(linkedTerminalPos), Optional.ofNullable(linkedTerminalDim), cellCopy);
+        Optional<GlobalPos> padGlobal = boundChargerPos != null && this.level() != null
+                ? Optional.of(GlobalPos.of(this.level().dimension(), boundChargerPos.immutable()))
+                : Optional.empty();
+        Optional<String> nameOpt = this.hasCustomName() ? Optional.of(this.getCustomName().getString()) : Optional.empty();
+        return new SecurityDroneData(
+                mode, flightMode,
+                Optional.ofNullable(linkedTerminalPos), Optional.ofNullable(linkedTerminalDim),
+                padGlobal, cellCopy, nameOpt,
+                patrolRadius, hoverAltitude, sonarHighlight, alertNotifications, pvpAlert, accessLock,
+                hoverYaw, hoverPitch
+        );
     }
 
+    @Override
+    public boolean isInvulnerableTo(ServerLevel level, DamageSource source) {
+        if (source.is(DamageTypes.IN_WALL)) {
+            BlockState state = level.getBlockState(blockPosition());
+            if (state.is(BlockTags.LEAVES)) return true;
+        }
+        return super.isInvulnerableTo(level, source);
+    }
+
+    @Override public boolean removeWhenFarAway(double distanceToClosestPlayer) { return false; }
     @Override public boolean causeFallDamage(double fallDistance, float multiplier, DamageSource source) { return false; }
     @Override public boolean isPushable() { return false; }
-    @Override public Component getDisplayName() { return Component.translatable("entity.aioterminalmod.aio_security_drone"); }
+    @Override public Component getDisplayName() {
+        return this.hasCustomName() ? this.getCustomName() : Component.translatable("entity.aioterminalmod.aio_security_drone");
+    }
 
     @Nullable
     @Override
@@ -504,6 +998,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     protected void addAdditionalSaveData(ValueOutput output) {
         super.addAdditionalSaveData(output);
         output.putLong("HomeAnchor", homeAnchor.asLong());
+        if (boundChargerPos != null) output.putLong("BoundChargerPos", boundChargerPos.asLong());
         if (ownerUUID != null) output.putString("OwnerUUID", ownerUUID.toString());
         output.store("DroneData", SecurityDroneData.CODEC, saveToData());
     }
@@ -512,6 +1007,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
         this.homeAnchor = BlockPos.of(input.getLongOr("HomeAnchor", 0L));
+        input.getLong("BoundChargerPos").ifPresent(l -> this.boundChargerPos = BlockPos.of(l));
         String ownerStr = input.getStringOr("OwnerUUID", "");
         if (!ownerStr.isEmpty()) {
             try { this.ownerUUID = UUID.fromString(ownerStr); } catch (IllegalArgumentException ignored) {}
