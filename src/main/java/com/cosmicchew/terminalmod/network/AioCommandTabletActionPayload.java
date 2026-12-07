@@ -48,10 +48,10 @@ public record AioCommandTabletActionPayload(int action, int entityId) implements
 
     public static void handle(AioCommandTabletActionPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer sp) || !(sp.level() instanceof ServerLevel level)) return;
+            if (!(context.player() instanceof ServerPlayer sp) || !sp.isAlive() || !(sp.level() instanceof ServerLevel level)) return;
             Entity target = payload.entityId() > 0 ? level.getEntity(payload.entityId()) : null;
 
-            if (target != null && isOwnedBy(target, sp.getUUID())) {
+            if (target != null && target.isAlive() && target.level() == level && isOwnedBy(target, sp.getUUID())) {
                 switch (payload.action()) {
                     case ACTION_CYCLE_MODE -> {
                         if (target instanceof MekFollowerEntity f) {

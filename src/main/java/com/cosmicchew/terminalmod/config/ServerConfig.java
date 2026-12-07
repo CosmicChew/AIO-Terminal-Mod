@@ -84,6 +84,8 @@ public class ServerConfig {
     private static final ModConfigSpec.IntValue ROBOT_MAX_WORK_RANGE;
     private static final ModConfigSpec.IntValue MAX_DEPLOYED_DRONES_PER_PLAYER;
     private static final ModConfigSpec.BooleanValue MEK_REPAIR_DRONE_ALLOW_STRICT_OVERWRITE;
+    private static final ModConfigSpec.IntValue MEK_DRONE_SENSOR_RADIUS;
+    private static final ModConfigSpec.IntValue MEK_DRONE_SCAN_INTERVAL_TICKS;
 
     // [space_elevator]
     private static final ModConfigSpec.DoubleValue PHASE_ITEM_COST_MULTIPLIER;
@@ -110,6 +112,8 @@ public class ServerConfig {
     private static final ModConfigSpec.BooleanValue MEK_ALLOW_AIO_SWORD_SPECIAL;
     private static final ModConfigSpec.IntValue MEK_AIO_SWORD_SPECIAL_COOLDOWN_TICKS;
     private static final ModConfigSpec.IntValue MEK_AIO_SWORD_MIN_BATTERY_PERCENT;
+    private static final ModConfigSpec.BooleanValue MEK_SINGLE_PIECE_SOLAR_SUIT_CHARGING;
+    private static final ModConfigSpec.DoubleValue MEK_MAX_SAFE_GAP_JUMP_BLOCKS;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -334,6 +338,12 @@ public class ServerConfig {
         MEK_REPAIR_DRONE_ALLOW_STRICT_OVERWRITE = builder
                 .comment("Allow players to enable Strict Overwrite on Repair Drones (default false: non-destructive restore-only mode)")
                 .define("mekRepairDroneAllowStrictOverwrite", false);
+        MEK_DRONE_SENSOR_RADIUS = builder
+                .comment("Maximum threat sensor & patrol radius in blocks for AIO Security & Repair Drones")
+                .defineInRange("mekDroneSensorRadius", 32, 24, 48);
+        MEK_DRONE_SCAN_INTERVAL_TICKS = builder
+                .comment("Server tick interval between throttled Security Drone perimeter threat scans")
+                .defineInRange("mekDroneScanIntervalTicks", 10, 5, 40);
         builder.pop();
 
         // [space_elevator]
@@ -408,6 +418,12 @@ public class ServerConfig {
         MEK_AIO_SWORD_MIN_BATTERY_PERCENT = builder
                 .comment("Minimum remaining battery percentage required after an AIO Sword special attack")
                 .defineInRange("mekAioSwordMinBatteryPercent", 25, 15, 80);
+        MEK_SINGLE_PIECE_SOLAR_SUIT_CHARGING = builder
+                .comment("Allow a single Solar+ AIO Mek Suit piece (no full set required) to charge Mek Followers and their inventory")
+                .define("mekSinglePieceSolarSuitCharging", true);
+        MEK_MAX_SAFE_GAP_JUMP_BLOCKS = builder
+                .comment("Maximum horizontal gap width in blocks a Mek Follower will leap across")
+                .defineInRange("mekMaxSafeGapJumpBlocks", 3.5, 2.0, 5.0);
         builder.pop();
 
         SPEC = builder.build();
@@ -1008,5 +1024,33 @@ public class ServerConfig {
             if (SPEC.isLoaded()) return MEK_AIO_SWORD_MIN_BATTERY_PERCENT.get();
         } catch (Exception ignored) {}
         return 25;
+    }
+
+    public static boolean isMekSinglePieceSolarSuitCharging() {
+        try {
+            if (SPEC.isLoaded()) return MEK_SINGLE_PIECE_SOLAR_SUIT_CHARGING.get();
+        } catch (Exception ignored) {}
+        return true;
+    }
+
+    public static double getMekMaxSafeGapJumpBlocks() {
+        try {
+            if (SPEC.isLoaded()) return MEK_MAX_SAFE_GAP_JUMP_BLOCKS.get();
+        } catch (Exception ignored) {}
+        return 3.5;
+    }
+
+    public static int getMekDroneSensorRadius() {
+        try {
+            if (SPEC.isLoaded()) return MEK_DRONE_SENSOR_RADIUS.get();
+        } catch (Exception ignored) {}
+        return 32;
+    }
+
+    public static int getMekDroneScanIntervalTicks() {
+        try {
+            if (SPEC.isLoaded()) return MEK_DRONE_SCAN_INTERVAL_TICKS.get();
+        } catch (Exception ignored) {}
+        return 10;
     }
 }

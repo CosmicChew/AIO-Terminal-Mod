@@ -751,6 +751,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
     }
 
     private void tickEquippedMekSuitCharging(ServerLevel level) {
+        if (!ServerConfig.isMekSinglePieceSolarSuitCharging()) return;
         int totalGenerated = 0;
         boolean hasAnyGenerator = false;
 
@@ -1087,7 +1088,8 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
 
     @Nullable
     private net.minecraft.world.phys.Vec3 findSafeGapLanding(ServerLevel level, double dirX, double dirZ, int maxSafeFall) {
-        for (double dist = 2.0; dist <= 3.5; dist += 0.75) {
+        double maxGap = ServerConfig.getMekMaxSafeGapJumpBlocks();
+        for (double dist = 2.0; dist <= maxGap; dist += 0.75) {
             int lx = net.minecraft.util.Mth.floor(this.getX() + dirX * dist);
             int lz = net.minecraft.util.Mth.floor(this.getZ() + dirZ * dist);
             for (int dy = 1; dy >= -maxSafeFall; dy--) {
@@ -1637,6 +1639,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
                 super.tick();
                 return;
             }
+            if (this.mob.level().isClientSide()) return;
 
             boolean submerged = !this.mob.level().getFluidState(this.mob.blockPosition().above()).isEmpty();
             if (this.operation != Operation.MOVE_TO) {

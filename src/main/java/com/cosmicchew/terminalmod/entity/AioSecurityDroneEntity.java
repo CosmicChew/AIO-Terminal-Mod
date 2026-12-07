@@ -346,7 +346,8 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     }
 
     public void setPatrolRadius(int radius) {
-        this.patrolRadius = Math.clamp(radius, 8, 48);
+        int maxR = Math.max(24, com.cosmicchew.terminalmod.config.ServerConfig.getMekDroneSensorRadius());
+        this.patrolRadius = Math.clamp(radius, 8, maxR);
         if (!level().isClientSide()) entityData.set(DATA_PATROL_RADIUS, this.patrolRadius);
     }
 
@@ -599,8 +600,9 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             return;
         }
 
-        // 1. Throttled Perimeter Threat Scan (Every 10 Server Ticks)
-        if (++scanTickCounter >= 10) {
+        // 1. Throttled Perimeter Threat Scan (configurable ServerConfig interval, default 10 ticks)
+        int scanInterval = com.cosmicchew.terminalmod.config.ServerConfig.getMekDroneScanIntervalTicks();
+        if (++scanTickCounter >= scanInterval) {
             scanTickCounter = 0;
             performPerimeterThreatScan(serverLevel);
         }
@@ -806,7 +808,8 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     }
 
     private void performPerimeterThreatScan(ServerLevel level) {
-        int r = Math.clamp(patrolRadius, 8, 48);
+        int maxR = Math.max(24, com.cosmicchew.terminalmod.config.ServerConfig.getMekDroneSensorRadius());
+        int r = Math.clamp(patrolRadius, 8, maxR);
         Vec3 center = position();
         AABB scanBox = new AABB(center.x - r, center.y - 20, center.z - r,
                 center.x + r, center.y + 20, center.z + r);

@@ -51,7 +51,7 @@ public record SecurityDroneActionPayload(int entityId, int action, int value, St
 
     public static void handle(SecurityDroneActionPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer sp)) return;
+            if (!(context.player() instanceof ServerPlayer sp) || !sp.isAlive()) return;
             if (payload.action() == ACTION_TOGGLE_ALL_NEARBY_WIREFRAMES && sp.level() instanceof net.minecraft.server.level.ServerLevel sl) {
                 var box = sp.getBoundingBox().inflate(64.0);
                 var drones = sl.getEntitiesOfClass(AioSecurityDroneEntity.class, box,
@@ -76,7 +76,8 @@ public record SecurityDroneActionPayload(int entityId, int action, int value, St
                 switch (payload.action()) {
                     case ACTION_CYCLE_MODE -> drone.cycleMode();
                     case ACTION_SET_FLIGHT_MODE -> drone.setFlightMode(payload.value());
-                    case ACTION_SET_PATROL_RADIUS -> drone.setPatrolRadius(payload.value());
+                    case ACTION_SET_PATROL_RADIUS -> drone.setPatrolRadius(
+                            Math.clamp(payload.value(), 8, com.cosmicchew.terminalmod.config.ServerConfig.getMekDroneSensorRadius()));
                     case ACTION_SET_HOVER_ALTITUDE -> drone.setHoverAltitude(payload.value());
                     case ACTION_TOGGLE_SONAR -> drone.toggleSonarHighlight();
                     case ACTION_TOGGLE_ALERTS -> drone.toggleAlertNotifications();

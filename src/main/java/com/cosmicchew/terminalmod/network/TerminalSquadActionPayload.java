@@ -56,7 +56,7 @@ public record TerminalSquadActionPayload(int action, int entityId, int value) im
 
     public static void handle(TerminalSquadActionPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer sp) || !(sp.level() instanceof ServerLevel level)) return;
+            if (!(context.player() instanceof ServerPlayer sp) || !sp.isAlive() || !(sp.level() instanceof ServerLevel level)) return;
 
             MekSquadManager.SquadData squad = MekSquadManager.getSquadData(sp);
             List<MekFollowerEntity> owned = MekSquadManager.getOwnedFollowers(level, sp.getUUID());
@@ -97,12 +97,12 @@ public record TerminalSquadActionPayload(int action, int entityId, int value) im
                             .withStyle(ChatFormatting.AQUA));
                 }
                 case ACTION_FOLLOWER_CYCLE_POSTURE -> {
-                    if (level.getEntity(payload.entityId()) instanceof MekFollowerEntity f && f.isAlliedEntity(sp)) {
+                    if (level.getEntity(payload.entityId()) instanceof MekFollowerEntity f && f.isAlive() && f.isAlliedEntity(sp)) {
                         f.setCommandMode(f.getCommandMode().next());
                     }
                 }
                 case ACTION_FOLLOWER_OPEN_GUI -> {
-                    if (level.getEntity(payload.entityId()) instanceof MekFollowerEntity f && f.isAlliedEntity(sp)) {
+                    if (level.getEntity(payload.entityId()) instanceof MekFollowerEntity f && f.isAlive() && f.isAlliedEntity(sp)) {
                         sp.openMenu(f, buf -> {
                             CompoundTag tag = new CompoundTag();
                             tag.putInt("EntityId", f.getId());
@@ -112,7 +112,7 @@ public record TerminalSquadActionPayload(int action, int entityId, int value) im
                     return;
                 }
                 case ACTION_FOLLOWER_PING -> {
-                    if (level.getEntity(payload.entityId()) instanceof MekFollowerEntity f && f.isAlliedEntity(sp)) {
+                    if (level.getEntity(payload.entityId()) instanceof MekFollowerEntity f && f.isAlive() && f.isAlliedEntity(sp)) {
                         var target = new SonarPulseResultPayload.PulsedPlayerTarget(f.getId(), f.getX(), f.getY(), f.getZ());
                         PacketDistributor.sendToPlayer(sp, new SonarPulseResultPayload(
                                 f.getX(), f.getY() + 1.0, f.getZ(), 12.0F, 200, List.of(), List.of(target)));

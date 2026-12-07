@@ -39,7 +39,7 @@ public record MekFollowerActionPayload(int entityId, int action, int value) impl
 
     public static void handle(MekFollowerActionPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer sp) || !(sp.level() instanceof ServerLevel level)) return;
+            if (!(context.player() instanceof ServerPlayer sp) || !sp.isAlive() || !(sp.level() instanceof ServerLevel level)) return;
 
             if (payload.action() == ACTION_CYCLE_ALL_FOLLOWERS) {
                 MekFollowerCommandMode nextMode = null;
@@ -58,8 +58,8 @@ public record MekFollowerActionPayload(int entityId, int action, int value) impl
                 return;
             }
 
-            if (!(level.getEntity(payload.entityId()) instanceof MekFollowerEntity follower)) return;
-            if (!follower.isAlliedEntity(sp)) return;
+            if (!(level.getEntity(payload.entityId()) instanceof MekFollowerEntity follower) || !follower.isAlive()) return;
+            if (!sp.getUUID().equals(follower.getOwnerUUID()) && !follower.isAlliedEntity(sp)) return;
 
             if (payload.action() == ACTION_SET_MODE) {
                 follower.setCommandMode(MekFollowerCommandMode.byIndex(payload.value()));
