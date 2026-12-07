@@ -64,14 +64,14 @@ public class CreativeTerminalItem extends TerminalItem {
         if (!hasItemDrive) {
             CompoundTag bay0 = new CompoundTag();
             bay0.putInt("Bay", 0);
-            saveItem(bay0, "Item", new ItemStack(ModItems.CREATIVE_ITEM_DRIVE.get()), registries);
+            saveItem(bay0, "Item", ItemDiskDriveItem.createStockedCreativeDriveStack(registries), registries);
             driveList.add(bay0);
             modified = true;
         }
         if (!hasFluidDrive) {
             CompoundTag bay1 = new CompoundTag();
             bay1.putInt("Bay", 1);
-            saveItem(bay1, "Item", new ItemStack(ModItems.CREATIVE_FLUID_DRIVE.get()), registries);
+            saveItem(bay1, "Item", FluidDiskDriveItem.createStockedCreativeFluidDriveStack(), registries);
             driveList.add(bay1);
             modified = true;
         }

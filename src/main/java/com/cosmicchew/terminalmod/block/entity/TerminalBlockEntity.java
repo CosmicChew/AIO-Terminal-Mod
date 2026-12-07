@@ -2876,6 +2876,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         List<AvailableDrive> itemDrives = getAllItemDrives();
         for (AvailableDrive d : itemDrives) {
             if (needed <= 0) break;
+            boolean isCreativeDrive = d.drive().getItem() instanceof ItemDiskDriveItem driveItem && driveItem.getTier().isCreative();
             List<StoredItemStack> items = new ArrayList<>(ItemDiskDriveItem.loadItems(level.registryAccess(), d.drive()));
             boolean modified = false;
             for (int i = 0; i < items.size(); i++) {
@@ -2885,17 +2886,19 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                         : ItemStack.isSameItem(entry.getPrototype(), prototype);
                 if (match) {
                     int extracted = (int) Math.min((long) needed, entry.getCount());
-                    entry.setCount(entry.getCount() - extracted);
                     if (totalExtracted.isEmpty()) {
                         totalExtracted = entry.getPrototype().copyWithCount(extracted);
                     } else {
                         totalExtracted.grow(extracted);
                     }
                     needed -= extracted;
-                    if (entry.getCount() <= 0) {
-                        items.remove(i);
+                    if (!isCreativeDrive) {
+                        entry.setCount(entry.getCount() - extracted);
+                        if (entry.getCount() <= 0) {
+                            items.remove(i);
+                        }
+                        modified = true;
                     }
-                    modified = true;
                     break;
                 }
             }
@@ -3171,6 +3174,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
             for (AvailableDrive d : fluidDrives) {
                 if (remaining <= 0) break;
+                boolean isCreativeDrive = d.drive().getItem() instanceof FluidDiskDriveItem fDrive && fDrive.getTier().isCreative();
                 List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
                 boolean driveModified = false;
                 for (int i = 0; i < fluids.size() && remaining > 0; i++) {
@@ -3179,7 +3183,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                         int toDrain = (int) Math.min((long) remaining, f.getAmount());
                         if (toDrain > 0) {
                             if (template == null) template = f;
-                            if (action.execute()) {
+                            if (action.execute() && !isCreativeDrive) {
                                 f.shrink(toDrain);
                                 if (f.getAmount() <= 0) {
                                     fluids.remove(i);

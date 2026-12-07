@@ -71,7 +71,7 @@ public record ConstructorRobotData(
     }
 
     public record RobotBuildTask(
-            int structureType, // 0 = Nuclear Reactor, 1 = Power Bank, 2 = Custom Blueprint
+            int structureType, // 0 = Nuclear Reactor, 1 = Power Bank, 2 = Custom Blueprint, 3 = Space Elevator, 4 = Steam Turbine
             int size,          // 3..18 (or max axis for blueprint)
             BlockPos origin,
             Direction facing,
@@ -106,6 +106,7 @@ public record ConstructorRobotData(
         );
 
         public String getStructureName() {
+            if (structureType == 4) return "AIO Steam Turbine";
             if (structureType == 3) return "AIO Space Elevator";
             if (structureType == 2 && blueprint.isPresent()) {
                 return blueprint.get().name();

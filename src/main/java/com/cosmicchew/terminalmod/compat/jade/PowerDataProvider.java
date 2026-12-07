@@ -39,9 +39,9 @@ public enum PowerDataProvider implements IServerDataProvider<BlockAccessor> {
         } else if (be instanceof NuclearReactorBlockEntity reactor) {
             data.putString("Kind", "reactor");
             data.putInt("Tier", reactor.getTier().getTierIndex());
-            data.putInt("Energy", reactor.getStoredEnergy());
-            data.putInt("MaxEnergy", reactor.getMaxEnergy());
-            data.putInt("Gen", reactor.getActiveGeneration());
+            data.putInt("Steam", reactor.getSteamAmount());
+            data.putInt("MaxSteam", reactor.getMaxSteamCapacity());
+            data.putInt("Gen", reactor.getActiveSteamGeneration());
             data.putInt("FuelRem", reactor.getFuelBurnRemaining());
             data.putInt("FuelMax", reactor.getFuelBurnMax());
             data.putInt("Coolant", reactor.getCoolantAmount());

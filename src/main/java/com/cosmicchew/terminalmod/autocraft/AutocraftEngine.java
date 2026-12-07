@@ -732,4 +732,103 @@ public class AutocraftEngine {
         callStack.remove(itemToGet);
         return false;
     }
+
+    public static boolean hasAutocraftRecipe(RecipeManager recipeManager, Item item, boolean includeSmelting) {
+        if (recipeManager == null || item == null) return false;
+        ensureRecipeIndex(recipeManager);
+        if (CRAFTING_RECIPE_INDEX != null && CRAFTING_RECIPE_INDEX.containsKey(item)) {
+            return true;
+        }
+        return includeSmelting && SMELTING_RECIPE_INDEX != null && SMELTING_RECIPE_INDEX.containsKey(item);
+    }
+
+    /**
+     * Plans and executes an immediate batch autocrafting job against a linked {@link TerminalBlockEntity},
+     * consuming ingredients from its drives/attached storage and depositing the crafted output into
+     * the robot's cargo (or back into the Terminal if cargo is full).
+     *
+     * @return number of target items crafted, 0 if ingredients/smelter/fuel missing, or -1 if no recipe.
+     */
+    public static int executeBatchCraftForRobot(
+            net.minecraft.server.level.ServerLevel level,
+            com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity terminal,
+            com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity robot,
+            Item targetItem,
+            int count
+    ) {
+        if (level == null || terminal == null || robot == null || targetItem == null || count <= 0) return 0;
+        RecipeManager recipeManager = level.getServer().getRecipeManager();
+        boolean hasSmelter = terminal.hasUpgrade(com.cosmicchew.terminalmod.item.UpgradeType.SMELTER);
+        if (!hasAutocraftRecipe(recipeManager, targetItem, hasSmelter)) {
+            return -1;
+        }
+
+        List<TerminalMenu.StoredEntry> snapshot = new ArrayList<>();
+        for (var drive : terminal.getAllItemDrives()) {
+            for (var s : com.cosmicchew.terminalmod.item.ItemDiskDriveItem.loadItems(level.registryAccess(), drive.drive())) {
+                if (!s.isEmpty() && s.getCount() > 0) {
+                    snapshot.add(new TerminalMenu.StoredEntry(s.getPrototype(), s.getCount()));
+                }
+            }
+        }
+
+        boolean hasFuel = terminal.getStoredItemCount(new ItemStack(net.minecraft.world.item.Items.COAL), false) > 0
+                || terminal.getStoredItemCount(new ItemStack(net.minecraft.world.item.Items.CHARCOAL), false) > 0;
+
+        PlanResult plan = calculatePlan(
+                new ItemStack(targetItem),
+                count,
+                snapshot,
+                recipeManager,
+                null,
+                0,
+                hasSmelter,
+                hasFuel
+        );
+        if (!plan.canCraft || plan.steps.isEmpty()) {
+            return 0;
+        }
+
+        Map<Item, Integer> jobBuffer = new HashMap<>();
+        int craftedTotal = 0;
+        for (int i = 0; i < plan.steps.size(); i++) {
+            CraftingStep step = plan.steps.get(i);
+            for (Map.Entry<Item, Integer> req : step.inputsToConsume().entrySet()) {
+                Item neededItem = req.getKey();
+                int neededAmount = req.getValue();
+                int fromBuf = Math.min(neededAmount, jobBuffer.getOrDefault(neededItem, 0));
+                if (fromBuf > 0) {
+                    jobBuffer.put(neededItem, jobBuffer.get(neededItem) - fromBuf);
+                    neededAmount -= fromBuf;
+                }
+                if (neededAmount > 0) {
+                    terminal.extractItemFromDrives(new ItemStack(neededItem), neededAmount, false);
+                }
+            }
+            boolean isFinal = (i == plan.steps.size() - 1);
+            if (isFinal) {
+                ItemStack out = step.outputPrototype().copyWithCount(step.outputCount());
+                craftedTotal += out.getCount();
+                ItemStack overflow = robot.insertIntoCargo(out);
+                if (!overflow.isEmpty()) {
+                    int accepted = terminal.insertItemInternal(overflow, false, true, null);
+                    if (accepted < overflow.getCount()) {
+                        ItemStack drop = overflow.copyWithCount(overflow.getCount() - accepted);
+                        robot.spawnAtLocation(level, drop);
+                    }
+                }
+            } else {
+                Item outItem = step.outputPrototype().getItem();
+                jobBuffer.put(outItem, jobBuffer.getOrDefault(outItem, 0) + step.outputCount());
+            }
+        }
+
+        for (Map.Entry<Item, Integer> leftover : jobBuffer.entrySet()) {
+            if (leftover.getValue() > 0) {
+                terminal.insertItemInternal(new ItemStack(leftover.getKey(), leftover.getValue()), false, true, null);
+            }
+        }
+        terminal.consumeEnergy(100);
+        return craftedTotal;
+    }
 }

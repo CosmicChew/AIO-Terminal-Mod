@@ -1,0 +1,1 @@
+﻿{"type":"minecraft:crafting_shaped","category":"misc","pattern":["STS","RFR","STS"],"key":{"S":"#c:plates/steel","T":"#c:plates/titanium","R":"aioterminalmod:rubber_sheet","F":"aioterminalmod:silicone_fluid_pipe"},"result":{"id":"aioterminalmod:pressurized_steam_pipe","count":8}}

@@ -380,12 +380,12 @@ public class AioConstructorRobotEntity extends PathfinderMob implements MenuProv
         setStatus(STATUS_RETURNING);
     }
 
-    public void restockNow(ServerLevel level) {
-        if (this.tasks.isEmpty()) return;
+    public int restockNow(ServerLevel level) {
+        if (this.tasks.isEmpty()) return 0;
         if (this.linkedTerminalPos == null || !isSameDimension(level)) {
             this.missingItemName = "";
             setStatus(STATUS_NO_TERMINAL);
-            return;
+            return -1;
         }
         this.running = true;
         this.wasRunningBeforeCharge = false;
@@ -394,7 +394,7 @@ public class AioConstructorRobotEntity extends PathfinderMob implements MenuProv
         java.util.Map<Item, Integer> neededMap = collectRemainingNeededItems(level, plan);
         if (neededMap.isEmpty()) {
             auditAndDepositExcessCargo(level);
-            return;
+            return 0;
         }
         Item firstNeeded = neededMap.keySet().iterator().next();
         this.missingItemName = "";
@@ -411,6 +411,7 @@ public class AioConstructorRobotEntity extends PathfinderMob implements MenuProv
             this.missingItemName = new ItemStack(firstNeeded).getHoverName().getString();
             setStatus(STATUS_MISSING_ITEMS);
         }
+        return pulled;
     }
 
     public void returnToChargePad(ServerLevel level) {
@@ -758,6 +759,7 @@ public class AioConstructorRobotEntity extends PathfinderMob implements MenuProv
         int lowestIncompleteY = Integer.MAX_VALUE;
         List<RobotBlueprintHelper.PlacementStep> replaceable = new ArrayList<>();
         for (RobotBlueprintHelper.PlacementStep step : plan) {
+            if (!serverLevel.isLoaded(step.pos())) continue;
             BlockState existing = serverLevel.getBlockState(step.pos());
             if (existing.equals(step.state()) || existing.is(step.state().getBlock())) {
                 completedCount++;
@@ -851,6 +853,7 @@ public class AioConstructorRobotEntity extends PathfinderMob implements MenuProv
                 this.getNavigation().stop();
                 faceToward(targetVec);
                 if (this.placementCooldown >= getPlacementIntervalTicks()) {
+                    if (!serverLevel.isLoaded(nextStep.pos())) return;
                     BlockState curState = serverLevel.getBlockState(nextStep.pos());
                     if (!curState.isAir() && !curState.canBeReplaced()) {
                         if (!instaMineObstruction(serverLevel, nextStep.pos(), curState, ownerPlayer)) {
@@ -1114,6 +1117,7 @@ public class AioConstructorRobotEntity extends PathfinderMob implements MenuProv
         Player ownerPlayer = getTrackedOwnerPlayer(level);
         java.util.Map<Item, Integer> needed = new java.util.LinkedHashMap<>();
         for (var step : plan) {
+            if (!level.isLoaded(step.pos())) continue;
             BlockState existing = level.getBlockState(step.pos());
             if (existing.is(step.state().getBlock())) continue;
             if (!canClearOrReplace(level, step.pos(), existing, ownerPlayer)) continue;
@@ -1137,6 +1141,7 @@ public class AioConstructorRobotEntity extends PathfinderMob implements MenuProv
         for (ConstructorRobotData.RobotBuildTask task : this.tasks) {
             List<RobotBlueprintHelper.PlacementStep> plan = RobotBlueprintHelper.buildPlan(task);
             for (RobotBlueprintHelper.PlacementStep step : plan) {
+                if (!level.isLoaded(step.pos())) continue;
                 BlockState existing = level.getBlockState(step.pos());
                 if (existing.is(step.state().getBlock())) continue;
                 if (!canClearOrReplace(level, step.pos(), existing, ownerPlayer)) continue;
@@ -1204,7 +1209,7 @@ public class AioConstructorRobotEntity extends PathfinderMob implements MenuProv
     }
 
     private int restockFromTerminal(ServerLevel level, Item neededItem, int maxAmount) {
-        if (this.linkedTerminalPos == null || !level.isLoaded(this.linkedTerminalPos)) return 0;
+        if (this.linkedTerminalPos == null || !isSameDimension(level) || !level.isLoaded(this.linkedTerminalPos)) return 0;
         if (!(level.getBlockEntity(this.linkedTerminalPos) instanceof TerminalBlockEntity terminal)) return 0;
         if (!terminal.canAutomatedRobotExtract(this.ownerUUID)) return 0;
 
@@ -1231,7 +1236,7 @@ public class AioConstructorRobotEntity extends PathfinderMob implements MenuProv
         return terminal.getStoredItemCount(new ItemStack(item), false);
     }
 
-    private ItemStack insertIntoCargo(ItemStack stack) {
+    public ItemStack insertIntoCargo(ItemStack stack) {
         ItemStack rem = stack.copy();
         for (int i = 0; i < this.cargo.getContainerSize() && !rem.isEmpty(); i++) {
             ItemStack slot = this.cargo.getItem(i);
@@ -1287,7 +1292,7 @@ public class AioConstructorRobotEntity extends PathfinderMob implements MenuProv
         }
     }
 
-    private boolean isSameDimension(Level level) {
+    public boolean isSameDimension(Level level) {
         return this.linkedTerminalDim == null
                 || this.linkedTerminalDim.equals(level.dimension().identifier().toString());
     }

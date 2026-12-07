@@ -125,8 +125,41 @@ public class FluidDiskDriveItem extends Item {
         driveStack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
     }
 
+    public static final long CREATIVE_STOCK_AMOUNT_MB = 10_000L;
+    private static final int CREATIVE_STOCK_VERSION = 2;
+    private static volatile List<Fluid> cachedCreativeFluids;
+
     /**
-     * Builds a Creative Fluid Storage Drive pre-stocked with 10,000 mB each of Water, Lava,
+     * Lazily resolves and caches Water, Lava, Milk, and all registered {@code aioterminalmod} source fluids.
+     */
+    public static List<Fluid> getCreativeStockFluids() {
+        List<Fluid> cached = cachedCreativeFluids;
+        if (cached != null) return cached;
+        List<Fluid> resolved = new ArrayList<>();
+        java.util.Set<Fluid> seen = new java.util.HashSet<>();
+
+        for (Fluid core : new Fluid[]{Fluids.WATER, Fluids.LAVA, NeoForgeMod.MILK.get()}) {
+            if (core != null && core != Fluids.EMPTY && seen.add(core)) {
+                resolved.add(core);
+            }
+        }
+        for (var entry : BuiltInRegistries.FLUID.entrySet()) {
+            Identifier id = entry.getKey().identifier();
+            if (!TerminalMod.MODID.equals(id.getNamespace())) continue;
+            Fluid fluid = entry.getValue();
+            if (fluid == null || fluid == Fluids.EMPTY) continue;
+            if (!fluid.isSource(fluid.defaultFluidState())) continue;
+            if (seen.add(fluid)) {
+                resolved.add(fluid);
+            }
+        }
+        List<Fluid> immutable = List.copyOf(resolved);
+        cachedCreativeFluids = immutable;
+        return immutable;
+    }
+
+    /**
+     * Builds a Creative Fluid Storage Drive pre-stocked with 10,000 mB (10K) each of Water, Lava,
      * Milk, and every registered {@code aioterminalmod} source fluid.
      */
     public static ItemStack createStockedCreativeFluidDriveStack() {
@@ -136,44 +169,60 @@ public class FluidDiskDriveItem extends Item {
     }
 
     /**
-     * Populates an empty Creative Fluid Storage Drive with 10,000 mB of core and mod fluids
-     * if it does not already contain stored fluids.
+     * Populates a Creative Fluid Storage Drive with 10,000 mB (10K) of core and mod source fluids
+     * if unstocked or outdated.
      */
     public static void ensureStockedCreativeFluidDrive(ItemStack driveStack) {
+        ensureStockedCreativeFluidDrive(driveStack, false);
+    }
+
+    /**
+     * Ensures a Creative Fluid Storage Drive has at least 10,000 mB (10K) of core and all
+     * {@code aioterminalmod} source fluids, optionally replenishing drained fluids.
+     */
+    public static void ensureStockedCreativeFluidDrive(ItemStack driveStack, boolean replenishExisting) {
         if (driveStack.isEmpty() || !(driveStack.getItem() instanceof FluidDiskDriveItem drive) || !drive.getTier().isCreative()) {
             return;
         }
         CustomData customData = driveStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
         CompoundTag existingTag = customData.copyTag();
-        if (existingTag.contains("DriveFluids")) {
-            ListTag existingList = existingTag.getList("DriveFluids").orElse(new ListTag());
-            if (!existingList.isEmpty()) {
-                return;
+        int stockVersion = existingTag.getIntOr("CreativeStockVersion", 0);
+        boolean hasFluids = existingTag.contains("DriveFluids")
+                && !existingTag.getList("DriveFluids").orElse(new ListTag()).isEmpty();
+        if (hasFluids && stockVersion >= CREATIVE_STOCK_VERSION && !replenishExisting) {
+            return;
+        }
+
+        java.util.Map<Fluid, StoredFluidStack> byFluid = new java.util.LinkedHashMap<>();
+        List<StoredFluidStack> extraFluids = new ArrayList<>();
+        java.util.Set<Fluid> stockFluidSet = new java.util.HashSet<>(getCreativeStockFluids());
+        if (hasFluids) {
+            for (StoredFluidStack f : loadFluids(driveStack)) {
+                if (f.isEmpty()) continue;
+                if (stockFluidSet.contains(f.getFluid()) && f.getComponents().isEmpty()) {
+                    byFluid.merge(f.getFluid(), f, (a, b) -> a.getAmount() >= b.getAmount() ? a : b);
+                } else {
+                    extraFluids.add(f);
+                }
             }
         }
 
         List<StoredFluidStack> stocked = new ArrayList<>();
-        java.util.Set<Fluid> seen = new java.util.HashSet<>();
         int slotIdx = 0;
-
-        for (Fluid core : new Fluid[]{Fluids.WATER, Fluids.LAVA, NeoForgeMod.MILK.get()}) {
-            if (core != null && core != Fluids.EMPTY && seen.add(core)) {
-                stocked.add(new StoredFluidStack(slotIdx++, core, 10_000L));
-            }
+        for (Fluid fluid : getCreativeStockFluids()) {
+            StoredFluidStack existing = byFluid.get(fluid);
+            long amount = existing != null ? Math.max(existing.getAmount(), CREATIVE_STOCK_AMOUNT_MB) : CREATIVE_STOCK_AMOUNT_MB;
+            stocked.add(new StoredFluidStack(slotIdx++, fluid, amount));
         }
-
-        for (var entry : BuiltInRegistries.FLUID.entrySet()) {
-            Identifier id = entry.getKey().identifier();
-            if (!TerminalMod.MODID.equals(id.getNamespace())) continue;
-            Fluid fluid = entry.getValue();
-            if (fluid == null || fluid == Fluids.EMPTY) continue;
-            if (!fluid.isSource(fluid.defaultFluidState())) continue;
-            if (seen.add(fluid)) {
-                stocked.add(new StoredFluidStack(slotIdx++, fluid, 10_000L));
-            }
+        for (StoredFluidStack extra : extraFluids) {
+            stocked.add(new StoredFluidStack(slotIdx++, extra.getFluid(), extra.getAmount(), extra.getComponents()));
         }
 
         saveFluids(driveStack, stocked);
+        CustomData updated = driveStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag updatedTag = updated.copyTag();
+        updatedTag.putInt("CreativeStockVersion", CREATIVE_STOCK_VERSION);
+        driveStack.set(DataComponents.CUSTOM_DATA, CustomData.of(updatedTag));
     }
 
     public static boolean canAcceptFluid(ItemStack driveStack, net.neoforged.neoforge.fluids.FluidStack incoming) {
@@ -230,6 +279,8 @@ public class FluidDiskDriveItem extends Item {
             tooltipAdder.accept(Component.literal("Total Fluid Stored: ")
                     .withStyle(ChatFormatting.GRAY)
                     .append(Component.literal(formatBuckets(totalAmount.get())).withStyle(ChatFormatting.AQUA)));
+            tooltipAdder.accept(Component.literal("• Pre-stocked with 10K mB of every AIO fluid")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE));
         } else {
             // 1 bucket (1000 mB) per byte
             long totalBuckets = totalBytes; // 1 byte = 1 bucket (1,000 mB) in standard digital fluid storage

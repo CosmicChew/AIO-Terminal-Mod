@@ -49,12 +49,14 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ConstructorRobotGhostRenderer {
     private static final Map<Integer, ConstructorRobotData.RobotBuildTask> GHOST_TASKS = new ConcurrentHashMap<>();
     private static final Set<Integer> DISABLED_PREVIEWS = ConcurrentHashMap.newKeySet();
+    private static final Set<Integer> HIGHLIGHT_MISSING = ConcurrentHashMap.newKeySet();
 
     private ConstructorRobotGhostRenderer() {}
 
     public static void onSyncReceived(ConstructorRobotSyncPayload payload) {
         if (payload.tasks().isEmpty()) {
             GHOST_TASKS.remove(payload.entityId());
+            HIGHLIGHT_MISSING.remove(payload.entityId());
         } else {
             GHOST_TASKS.put(payload.entityId(), payload.tasks().get(0));
         }
@@ -70,6 +72,16 @@ public final class ConstructorRobotGhostRenderer {
         }
     }
 
+    public static boolean isHighlightMissingEnabled(int entityId) {
+        return HIGHLIGHT_MISSING.contains(entityId);
+    }
+
+    public static void toggleHighlightMissing(int entityId) {
+        if (!HIGHLIGHT_MISSING.remove(entityId)) {
+            HIGHLIGHT_MISSING.add(entityId);
+        }
+    }
+
     @SubscribeEvent
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel().isClientSide()) {
@@ -81,6 +93,7 @@ public final class ConstructorRobotGhostRenderer {
     public static void onDisconnect(ClientPlayerNetworkEvent.LoggingOut event) {
         GHOST_TASKS.clear();
         DISABLED_PREVIEWS.clear();
+        HIGHLIGHT_MISSING.clear();
     }
 
     @SubscribeEvent
@@ -161,11 +174,22 @@ public final class ConstructorRobotGhostRenderer {
             }
             bufferSource.endBatch(Sheets.translucentBlockSheet());
 
-            if (!obstructed.isEmpty()) {
+            if (!obstructed.isEmpty() || HIGHLIGHT_MISSING.contains(entityId)) {
                 PoseStack.Pose linePose = poseStack.last();
                 VertexConsumer lineVc = bufferSource.getBuffer(RenderTypes.linesTranslucent());
-                for (BlockPos op : obstructed) {
-                    drawRegionBox(lineVc, linePose, op, op, ARGB.color(210, 255, 170, 40), 2.0F);
+                if (HIGHLIGHT_MISSING.contains(entityId)) {
+                    int maxHighlight = Math.min(remaining.size(), 512);
+                    for (int i = 0; i < maxHighlight; i++) {
+                        var step = remaining.get(i);
+                        BlockState existing = level.getBlockState(step.pos());
+                        boolean blocked = !existing.isAir() && !existing.canBeReplaced();
+                        int boxColor = blocked ? ARGB.color(225, 255, 170, 40) : ARGB.color(210, 248, 113, 113);
+                        drawRegionBox(lineVc, linePose, step.pos(), step.pos(), boxColor, 2.0F);
+                    }
+                } else {
+                    for (BlockPos op : obstructed) {
+                        drawRegionBox(lineVc, linePose, op, op, ARGB.color(210, 255, 170, 40), 2.0F);
+                    }
                 }
                 bufferSource.endBatch(RenderTypes.linesTranslucent());
             }

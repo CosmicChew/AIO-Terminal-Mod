@@ -4,7 +4,7 @@
   "key": {
     "S": "aioterminalmod:steel_plate",
     "F": "aioterminalmod:fluid_pipe",
-    "P": "aioterminalmod:fluid_pump",
+    "P": "aioterminalmod:tank_valve",
     "B": "minecraft:water_bucket",
     "C": "aioterminalmod:copper_wire"
   },

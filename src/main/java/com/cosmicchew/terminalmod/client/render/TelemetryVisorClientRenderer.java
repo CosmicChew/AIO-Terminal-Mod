@@ -307,18 +307,17 @@ public final class TelemetryVisorClientRenderer {
         String fluidLabel = "";
 
         if (be instanceof NuclearReactorBlockEntity reactor) {
-            storedFe = reactor.getStoredEnergy();
-            maxFe = reactor.getMaxEnergy();
+            int steam = reactor.getSteamAmount();
+            int maxSteam = reactor.getMaxSteamCapacity();
             int coolant = reactor.getCoolantAmount();
-            fluidLabel = String.format(Locale.US, "Heavy Water: %,d / %,d mB", coolant, NuclearReactorBlockEntity.COOLANT_CAPACITY);
-            int net = computeNetFe(pos, storedFe, nextFeMap);
+            fluidLabel = String.format(Locale.US, "Steam: %,d / %,d mB | HW: %,d mB", steam, maxSteam, coolant);
             boolean isFormed = (be.getBlockState().hasProperty(NuclearReactorBlock.FORMED)
                     && be.getBlockState().getValue(NuclearReactorBlock.FORMED))
                     || reactor.isMultiblockFormed();
             if (!isFormed) {
                 return new TelemetryTarget(pos.immutable(), StatusColor.RED, name,
                         "INCOMPLETE MULTIBLOCK", "Incomplete Multiblock",
-                        storedFe, maxFe, net, fluidLabel, false);
+                        0L, 0L, 0, fluidLabel, false);
             }
             int sx = reactor.getMbMaxX() - reactor.getMbMinX() + 1;
             int sy = reactor.getMbMaxY() - reactor.getMbMinY() + 1;
@@ -329,19 +328,19 @@ public final class TelemetryVisorClientRenderer {
             if (coolant <= 0) {
                 return new TelemetryTarget(pos.immutable(), StatusColor.RED, name,
                         "LOW COOLANT", "Waiting for Heavy Water | " + dimStr,
-                        storedFe, maxFe, net, fluidLabel, false);
+                        0L, 0L, 0, fluidLabel, false);
             }
-            if (maxFe > 0 && storedFe >= maxFe) {
+            if (maxSteam > 0 && steam >= maxSteam) {
                 return new TelemetryTarget(pos.immutable(), StatusColor.AMBER, name,
-                        "BUFFER FULL", "FE buffer full | " + dimStr,
-                        storedFe, maxFe, net, fluidLabel, false);
+                        "STEAM BUFFER FULL", "Steam buffer full | " + dimStr,
+                        0L, 0L, 0, fluidLabel, false);
             }
-            String diag = reactor.getActiveGeneration() > 0
-                    ? String.format(Locale.US, "+%,d FE/t | %s", reactor.getActiveGeneration(), dimStr)
+            String diag = reactor.getActiveSteamGeneration() > 0
+                    ? String.format(Locale.US, "+%,d mB/t Steam | %s", reactor.getActiveSteamGeneration(), dimStr)
                     : dimStr;
             return new TelemetryTarget(pos.immutable(), StatusColor.CYAN, name,
                     null, diag,
-                    storedFe, maxFe, net, fluidLabel, false);
+                    0L, 0L, 0, fluidLabel, false);
         }
 
         if (be instanceof ReactorPortBlockEntity port) {
@@ -349,11 +348,10 @@ public final class TelemetryVisorClientRenderer {
                     && be.getBlockState().getValue(ReactorPortBlock.FORMED);
             NuclearReactorBlockEntity ctrl = port.getController();
             if (ctrl != null && (stateFormed || ctrl.isMultiblockFormed())) {
-                storedFe = ctrl.getStoredEnergy();
-                maxFe = ctrl.getMaxEnergy();
+                int steam = ctrl.getSteamAmount();
+                int maxSteam = ctrl.getMaxSteamCapacity();
                 int coolant = ctrl.getCoolantAmount();
-                fluidLabel = String.format(Locale.US, "Heavy Water: %,d / %,d mB", coolant, NuclearReactorBlockEntity.COOLANT_CAPACITY);
-                int net = computeNetFe(pos, storedFe, nextFeMap);
+                fluidLabel = String.format(Locale.US, "Steam: %,d / %,d mB | HW: %,d mB", steam, maxSteam, coolant);
                 int sx = ctrl.getMbMaxX() - ctrl.getMbMinX() + 1;
                 int sy = ctrl.getMbMaxY() - ctrl.getMbMinY() + 1;
                 int sz = ctrl.getMbMaxZ() - ctrl.getMbMinZ() + 1;
@@ -363,19 +361,19 @@ public final class TelemetryVisorClientRenderer {
                 if (coolant <= 0) {
                     return new TelemetryTarget(pos.immutable(), StatusColor.RED, name,
                             "LOW COOLANT", "Waiting for Heavy Water | " + dimStr,
-                            storedFe, maxFe, net, fluidLabel, false);
+                            0L, 0L, 0, fluidLabel, false);
                 }
-                if (maxFe > 0 && storedFe >= maxFe) {
+                if (maxSteam > 0 && steam >= maxSteam) {
                     return new TelemetryTarget(pos.immutable(), StatusColor.AMBER, name,
-                            "BUFFER FULL", "FE buffer full | " + dimStr,
-                            storedFe, maxFe, net, fluidLabel, false);
+                            "STEAM BUFFER FULL", "Steam buffer full | " + dimStr,
+                            0L, 0L, 0, fluidLabel, false);
                 }
-                String diag = ctrl.getActiveGeneration() > 0
-                        ? String.format(Locale.US, "+%,d FE/t | %s", ctrl.getActiveGeneration(), dimStr)
+                String diag = ctrl.getActiveSteamGeneration() > 0
+                        ? String.format(Locale.US, "+%,d mB/t Steam | %s", ctrl.getActiveSteamGeneration(), dimStr)
                         : dimStr;
                 return new TelemetryTarget(pos.immutable(), StatusColor.CYAN, name,
                         null, diag,
-                        storedFe, maxFe, net, fluidLabel, false);
+                        0L, 0L, 0, fluidLabel, false);
             }
             if (stateFormed) {
                 return new TelemetryTarget(pos.immutable(), StatusColor.CYAN, name,
@@ -518,9 +516,10 @@ public final class TelemetryVisorClientRenderer {
         if (be instanceof ReactorSteamPortBlockEntity sPort) {
             NuclearReactorBlockEntity ctrl = sPort.getController();
             if (ctrl != null && ctrl.isMultiblockFormed()) {
-                fluidLabel = String.format(Locale.US, "Steam: %,d mB | HW: %,d mB", ctrl.getSteamAmount(), ctrl.getCoolantAmount());
+                fluidLabel = String.format(Locale.US, "Steam: %,d / %,d mB | HW: %,d mB",
+                        ctrl.getSteamAmount(), ctrl.getMaxSteamCapacity(), ctrl.getCoolantAmount());
                 return new TelemetryTarget(pos.immutable(), StatusColor.CYAN, name,
-                        null, "Reactor Steam Port Online", ctrl.getStoredEnergy(), ctrl.getMaxEnergy(), 0, fluidLabel, false);
+                        null, "Reactor Steam Port Online", 0L, 0L, 0, fluidLabel, false);
             }
             return new TelemetryTarget(pos.immutable(), StatusColor.RED, name,
                     "INCOMPLETE MULTIBLOCK", "Incomplete Multiblock",

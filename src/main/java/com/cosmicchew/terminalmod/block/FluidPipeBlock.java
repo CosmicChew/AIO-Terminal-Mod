@@ -47,17 +47,20 @@ public class FluidPipeBlock extends AbstractConduitBlock {
 
     public FluidPipeTier getTier() { return tier; }
 
-    public static boolean canConnectTo(LevelReader level, BlockPos pos, Direction direction) {
+    public boolean canConnectToSide(LevelReader level, BlockPos pos, Direction direction) {
         BlockPos neighborPos = pos.relative(direction);
         BlockState neighborState = level.getBlockState(neighborPos);
         Block neighborBlock = neighborState.getBlock();
         Direction opp = direction.getOpposite();
 
-        // 1. Peer Fluid Pipes / Universal Cables
-        if (neighborBlock instanceof FluidPipeBlock) {
-            return true;
+        // 1. Peer Fluid Pipes (keep pressurized Steam Pipe networks separate from liquid pipe networks) / Universal Cables
+        if (neighborBlock instanceof FluidPipeBlock neighborPipe) {
+            return neighborPipe.getTier().isSteamPipe() == this.tier.isSteamPipe();
         }
         if (neighborBlock instanceof UniversalCableBlock) {
+            if (this.tier.isSteamPipe()) {
+                return false;
+            }
             if (level.getBlockEntity(neighborPos) instanceof UniversalCableBlockEntity neighborBe) {
                 if (neighborBe.getSideMode(opp) == CableSideMode.DISABLED || !neighborBe.isFluidChannelEnabled(opp)) {
                     return false;
@@ -76,6 +79,35 @@ public class FluidPipeBlock extends AbstractConduitBlock {
         return false;
     }
 
+    public static boolean canConnectTo(LevelReader level, BlockPos pos, Direction direction) {
+        BlockState selfState = level.getBlockState(pos);
+        if (selfState.getBlock() instanceof FluidPipeBlock selfPipe) {
+            return selfPipe.canConnectToSide(level, pos, direction);
+        }
+        BlockPos neighborPos = pos.relative(direction);
+        BlockState neighborState = level.getBlockState(neighborPos);
+        Block neighborBlock = neighborState.getBlock();
+        Direction opp = direction.getOpposite();
+        if (neighborBlock instanceof FluidPipeBlock) {
+            return true;
+        }
+        if (neighborBlock instanceof UniversalCableBlock) {
+            if (level.getBlockEntity(neighborPos) instanceof UniversalCableBlockEntity neighborBe) {
+                if (neighborBe.getSideMode(opp) == CableSideMode.DISABLED || !neighborBe.isFluidChannelEnabled(opp)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        if (level instanceof Level lvl) {
+            if (lvl.getCapability(Capabilities.Fluid.BLOCK, neighborPos, opp) != null
+                    || lvl.getCapability(Capabilities.Fluid.BLOCK, neighborPos, null) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -83,7 +115,7 @@ public class FluidPipeBlock extends AbstractConduitBlock {
         BlockPos pos = context.getClickedPos();
         BlockState state = this.defaultBlockState();
         for (Direction dir : Direction.values()) {
-            state = state.setValue(getPropertyForDirection(dir), canConnectTo(level, pos, dir));
+            state = state.setValue(getPropertyForDirection(dir), canConnectToSide(level, pos, dir));
         }
         return state;
     }
@@ -153,7 +185,7 @@ public class FluidPipeBlock extends AbstractConduitBlock {
             lvl.invalidateCapabilities(pos);
         }
         notifyConnectedPipes(level, pos);
-        return state.setValue(getPropertyForDirection(direction), canConnectTo(level, pos, direction));
+        return state.setValue(getPropertyForDirection(direction), canConnectToSide(level, pos, direction));
     }
 
     @Override
@@ -170,7 +202,7 @@ public class FluidPipeBlock extends AbstractConduitBlock {
         if (!level.isClientSide()) {
             BlockState updated = state;
             for (Direction dir : Direction.values()) {
-                updated = updated.setValue(getPropertyForDirection(dir), canConnectTo(level, pos, dir));
+                updated = updated.setValue(getPropertyForDirection(dir), canConnectToSide(level, pos, dir));
             }
             if (updated != state) {
                 level.setBlock(pos, updated, 3);

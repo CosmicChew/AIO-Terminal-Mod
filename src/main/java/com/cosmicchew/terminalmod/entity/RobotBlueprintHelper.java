@@ -1,5 +1,7 @@
 package com.cosmicchew.terminalmod.entity;
 
+import com.cosmicchew.terminalmod.block.multiblock.AioMultiblockDefinition;
+import com.cosmicchew.terminalmod.block.multiblock.AioMultiblockRegistry;
 import com.cosmicchew.terminalmod.block.multiblock.MultiblockBlueprintRegistry;
 import com.cosmicchew.terminalmod.item.ConstructorRobotData;
 import com.cosmicchew.terminalmod.item.StructureBlueprintData;
@@ -33,10 +35,12 @@ public final class RobotBlueprintHelper {
             customSteps.sort(Comparator.comparingInt(s -> s.pos().getY()));
             return customSteps;
         }
-        int size = Math.clamp(task.size(), 3, 18);
         Direction facing = task.facing().getAxis().isHorizontal() ? task.facing() : Direction.SOUTH;
-        var worldEntries = MultiblockBlueprintRegistry.buildWorldBlueprint(
-                task.structureType(), task.origin(), size, facing);
+        AioMultiblockDefinition def = AioMultiblockRegistry.getByType(task.structureType());
+        var worldEntries = (def != null)
+                ? def.buildOrderedWorldPlan(task.origin(), task.size(), facing)
+                : MultiblockBlueprintRegistry.buildWorldBlueprint(
+                        task.structureType(), task.origin(), Math.clamp(task.size(), 3, 18), facing);
         List<PlacementStep> steps = new ArrayList<>(worldEntries.size());
         for (var entry : worldEntries) {
             steps.add(new PlacementStep(entry.pos(), entry.state()));
@@ -55,10 +59,12 @@ public final class RobotBlueprintHelper {
 
     /**
      * Generates a canonical {@link StructureBlueprintData} for one of the built-in multiblocks:
-     * 0 = AIO Nuclear Reactor (3..18), 1 = AIO Power Bank (3..18), 3 = AIO Orbital Space Elevator (11x9x11).
+     * 0 = AIO Nuclear Reactor (3..18), 1 = AIO Power Bank (3..18),
+     * 3 = AIO Orbital Space Elevator (11x9x11), 4 = AIO Steam Turbine (5..18).
      */
     public static StructureBlueprintData buildBuiltinBlueprint(int structureType, int size) {
-        int clamped = Math.clamp(size, 3, 18);
+        int minSize = (structureType == MultiblockBlueprintRegistry.STRUCTURE_STEAM_TURBINE) ? 5 : 3;
+        int clamped = Math.clamp(size, minSize, 18);
         var localEntries = MultiblockBlueprintRegistry.buildLocalBlueprint(structureType, clamped, Direction.SOUTH);
         Map<BlockState, Integer> paletteMap = new LinkedHashMap<>();
         List<BlockState> palette = new ArrayList<>();
@@ -81,9 +87,12 @@ public final class RobotBlueprintHelper {
                     entries
             );
         }
-        String label = (structureType == MultiblockBlueprintRegistry.STRUCTURE_POWER_BANK
-                ? "AIO Power Bank "
-                : "AIO Nuclear Reactor ") + clamped + "x" + clamped + "x" + clamped;
+        String prefix = switch (structureType) {
+            case MultiblockBlueprintRegistry.STRUCTURE_POWER_BANK -> "AIO Power Bank ";
+            case MultiblockBlueprintRegistry.STRUCTURE_STEAM_TURBINE -> "AIO Steam Turbine ";
+            default -> "AIO Nuclear Reactor ";
+        };
+        String label = prefix + clamped + "x" + clamped + "x" + clamped;
         return new StructureBlueprintData(
                 label,
                 new BlockPos(clamped, clamped, clamped),

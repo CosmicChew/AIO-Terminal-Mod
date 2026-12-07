@@ -3240,6 +3240,9 @@ public class TerminalMenu extends AbstractContainerMenu {
         for (Map.Entry<TerminalBlockEntity.AvailableDrive, List<StoredItemStack>> entry : assignedItems.entrySet()) {
             TerminalBlockEntity.AvailableDrive d = entry.getKey();
             ItemDiskDriveItem.saveItems(player.level().registryAccess(), d.drive(), entry.getValue());
+            if (d.drive().getItem() instanceof ItemDiskDriveItem driveItem && driveItem.getTier().isCreative()) {
+                ItemDiskDriveItem.ensureStockedCreativeDrive(player.level().registryAccess(), d.drive(), true);
+            }
             d.saver().accept(d.drive());
             d.markDirty().run();
         }
@@ -3290,6 +3293,9 @@ public class TerminalMenu extends AbstractContainerMenu {
         for (Map.Entry<TerminalBlockEntity.AvailableDrive, List<StoredFluidStack>> entry : assignedFluids.entrySet()) {
             TerminalBlockEntity.AvailableDrive d = entry.getKey();
             FluidDiskDriveItem.saveFluids(d.drive(), entry.getValue());
+            if (d.drive().getItem() instanceof FluidDiskDriveItem fDrive && fDrive.getTier().isCreative()) {
+                FluidDiskDriveItem.ensureStockedCreativeFluidDrive(d.drive(), true);
+            }
             d.saver().accept(d.drive());
             d.markDirty().run();
         }

@@ -333,6 +333,7 @@ public final class MultiblockBlueprintRegistry {
         int structureType = switch (mode) {
             case 1 -> STRUCTURE_POWER_BANK;
             case 2 -> STRUCTURE_SPACE_ELEVATOR;
+            case 3 -> STRUCTURE_STEAM_TURBINE;
             default -> STRUCTURE_REACTOR;
         };
         int casing = 0, glass = 0, fuel = 0, graphite = 0, cap = 0, port = 0;

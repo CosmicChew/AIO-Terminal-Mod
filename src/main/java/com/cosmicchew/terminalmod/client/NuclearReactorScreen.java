@@ -93,17 +93,19 @@ public class NuclearReactorScreen extends AbstractContainerScreen<NuclearReactor
         graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y, 0.0F, 0.0F, this.imageWidth, this.imageHeight, 256, 256);
         graphics.fill(x + 3, y + 2, x + this.imageWidth - 3, y + 4, tier.getTrimColor());
 
-        // 1. Energy Bar (8, 18, 12x48)
-        int ex = x + 8, ey = y + 18, ew = 12, eh = 48;
-        drawOutline(graphics, ex - 1, ey - 1, ew + 2, eh + 2, 0xFF373737);
-        graphics.fill(ex, ey, ex + ew, ey + eh, 0xFF1A1214);
-        float eRatio = Math.clamp((float) this.menu.getEnergy() / (float) Math.max(1, this.menu.getMaxEnergy()), 0.0F, 1.0F);
-        int eFill = Math.round(eh * eRatio);
-        if (eFill > 0) {
-            int fy = ey + (eh - eFill);
-            graphics.fill(ex, fy, ex + ew, ey + eh, 0xFFB81E1E);
-            graphics.fill(ex + 1, fy, ex + 3, ey + eh, 0xFFFF6E6E);
-            graphics.fill(ex, fy, ex + ew, fy + 1, 0xFFFFB8B8);
+        // 1. Superheated Steam Output Buffer (8, 18, 12x48)
+        int sx = x + 8, sy = y + 18, sw = 12, sh = 48;
+        drawOutline(graphics, sx - 1, sy - 1, sw + 2, sh + 2, 0xFF94A3B8);
+        graphics.fill(sx, sy, sx + sw, sy + sh, 0xFF14181E);
+        int steam = this.menu.getSteamAmount();
+        int maxSteam = this.menu.getMaxSteamCapacity();
+        if (steam > 0) {
+            float sRatio = Math.clamp((float) steam / (float) Math.max(1, maxSteam), 0.0F, 1.0F);
+            int sFill = Math.max(1, Math.round(sh * sRatio));
+            int fTop = sy + (sh - sFill);
+            graphics.fill(sx, fTop, sx + sw, sy + sh, 0xFFD8F3FF);
+            graphics.fill(sx + 1, fTop, sx + 3, sy + sh, 0xFFFFFFFF);
+            graphics.fill(sx, fTop, sx + sw, fTop + 1, 0xFFFFFFFF);
         }
 
         // 2. Heavy Water Coolant Tank (26, 18, 14x48)
@@ -139,8 +141,8 @@ public class NuclearReactorScreen extends AbstractContainerScreen<NuclearReactor
         int tempColor = (temp >= 850) ? 0xFFFF3B2E : (temp >= 550 ? 0xFF42D66A : 0xFF3FA6E8);
         graphics.fill(tx, ty + (th - tFill), tx + tw, ty + th, tempColor);
 
-        // 4. Fuel Burn Bar (76, 38, 34x10)
-        int fx = x + 76, fy = y + 38, fw = 34, fh = 10;
+        // 4. Fuel Burn Bar (74, 38, 32x10)
+        int fx = x + 74, fy = y + 38, fw = 32, fh = 10;
         drawOutline(graphics, fx - 1, fy - 1, fw + 2, fh + 2, 0xFF373737);
         graphics.fill(fx, fy, fx + fw, fy + fh, 0xFF1A201A);
         int remFuel = this.menu.getFuelRemaining();
@@ -163,29 +165,34 @@ public class NuclearReactorScreen extends AbstractContainerScreen<NuclearReactor
         }
 
         // 5. Status Line
+        boolean steamFull = steam >= maxSteam;
+        boolean depletedFull = this.menu.slots.size() > NuclearReactorMenu.SLOT_DEPLETED
+                && this.menu.slots.get(NuclearReactorMenu.SLOT_DEPLETED).getItem().getCount() >= 64;
         Component statusComp = switch (this.menu.getStatus()) {
             case NuclearReactorBlockEntity.STATUS_ACTIVE ->
-                    Component.literal(String.format(Locale.US, "+%,d FE/t", this.menu.getActiveGeneration())).withStyle(ChatFormatting.GREEN);
+                    Component.literal(String.format(Locale.US, "+%,d mB/t Steam", this.menu.getActiveSteamGeneration())).withStyle(ChatFormatting.AQUA);
             case NuclearReactorBlockEntity.STATUS_OVERHEAT_THROTTLED ->
                     Component.literal("THROTTLED (NO COOLANT)").withStyle(ChatFormatting.RED);
             case NuclearReactorBlockEntity.STATUS_REDSTONE_OFF ->
                     Component.literal("REDSTONE DISABLED").withStyle(ChatFormatting.YELLOW);
             case NuclearReactorBlockEntity.STATUS_OUTPUT_FULL ->
-                    Component.literal("DEPLETED SLOT FULL").withStyle(ChatFormatting.GOLD);
+                    Component.literal(steamFull ? "STEAM BUFFER FULL" : (depletedFull ? "DEPLETED SLOT FULL" : "OUTPUT FULL")).withStyle(ChatFormatting.GOLD);
+            case NuclearReactorBlockEntity.STATUS_SCRAMMED ->
+                    Component.literal("SCRAMMED").withStyle(ChatFormatting.RED);
             case NuclearReactorBlockEntity.STATUS_INCOMPLETE ->
                     Component.translatable("gui.aioterminalmod.reactor.status.incomplete").withStyle(ChatFormatting.RED);
             default -> Component.literal("IDLE").withStyle(ChatFormatting.GRAY);
         };
-        int sw = this.font.width(statusComp);
-        graphics.text(this.font, statusComp, x + 90 - sw / 2, y + 57, 0xFFFFFFFF, false);
+        int statusW = this.font.width(statusComp);
+        graphics.text(this.font, statusComp, x + 90 - statusW / 2, y + 57, 0xFFFFFFFF, false);
 
         // Tooltips
-        if (inside(mouseX, mouseY, ex, ey, ew, eh)) {
+        if (inside(mouseX, mouseY, sx, sy, sw, sh)) {
             graphics.setComponentTooltipForNextFrame(this.font, List.of(
-                    Component.literal("Reactor Buffer (" + tier.getDisplayName() + ")").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
-                    Component.literal(String.format(Locale.US, "%,d / %,d FE", this.menu.getEnergy(), this.menu.getMaxEnergy())).withStyle(ChatFormatting.WHITE),
-                    Component.literal(String.format(Locale.US, "Output: +%,d FE/t (Peak: %,d FE/t)",
-                            this.menu.getActiveGeneration(), NuclearReactorBlockEntity.getPeakGeneration(tier))).withStyle(ChatFormatting.GREEN)
+                    Component.literal("Superheated Steam Buffer (" + tier.getDisplayName() + ")").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                    Component.literal(String.format(Locale.US, "%,d / %,d mB", steam, maxSteam)).withStyle(ChatFormatting.WHITE),
+                    Component.literal(String.format(Locale.US, "Output: +%,d mB/t", this.menu.getActiveSteamGeneration())).withStyle(ChatFormatting.GREEN),
+                    Component.literal("Pipe via Pressurized Steam Pipes to a Steam Turbine").withStyle(ChatFormatting.GRAY)
             ), mouseX, mouseY);
         } else if (inside(mouseX, mouseY, cx, cy, cw, ch)) {
             graphics.setComponentTooltipForNextFrame(this.font, List.of(

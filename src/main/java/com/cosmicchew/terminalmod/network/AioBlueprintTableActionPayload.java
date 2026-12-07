@@ -55,7 +55,8 @@ public record AioBlueprintTableActionPayload(
             switch (payload.action()) {
                 case ACTION_IMPRINT_BUILTIN -> {
                     int type = payload.arg0();
-                    int size = Math.clamp(payload.arg1(), 3, 9);
+                    int minSize = (type == com.cosmicchew.terminalmod.block.multiblock.MultiblockBlueprintRegistry.STRUCTURE_STEAM_TURBINE) ? 5 : 3;
+                    int size = Math.clamp(payload.arg1(), minSize, 9);
                     StructureBlueprintData bp = RobotBlueprintHelper.buildBuiltinBlueprint(type, size);
                     if (!payload.text().isBlank()) {
                         bp = bp.withName(payload.text());

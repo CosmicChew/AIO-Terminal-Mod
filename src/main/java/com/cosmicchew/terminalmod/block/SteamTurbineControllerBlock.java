@@ -1,7 +1,8 @@
 package com.cosmicchew.terminalmod.block;
 
 import com.cosmicchew.terminalmod.block.entity.SteamTurbineControllerBlockEntity;
-import com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer;
+import com.cosmicchew.terminalmod.block.multiblock.IMultiblockPreviewProvider;
+import com.cosmicchew.terminalmod.block.multiblock.MultiblockBlueprintRegistry;
 import com.cosmicchew.terminalmod.init.ModBlockEntities;
 import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
 import net.minecraft.ChatFormatting;
@@ -30,10 +31,30 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Controller block for the Industrial Steam Turbine multiblock (3x3x3 to 18x18x18).
  */
-public class SteamTurbineControllerBlock extends Block implements EntityBlock {
+public class SteamTurbineControllerBlock extends Block implements EntityBlock, IMultiblockPreviewProvider {
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     public static final BooleanProperty FORMED = BooleanProperty.create("formed");
+
+    @Override
+    public int getBlueprintStructureType() {
+        return MultiblockBlueprintRegistry.STRUCTURE_STEAM_TURBINE;
+    }
+
+    @Override
+    public Direction getPreviewFacing(BlockState state) {
+        return state.hasProperty(FACING) ? state.getValue(FACING) : Direction.SOUTH;
+    }
+
+    @Override
+    public boolean isPreviewFormed(BlockState state, Level level, BlockPos pos) {
+        return state.hasProperty(FORMED) && state.getValue(FORMED);
+    }
+
+    @Override
+    public int getMinPreviewSize() {
+        return 5;
+    }
 
     public SteamTurbineControllerBlock(Properties properties) {
         super(properties);
@@ -93,15 +114,18 @@ public class SteamTurbineControllerBlock extends Block implements EntityBlock {
                 }
             }
         } else if (player.isShiftKeyDown() || (state.hasProperty(FORMED) && !state.getValue(FORMED))) {
-            boolean shown = ReactorSilhouetteRenderer.toggleAutoGuideAt(
-                    level, pos, hitResult.getDirection(), ReactorSilhouetteRenderer.BlueprintType.STEAM_TURBINE);
+            Direction ctrlFacing = getPreviewFacing(state);
+            boolean shown = com.cosmicchew.terminalmod.client.render.MultiblockSilhouetteRenderer.toggleForController(
+                    level, pos, state, hitResult.getDirection());
             if (player.isShiftKeyDown()) {
                 if (shown) {
-                    int s = ReactorSilhouetteRenderer.getSelectedSize();
-                    player.sendSystemMessage(Component.literal("Steam Turbine: Projected " + s + "x" + s + "x" + s + " silhouette.")
+                    int s = Math.max(5, com.cosmicchew.terminalmod.client.render.MultiblockSilhouetteRenderer.getSelectedSize());
+                    player.sendSystemMessage(Component.translatable(
+                                    "aioterminalmod.message.steam_turbine.silhouette_projected",
+                                    s, s, s, ctrlFacing.getName())
                             .withStyle(ChatFormatting.AQUA));
                 } else {
-                    player.sendSystemMessage(Component.literal("Steam Turbine: Build silhouette hidden.")
+                    player.sendSystemMessage(Component.translatable("aioterminalmod.message.steam_turbine.silhouette_hidden")
                             .withStyle(ChatFormatting.YELLOW));
                 }
             }

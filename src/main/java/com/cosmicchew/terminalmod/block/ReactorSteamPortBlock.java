@@ -4,7 +4,6 @@ import com.cosmicchew.terminalmod.block.entity.NuclearReactorBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.ReactorSteamPortBlockEntity;
 import com.cosmicchew.terminalmod.block.multiblock.MultiblockHelper;
 import com.cosmicchew.terminalmod.block.multiblock.NuclearReactorMultiblock;
-import com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer;
 import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -141,10 +140,11 @@ public class ReactorSteamPortBlock extends Block implements EntityBlock {
                     NuclearReactorBlockEntity.sendDiagnosticToPlayer(level, player, diag);
                 }
             } else if (ctrl == null || player.isShiftKeyDown()) {
-                boolean shown = ReactorSilhouetteRenderer.toggleAutoGuideAt(
-                        level, pos, hitResult.getDirection(), ReactorSilhouetteRenderer.BlueprintType.NUCLEAR_REACTOR);
+                boolean shown = com.cosmicchew.terminalmod.client.render.MultiblockSilhouetteRenderer.toggleAutoGuideAt(
+                        level, pos, hitResult.getDirection(),
+                        com.cosmicchew.terminalmod.client.render.MultiblockSilhouetteRenderer.BlueprintType.NUCLEAR_REACTOR);
                 if (shown) {
-                    int s = ReactorSilhouetteRenderer.getSelectedSize();
+                    int s = com.cosmicchew.terminalmod.client.render.MultiblockSilhouetteRenderer.getSelectedSize();
                     player.sendSystemMessage(Component.translatable("aioterminalmod.message.reactor.port_silhouette", s, s, s)
                             .withStyle(ChatFormatting.AQUA));
                 } else {

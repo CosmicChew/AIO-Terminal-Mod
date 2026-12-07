@@ -61,7 +61,8 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
     public static final int SLOT_WASTE = 2;
     public static final int TOTAL_SLOTS = 3;
     public static final int COOLANT_CAPACITY = 16_000;
-    public static final int STEAM_CAPACITY = 128_000;
+    public static final int STEAM_CAPACITY = 64_000;
+    public static final int MAX_STEAM_CAPACITY = 10_000_000;
     public static final int DATA_COUNT = 17;
 
     public static final int STATUS_IDLE = 0;
@@ -86,14 +87,13 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
     private final MachineTier tier;
     private final NonNullList<ItemStack> items = NonNullList.withSize(TOTAL_SLOTS, ItemStack.EMPTY);
 
-    private int storedEnergy = 0;
     private int coolantAmount = 0;
     private int steamAmount = 0;
     private int fuelBurnRemaining = 0;
     private int fuelBurnMax = 4000;
     private int temperature = 200; // 200 = ambient 20C, 650 = optimal 65C, 950 = throttled 95C
     private boolean activeFuelIsMox = false;
-    private int activeGeneration = 0;
+    private int activeSteamGeneration = 0;
     private int status = STATUS_IDLE;
     private int redstoneMode = REDSTONE_IGNORED;
     private int scramMode = SCRAM_OFF;
@@ -109,18 +109,18 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
     protected final ContainerData dataAccess = new ContainerData() {
         @Override
         public int get(int index) {
-            int maxE = getMaxEnergy();
+            int maxSteam = getMaxSteamCapacity();
             return switch (index) {
-                case 0 -> storedEnergy & 0xFFFF;
-                case 1 -> (storedEnergy >>> 16) & 0xFFFF;
-                case 2 -> maxE & 0xFFFF;
-                case 3 -> (maxE >>> 16) & 0xFFFF;
+                case 0 -> steamAmount & 0xFFFF;
+                case 1 -> (steamAmount >>> 16) & 0xFFFF;
+                case 2 -> maxSteam & 0xFFFF;
+                case 3 -> (maxSteam >>> 16) & 0xFFFF;
                 case 4 -> coolantAmount;
                 case 5 -> fuelBurnRemaining;
                 case 6 -> fuelBurnMax;
                 case 7 -> temperature;
-                case 8 -> activeGeneration & 0xFFFF;
-                case 9 -> (activeGeneration >>> 16) & 0xFFFF;
+                case 8 -> activeSteamGeneration & 0xFFFF;
+                case 9 -> (activeSteamGeneration >>> 16) & 0xFFFF;
                 case 10 -> status;
                 case 11 -> redstoneMode;
                 case 12 -> tier.getTierIndex();
@@ -136,18 +136,16 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
         public void set(int index, int value) {
             int u = value & 0xFFFF;
             switch (index) {
-                case 0 -> storedEnergy = (storedEnergy & ~0xFFFF) | u;
-                case 1 -> storedEnergy = (storedEnergy & 0xFFFF) | (u << 16);
+                case 0, 13 -> steamAmount = (steamAmount & ~0xFFFF) | u;
+                case 1, 14 -> steamAmount = (steamAmount & 0xFFFF) | (u << 16);
                 case 4 -> coolantAmount = value;
                 case 5 -> fuelBurnRemaining = value;
                 case 6 -> fuelBurnMax = value;
                 case 7 -> temperature = value;
-                case 8 -> activeGeneration = (activeGeneration & ~0xFFFF) | u;
-                case 9 -> activeGeneration = (activeGeneration & 0xFFFF) | (u << 16);
+                case 8 -> activeSteamGeneration = (activeSteamGeneration & ~0xFFFF) | u;
+                case 9 -> activeSteamGeneration = (activeSteamGeneration & 0xFFFF) | (u << 16);
                 case 10 -> status = value;
                 case 11 -> redstoneMode = value;
-                case 13 -> steamAmount = (steamAmount & ~0xFFFF) | u;
-                case 14 -> steamAmount = (steamAmount & 0xFFFF) | (u << 16);
                 case 15 -> scramMode = value;
                 case 16 -> scrammed = (value != 0);
                 default -> {}
@@ -160,34 +158,7 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
         }
     };
 
-    private final EnergyHandler energyHandler = new EnergyHandler() {
-        @Override
-        public long getAmountAsLong() {
-            return isMultiblockFormed() ? storedEnergy : 0L;
-        }
-
-        @Override
-        public long getCapacityAsLong() {
-            return isMultiblockFormed() ? getMaxEnergy() : 0L;
-        }
-
-        @Override
-        public int insert(int amount, TransactionContext transaction) {
-            return 0;
-        }
-
-        @Override
-        public int extract(int amount, TransactionContext transaction) {
-            if (!isMultiblockFormed() || amount <= 0 || storedEnergy <= 0) return 0;
-            int toExtract = Math.min(amount, Math.min(storedEnergy, getMaxExtract()));
-            if (toExtract <= 0) return 0;
-            new RootCommitJournal(() -> {
-                storedEnergy -= toExtract;
-                setChanged();
-            }).updateSnapshots(transaction);
-            return toExtract;
-        }
-    };
+    // Pure thermal Superheated Steam generator (FE is produced exclusively by the Industrial Steam Turbine)
 
     private final ResourceHandler<FluidResource> coolantHandler = new ResourceHandler<>() {
         @Override
@@ -264,7 +235,7 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
         @Override
         public long getCapacityAsLong(int index, FluidResource resource) {
             return switch (index) {
-                case 0 -> STEAM_CAPACITY;
+                case 0 -> getMaxSteamCapacity();
                 case 1 -> COOLANT_CAPACITY;
                 default -> 0L;
             };
@@ -307,6 +278,19 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
 
     public int getSteamAmount() { return steamAmount; }
 
+    public int getMaxSteamCapacity() {
+        if (!formed || mbMaxX < mbMinX || mbMaxY < mbMinY || mbMaxZ < mbMinZ) {
+            return STEAM_CAPACITY;
+        }
+        long vol = (long) (mbMaxX - mbMinX + 1) * (mbMaxY - mbMinY + 1) * (mbMaxZ - mbMinZ + 1);
+        if (vol <= 27L) return STEAM_CAPACITY;
+        if (vol >= 5832L) return MAX_STEAM_CAPACITY;
+        long scaled = STEAM_CAPACITY + ((vol - 27L) * (MAX_STEAM_CAPACITY - STEAM_CAPACITY)) / (5832L - 27L);
+        return (int) Math.clamp(scaled, STEAM_CAPACITY, MAX_STEAM_CAPACITY);
+    }
+
+    public int getActiveSteamGeneration() { return activeSteamGeneration; }
+
     public void consumeSteam(int amount) {
         if (amount > 0) {
             this.steamAmount = Math.max(0, this.steamAmount - amount);
@@ -326,7 +310,6 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
     }
 
     public MachineTier getTier() { return tier; }
-    public int getStoredEnergy() { return storedEnergy; }
     public int getCoolantAmount() { return coolantAmount; }
     public boolean isFormed() { return formed; }
     public boolean isMultiblockFormed() { return formed && multiblock.valid(); }
@@ -361,7 +344,7 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
     public int getFuelBurnRemaining() { return fuelBurnRemaining; }
     public int getFuelBurnMax() { return fuelBurnMax; }
     public int getTemperature() { return temperature; }
-    public int getActiveGeneration() { return activeGeneration; }
+    public int getActiveGeneration() { return activeSteamGeneration; }
     public int getStatus() { return status; }
     public int getRedstoneMode() { return redstoneMode; }
 
@@ -379,7 +362,7 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
         this.scrammed = !this.scrammed;
         if (this.scrammed) {
             this.status = STATUS_SCRAMMED;
-            this.activeGeneration = 0;
+            this.activeSteamGeneration = 0;
         }
         syncToClient();
     }
@@ -623,11 +606,6 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
     public int getMaxExtract() { return getPeakGeneration() * 4; }
 
     @Nullable
-    public EnergyHandler getEnergyHandler(@Nullable Direction side) {
-        return isMultiblockFormed() ? this.energyHandler : null;
-    }
-
-    @Nullable
     public ResourceHandler<FluidResource> getFluidResourceHandler(@Nullable Direction side) {
         return isMultiblockFormed() ? this.coolantHandler : null;
     }
@@ -683,7 +661,7 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
                 this.status = STATUS_INCOMPLETE;
                 changed = true;
             }
-            this.activeGeneration = 0;
+            this.activeSteamGeneration = 0;
             if (this.temperature > 200) {
                 this.temperature = Math.max(200, this.temperature - 5);
                 changed = true;
@@ -698,7 +676,7 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
             return;
         }
 
-        int maxE = getMaxEnergy();
+        int maxSteam = getMaxSteamCapacity();
 
         boolean powered = level.hasNeighborSignal(pos);
         boolean redstoneAllowed = switch (redstoneMode) {
@@ -709,7 +687,7 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
 
         if (!redstoneAllowed) {
             this.status = STATUS_REDSTONE_OFF;
-            this.activeGeneration = 0;
+            this.activeSteamGeneration = 0;
             if (this.temperature > 200) {
                 this.temperature = Math.max(200, this.temperature - 5);
                 changed = true;
@@ -719,14 +697,14 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
                 || (this.scramMode == SCRAM_LOW_COOLANT && this.coolantAmount < (COOLANT_CAPACITY / 10))) {
             this.scrammed = true;
             this.status = STATUS_SCRAMMED;
-            this.activeGeneration = 0;
+            this.activeSteamGeneration = 0;
             if (this.temperature > 200) {
                 this.temperature = Math.max(200, this.temperature - 6);
                 changed = true;
             }
         } else {
             // Try loading a new fuel rod if empty and outputs have room
-            if (this.fuelBurnRemaining <= 0 && this.storedEnergy < maxE && this.steamAmount < STEAM_CAPACITY) {
+            if (this.fuelBurnRemaining <= 0 && this.steamAmount < maxSteam) {
                 ItemStack fuel = this.items.get(SLOT_FUEL);
                 if (isValidFuelRod(fuel)) {
                     if (canAcceptDepletedRod()) {
@@ -737,15 +715,15 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
                         changed = true;
                     } else {
                         this.status = STATUS_OUTPUT_FULL;
-                        this.activeGeneration = 0;
+                        this.activeSteamGeneration = 0;
                     }
                 }
             }
 
             if (this.fuelBurnRemaining > 0) {
-                if (this.steamAmount >= STEAM_CAPACITY || this.storedEnergy >= maxE) {
+                if (this.steamAmount >= maxSteam) {
                     this.status = STATUS_OUTPUT_FULL;
-                    this.activeGeneration = 0;
+                    this.activeSteamGeneration = 0;
                 } else {
                     int coolantNeed = getEffectiveCoolantPerTick();
                     if (this.coolantAmount >= coolantNeed) {
@@ -755,12 +733,10 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
                         double moxMult = this.activeFuelIsMox ? 1.5 : 1.0;
                         double tempFactor = Math.max(0.5, this.temperature / 650.0);
                         double modFactor = Math.min(2.0, multiblock.computeOutputMultiplier());
-                        int steamGen = (int) Math.round(coolantNeed * 25.0 * tempFactor * modFactor * moxMult);
-                        this.steamAmount = Math.min(STEAM_CAPACITY, this.steamAmount + steamGen);
+                        int steamGen = Math.max(1, (int) Math.round(coolantNeed * 25.0 * tempFactor * modFactor * moxMult));
+                        this.activeSteamGeneration = steamGen;
+                        this.steamAmount = Math.min(maxSteam, this.steamAmount + steamGen);
                         this.fuelBurnRemaining--;
-                        int gen = (int) Math.min((long) Integer.MAX_VALUE, Math.round(getPeakGeneration() * moxMult));
-                        this.activeGeneration = gen;
-                        this.storedEnergy = (int) Math.min((long) maxE, (long) this.storedEnergy + gen);
                         // Stabilize temperature near optimal 650 (65C); MOX runs hotter (+50% heat)
                         int baseTarget = this.activeFuelIsMox ? 820 : 650;
                         int targetTemp = Math.max(550, baseTarget - multiblock.adjacentGraphite() * 4);
@@ -777,11 +753,9 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
                         }
                         changed = true;
                     } else {
-                        // Safe Overheat Throttled Mode: pauses rod burn, outputs 10% trickle, never explodes
+                        // Safe Overheat Throttled Mode: pauses rod burn and steam generation, never explodes
                         this.status = STATUS_OVERHEAT_THROTTLED;
-                        int trickle = Math.max(10, getPeakGeneration() / 10);
-                        this.activeGeneration = trickle;
-                        this.storedEnergy = (int) Math.min((long) maxE, (long) this.storedEnergy + trickle);
+                        this.activeSteamGeneration = 0;
                         int heatStep = Math.min(20, 5 + Math.max(0, multiblock.fuelRods() - 1));
                         if (this.temperature < 950) {
                             this.temperature = Math.min(950, this.temperature + heatStep);
@@ -793,32 +767,10 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
                 if (this.status != STATUS_OUTPUT_FULL) {
                     this.status = STATUS_IDLE;
                 }
-                this.activeGeneration = 0;
+                this.activeSteamGeneration = 0;
                 if (this.temperature > 200) {
                     this.temperature = Math.max(200, this.temperature - 4);
                     changed = true;
-                }
-            }
-        }
-
-        // Auto-push FE to all 6 neighbors
-        if (this.storedEnergy > 0) {
-            int budget = Math.min(getMaxExtract(), this.storedEnergy);
-            for (Direction dir : Direction.values()) {
-                if (budget <= 0 || this.storedEnergy <= 0) break;
-                BlockPos targetPos = pos.relative(dir);
-                if (!FtbSecurityCompat.canAutomateAt(level, pos, targetPos)) continue;
-                EnergyHandler neighbor = level.getCapability(Capabilities.Energy.BLOCK, targetPos, dir.getOpposite());
-                if (neighbor != null) {
-                    try (Transaction tx = Transaction.open(null)) {
-                        int accepted = neighbor.insert(budget, tx);
-                        if (accepted > 0) {
-                            tx.commit();
-                            this.storedEnergy -= accepted;
-                            budget -= accepted;
-                            changed = true;
-                        }
-                    }
                 }
             }
         }
@@ -923,9 +875,9 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
-        output.putInt("StoredEnergy", storedEnergy);
         output.putInt("Coolant", coolantAmount);
         output.putInt("SteamAmount", steamAmount);
+        output.putInt("ActiveSteamGen", activeSteamGeneration);
         output.putInt("FuelBurnRemaining", fuelBurnRemaining);
         output.putInt("FuelBurnMax", fuelBurnMax);
         output.putInt("Temperature", temperature);
@@ -946,9 +898,8 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        this.storedEnergy = Math.max(0, Math.min(getMaxEnergy(), input.getIntOr("StoredEnergy", 0)));
         this.coolantAmount = Math.max(0, Math.min(COOLANT_CAPACITY, input.getIntOr("Coolant", 0)));
-        this.steamAmount = Math.max(0, Math.min(STEAM_CAPACITY, input.getIntOr("SteamAmount", 0)));
+        this.steamAmount = Math.max(0, Math.min(MAX_STEAM_CAPACITY, input.getIntOr("SteamAmount", 0)));
         this.fuelBurnRemaining = Math.max(0, input.getIntOr("FuelBurnRemaining", 0));
         this.fuelBurnMax = Math.max(1, input.getIntOr("FuelBurnMax", getRodBurnTicks(tier)));
         this.temperature = Math.max(200, Math.min(1000, input.getIntOr("Temperature", 200)));
@@ -957,7 +908,7 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
         this.scrammed = input.getBooleanOr("Scrammed", false);
         this.formed = input.getBooleanOr("Formed", false);
         this.activeFuelIsMox = input.getBooleanOr("ActiveFuelMox", false);
-        this.activeGeneration = Math.max(0, input.getIntOr("ActiveGeneration", this.activeGeneration));
+        this.activeSteamGeneration = Math.max(0, input.getIntOr("ActiveSteamGen", this.activeSteamGeneration));
         this.status = Math.max(0, input.getIntOr("Status", this.status));
         this.mbMinX = input.getIntOr("MbMinX", 0);
         this.mbMinY = input.getIntOr("MbMinY", 0);
@@ -976,10 +927,9 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
     @Override
     public CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
-        tag.putInt("StoredEnergy", storedEnergy);
         tag.putInt("Coolant", coolantAmount);
         tag.putInt("SteamAmount", steamAmount);
-        tag.putInt("ActiveGeneration", activeGeneration);
+        tag.putInt("ActiveSteamGen", activeSteamGeneration);
         tag.putInt("Status", status);
         tag.putBoolean("Formed", formed);
         tag.putInt("MbMinX", mbMinX);

@@ -29,17 +29,19 @@ public record ConstructorRobotSyncPayload(
         int stepIdx,
         int stepTotal,
         Optional<BlockPos> terminalPos,
+        boolean terminalAutocraftReady,
         String missingItemName,
         List<ConstructorRobotData.RobotBuildTask> tasks,
         List<ManifestEntry> manifest
 ) implements CustomPacketPayload {
 
-    public record ManifestEntry(ItemStack stack, int required, int inCargo, int inTerminal) {
+    public record ManifestEntry(ItemStack stack, int required, int inCargo, int inTerminal, boolean craftable) {
         public static final StreamCodec<RegistryFriendlyByteBuf, ManifestEntry> STREAM_CODEC = StreamCodec.composite(
                 ItemStack.OPTIONAL_STREAM_CODEC, ManifestEntry::stack,
                 ByteBufCodecs.VAR_INT, ManifestEntry::required,
                 ByteBufCodecs.VAR_INT, ManifestEntry::inCargo,
                 ByteBufCodecs.VAR_INT, ManifestEntry::inTerminal,
+                ByteBufCodecs.BOOL, ManifestEntry::craftable,
                 ManifestEntry::new
         );
     }
@@ -62,6 +64,7 @@ public record ConstructorRobotSyncPayload(
                     int stepIdx = buf.readVarInt();
                     int stepTotal = buf.readVarInt();
                     Optional<BlockPos> termPos = buf.readBoolean() ? Optional.of(buf.readBlockPos()) : Optional.empty();
+                    boolean autocraftReady = buf.readBoolean();
                     String missingItemName = buf.readUtf(128);
                     int taskCount = Math.min(buf.readVarInt(), 64);
                     List<ConstructorRobotData.RobotBuildTask> tasks = new ArrayList<>(taskCount);
@@ -73,7 +76,7 @@ public record ConstructorRobotSyncPayload(
                     for (int i = 0; i < manCount; i++) {
                         manifest.add(ManifestEntry.STREAM_CODEC.decode(buf));
                     }
-                    return new ConstructorRobotSyncPayload(entityId, energy, maxEnergy, cellTierIndex, status, running, stepIdx, stepTotal, termPos, missingItemName, tasks, manifest);
+                    return new ConstructorRobotSyncPayload(entityId, energy, maxEnergy, cellTierIndex, status, running, stepIdx, stepTotal, termPos, autocraftReady, missingItemName, tasks, manifest);
                 }
 
                 @Override
@@ -88,6 +91,7 @@ public record ConstructorRobotSyncPayload(
                     buf.writeVarInt(value.stepTotal());
                     buf.writeBoolean(value.terminalPos().isPresent());
                     value.terminalPos().ifPresent(buf::writeBlockPos);
+                    buf.writeBoolean(value.terminalAutocraftReady());
                     buf.writeUtf(value.missingItemName() != null ? value.missingItemName() : "", 128);
                     buf.writeVarInt(value.tasks().size());
                     for (var t : value.tasks()) {

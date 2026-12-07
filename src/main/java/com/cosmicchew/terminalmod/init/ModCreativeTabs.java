@@ -389,6 +389,8 @@ public class ModCreativeTabs {
                         output.accept(ModItems.COPPER_FLUID_PIPE_ITEM.get());
                         output.accept(ModItems.PVC_FLUID_PIPE_ITEM.get());
                         output.accept(ModItems.SILICONE_FLUID_PIPE_ITEM.get());
+                        output.accept(ModItems.PRESSURIZED_STEAM_PIPE_ITEM.get());
+                        output.accept(ModItems.HV_PRESSURIZED_STEAM_PIPE_ITEM.get());
                         output.accept(ModItems.INSULATED_POWER_CABLE_ITEM.get());
                         output.accept(ModItems.JACKETED_POWER_CABLE_ITEM.get());
                         output.accept(ModItems.ARMORED_HV_POWER_CABLE_ITEM.get());

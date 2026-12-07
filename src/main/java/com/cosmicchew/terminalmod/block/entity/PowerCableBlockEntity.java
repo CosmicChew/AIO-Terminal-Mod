@@ -241,10 +241,13 @@ public class PowerCableBlockEntity extends BlockEntity {
                         canRec = source.insert(1, testTx);
                     }
                     if (canExt > 0 && canRec == 0) {
-                        // Pure energy producer (generators, creative cells, etc.)
+                        // Pure energy producer (Steam Turbine, generators, solar panels, creative cells, etc.)
                         desiredPull = Math.min(space, maxTransfer);
-                    } else if (canExt > 0) {
-                        // Bidirectional energy buffer / battery / third-party cable: pull smoothly only when neighbor > local
+                    } else if (canExt > 0 && !(neighborBe instanceof PowerBankPortBlockEntity)
+                            && !(neighborBe instanceof PowerBankBlockEntity)
+                            && !(neighborBe instanceof EnergyCellBlockEntity)
+                            && !(neighborBe instanceof TerminalBlockEntity)) {
+                        // Third-party bidirectional conduit/battery: only equalize if not an AIO storage sink
                         long neighborEnergy = source.getAmountAsLong();
                         if (neighborEnergy > this.storedEnergy) {
                             long halfDiff = Math.max(1L, (neighborEnergy - this.storedEnergy) / 2L);
@@ -298,17 +301,21 @@ public class PowerCableBlockEntity extends BlockEntity {
                     continue;
                 }
 
-                // External energy consumer (Terminal, Drive Bay, Energy Cell, modded machines/cables, etc.)
+                // External energy consumer (Power Bank, Terminal, Drive Bay, Energy Cell, modded machines/cables, etc.)
                 EnergyHandler target = getEnergyHandlerAt(level, neighborPos, dir.getOpposite());
                 if (target != null) {
                     int queryAmount = Math.min(this.storedEnergy, maxTransfer);
-                    if (mode == CableSideMode.NORMAL) {
+                    boolean isStorageSink = (neighborBe instanceof PowerBankPortBlockEntity)
+                            || (neighborBe instanceof PowerBankBlockEntity)
+                            || (neighborBe instanceof EnergyCellBlockEntity)
+                            || (neighborBe instanceof TerminalBlockEntity);
+                    if (mode == CableSideMode.NORMAL && !isStorageSink) {
                         int canExt;
                         try (Transaction testTx = Transaction.open(null)) {
                             canExt = target.extract(1, testTx);
                         }
                         if (canExt > 0) {
-                            // Bidirectional buffer/cable in NORMAL mode: only push excess energy to prevent ping-pong
+                            // Third-party bidirectional cable/buffer in NORMAL mode: only push excess energy to prevent ping-pong
                             long targetEnergy = target.getAmountAsLong();
                             if (this.storedEnergy <= targetEnergy) {
                                 continue;
@@ -370,7 +377,7 @@ public class PowerCableBlockEntity extends BlockEntity {
                     BlockEntity nBe = level.getBlockEntity(neighborPos);
                     if (nBe instanceof PowerCableBlockEntity peerCable) {
                         if (this.storedEnergy > peerCable.storedEnergy) {
-                            int diff = (this.storedEnergy - peerCable.storedEnergy) / 2;
+                            int diff = (this.storedEnergy - peerCable.storedEnergy + 1) / 2;
                             int toSend = Math.min(diff, Math.min(this.storedEnergy, maxTransfer));
                             int peerSpace = Math.max(0, peerCable.getEffectiveCapacity() - peerCable.storedEnergy);
                             toSend = Math.min(toSend, peerSpace);

@@ -50,7 +50,9 @@ public class ModBlockEntities {
                             ModBlocks.FLUID_PIPE.get(),
                             ModBlocks.COPPER_FLUID_PIPE.get(),
                             ModBlocks.PVC_FLUID_PIPE.get(),
-                            ModBlocks.SILICONE_FLUID_PIPE.get()
+                            ModBlocks.SILICONE_FLUID_PIPE.get(),
+                            ModBlocks.PRESSURIZED_STEAM_PIPE.get(),
+                            ModBlocks.HV_PRESSURIZED_STEAM_PIPE.get()
                     )
             );
 

@@ -35,12 +35,27 @@ import java.util.List;
 /**
  * Tiered Nuclear Reactor block (Basic -> Ultimate) consuming Uranium Fuel Rods and Heavy Water coolant.
  */
-public class NuclearReactorBlock extends Block implements EntityBlock {
+public class NuclearReactorBlock extends Block implements EntityBlock, com.cosmicchew.terminalmod.block.multiblock.IMultiblockPreviewProvider {
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     public static final BooleanProperty FORMED = BooleanProperty.create("formed");
 
     private final MachineTier tier;
+
+    @Override
+    public int getBlueprintStructureType() {
+        return com.cosmicchew.terminalmod.block.multiblock.MultiblockBlueprintRegistry.STRUCTURE_REACTOR;
+    }
+
+    @Override
+    public Direction getPreviewFacing(BlockState state) {
+        return state.hasProperty(FACING) ? state.getValue(FACING) : Direction.SOUTH;
+    }
+
+    @Override
+    public boolean isPreviewFormed(BlockState state, Level level, BlockPos pos) {
+        return state.hasProperty(FORMED) && state.getValue(FORMED);
+    }
 
     public NuclearReactorBlock(Properties properties, MachineTier tier) {
         super(properties);
@@ -123,12 +138,11 @@ public class NuclearReactorBlock extends Block implements EntityBlock {
                 }
             }
         } else if (player.isShiftKeyDown() || (state.hasProperty(FORMED) && !state.getValue(FORMED))) {
-            boolean shown = com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer.toggleAutoGuideAt(
-                    level, pos, hitResult.getDirection(),
-                    com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer.BlueprintType.NUCLEAR_REACTOR);
+            boolean shown = com.cosmicchew.terminalmod.client.render.MultiblockSilhouetteRenderer.toggleForController(
+                    level, pos, state, hitResult.getDirection());
             if (player.isShiftKeyDown()) {
                 if (shown) {
-                    int s = com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer.getSelectedSize();
+                    int s = com.cosmicchew.terminalmod.client.render.MultiblockSilhouetteRenderer.getSelectedSize();
                     player.sendSystemMessage(Component.translatable("aioterminalmod.message.reactor.port_silhouette", s, s, s)
                             .withStyle(ChatFormatting.AQUA));
                 } else {

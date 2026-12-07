@@ -455,11 +455,6 @@ public class TerminalMod {
                     (be, side) -> be.getEnergyHandler(side)
             );
             event.registerBlockEntity(
-                    Capabilities.Energy.BLOCK,
-                    ModBlockEntities.NUCLEAR_REACTOR_BLOCK_ENTITY.get(),
-                    (be, side) -> be.getEnergyHandler(side)
-            );
-            event.registerBlockEntity(
                     Capabilities.Fluid.BLOCK,
                     ModBlockEntities.NUCLEAR_REACTOR_BLOCK_ENTITY.get(),
                     (be, side) -> be.getFluidResourceHandler(side)
@@ -472,11 +467,6 @@ public class TerminalMod {
             event.registerBlockEntity(
                     Capabilities.Energy.BLOCK,
                     ModBlockEntities.CHARGE_STATION_PLATE_BLOCK_ENTITY.get(),
-                    (be, side) -> be.getEnergyHandler(side)
-            );
-            event.registerBlockEntity(
-                    Capabilities.Energy.BLOCK,
-                    ModBlockEntities.REACTOR_PORT_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
             );
             event.registerBlockEntity(

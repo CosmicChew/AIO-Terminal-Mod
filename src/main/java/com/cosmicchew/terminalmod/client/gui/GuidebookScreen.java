@@ -843,16 +843,13 @@ public class GuidebookScreen extends Screen {
     private boolean isMultiblock3DChapter() {
         if (this.selectedChapterIndex < 0 || this.selectedChapterIndex >= GuidebookChapter.CHAPTERS.size()) return false;
         String id = GuidebookChapter.CHAPTERS.get(this.selectedChapterIndex).id();
-        return "multiblock_structure_index".equals(id)
-                || "power_bank_multiblock".equals(id)
-                || "aio_orbital_space_elevator".equals(id);
+        return com.cosmicchew.terminalmod.block.multiblock.AioMultiblockRegistry.getByChapterId(id) != null;
     }
 
     private int getActive3DMode() {
         String id = GuidebookChapter.CHAPTERS.get(this.selectedChapterIndex).id();
-        if ("power_bank_multiblock".equals(id)) return 1;
-        if ("aio_orbital_space_elevator".equals(id)) return 2;
-        return 0;
+        var def = com.cosmicchew.terminalmod.block.multiblock.AioMultiblockRegistry.getByChapterId(id);
+        return def != null ? def.guidebookMode() : 0;
     }
 
     private void reset3DView() {
@@ -862,7 +859,9 @@ public class GuidebookScreen extends Screen {
     }
 
     private int renderMultiblock3DWidget(GuiGraphicsExtractor graphics, int curY, int mouseX, int mouseY, int mode) {
-        int size = (mode == 2) ? 11 : PREVIEW_SIZES[this.previewSizeIndex];
+        int minSizeIdx = (mode == 3) ? 1 : 0;
+        int effectiveSizeIdx = Math.max(minSizeIdx, this.previewSizeIndex);
+        int size = (mode == 2) ? 11 : PREVIEW_SIZES[effectiveSizeIdx];
         int maxLayer = (mode == 2) ? 9 : size;
         this.previewLayerFilter = Mth.clamp(this.previewLayerFilter, 0, maxLayer);
 
@@ -899,7 +898,17 @@ public class GuidebookScreen extends Screen {
             MultiblockPreviewPipRenderer.BlockRole hoveredRole = pickHovered3DBlock(
                     mode, size, this.previewLayerFilter, mouseX, mouseY);
             if (hoveredRole != null && hoveredRole != MultiblockPreviewPipRenderer.BlockRole.AIR) {
-                String blockKey = (mode == 2)
+                String blockKey = (mode == 3)
+                        ? switch (hoveredRole) {
+                            case CASING -> "block.aioterminalmod.turbine_casing";
+                            case GLASS -> "block.aioterminalmod.turbine_glass";
+                            case PORT -> "block.aioterminalmod.steam_turbine_port";
+                            case CONTROLLER -> "block.aioterminalmod.steam_turbine_controller";
+                            case FUEL_ROD -> "block.aioterminalmod.turbine_rotor_blade";
+                            case GRAPHITE -> "block.aioterminalmod.turbine_copper_coil";
+                            default -> "";
+                        }
+                        : (mode == 2)
                         ? switch (hoveredRole) {
                             case CASING -> "block.aioterminalmod.aio_reinforced_titanium_truss";
                             case GRAPHITE -> "block.aioterminalmod.aio_carbon_tether_cable_block";
@@ -941,16 +950,16 @@ public class GuidebookScreen extends Screen {
 
         // Controls row: [Min] [-] 5x5x5 [+] [Max] | [All] [-] L:All [+] | [Rst]
         int bx = this.viewX;
-        drawMiniBtn(graphics, bx, curY, 22, 13, "Min", mouseX, mouseY, this.previewSizeIndex > 0);
+        drawMiniBtn(graphics, bx, curY, 22, 13, "Min", mouseX, mouseY, effectiveSizeIdx > minSizeIdx);
         bx += 24;
-        drawMiniBtn(graphics, bx, curY, 13, 13, "-", mouseX, mouseY, this.previewSizeIndex > 0);
+        drawMiniBtn(graphics, bx, curY, 13, 13, "-", mouseX, mouseY, effectiveSizeIdx > minSizeIdx);
         bx += 15;
         String sizeLabel = size + "x" + size + "x" + size;
         graphics.centeredText(this.font, sizeLabel, bx + 18, curY + 3, 0xFF00E5FF);
         bx += 38;
-        drawMiniBtn(graphics, bx, curY, 13, 13, "+", mouseX, mouseY, this.previewSizeIndex < PREVIEW_SIZES.length - 1);
+        drawMiniBtn(graphics, bx, curY, 13, 13, "+", mouseX, mouseY, effectiveSizeIdx < PREVIEW_SIZES.length - 1);
         bx += 15;
-        drawMiniBtn(graphics, bx, curY, 22, 13, "Max", mouseX, mouseY, this.previewSizeIndex < PREVIEW_SIZES.length - 1);
+        drawMiniBtn(graphics, bx, curY, 22, 13, "Max", mouseX, mouseY, effectiveSizeIdx < PREVIEW_SIZES.length - 1);
         bx += 25;
 
         drawMiniBtn(graphics, bx, curY, 20, 13, "All", mouseX, mouseY, this.previewLayerFilter != 0);
@@ -968,7 +977,10 @@ public class GuidebookScreen extends Screen {
 
         // Required block count summary
         int[] counts = countBlueprintBlocks(mode, size, this.previewLayerFilter);
-        String summary = (mode == 1)
+        String summary = (mode == 3)
+                ? String.format("Casing:%d  Glass:%d  Rotor:%d  Coil:%d  Port:%d  Ctrl:1",
+                        counts[0], counts[1], counts[2], counts[3], counts[5])
+                : (mode == 1)
                 ? String.format("Casing:%d  Core:%d  Bushing:%d  Port:%d  Ctrl:1",
                         counts[0], counts[3], counts[4], counts[5])
                 : String.format("Casing:%d  Glass:%d  Fuel:%d  Graphite:%d  Cap:%d  Port:%d",
@@ -999,18 +1011,19 @@ public class GuidebookScreen extends Screen {
             this.isDragging3DPreview = true;
             return true;
         }
-        int size = PREVIEW_SIZES[this.previewSizeIndex];
+        int minSizeIdx = (getActive3DMode() == 3) ? 1 : 0;
+        int size = PREVIEW_SIZES[Math.max(minSizeIdx, this.previewSizeIndex)];
         int cy = this.previewCtrlY;
         int bx = this.viewX;
         if (insideRect(mx, my, bx, cy, 22, 13)) {
-            this.previewSizeIndex = 0;
+            this.previewSizeIndex = minSizeIdx;
             this.previewLayerFilter = 0;
             playClickSound();
             return true;
         }
         bx += 24;
         if (insideRect(mx, my, bx, cy, 13, 13)) {
-            this.previewSizeIndex = Math.max(0, this.previewSizeIndex - 1);
+            this.previewSizeIndex = Math.max(minSizeIdx, this.previewSizeIndex - 1);
             this.previewLayerFilter = Mth.clamp(this.previewLayerFilter, 0, PREVIEW_SIZES[this.previewSizeIndex]);
             playClickSound();
             return true;

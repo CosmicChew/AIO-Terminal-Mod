@@ -2,10 +2,14 @@ package com.cosmicchew.terminalmod.block.entity;
 
 import com.cosmicchew.terminalmod.block.CableSideMode;
 import com.cosmicchew.terminalmod.block.FluidPipeBlock;
+import com.cosmicchew.terminalmod.block.FluidPipeTier;
 import com.cosmicchew.terminalmod.block.TerminalBlock;
 import com.cosmicchew.terminalmod.block.UniversalCableBlock;
 import com.cosmicchew.terminalmod.config.ServerConfig;
 import com.cosmicchew.terminalmod.init.ModBlockEntities;
+import com.cosmicchew.terminalmod.init.ModFluids;
+import com.cosmicchew.terminalmod.init.ModTags;
+import com.cosmicchew.terminalmod.material.FluidType;
 import com.cosmicchew.terminalmod.menu.FluidPipeMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -266,12 +270,14 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
         @Override
         public boolean isValid(int index, FluidResource resource) {
             if (index != 0 || resource.isEmpty()) return false;
+            if (!canTransportFluid(resource)) return false;
             return bufferedFluid.isEmpty() || bufferedAmount <= 0 || bufferedFluid.equals(resource);
         }
 
         @Override
         public int insert(int index, FluidResource resource, int amount, TransactionContext transaction) {
             if (index != 0 || resource.isEmpty() || amount <= 0) return 0;
+            if (!canTransportFluid(resource)) return 0;
             if (!bufferedFluid.isEmpty() && bufferedAmount > 0 && !bufferedFluid.equals(resource)) return 0;
 
             int cap = getEffectiveBufferCapacity();
@@ -341,14 +347,30 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
         return getFaceConfig(face).getStackUpgradeCount();
     }
 
+    public FluidPipeTier getTier() {
+        return (getBlockState().getBlock() instanceof FluidPipeBlock fpb) ? fpb.getTier() : FluidPipeTier.BASIC;
+    }
+
+    public static boolean isSteamFluid(FluidResource res) {
+        if (res == null || res.isEmpty()) return false;
+        Fluid f = res.getFluid();
+        return f == ModFluids.SOURCES.get(FluidType.STEAM).get()
+                || f.defaultFluidState().is(ModTags.Fluids.commonFluidTag("steam"));
+    }
+
+    public boolean canTransportFluid(FluidResource res) {
+        if (res == null || res.isEmpty()) return false;
+        return getTier().isSteamPipe() ? isSteamFluid(res) : !isSteamFluid(res);
+    }
+
     public int getEffectiveTransferAmount(Direction face) {
-        return getFaceConfig(face).getEffectiveTransferAmount();
+        return Math.max(getTier().getTransferRate(), getFaceConfig(face).getEffectiveTransferAmount());
     }
 
     public int getEffectiveBufferCapacity() {
-        int max = Math.max(BUFFER_CAPACITY, ServerConfig.getFluidPipeTransferRate());
+        int max = Math.max(BUFFER_CAPACITY, Math.max(getTier().getBufferCapacity(), ServerConfig.getFluidPipeTransferRate()));
         for (Direction dir : Direction.values()) {
-            max = Math.max(max, getFaceConfig(dir).getEffectiveTransferAmount());
+            max = Math.max(max, getEffectiveTransferAmount(dir));
         }
         return max;
     }
@@ -652,13 +674,17 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
                 BlockState neighborState = level.getBlockState(neighborPos);
                 Block neighborBlock = neighborState.getBlock();
 
-                // 1. Traverse across contiguous Fluid Pipes and fluid-enabled Universal Cables
-                if (neighborBlock instanceof FluidPipeBlock) {
-                    if (visitedPipes.add(neighborPos)) {
+                // 1. Traverse across contiguous Fluid Pipes (matching steam vs liquid network) and fluid-enabled Universal Cables
+                if (neighborBlock instanceof FluidPipeBlock neighborPipe) {
+                    if (neighborPipe.getTier().isSteamPipe() == this.getTier().isSteamPipe()
+                            && visitedPipes.add(neighborPos)) {
                         queue.add(neighborPos);
                     }
                     continue;
                 } else if (neighborBlock instanceof UniversalCableBlock) {
+                    if (this.getTier().isSteamPipe()) {
+                        continue;
+                    }
                     BlockEntity neighborBe = level.getBlockEntity(neighborPos);
                     if (neighborBe instanceof UniversalCableBlockEntity uce
                             && uce.isFluidChannelEnabled(dir.getOpposite())
@@ -878,11 +904,23 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
 
         // Execute each face strictly independently using its own Mode, Filter, Routing, Rate, and Upgrades
         NetworkSnapshot sharedSnapshot = null;
+        boolean steamPipe = getTier().isSteamPipe();
         for (Direction face : Direction.values()) {
             FaceConfig cfg = getFaceConfig(face);
             PipeMode faceMode = cfg.getMode();
+            boolean autoExtractSteam = false;
             if (faceMode == PipeMode.PASSIVE) {
-                continue; // Normal = passive pass-through only
+                if (steamPipe) {
+                    BlockEntity adjBe = level.getBlockEntity(this.worldPosition.relative(face));
+                    if (adjBe instanceof ReactorSteamPortBlockEntity
+                            || adjBe instanceof ReactorPortBlockEntity
+                            || adjBe instanceof NuclearReactorBlockEntity) {
+                        autoExtractSteam = true;
+                    }
+                }
+                if (!autoExtractSteam) {
+                    continue; // Normal = passive pass-through only
+                }
             }
 
             int speedUpgrades = cfg.getSpeedUpgradeCount();
@@ -891,8 +929,8 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
                 continue;
             }
 
-            int effectiveRate = cfg.getEffectiveTransferAmount();
-            if (faceMode == PipeMode.EXTRACT) {
+            int effectiveRate = getEffectiveTransferAmount(face);
+            if (faceMode == PipeMode.EXTRACT || autoExtractSteam) {
                 if (sharedSnapshot == null) {
                     sharedSnapshot = discoverNetwork(level, this.worldPosition);
                 }
@@ -930,6 +968,7 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
             long availableInSlot = srcHandler.getAmountAsLong(slot);
             if (availableInSlot <= 0L) continue;
 
+            if (!canTransportFluid(res)) continue;
             if (!cfg.matchesFilter(res)) continue;
 
             int maxPull = (int) Math.min(availableInSlot, remainingRateBudget);
@@ -1081,7 +1120,8 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
                 long availableInSlot = srcHandler.getAmountAsLong(slot);
                 if (availableInSlot <= 0L) continue;
 
-                if (!cfg.matchesFilter(res)) continue;
+                if (!canTransportFluid(res)) continue;
+            if (!cfg.matchesFilter(res)) continue;
 
                 // Exact remaining free space for this specific fluid (maxCapacity - currentAmount)
                 long remainingSpace = computeExactFreeSpace(level, destPos, destHandler, res);

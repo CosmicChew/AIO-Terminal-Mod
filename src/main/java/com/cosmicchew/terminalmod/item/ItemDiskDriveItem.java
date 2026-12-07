@@ -124,8 +124,57 @@ public class ItemDiskDriveItem extends Item {
         return items;
     }
 
+    public static final long CREATIVE_STOCK_AMOUNT = 10_000L;
+    private static final int CREATIVE_STOCK_VERSION = 2;
+    private static volatile List<Item> cachedNonCreativeModItems;
+
     /**
-     * Builds a Creative Item Storage Drive pre-stocked with 64 of every non-creative
+     * Returns true if the given item is a creative-only item, block, cell, or drive
+     * that must be excluded from the Creative Item Storage Drive's auto-populated stock.
+     */
+    public static boolean isCreativeOnlyItem(Identifier id, Item item) {
+        if (item == null || item == Items.AIR) return true;
+        if (item instanceof CreativeTerminalBlockItem
+                || item instanceof CreativeTerminalItem
+                || item instanceof CreativeEnergyCellItem) {
+            return true;
+        }
+        if (item instanceof ItemDiskDriveItem d && d.getTier().isCreative()) return true;
+        if (item instanceof FluidDiskDriveItem d && d.getTier().isCreative()) return true;
+        if (item instanceof PowerBankDriveItem d && d.getTier().isCreative()) return true;
+        if (item instanceof FluidTankItem t
+                && t.getBlock() instanceof com.cosmicchew.terminalmod.block.FluidTankBlock ft
+                && ft.getTier().isCreative()) {
+            return true;
+        }
+        if (item instanceof MekSuitUpgradeCardItem) {
+            return false;
+        }
+        String path = id.getPath().toLowerCase(java.util.Locale.ROOT);
+        return path.startsWith("creative_") || path.contains("creative");
+    }
+
+    /**
+     * Lazily resolves and caches all non-creative {@code aioterminalmod} items.
+     */
+    public static List<Item> getNonCreativeModItems() {
+        List<Item> cached = cachedNonCreativeModItems;
+        if (cached != null) return cached;
+        List<Item> resolved = new ArrayList<>();
+        for (var entry : BuiltInRegistries.ITEM.entrySet()) {
+            Identifier id = entry.getKey().identifier();
+            if (!TerminalMod.MODID.equals(id.getNamespace())) continue;
+            Item item = entry.getValue();
+            if (isCreativeOnlyItem(id, item)) continue;
+            resolved.add(item);
+        }
+        List<Item> immutable = List.copyOf(resolved);
+        cachedNonCreativeModItems = immutable;
+        return immutable;
+    }
+
+    /**
+     * Builds a Creative Item Storage Drive pre-stocked with 10,000 (10K) of every non-creative
      * {@code aioterminalmod} item/block.
      */
     public static ItemStack createStockedCreativeDriveStack(HolderLookup.Provider registries) {
@@ -135,34 +184,69 @@ public class ItemDiskDriveItem extends Item {
     }
 
     /**
-     * Populates an empty Creative Item Storage Drive with 64 of every non-creative
-     * {@code aioterminalmod} item/block if it does not already contain stored items.
+     * Populates a Creative Item Storage Drive with 10,000 (10K) of every non-creative
+     * {@code aioterminalmod} item/block if unstocked or outdated.
      */
     public static void ensureStockedCreativeDrive(HolderLookup.Provider registries, ItemStack driveStack) {
+        ensureStockedCreativeDrive(registries, driveStack, false);
+    }
+
+    /**
+     * Ensures a Creative Item Storage Drive has at least 10,000 (10K) of every non-creative
+     * {@code aioterminalmod} item/block, optionally replenishing extracted items.
+     */
+    public static void ensureStockedCreativeDrive(HolderLookup.Provider registries, ItemStack driveStack, boolean replenishExisting) {
         if (driveStack.isEmpty() || !(driveStack.getItem() instanceof ItemDiskDriveItem drive) || !drive.getTier().isCreative()) {
             return;
         }
         CustomData customData = driveStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
         CompoundTag existingTag = customData.copyTag();
-        if (existingTag.contains("DriveItems")) {
-            ListTag existingList = existingTag.getList("DriveItems").orElse(new ListTag());
-            if (!existingList.isEmpty()) {
-                return;
+        int stockVersion = existingTag.getIntOr("CreativeStockVersion", 0);
+        boolean hasItems = existingTag.contains("DriveItems")
+                && !existingTag.getList("DriveItems").orElse(new ListTag()).isEmpty();
+        if (hasItems && stockVersion >= CREATIVE_STOCK_VERSION && !replenishExisting) {
+            return;
+        }
+
+        java.util.Map<Item, StoredItemStack> byItem = new java.util.LinkedHashMap<>();
+        List<StoredItemStack> extraEntries = new ArrayList<>();
+        if (hasItems) {
+            for (StoredItemStack s : loadItems(registries, driveStack)) {
+                if (s.isEmpty()) continue;
+                Item item = s.getPrototype().getItem();
+                Identifier id = BuiltInRegistries.ITEM.getKey(item);
+                if (TerminalMod.MODID.equals(id.getNamespace())) {
+                    if (isCreativeOnlyItem(id, item)) continue;
+                    if (!s.getPrototype().isComponentsPatchEmpty()) {
+                        extraEntries.add(s);
+                    } else {
+                        byItem.merge(item, s, (a, b) -> {
+                            a.setCount(Math.max(a.getCount(), b.getCount()));
+                            return a;
+                        });
+                    }
+                } else {
+                    extraEntries.add(s);
+                }
             }
         }
 
         List<StoredItemStack> stocked = new ArrayList<>();
         int slotIdx = 0;
-        for (var entry : BuiltInRegistries.ITEM.entrySet()) {
-            Identifier id = entry.getKey().identifier();
-            if (!TerminalMod.MODID.equals(id.getNamespace())) continue;
-            Item item = entry.getValue();
-            if (item == Items.AIR) continue;
-            String path = id.getPath().toLowerCase(java.util.Locale.ROOT);
-            if (path.startsWith("creative_") || path.contains("creative")) continue;
-            stocked.add(new StoredItemStack(slotIdx++, new ItemStack(item), 10_000L));
+        for (Item item : getNonCreativeModItems()) {
+            StoredItemStack existing = byItem.get(item);
+            long count = existing != null ? Math.max(existing.getCount(), CREATIVE_STOCK_AMOUNT) : CREATIVE_STOCK_AMOUNT;
+            stocked.add(new StoredItemStack(slotIdx++, new ItemStack(item), count));
         }
+        for (StoredItemStack extra : extraEntries) {
+            stocked.add(new StoredItemStack(slotIdx++, extra.getPrototype(), extra.getCount()));
+        }
+
         saveItems(registries, driveStack, stocked);
+        CustomData updated = driveStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag updatedTag = updated.copyTag();
+        updatedTag.putInt("CreativeStockVersion", CREATIVE_STOCK_VERSION);
+        driveStack.set(DataComponents.CUSTOM_DATA, CustomData.of(updatedTag));
     }
 
     public static void saveItems(HolderLookup.Provider registries, ItemStack driveStack, List<StoredItemStack> items) {
@@ -478,6 +562,8 @@ public class ItemDiskDriveItem extends Item {
             tooltipAdder.accept(Component.literal("Total Items Stored: ")
                     .withStyle(ChatFormatting.GRAY)
                     .append(Component.literal(formatCount(totalItems.get())).withStyle(ChatFormatting.GREEN)));
+            tooltipAdder.accept(Component.literal("• Pre-stocked with 10K of every non-creative AIO item")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE));
         } else {
             long usedBytes = tier.calculateUsedBytes((int) usedSlots.get(), totalItems.get());
             int percent = (totalBytes > 0) ? (int) Math.min(100, (usedBytes * 100) / totalBytes) : 0;

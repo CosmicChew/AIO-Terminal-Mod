@@ -270,6 +270,7 @@ public class AioSpaceElevatorControllerBlockEntity extends BlockEntity implement
         if (level == null) {
             return new SpaceElevatorMultiblock.ValidationResult(false, worldPosition, worldPosition, List.of(), List.of(), "No level");
         }
+        boolean wasFormed = this.formed;
         var res = SpaceElevatorMultiblock.validate(level, worldPosition);
         this.formed = res.valid();
         this.corePos = res.corePos();
@@ -286,8 +287,84 @@ public class AioSpaceElevatorControllerBlockEntity extends BlockEntity implement
                 && getBlockState().getValue(AioSpaceElevatorControllerBlock.FORMED) != this.formed) {
             level.setBlock(worldPosition, getBlockState().setValue(AioSpaceElevatorControllerBlock.FORMED, this.formed), 3);
         }
+        if (!wasFormed && this.formed) {
+            onNewlyFormed(level, res);
+        }
         syncState();
         return res;
+    }
+
+    private void onNewlyFormed(Level level, SpaceElevatorMultiblock.ValidationResult res) {
+        if (level instanceof ServerLevel serverLevel) {
+            net.minecraft.core.particles.DustParticleOptions redDust =
+                    new net.minecraft.core.particles.DustParticleOptions(0xFFFF2A2A, 1.35F);
+            Direction facing = getBlockState().hasProperty(AioSpaceElevatorControllerBlock.FACING)
+                    ? getBlockState().getValue(AioSpaceElevatorControllerBlock.FACING)
+                    : Direction.SOUTH;
+            for (var lb : SpaceElevatorMultiblock.getBlueprintBlocks(facing)) {
+                if (lb.y() == 0 || lb.y() == 8) {
+                    BlockPos wp = SpaceElevatorMultiblock.localToWorld(worldPosition, lb.x(), lb.y(), lb.z(), facing);
+                    serverLevel.sendParticles(redDust, wp.getX() + 0.5, wp.getY() + 0.5, wp.getZ() + 0.5, 3, 0.2, 0.2, 0.2, 0.02);
+                }
+            }
+            level.playSound(null, worldPosition, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.85F, 0.75F);
+            level.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.65F, 1.2F);
+        }
+        Component msg = Component.translatable("aioterminalmod.message.space_elevator.formed")
+                .withStyle(net.minecraft.ChatFormatting.GREEN);
+        for (Player p : level.players()) {
+            if (p.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5) <= 24.0 * 24.0) {
+                p.sendOverlayMessage(msg);
+                p.sendSystemMessage(msg);
+            }
+        }
+    }
+
+    public void runDiagnosticScan(Player player) {
+        if (level == null || level.isClientSide() || !(player instanceof net.minecraft.server.level.ServerPlayer sp)) return;
+        var res = revalidate();
+        if (res.valid()) {
+            sp.sendSystemMessage(Component.translatable("aioterminalmod.message.space_elevator.formed")
+                    .withStyle(net.minecraft.ChatFormatting.GREEN));
+            return;
+        }
+        Direction facing = getBlockState().hasProperty(AioSpaceElevatorControllerBlock.FACING)
+                ? getBlockState().getValue(AioSpaceElevatorControllerBlock.FACING)
+                : Direction.SOUTH;
+        List<BlockPos> positions = new java.util.ArrayList<>();
+        List<Boolean> flags = new java.util.ArrayList<>();
+        List<String> labels = new java.util.ArrayList<>();
+        String firstMissing = null;
+        BlockPos firstPos = null;
+        for (var lb : SpaceElevatorMultiblock.getBlueprintBlocks(facing)) {
+            BlockPos wp = SpaceElevatorMultiblock.localToWorld(worldPosition, lb.x(), lb.y(), lb.z(), facing);
+            BlockState actual = level.getBlockState(wp);
+            if (!actual.is(lb.state().getBlock())) {
+                if (firstMissing == null) {
+                    firstMissing = lb.state().getBlock().getName().getString();
+                    firstPos = wp;
+                }
+                positions.add(wp);
+                flags.add(lb.y() > 0 && lb.y() < 8);
+                labels.add(lb.state().getBlock().getName().getString());
+                if (positions.size() >= 128) break;
+            }
+        }
+        if (firstMissing != null && firstPos != null) {
+            sp.sendSystemMessage(Component.translatable(
+                            "aioterminalmod.message.space_elevator.diagnostic",
+                            firstMissing,
+                            firstPos.getX() - worldPosition.getX(),
+                            firstPos.getY() - worldPosition.getY(),
+                            firstPos.getZ() - worldPosition.getZ())
+                    .withStyle(net.minecraft.ChatFormatting.RED));
+        } else {
+            sp.sendSystemMessage(Component.literal(res.message()).withStyle(net.minecraft.ChatFormatting.RED));
+        }
+        if (!positions.isEmpty()) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+                    sp, new com.cosmicchew.terminalmod.network.ReactorDiagnosticPayload(positions, flags, labels));
+        }
     }
 
     public boolean canLaunchCurrentPhase() {

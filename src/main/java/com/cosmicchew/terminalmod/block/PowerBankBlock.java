@@ -24,8 +24,18 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 
-public class PowerBankBlock extends Block implements EntityBlock {
+public class PowerBankBlock extends Block implements EntityBlock, com.cosmicchew.terminalmod.block.multiblock.IMultiblockPreviewProvider {
     private final PowerBankTier tier;
+
+    @Override
+    public int getBlueprintStructureType() {
+        return com.cosmicchew.terminalmod.block.multiblock.MultiblockBlueprintRegistry.STRUCTURE_POWER_BANK;
+    }
+
+    @Override
+    public boolean isPreviewFormed(BlockState state, Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof PowerBankBlockEntity bank && bank.isFormed();
+    }
 
     public PowerBankBlock(Properties properties, PowerBankTier tier) {
         super(properties);
@@ -91,11 +101,10 @@ public class PowerBankBlock extends Block implements EntityBlock {
                             .withStyle(tier.getChatColor()));
                 }
             } else if (player.isShiftKeyDown() || !bank.isFormed()) {
-                boolean shown = com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer.toggleAutoGuideAt(
-                        level, pos, hitResult.getDirection(),
-                        com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer.BlueprintType.POWER_BANK);
+                boolean shown = com.cosmicchew.terminalmod.client.render.MultiblockSilhouetteRenderer.toggleForController(
+                        level, pos, state, hitResult.getDirection());
                 if (shown) {
-                    int s = com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer.getSelectedSize();
+                    int s = com.cosmicchew.terminalmod.client.render.MultiblockSilhouetteRenderer.getSelectedSize();
                     player.sendOverlayMessage(Component.translatable("aioterminalmod.message.power_bank.port_silhouette", s, s, s)
                             .withStyle(ChatFormatting.AQUA));
                 } else {

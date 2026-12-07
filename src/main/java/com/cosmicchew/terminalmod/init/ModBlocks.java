@@ -176,6 +176,18 @@ public class ModBlocks {
             p -> p.mapColor(MapColor.COLOR_CYAN).strength(1.0F, 4.0F).sound(SoundType.METAL).noOcclusion()
     );
 
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.FluidPipeBlock> PRESSURIZED_STEAM_PIPE = BLOCKS.registerBlock(
+            "pressurized_steam_pipe",
+            p -> new com.cosmicchew.terminalmod.block.FluidPipeBlock(p, com.cosmicchew.terminalmod.block.FluidPipeTier.PRESSURIZED_STEAM),
+            p -> p.mapColor(MapColor.QUARTZ).strength(1.5F, 6.0F).sound(SoundType.METAL).noOcclusion()
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.FluidPipeBlock> HV_PRESSURIZED_STEAM_PIPE = BLOCKS.registerBlock(
+            "hv_pressurized_steam_pipe",
+            p -> new com.cosmicchew.terminalmod.block.FluidPipeBlock(p, com.cosmicchew.terminalmod.block.FluidPipeTier.HV_PRESSURIZED_STEAM),
+            p -> p.mapColor(MapColor.COLOR_PURPLE).strength(2.0F, 8.0F).sound(SoundType.METAL).noOcclusion()
+    );
+
     public static final DeferredBlock<com.cosmicchew.terminalmod.block.ItemPipeBlock> ITEM_PIPE = BLOCKS.registerBlock(
             "item_pipe",
             com.cosmicchew.terminalmod.block.ItemPipeBlock::new,

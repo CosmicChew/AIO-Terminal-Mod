@@ -53,6 +53,9 @@ public enum PowerComponentProvider implements IBlockComponentProvider {
                                 .withStyle(ChatFormatting.GOLD)));
             }
             case "reactor" -> {
+                int steam = data.getIntOr("Steam", 0);
+                int maxSteam = Math.max(1, data.getIntOr("MaxSteam", NuclearReactorBlockEntity.STEAM_CAPACITY));
+                int steamPct = (int) Math.min(100L, (steam * 100L) / maxSteam);
                 int gen = data.getIntOr("Gen", 0);
                 int fuelRem = data.getIntOr("FuelRem", 0);
                 int fuelMax = Math.max(1, data.getIntOr("FuelMax", 4000));
@@ -62,10 +65,11 @@ public enum PowerComponentProvider implements IBlockComponentProvider {
                 int status = data.getIntOr("Status", 0);
 
                 Component statusComp = switch (status) {
-                    case NuclearReactorBlockEntity.STATUS_ACTIVE -> Component.literal("Active (+" + format(gen) + " FE/t)").withStyle(ChatFormatting.GREEN);
-                    case NuclearReactorBlockEntity.STATUS_OVERHEAT_THROTTLED -> Component.literal("Overheat Throttled (+" + format(gen) + " FE/t)").withStyle(ChatFormatting.RED);
+                    case NuclearReactorBlockEntity.STATUS_ACTIVE -> Component.literal("Active (+" + format(gen) + " mB/t Steam)").withStyle(ChatFormatting.AQUA);
+                    case NuclearReactorBlockEntity.STATUS_OVERHEAT_THROTTLED -> Component.literal("Overheat Throttled (No Coolant)").withStyle(ChatFormatting.RED);
                     case NuclearReactorBlockEntity.STATUS_REDSTONE_OFF -> Component.literal("Redstone Disabled").withStyle(ChatFormatting.YELLOW);
-                    case NuclearReactorBlockEntity.STATUS_OUTPUT_FULL -> Component.literal("Depleted Slot Full").withStyle(ChatFormatting.GOLD);
+                    case NuclearReactorBlockEntity.STATUS_OUTPUT_FULL -> Component.literal(steam >= maxSteam ? "Steam Buffer Full" : "Depleted Slot Full").withStyle(ChatFormatting.GOLD);
+                    case NuclearReactorBlockEntity.STATUS_SCRAMMED -> Component.literal("SCRAMMED").withStyle(ChatFormatting.RED);
                     default -> Component.literal("Idle").withStyle(ChatFormatting.GRAY);
                 };
                 tooltip.add(Component.literal("Status: ").withStyle(ChatFormatting.GRAY).append(statusComp));
@@ -75,9 +79,9 @@ public enum PowerComponentProvider implements IBlockComponentProvider {
                 tooltip.add(Component.literal("Coolant: ").withStyle(ChatFormatting.GRAY)
                         .append(Component.literal(format(coolant) + " / " + format(NuclearReactorBlockEntity.COOLANT_CAPACITY) + " mB Heavy Water")
                                 .withStyle(coolant > 0 ? ChatFormatting.AQUA : ChatFormatting.RED)));
-                tooltip.add(Component.literal("Buffer: ").withStyle(ChatFormatting.GRAY)
-                        .append(Component.literal(format(energy) + " / " + format(maxEnergy) + " FE (" + energyPct + "%)")
-                                .withStyle(ChatFormatting.GOLD)));
+                tooltip.add(Component.literal("Steam: ").withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal(format(steam) + " / " + format(maxSteam) + " mB (" + steamPct + "%)")
+                                .withStyle(ChatFormatting.WHITE)));
             }
             case "plate" -> {
                 int transfer = data.getIntOr("Transfer", 0);

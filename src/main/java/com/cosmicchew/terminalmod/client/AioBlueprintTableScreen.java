@@ -25,7 +25,7 @@ import java.util.Map;
 
 public class AioBlueprintTableScreen extends AbstractContainerScreen<AioBlueprintTableMenu> {
     private int activeTab = 0; // 0 = Built-In Generator, 1 = Duplicator / Editor
-    private int selectedType = 0; // 0 = Reactor, 1 = Power Bank, 3 = Space Elevator
+    private int selectedType = 0; // 0 = Reactor, 1 = Power Bank, 3 = Space Elevator, 4 = Steam Turbine
     private int selectedSize = 5; // 3..9
     private int scrollOffset = 0;
 
@@ -64,15 +64,20 @@ public class AioBlueprintTableScreen extends AbstractContainerScreen<AioBlueprin
             this.selectedType = switch (this.selectedType) {
                 case 0 -> 1;
                 case 1 -> 3;
+                case 3 -> 4;
                 default -> 0;
             };
+            if (this.selectedType == 4 && this.selectedSize < 5) {
+                this.selectedSize = 5;
+            }
             b.setMessage(Component.literal(getTypeLabel()));
             refreshWidgetState();
         }).bounds(x + 42, y + 38, 160, 14).build();
         this.addRenderableWidget(this.typeBtn);
 
         this.sizeMinusBtn = Button.builder(Component.literal("-"), b -> {
-            this.selectedSize = Math.max(3, this.selectedSize - 2);
+            int minSize = (this.selectedType == 4) ? 5 : 3;
+            this.selectedSize = Math.max(minSize, this.selectedSize - 2);
         }).bounds(x + 42, y + 55, 16, 14).build();
         this.addRenderableWidget(this.sizeMinusBtn);
 
@@ -132,6 +137,7 @@ public class AioBlueprintTableScreen extends AbstractContainerScreen<AioBlueprin
         return switch (this.selectedType) {
             case 1 -> "AIO Power Bank";
             case 3 -> "AIO Space Elevator";
+            case 4 -> "AIO Steam Turbine";
             default -> "AIO Nuclear Reactor";
         };
     }

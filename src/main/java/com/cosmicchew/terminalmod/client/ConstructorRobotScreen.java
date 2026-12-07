@@ -61,6 +61,8 @@ public class ConstructorRobotScreen extends AbstractContainerScreen<ConstructorR
     private final List<Button> taskTabWidgets = new ArrayList<>();
     private Button startPauseBtn;
     private Button ghostBtn;
+    private Button highlightBtn;
+    private Button craftMissingBtn;
     private EditBox coordXBox;
     private EditBox coordYBox;
     private EditBox coordZBox;
@@ -101,14 +103,18 @@ public class ConstructorRobotScreen extends AbstractContainerScreen<ConstructorR
 
         // Task tab creation controls
         Button typeBtn = Button.builder(typeComponent(this.newType), b -> {
-            this.newType = (this.newType + 1) % 4;
+            this.newType = (this.newType + 1) % 5;
+            if (this.newType == 4 && this.newSize < 5) {
+                this.newSize = 5;
+            }
             b.setMessage(typeComponent(this.newType));
         }).bounds(x + 184, y + 56, 84, 14).build();
         this.addRenderableWidget(typeBtn);
         this.taskTabWidgets.add(typeBtn);
 
         Button sizeMinus = Button.builder(Component.literal("-"), b -> {
-            this.newSize = Math.max(3, this.newSize - 2);
+            int minSize = (this.newType == 4) ? 5 : 3;
+            this.newSize = Math.max(minSize, this.newSize - 2);
         }).bounds(x + 270, y + 56, 16, 14).build();
         this.addRenderableWidget(sizeMinus);
         this.taskTabWidgets.add(sizeMinus);
@@ -162,6 +168,12 @@ public class ConstructorRobotScreen extends AbstractContainerScreen<ConstructorR
         this.addRenderableWidget(this.ghostBtn);
         this.taskTabWidgets.add(this.ghostBtn);
 
+        this.highlightBtn = Button.builder(highlightButtonLabel(), b -> {
+            com.cosmicchew.terminalmod.client.render.ConstructorRobotGhostRenderer.toggleHighlightMissing(this.menu.getEntityId());
+            b.setMessage(highlightButtonLabel());
+        }).bounds(x + 322, y + 57, 50, 12).build();
+        this.addRenderableWidget(this.highlightBtn);
+
         // Stacked action buttons (x = 184, w = 190, h = 15, 4px vertical gap)
         this.startPauseBtn = Button.builder(Component.translatable("gui.aioterminalmod.robot.start"), b -> {
             ConstructorRobotSyncPayload sync = getCurrentSync();
@@ -173,7 +185,12 @@ public class ConstructorRobotScreen extends AbstractContainerScreen<ConstructorR
 
         this.addRenderableWidget(Button.builder(Component.translatable("gui.aioterminalmod.robot.restock_now"), b -> {
             sendAction(ConstructorRobotActionPayload.ACTION_RESTOCK_NOW, 0, 0, BlockPos.ZERO, Direction.NORTH);
-        }).bounds(x + 184, y + 157, 190, 15).build());
+        }).bounds(x + 184, y + 157, 93, 15).build());
+
+        this.craftMissingBtn = Button.builder(Component.translatable("gui.aioterminalmod.robot.craft_missing"), b -> {
+            sendAction(ConstructorRobotActionPayload.ACTION_CRAFT_MISSING, 0, 0, BlockPos.ZERO, Direction.NORTH);
+        }).bounds(x + 281, y + 157, 93, 15).build();
+        this.addRenderableWidget(this.craftMissingBtn);
 
         this.addRenderableWidget(Button.builder(Component.translatable("gui.aioterminalmod.robot.charge_pad"), b -> {
             sendAction(ConstructorRobotActionPayload.ACTION_RETURN_TO_CHARGE_PAD, 0, 0, BlockPos.ZERO, Direction.NORTH);
@@ -232,11 +249,20 @@ public class ConstructorRobotScreen extends AbstractContainerScreen<ConstructorR
         return Component.translatable(on ? "gui.aioterminalmod.robot.ghost_on" : "gui.aioterminalmod.robot.ghost_off");
     }
 
+    private Component highlightButtonLabel() {
+        boolean on = com.cosmicchew.terminalmod.client.render.ConstructorRobotGhostRenderer.isHighlightMissingEnabled(this.menu.getEntityId());
+        return Component.translatable(on ? "gui.aioterminalmod.robot.highlight_on" : "gui.aioterminalmod.robot.highlight_off");
+    }
+
     private void refreshWidgetVisibility() {
         boolean t1 = (this.activeTab == 0);
         for (Button b : this.taskTabWidgets) {
             b.visible = t1;
             b.active = t1;
+        }
+        if (this.highlightBtn != null) {
+            this.highlightBtn.visible = !t1;
+            this.highlightBtn.active = !t1;
         }
         for (EditBox eb : List.of(coordXBox, coordYBox, coordZBox)) {
             if (eb != null) {
@@ -300,6 +326,21 @@ public class ConstructorRobotScreen extends AbstractContainerScreen<ConstructorR
         if (this.startPauseBtn != null) {
             this.startPauseBtn.setMessage(Component.translatable(
                     running ? "gui.aioterminalmod.robot.pause" : "gui.aioterminalmod.robot.start"));
+        }
+        int craftableMissingTypes = 0;
+        int totalMissingTypes = 0;
+        if (sync != null) {
+            for (var m : sync.manifest()) {
+                int miss = Math.max(0, m.required() - (m.inCargo() + m.inTerminal()));
+                if (miss > 0) {
+                    totalMissingTypes++;
+                    if (m.craftable()) craftableMissingTypes++;
+                }
+            }
+        }
+        boolean hasAutocraft = sync != null && sync.terminalAutocraftReady();
+        if (this.craftMissingBtn != null) {
+            this.craftMissingBtn.active = hasAutocraft && craftableMissingTypes > 0;
         }
 
         // Top status bar: Status + Speed Tier + Battery Fill
@@ -404,14 +445,21 @@ public class ConstructorRobotScreen extends AbstractContainerScreen<ConstructorR
         } else {
             graphics.fill(x + 184, y + 56, x + 374, y + 134, 0xFF0A0E14);
             drawOutline(graphics, x + 184, y + 56, 190, 78, 0xFF253042);
-            graphics.text(this.font, "Item", x + 187, y + 59, 0xFF7DD3FC, false);
-            String hdrRight = "Have / Req";
-            graphics.text(this.font, hdrRight, x + 371 - this.font.width(hdrRight), y + 59, 0xFF7DD3FC, false);
 
             List<ConstructorRobotSyncPayload.ManifestEntry> manifest = sync != null ? sync.manifest() : List.of();
             if (manifest.isEmpty()) {
+                graphics.text(this.font, Component.translatable("gui.aioterminalmod.robot.bom.header"), x + 187, y + 59, 0xFF7DD3FC, false);
                 graphics.centeredText(this.font, Component.translatable("gui.aioterminalmod.robot.no_tasks"), x + 279, y + 92, 0xFF64748B);
             } else {
+                int totalMissing = 0;
+                for (var m : manifest) {
+                    totalMissing += Math.max(0, m.required() - (m.inCargo() + m.inTerminal()));
+                }
+                Component badge = (totalMissing == 0)
+                        ? Component.translatable("gui.aioterminalmod.robot.bom.ready")
+                        : Component.translatable("gui.aioterminalmod.robot.bom.missing_total", totalMissing);
+                graphics.text(this.font, badge, x + 187, y + 59, totalMissing == 0 ? 0xFF4ADE80 : 0xFFF87171, false);
+
                 int maxRows = 5;
                 this.scrollOffset = Mth.clamp(this.scrollOffset, 0, Math.max(0, manifest.size() - maxRows));
                 graphics.enableScissor(x + 185, y + 69, x + 373, y + 133);
@@ -420,17 +468,23 @@ public class ConstructorRobotScreen extends AbstractContainerScreen<ConstructorR
                     int ry = y + 71 + r * 12;
                     int available = m.inCargo() + m.inTerminal();
                     int miss = Math.max(0, m.required() - available);
-                    int rowColor = (available <= 0) ? 0xFFEF4444 : (miss > 0 ? 0xFFFBBF24 : 0xFF4ADE80);
+                    int rowColor = (miss == 0) ? 0xFF4ADE80 : (available > 0 ? 0xFFFBBF24 : 0xFFF87171);
 
-                    String countStr = available + "/" + m.required();
+                    graphics.pose().pushMatrix();
+                    graphics.pose().translate((float) (x + 187), (float) (ry - 1));
+                    graphics.pose().scale(0.625F, 0.625F);
+                    graphics.item(m.stack(), 0, 0);
+                    graphics.pose().popMatrix();
+
+                    String countStr = (miss > 0 && m.craftable() ? "⚙ " : "") + available + "/" + m.required() + (miss > 0 ? " (-" + miss + ")" : "");
                     int countX = x + 371 - this.font.width(countStr);
-                    int maxNameW = Math.max(24, countX - (x + 187) - 6);
+                    int maxNameW = Math.max(20, countX - (x + 199) - 4);
                     String name = m.stack().getHoverName().getString();
                     if (this.font.width(name) > maxNameW) {
                         String ell = "…";
                         name = this.font.plainSubstrByWidth(name, Math.max(4, maxNameW - this.font.width(ell))) + ell;
                     }
-                    graphics.text(this.font, name, x + 187, ry, rowColor, false);
+                    graphics.text(this.font, name, x + 199, ry, rowColor, false);
                     graphics.text(this.font, countStr, countX, ry, rowColor, false);
                 }
                 graphics.disableScissor();
@@ -464,9 +518,12 @@ public class ConstructorRobotScreen extends AbstractContainerScreen<ConstructorR
                 int miss = Math.max(0, m.required() - avail);
                 List<Component> itemTip = new ArrayList<>();
                 itemTip.add(m.stack().getHoverName().copy().withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD));
-                itemTip.add(Component.literal("Have: " + avail + " / Required: " + m.required()).withStyle(ChatFormatting.AQUA));
+                itemTip.add(Component.translatable("gui.aioterminalmod.robot.bom.tip_have_req", avail, m.required()).withStyle(ChatFormatting.AQUA));
                 if (miss > 0) {
-                    itemTip.add(Component.literal("Missing: " + miss).withStyle(ChatFormatting.RED));
+                    itemTip.add(Component.translatable("gui.aioterminalmod.robot.bom.tip_missing", miss).withStyle(ChatFormatting.RED));
+                    if (m.craftable()) {
+                        itemTip.add(Component.translatable("gui.aioterminalmod.robot.bom.tip_craftable").withStyle(ChatFormatting.AQUA));
+                    }
                 }
                 graphics.setComponentTooltipForNextFrame(this.font, itemTip, mouseX, mouseY);
             }
@@ -480,6 +537,20 @@ public class ConstructorRobotScreen extends AbstractContainerScreen<ConstructorR
                         Component.literal("Target: " + t.origin().getX() + ", " + t.origin().getY() + ", " + t.origin().getZ()).withStyle(ChatFormatting.GRAY)
                 ), mouseX, mouseY);
             }
+        }
+
+        if (this.craftMissingBtn != null && mouseX >= x + 281 && mouseX < x + 374 && mouseY >= y + 157 && mouseY < y + 172) {
+            Component tip;
+            if (totalMissingTypes == 0) {
+                tip = Component.translatable("gui.aioterminalmod.robot.craft_tip.none_missing").withStyle(ChatFormatting.GREEN);
+            } else if (!hasAutocraft) {
+                tip = Component.translatable("gui.aioterminalmod.robot.craft_tip.no_terminal").withStyle(ChatFormatting.RED);
+            } else if (craftableMissingTypes == 0) {
+                tip = Component.translatable("gui.aioterminalmod.robot.craft_tip.no_patterns").withStyle(ChatFormatting.YELLOW);
+            } else {
+                tip = Component.translatable("gui.aioterminalmod.robot.craft_tip.ready", craftableMissingTypes).withStyle(ChatFormatting.AQUA);
+            }
+            graphics.setComponentTooltipForNextFrame(this.font, List.of(tip), mouseX, mouseY);
         }
 
         // Battery tooltip
@@ -567,6 +638,7 @@ public class ConstructorRobotScreen extends AbstractContainerScreen<ConstructorR
             case 1 -> Component.translatable("gui.aioterminalmod.robot.type.power_bank");
             case 2 -> Component.translatable("gui.aioterminalmod.robot.type.blueprint");
             case 3 -> Component.translatable("gui.aioterminalmod.robot.type.space_elev");
+            case 4 -> Component.translatable("gui.aioterminalmod.robot.type.steam_turbine");
             default -> Component.translatable("gui.aioterminalmod.robot.type.reactor");
         };
     }

@@ -234,6 +234,15 @@ public record GuidebookChapter(
                     )
             ),
             new GuidebookChapter(
+                    "fluid_steam_pipes",
+                    "guidebook.aioterminalmod.chapter.fluid_steam_pipes.title",
+                    () -> new ItemStack(ModItems.PRESSURIZED_STEAM_PIPE_ITEM.get()),
+                    List.of(
+                            "guidebook.aioterminalmod.chapter.fluid_steam_pipes.p1",
+                            "guidebook.aioterminalmod.chapter.fluid_steam_pipes.p2"
+                    )
+            ),
+            new GuidebookChapter(
                     "radiation_shielding",
                     "guidebook.aioterminalmod.chapter.radiation_shielding.title",
                     () -> new ItemStack(ModItems.GEIGER_COUNTER.get()),

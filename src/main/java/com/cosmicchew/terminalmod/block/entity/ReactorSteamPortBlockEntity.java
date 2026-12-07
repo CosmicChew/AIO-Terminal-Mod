@@ -48,7 +48,7 @@ public class ReactorSteamPortBlockEntity extends AbstractPortBlockEntity<Nuclear
             if (!FtbSecurityCompat.canAutomateAt(level, pos, neighborPos)) continue;
             ResourceHandler<FluidResource> neighbor = level.getCapability(Capabilities.Fluid.BLOCK, neighborPos, dir.getOpposite());
             if (neighbor == null) continue;
-            int toPush = Math.min(available, 4000);
+            int toPush = Math.min(available, 256_000);
             try (Transaction tx = Transaction.open(null)) {
                 int accepted = neighbor.insert(steamRes, toPush, tx);
                 if (accepted > 0) {

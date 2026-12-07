@@ -51,6 +51,7 @@ public record ConstructorRobotActionPayload(
     public static final int ACTION_RETURN_TO_CHARGE_PAD = 10;
     public static final int ACTION_CLEAR_TASKS = 11;
     public static final int ACTION_SET_TARGET_POS = 12;
+    public static final int ACTION_CRAFT_MISSING = 13;
 
     public static final Type<ConstructorRobotActionPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(TerminalMod.MODID, "constructor_robot_action"));
@@ -88,7 +89,7 @@ public record ConstructorRobotActionPayload(
             var tasks = robot.getTasks();
             switch (payload.action()) {
                 case ACTION_ADD_TASK -> {
-                    int type = Math.clamp(payload.arg0(), 0, 3);
+                    int type = Math.clamp(payload.arg0(), 0, 4);
                     if (type == 2) {
                         ItemStack bpItem = robot.getInstalledBlueprint();
                         var bp = !bpItem.isEmpty()
@@ -107,7 +108,8 @@ public record ConstructorRobotActionPayload(
                     } else if (type == 3) {
                         tasks.add(new ConstructorRobotData.RobotBuildTask(3, 11, payload.pos(), payload.facing(), true));
                     } else {
-                        int size = Math.clamp(payload.arg1(), 3, 18);
+                        int minSize = (type == com.cosmicchew.terminalmod.block.multiblock.MultiblockBlueprintRegistry.STRUCTURE_STEAM_TURBINE) ? 5 : 3;
+                        int size = Math.clamp(payload.arg1(), minSize, 18);
                         tasks.add(new ConstructorRobotData.RobotBuildTask(type, size, payload.pos(), payload.facing(), true));
                     }
                 }
@@ -130,7 +132,19 @@ public record ConstructorRobotActionPayload(
                     return;
                 }
                 case ACTION_TOGGLE_AUTO_HOLO -> robot.setAutoDetectHolograms(!robot.isAutoDetectHolograms());
-                case ACTION_RESTOCK_NOW -> robot.restockNow(serverLevel);
+                case ACTION_RESTOCK_NOW -> {
+                    int pulled = robot.restockNow(serverLevel);
+                    if (pulled < 0) {
+                        sp.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("aioterminalmod.message.robot.restock_no_terminal")
+                                .withStyle(net.minecraft.ChatFormatting.RED));
+                    } else if (pulled > 0) {
+                        sp.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("aioterminalmod.message.robot.restocked", pulled)
+                                .withStyle(net.minecraft.ChatFormatting.GREEN));
+                    } else {
+                        sp.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("aioterminalmod.message.robot.restock_none")
+                                .withStyle(net.minecraft.ChatFormatting.YELLOW));
+                    }
+                }
                 case ACTION_RETURN_TO_CHARGE_PAD -> robot.returnToChargePad(serverLevel);
                 case ACTION_CLEAR_TASKS -> robot.clearAllTasks();
                 case ACTION_SET_TARGET_POS -> {
@@ -139,6 +153,7 @@ public record ConstructorRobotActionPayload(
                         robot.resetTaskProgressForRelocation();
                     }
                 }
+                case ACTION_CRAFT_MISSING -> handleCraftMissing(sp, serverLevel, robot);
                 default -> {}
             }
 
@@ -151,26 +166,97 @@ public record ConstructorRobotActionPayload(
         });
     }
 
+    private static void handleCraftMissing(ServerPlayer sp, ServerLevel level, AioConstructorRobotEntity robot) {
+        if (robot.getTasks().isEmpty()) return;
+        BlockPos termPos = robot.getLinkedTerminalPos();
+        if (termPos == null || !robot.isSameDimension(level) || !level.isLoaded(termPos)
+                || !(level.getBlockEntity(termPos) instanceof com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity terminal)) {
+            sp.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("aioterminalmod.message.robot.craft_no_terminal")
+                    .withStyle(net.minecraft.ChatFormatting.RED));
+            return;
+        }
+        if (!terminal.hasPower() || !terminal.hasUpgrade(com.cosmicchew.terminalmod.item.UpgradeType.AUTOCRAFTING)) {
+            sp.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("aioterminalmod.message.robot.craft_no_upgrade")
+                    .withStyle(net.minecraft.ChatFormatting.RED));
+            return;
+        }
+        var plan = RobotBlueprintHelper.buildPlan(robot.getTasks().get(0));
+        Map<Item, Integer> req = new java.util.LinkedHashMap<>();
+        for (var step : plan) {
+            if (!level.isLoaded(step.pos())) continue;
+            if (level.getBlockState(step.pos()).is(step.state().getBlock())) continue;
+            Item it = step.state().getBlock().asItem();
+            if (it != net.minecraft.world.item.Items.AIR) {
+                req.merge(it, 1, Integer::sum);
+            }
+        }
+        int jobsDone = 0;
+        int totalCrafted = 0;
+        int missingTypes = 0;
+        int noPatternTypes = 0;
+        for (var entry : req.entrySet()) {
+            Item item = entry.getKey();
+            int missing = entry.getValue() - (robot.countCargoItem(item) + robot.countInLinkedTerminal(level, item));
+            if (missing <= 0) continue;
+            missingTypes++;
+            int crafted = com.cosmicchew.terminalmod.autocraft.AutocraftEngine.executeBatchCraftForRobot(
+                    level, terminal, robot, item, missing);
+            if (crafted > 0) {
+                jobsDone++;
+                totalCrafted += crafted;
+            } else if (crafted < 0) {
+                noPatternTypes++;
+            }
+        }
+        if (totalCrafted > 0) {
+            sp.sendOverlayMessage(net.minecraft.network.chat.Component.translatable(
+                            "aioterminalmod.message.robot.crafted_missing", totalCrafted, jobsDone)
+                    .withStyle(net.minecraft.ChatFormatting.GREEN));
+        } else if (missingTypes == 0) {
+            sp.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("aioterminalmod.message.robot.craft_none_missing")
+                    .withStyle(net.minecraft.ChatFormatting.AQUA));
+        } else if (noPatternTypes >= missingTypes) {
+            sp.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("aioterminalmod.message.robot.craft_no_patterns")
+                    .withStyle(net.minecraft.ChatFormatting.YELLOW));
+        } else {
+            sp.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("aioterminalmod.message.robot.craft_missing_ingredients")
+                    .withStyle(net.minecraft.ChatFormatting.RED));
+        }
+    }
+
     public static void sendSync(ServerPlayer sp, ServerLevel level, AioConstructorRobotEntity robot) {
+        BlockPos termPos = robot.getLinkedTerminalPos();
+        boolean autocraftReady = false;
+        boolean hasSmelter = false;
+        if (termPos != null && robot.isSameDimension(level) && level.isLoaded(termPos)
+                && level.getBlockEntity(termPos) instanceof com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity terminal) {
+            autocraftReady = terminal.hasPower()
+                    && terminal.hasUpgrade(com.cosmicchew.terminalmod.item.UpgradeType.AUTOCRAFTING);
+            hasSmelter = terminal.hasUpgrade(com.cosmicchew.terminalmod.item.UpgradeType.SMELTER);
+        }
         List<ConstructorRobotSyncPayload.ManifestEntry> manifest = new ArrayList<>();
         if (!robot.getTasks().isEmpty()) {
             var plan = RobotBlueprintHelper.buildPlan(robot.getTasks().get(0));
             Map<Item, Integer> req = new java.util.LinkedHashMap<>();
             for (var step : plan) {
+                if (!level.isLoaded(step.pos())) continue;
                 var existing = level.getBlockState(step.pos());
                 if (existing.is(step.state().getBlock())) continue;
-                if (!existing.isAir() && !existing.canBeReplaced()) continue;
                 Item it = step.state().getBlock().asItem();
                 if (it != net.minecraft.world.item.Items.AIR) {
                     req.merge(it, 1, Integer::sum);
                 }
             }
+            var recipeManager = level.getServer().getRecipeManager();
             for (var entry : req.entrySet()) {
                 Item item = entry.getKey();
                 int required = entry.getValue();
                 int inCargo = robot.countCargoItem(item);
                 int inTerm = robot.countInLinkedTerminal(level, item);
-                manifest.add(new ConstructorRobotSyncPayload.ManifestEntry(new ItemStack(item), required, inCargo, inTerm));
+                boolean craftable = autocraftReady && com.cosmicchew.terminalmod.autocraft.AutocraftEngine
+                        .hasAutocraftRecipe(recipeManager, item, hasSmelter);
+                manifest.add(new ConstructorRobotSyncPayload.ManifestEntry(
+                        new ItemStack(item), required, inCargo, inTerm, craftable));
             }
         }
         PacketDistributor.sendToPlayer(sp, new ConstructorRobotSyncPayload(
@@ -183,6 +269,7 @@ public record ConstructorRobotActionPayload(
                 robot.getTaskProgressIndex(),
                 robot.getTaskTotalSteps(),
                 Optional.ofNullable(robot.getLinkedTerminalPos()),
+                autocraftReady,
                 robot.getMissingItemName(),
                 List.copyOf(robot.getTasks()),
                 manifest

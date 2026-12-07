@@ -4,7 +4,6 @@ import com.cosmicchew.terminalmod.block.entity.SteamTurbineControllerBlockEntity
 import com.cosmicchew.terminalmod.block.entity.SteamTurbinePortBlockEntity;
 import com.cosmicchew.terminalmod.block.multiblock.MultiblockHelper;
 import com.cosmicchew.terminalmod.block.multiblock.SteamTurbineMultiblock;
-import com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer;
 import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -118,10 +117,11 @@ public class SteamTurbinePortBlock extends Block implements EntityBlock {
                     SteamTurbineControllerBlockEntity.sendDiagnosticToPlayer(level, player, diag);
                 }
             } else if (ctrl == null || player.isShiftKeyDown()) {
-                boolean shown = ReactorSilhouetteRenderer.toggleAutoGuideAt(
-                        level, pos, hitResult.getDirection(), ReactorSilhouetteRenderer.BlueprintType.STEAM_TURBINE);
+                boolean shown = com.cosmicchew.terminalmod.client.render.MultiblockSilhouetteRenderer.toggleAutoGuideAt(
+                        level, pos, hitResult.getDirection(),
+                        com.cosmicchew.terminalmod.client.render.MultiblockSilhouetteRenderer.BlueprintType.STEAM_TURBINE);
                 if (shown) {
-                    int s = ReactorSilhouetteRenderer.getSelectedSize();
+                    int s = Math.max(5, com.cosmicchew.terminalmod.client.render.MultiblockSilhouetteRenderer.getSelectedSize());
                     player.sendSystemMessage(Component.literal("Turbine Port: Projected " + s + "x" + s + "x" + s + " silhouette.")
                             .withStyle(ChatFormatting.AQUA));
                 } else {

@@ -106,13 +106,13 @@ public class NuclearReactorMenu extends AbstractContainerMenu {
         return false;
     }
 
-    public int getEnergy() {
+    public int getSteamAmount() {
         return ((data.get(1) & 0xFFFF) << 16) | (data.get(0) & 0xFFFF);
     }
 
-    public int getMaxEnergy() {
+    public int getMaxSteamCapacity() {
         int max = ((data.get(3) & 0xFFFF) << 16) | (data.get(2) & 0xFFFF);
-        return max > 0 ? max : NuclearReactorBlockEntity.getMaxEnergy(getTier());
+        return max > 0 ? max : NuclearReactorBlockEntity.STEAM_CAPACITY;
     }
 
     public int getCoolant() { return data.get(4); }
@@ -120,7 +120,7 @@ public class NuclearReactorMenu extends AbstractContainerMenu {
     public int getFuelMax() { return Math.max(1, data.get(6)); }
     public int getTemperature() { return data.get(7); }
 
-    public int getActiveGeneration() {
+    public int getActiveSteamGeneration() {
         return ((data.get(9) & 0xFFFF) << 16) | (data.get(8) & 0xFFFF);
     }
 

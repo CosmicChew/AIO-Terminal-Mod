@@ -27,10 +27,40 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
-public class AioSpaceElevatorControllerBlock extends BaseEntityBlock {
+public class AioSpaceElevatorControllerBlock extends BaseEntityBlock implements com.cosmicchew.terminalmod.block.multiblock.IMultiblockPreviewProvider {
     public static final MapCodec<AioSpaceElevatorControllerBlock> CODEC = simpleCodec(AioSpaceElevatorControllerBlock::new);
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty FORMED = BooleanProperty.create("formed");
+
+    @Override
+    public int getBlueprintStructureType() {
+        return com.cosmicchew.terminalmod.block.multiblock.MultiblockBlueprintRegistry.STRUCTURE_SPACE_ELEVATOR;
+    }
+
+    @Override
+    public Direction getPreviewFacing(BlockState state) {
+        return state.hasProperty(FACING) ? state.getValue(FACING) : Direction.SOUTH;
+    }
+
+    @Override
+    public boolean isPreviewFormed(BlockState state, Level level, BlockPos pos) {
+        return state.hasProperty(FORMED) && state.getValue(FORMED);
+    }
+
+    @Override
+    public int getMinPreviewSize() {
+        return 11;
+    }
+
+    @Override
+    public int getMaxPreviewSize() {
+        return 11;
+    }
+
+    @Override
+    public boolean isScalablePreview() {
+        return false;
+    }
 
     public AioSpaceElevatorControllerBlock(Properties properties) {
         super(properties);
@@ -85,13 +115,11 @@ public class AioSpaceElevatorControllerBlock extends BaseEntityBlock {
                 || stack.getItem() instanceof com.cosmicchew.terminalmod.item.TerminalItem;
         if (isDiag) {
             if (level.isClientSide() && !state.getValue(FORMED)) {
-                com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer.showSpaceElevatorGuideAt(
-                        level, pos, state.getValue(FACING));
+                com.cosmicchew.terminalmod.client.render.MultiblockSilhouetteRenderer.toggleForController(
+                        level, pos, state, hit.getDirection());
             } else if (!level.isClientSide() && player instanceof ServerPlayer sp
                     && level.getBlockEntity(pos) instanceof AioSpaceElevatorControllerBlockEntity be) {
-                var res = be.revalidate();
-                sp.sendOverlayMessage(Component.literal(res.message())
-                        .withStyle(res.valid() ? ChatFormatting.AQUA : ChatFormatting.YELLOW));
+                be.runDiagnosticScan(sp);
             }
             return InteractionResult.SUCCESS;
         }
@@ -102,16 +130,20 @@ public class AioSpaceElevatorControllerBlock extends BaseEntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide()) {
             if (!state.getValue(FORMED)) {
-                com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer.showSpaceElevatorGuideAt(
-                        level, pos, state.getValue(FACING));
+                com.cosmicchew.terminalmod.client.render.MultiblockSilhouetteRenderer.toggleForController(
+                        level, pos, state, hit.getDirection());
             }
             return InteractionResult.SUCCESS;
         }
         if (player instanceof ServerPlayer sp
                 && level.getBlockEntity(pos) instanceof AioSpaceElevatorControllerBlockEntity be) {
+            if (player.isShiftKeyDown()) {
+                be.runDiagnosticScan(sp);
+                return InteractionResult.SUCCESS;
+            }
             var res = be.revalidate();
             if (!res.valid()) {
-                sp.sendOverlayMessage(Component.literal(res.message()).withStyle(ChatFormatting.RED));
+                be.runDiagnosticScan(sp);
                 return InteractionResult.SUCCESS;
             }
             sp.openMenu(be, buf -> {

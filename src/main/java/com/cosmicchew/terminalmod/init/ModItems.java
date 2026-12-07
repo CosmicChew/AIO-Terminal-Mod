@@ -443,10 +443,34 @@ public class ModItems {
             p -> p.useBlockDescriptionPrefix().rarity(net.minecraft.world.item.Rarity.EPIC).stacksTo(1).fireResistant()
     );
 
-    public static final DeferredItem<BlockItem> FLUID_PIPE_ITEM = ITEMS.registerSimpleBlockItem(
-            "fluid_pipe",
-            ModBlocks.FLUID_PIPE
-    );
+    private static DeferredItem<BlockItem> registerFluidPipeItem(String name, net.neoforged.neoforge.registries.DeferredBlock<com.cosmicchew.terminalmod.block.FluidPipeBlock> block) {
+        return ITEMS.registerItem(
+                name,
+                p -> new BlockItem(block.get(), p) {
+                    @Override
+                    public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context,
+                                                net.minecraft.world.item.component.TooltipDisplay display,
+                                                java.util.function.Consumer<net.minecraft.network.chat.Component> tooltipAdder,
+                                                net.minecraft.world.item.TooltipFlag flag) {
+                        super.appendHoverText(stack, context, display, tooltipAdder, flag);
+                        var tier = block.get().getTier();
+                        tooltipAdder.accept(net.minecraft.network.chat.Component.literal(
+                                String.format(java.util.Locale.US, "Transfer Rate: %,d mB/t", tier.getTransferRate()))
+                                .withStyle(tier.getChatColor()));
+                        if (tier.isSteamPipe()) {
+                            tooltipAdder.accept(net.minecraft.network.chat.Component.translatable("tooltip.aioterminalmod.pressurized_steam_pipe")
+                                    .withStyle(net.minecraft.ChatFormatting.AQUA));
+                        } else {
+                            tooltipAdder.accept(net.minecraft.network.chat.Component.translatable("tooltip.aioterminalmod.liquid_pipe_only")
+                                    .withStyle(net.minecraft.ChatFormatting.GRAY));
+                        }
+                    }
+                },
+                Item.Properties::useBlockDescriptionPrefix
+        );
+    }
+
+    public static final DeferredItem<BlockItem> FLUID_PIPE_ITEM = registerFluidPipeItem("fluid_pipe", ModBlocks.FLUID_PIPE);
 
     public static final DeferredItem<BlockItem> ITEM_PIPE_ITEM = ITEMS.registerItem(
             "item_pipe",
@@ -1114,9 +1138,11 @@ public class ModItems {
     }
 
     // Tiered Fluid Pipes (Copper, PVC, Silicone)
-    public static final DeferredItem<BlockItem> COPPER_FLUID_PIPE_ITEM = ITEMS.registerSimpleBlockItem("copper_fluid_pipe", ModBlocks.COPPER_FLUID_PIPE);
-    public static final DeferredItem<BlockItem> PVC_FLUID_PIPE_ITEM = ITEMS.registerSimpleBlockItem("pvc_fluid_pipe", ModBlocks.PVC_FLUID_PIPE);
-    public static final DeferredItem<BlockItem> SILICONE_FLUID_PIPE_ITEM = ITEMS.registerSimpleBlockItem("silicone_fluid_pipe", ModBlocks.SILICONE_FLUID_PIPE);
+    public static final DeferredItem<BlockItem> COPPER_FLUID_PIPE_ITEM = registerFluidPipeItem("copper_fluid_pipe", ModBlocks.COPPER_FLUID_PIPE);
+    public static final DeferredItem<BlockItem> PVC_FLUID_PIPE_ITEM = registerFluidPipeItem("pvc_fluid_pipe", ModBlocks.PVC_FLUID_PIPE);
+    public static final DeferredItem<BlockItem> SILICONE_FLUID_PIPE_ITEM = registerFluidPipeItem("silicone_fluid_pipe", ModBlocks.SILICONE_FLUID_PIPE);
+    public static final DeferredItem<BlockItem> PRESSURIZED_STEAM_PIPE_ITEM = registerFluidPipeItem("pressurized_steam_pipe", ModBlocks.PRESSURIZED_STEAM_PIPE);
+    public static final DeferredItem<BlockItem> HV_PRESSURIZED_STEAM_PIPE_ITEM = registerFluidPipeItem("hv_pressurized_steam_pipe", ModBlocks.HV_PRESSURIZED_STEAM_PIPE);
 
     // Tiered Voltage Power Cables (Insulated, Jacketed, Armored HV, Shielded EHV)
     public static final DeferredItem<BlockItem> INSULATED_POWER_CABLE_ITEM = ITEMS.registerSimpleBlockItem("insulated_power_cable", ModBlocks.INSULATED_POWER_CABLE);

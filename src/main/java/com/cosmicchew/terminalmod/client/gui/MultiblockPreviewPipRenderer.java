@@ -60,6 +60,7 @@ public class MultiblockPreviewPipRenderer extends PictureInPictureRenderer<Multi
         int mid = size / 2;
         boolean isPowerBank = (state.mode() == 1);
         boolean isElevator = (state.mode() == 2);
+        boolean isSteamTurbine = (state.mode() == 3);
 
         int viewW = Math.max(1, state.x1() - state.x0());
         int viewH = Math.max(1, state.y1() - state.y0());
@@ -73,23 +74,32 @@ public class MultiblockPreviewPipRenderer extends PictureInPictureRenderer<Multi
         float centerOffset = (size - 1) * 0.5F + 0.5F;
         poseStack.translate(-centerOffset, -centerOffset, -centerOffset);
 
-        BlockState casingState = (isElevator ? ModBlocks.AIO_REINFORCED_TITANIUM_TRUSS.get()
-                : (isPowerBank ? ModBlocks.TRANSFORMER_CASING.get() : ModBlocks.REACTOR_CASING.get())).defaultBlockState();
-        BlockState glassState = ModBlocks.REACTOR_GLASS.get().defaultBlockState();
-        BlockState portState = (isElevator ? ModBlocks.AIO_ELEVATOR_INPUT_PORT.get()
-                : (isPowerBank ? ModBlocks.POWER_BANK_PORT.get() : ModBlocks.REACTOR_PORT.get())).defaultBlockState();
-        if (!isPowerBank && !isElevator) {
+        BlockState casingState = (isSteamTurbine ? ModBlocks.TURBINE_CASING.get()
+                : (isElevator ? ModBlocks.AIO_REINFORCED_TITANIUM_TRUSS.get()
+                : (isPowerBank ? ModBlocks.TRANSFORMER_CASING.get() : ModBlocks.REACTOR_CASING.get()))).defaultBlockState();
+        BlockState glassState = (isSteamTurbine ? ModBlocks.TURBINE_GLASS.get() : ModBlocks.REACTOR_GLASS.get()).defaultBlockState();
+        BlockState portState = (isSteamTurbine ? ModBlocks.STEAM_TURBINE_PORT.get()
+                : (isElevator ? ModBlocks.AIO_ELEVATOR_INPUT_PORT.get()
+                : (isPowerBank ? ModBlocks.POWER_BANK_PORT.get() : ModBlocks.REACTOR_PORT.get()))).defaultBlockState();
+        if (isSteamTurbine) {
+            portState = portState.setValue(com.cosmicchew.terminalmod.block.SteamTurbinePortBlock.FACING, Direction.SOUTH);
+        } else if (!isPowerBank && !isElevator) {
             portState = portState.setValue(ReactorPortBlock.FACING, Direction.SOUTH);
         }
-        BlockState controllerState = isElevator
+        BlockState controllerState = isSteamTurbine
+                ? ModBlocks.STEAM_TURBINE_CONTROLLER.get().defaultBlockState()
+                        .setValue(com.cosmicchew.terminalmod.block.SteamTurbineControllerBlock.FACING, Direction.SOUTH)
+                : (isElevator
                 ? ModBlocks.AIO_ORBITAL_SPACE_ELEVATOR_CONTROLLER.get().defaultBlockState()
                 : (isPowerBank
                 ? ModBlocks.LEAD_ACID_POWER_BANK.get().defaultBlockState()
                 : ModBlocks.NUCLEAR_REACTORS.get(MachineTier.BASIC).get().defaultBlockState()
-                        .setValue(NuclearReactorBlock.FACING, Direction.SOUTH));
-        BlockState fuelRodState = (isElevator ? ModBlocks.AIO_SUPERCONDUCTING_TETHER_CORE.get() : ModBlocks.REACTOR_FUEL_ROD.get()).defaultBlockState();
-        BlockState graphiteState = (isElevator ? ModBlocks.AIO_CARBON_TETHER_CABLE_BLOCK.get()
-                : (isPowerBank ? ModBlocks.TRANSFORMER_CORE.get() : ModBlocks.GRAPHITE_MODERATOR.get())).defaultBlockState();
+                        .setValue(NuclearReactorBlock.FACING, Direction.SOUTH)));
+        BlockState fuelRodState = (isSteamTurbine ? ModBlocks.TURBINE_ROTOR_BLADE.get()
+                : (isElevator ? ModBlocks.AIO_SUPERCONDUCTING_TETHER_CORE.get() : ModBlocks.REACTOR_FUEL_ROD.get())).defaultBlockState();
+        BlockState graphiteState = (isSteamTurbine ? ModBlocks.TURBINE_COPPER_COIL.get()
+                : (isElevator ? ModBlocks.AIO_CARBON_TETHER_CABLE_BLOCK.get()
+                : (isPowerBank ? ModBlocks.TRANSFORMER_CORE.get() : ModBlocks.GRAPHITE_MODERATOR.get()))).defaultBlockState();
         BlockState controlRodState = (isElevator ? ModBlocks.AIO_HEAVY_WATER_COOLING_MANIFOLD.get()
                 : (isPowerBank ? ModBlocks.TRANSFORMER_BUSHING.get() : ModBlocks.REACTOR_CONTROL_ROD.get())).defaultBlockState();
         BlockState busbarState = ModBlocks.REACTOR_COPPER_BUSBAR.get().defaultBlockState();
@@ -210,6 +220,7 @@ public class MultiblockPreviewPipRenderer extends PictureInPictureRenderer<Multi
         int structureType = switch (mode) {
             case 1 -> MultiblockBlueprintRegistry.STRUCTURE_POWER_BANK;
             case 2 -> MultiblockBlueprintRegistry.STRUCTURE_SPACE_ELEVATOR;
+            case 3 -> MultiblockBlueprintRegistry.STRUCTURE_STEAM_TURBINE;
             default -> MultiblockBlueprintRegistry.STRUCTURE_REACTOR;
         };
         return switch (MultiblockBlueprintRegistry.classifyRole(structureType, x, y, z, size)) {
