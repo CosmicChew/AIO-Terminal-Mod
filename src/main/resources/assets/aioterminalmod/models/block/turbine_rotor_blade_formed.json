@@ -1,3 +1,6 @@
 {
+  "textures": {
+    "particle": "aioterminalmod:block/turbine_rotor_blade"
+  },
   "elements": []
 }
