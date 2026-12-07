@@ -1,0 +1,11 @@
+{
+  "block.steam_turbine.hum": {
+    "subtitle": "subtitles.aioterminalmod.block.steam_turbine.hum",
+    "sounds": [
+      {
+        "name": "aioterminalmod:block/steam_turbine_hum",
+        "stream": false
+      }
+    ]
+  }
+}

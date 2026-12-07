@@ -1120,6 +1120,7 @@
   "item.aioterminalmod.reprocessed_uranium_ingot": "Reprocessed Uranium Ingot",
   "block.aioterminalmod.reactor_steam_port": "Reactor Steam Output Port",
   "block.aioterminalmod.steam_turbine_controller": "Industrial Steam Turbine Controller",
+  "subtitles.aioterminalmod.block.steam_turbine.hum": "Steam Turbine hums",
   "block.aioterminalmod.steam_turbine_port": "Industrial Steam Turbine Port",
   "block.aioterminalmod.turbine_casing": "Turbine Casing",
   "block.aioterminalmod.turbine_glass": "Turbine Reinforced Glass",

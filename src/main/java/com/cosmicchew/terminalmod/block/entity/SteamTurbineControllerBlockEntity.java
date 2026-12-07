@@ -296,9 +296,13 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
     public void clientTick(Level level, BlockPos pos, BlockState state) {
         if (!level.isClientSide()) return;
         this.prevRotationAngle = this.rotationAngle;
+        float speedRatio = this.formed ? Math.clamp((float) this.rpm / (float) MAX_RPM, 0.0F, 1.0F) : 0.0F;
         if (this.formed && this.rpm > 0) {
-            float degPerTick = (this.rpm / (float) MAX_RPM) * 24.0F;
+            float degPerTick = speedRatio * 24.0F;
             this.rotationAngle = (this.rotationAngle + degPerTick) % 360.0F;
+        }
+        if (this.formed && speedRatio > 0.02F) {
+            com.cosmicchew.terminalmod.client.audio.SteamTurbineClientEffects.tickEffects(level, this, speedRatio);
         }
     }
 

@@ -101,6 +101,7 @@ public class TerminalMod {
         ModLootModifiers.LOOT_MODIFIERS.register(modEventBus);
         ModRecipeTypes.RECIPE_TYPES.register(modEventBus);
         ModRecipeSerializers.RECIPE_SERIALIZERS.register(modEventBus);
+        com.cosmicchew.terminalmod.init.ModSounds.SOUND_EVENTS.register(modEventBus);
 
         // Backwards-compatible world save remapping: terminalmod:* -> aioterminalmod:*
         modEventBus.addListener(net.neoforged.neoforge.registries.RegisterEvent.class, event -> {
