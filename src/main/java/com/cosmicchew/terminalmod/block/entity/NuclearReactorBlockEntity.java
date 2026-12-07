@@ -748,7 +748,7 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
                         double moxMult = this.activeFuelIsMox ? 1.5 : 1.0;
                         double tempFactor = Math.max(0.5, this.temperature / 650.0);
                         double modFactor = Math.min(2.0, multiblock.computeOutputMultiplier());
-                        int steamGen = Math.max(1, (int) Math.round(coolantNeed * 25.0 * tempFactor * modFactor * moxMult));
+                        int steamGen = Math.max(coolantNeed * 25, (int) Math.round(coolantNeed * 25.0 * tempFactor * modFactor * moxMult));
                         this.activeSteamGeneration = steamGen;
                         this.steamAmount = Math.min(maxSteam, this.steamAmount + steamGen);
                         this.fuelBurnRemaining--;

@@ -513,11 +513,11 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
         if (canRun) {
             int used = Math.min(this.steamAmount, steamPerTick);
             this.steamAmount -= used;
-            // 90% condenser recovery: 250 mB Steam -> 9 mB Heavy Water Condensate
-            this.steamRemainder += used * 9;
-            int condensed = this.steamRemainder / 250;
+            // 100% lossless closed-loop condenser: 25 mB Steam -> 1 mB Heavy Water Condensate
+            this.steamRemainder += used;
+            int condensed = this.steamRemainder / 25;
             if (condensed > 0) {
-                this.steamRemainder %= 250;
+                this.steamRemainder %= 25;
                 this.condensateAmount = Math.min(CONDENSATE_CAPACITY, this.condensateAmount + condensed);
             }
             this.rpm = Math.min(MAX_RPM, this.rpm + 8);
