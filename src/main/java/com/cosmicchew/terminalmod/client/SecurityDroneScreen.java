@@ -29,6 +29,7 @@ public class SecurityDroneScreen extends AbstractContainerScreen<SecurityDroneMe
     private Button alertsBtn;
     private Button pvpBtn;
     private Button wireframeBtn;
+    private Button ghostBtn;
 
     public SecurityDroneScreen(SecurityDroneMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, 214, 262);
@@ -111,14 +112,19 @@ public class SecurityDroneScreen extends AbstractContainerScreen<SecurityDroneMe
         this.addRenderableWidget(this.alertsBtn);
         this.addRenderableWidget(this.pvpBtn);
 
-        this.addRenderableWidget(Button.builder(Component.literal("Record Snapshot"), b ->
+        this.addRenderableWidget(Button.builder(Component.literal("Snapshot"), b ->
                 sendAction(SecurityDroneActionPayload.ACTION_RECORD_SNAPSHOT, 0)
-        ).bounds(this.leftPos + 12, this.topPos + 157, 102, 14).build());
+        ).bounds(this.leftPos + 12, this.topPos + 157, 68, 14).build());
 
         this.wireframeBtn = Button.builder(Component.literal("Zone: OFF"), b ->
                 sendAction(SecurityDroneActionPayload.ACTION_TOGGLE_WIREFRAME, 0)
-        ).bounds(this.leftPos + 118, this.topPos + 157, 84, 14).build();
+        ).bounds(this.leftPos + 82, this.topPos + 157, 58, 14).build();
         this.addRenderableWidget(this.wireframeBtn);
+
+        this.ghostBtn = Button.builder(Component.literal("Ghost: ON"), b ->
+                sendAction(SecurityDroneActionPayload.ACTION_TOGGLE_GHOST_PREVIEW, 0)
+        ).bounds(this.leftPos + 142, this.topPos + 157, 60, 14).build();
+        this.addRenderableWidget(this.ghostBtn);
     }
 
     private void sendAction(int action, int value) {
@@ -193,6 +199,8 @@ public class SecurityDroneScreen extends AbstractContainerScreen<SecurityDroneMe
         if (this.pvpBtn != null) this.pvpBtn.setMessage(Component.literal("PvP: " + (pvp ? "ON" : "OFF")));
         boolean wire = drone != null ? drone.isShowZoneWireframe() : this.menu.getData().get(14) != 0;
         if (this.wireframeBtn != null) this.wireframeBtn.setMessage(Component.literal(wire ? "Zone: ON" : "Zone: OFF"));
+        boolean ghost = drone != null ? drone.isShowGhostPreview() : this.menu.getData().get(15) != 0;
+        if (this.ghostBtn != null) this.ghostBtn.setMessage(Component.literal(ghost ? "Ghost: ON" : "Ghost: OFF"));
 
         RobotPowerCellTier tier = tierIdx >= 0 ? RobotPowerCellTier.byIndex(tierIdx) : null;
         int bx = x + 12, by = y + 63, bw = 190, bh = 8;

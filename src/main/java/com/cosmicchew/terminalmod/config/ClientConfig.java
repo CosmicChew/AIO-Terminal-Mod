@@ -15,6 +15,7 @@ public class ClientConfig {
     // [rendering]
     private static final ModConfigSpec.IntValue TANK_FLUID_RENDER_DISTANCE;
     private static final ModConfigSpec.BooleanValue PIP_SHOW_REPAIR_DRONE_WIREFRAME;
+    private static final ModConfigSpec.BooleanValue PIP_SHOW_REPAIR_DRONE_GHOST_BLOCKS;
 
     // [mek_hud]
     private static final ModConfigSpec.EnumValue<CalloutVerbosity> MEK_HUD_CALLOUT_VERBOSITY;
@@ -32,6 +33,9 @@ public class ClientConfig {
         PIP_SHOW_REPAIR_DRONE_WIREFRAME = builder
                 .comment("Render holographic cyan Repair Drone snapshot zone wireframes and discrepancy highlights when enabled on a drone")
                 .define("pipShowRepairDroneWireframe", true);
+        PIP_SHOW_REPAIR_DRONE_GHOST_BLOCKS = builder
+                .comment("Render translucent holographic ghost-block previews inside Repair Drone missing/mismatched block wireframes")
+                .define("pipShowRepairDroneGhostBlocks", true);
         builder.pop();
 
         builder.comment("Mek Follower Telemetry Visor HUD callout settings").push("mek_hud");
@@ -62,6 +66,13 @@ public class ClientConfig {
     public static boolean isPipShowRepairDroneWireframe() {
         try {
             if (SPEC.isLoaded()) return PIP_SHOW_REPAIR_DRONE_WIREFRAME.get();
+        } catch (Exception ignored) {}
+        return true;
+    }
+
+    public static boolean isPipShowRepairDroneGhostBlocks() {
+        try {
+            if (SPEC.isLoaded()) return PIP_SHOW_REPAIR_DRONE_GHOST_BLOCKS.get();
         } catch (Exception ignored) {}
         return true;
     }

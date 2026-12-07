@@ -30,6 +30,7 @@ public record AioCommandTabletActionPayload(int action, int entityId) implements
     public static final int ACTION_PING = 3;
     public static final int ACTION_RECORD_SNAPSHOT = 4;
     public static final int ACTION_TOGGLE_WIREFRAME = 5;
+    public static final int ACTION_TOGGLE_GHOST_PREVIEW = 6;
 
     public static final Type<AioCommandTabletActionPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(TerminalMod.MODID, "aio_command_tablet_action"));
@@ -84,6 +85,11 @@ public record AioCommandTabletActionPayload(int action, int entityId) implements
                     case ACTION_TOGGLE_WIREFRAME -> {
                         if (target instanceof AioSecurityDroneEntity d) {
                             d.toggleZoneWireframe();
+                        }
+                    }
+                    case ACTION_TOGGLE_GHOST_PREVIEW -> {
+                        if (target instanceof AioSecurityDroneEntity d) {
+                            d.toggleGhostPreview();
                         }
                     }
                 }

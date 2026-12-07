@@ -24,6 +24,7 @@ public record SecurityDroneActionPayload(int entityId, int action, int value, St
     public static final int ACTION_RECORD_SNAPSHOT = 9;
     public static final int ACTION_TOGGLE_WIREFRAME = 10;
     public static final int ACTION_TOGGLE_ALL_NEARBY_WIREFRAMES = 11;
+    public static final int ACTION_TOGGLE_GHOST_PREVIEW = 12;
 
     public SecurityDroneActionPayload(int entityId, int action) {
         this(entityId, action, 0, "");
@@ -96,6 +97,7 @@ public record SecurityDroneActionPayload(int entityId, int action, int value, St
                         }
                     }
                     case ACTION_TOGGLE_WIREFRAME -> drone.toggleZoneWireframe();
+                    case ACTION_TOGGLE_GHOST_PREVIEW -> drone.toggleGhostPreview();
                 }
             }
         });
