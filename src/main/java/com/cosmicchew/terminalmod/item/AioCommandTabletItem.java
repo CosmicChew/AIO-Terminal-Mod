@@ -46,7 +46,7 @@ public class AioCommandTabletItem extends Item {
             sp.openMenu(new SimpleMenuProvider(
                     (id, inv, p) -> new AioCommandTabletMenu(id, inv),
                     Component.translatable("gui.aioterminalmod.command_tablet.title")
-            ));
+            ), buf -> buf.writeNbt(new net.minecraft.nbt.CompoundTag()));
         }
     }
 

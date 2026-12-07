@@ -25,7 +25,7 @@ public class ModMenuTypes {
             MenuFactory<T> factory
     ) {
         return MENUS.register(name, () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-            CompoundTag data = extraData.readNbt();
+            CompoundTag data = (extraData != null && extraData.readableBytes() > 0) ? extraData.readNbt() : null;
             return factory.create(containerId, playerInv, data != null ? data : new CompoundTag());
         }));
     }
