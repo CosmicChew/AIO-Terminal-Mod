@@ -657,7 +657,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
                         if (!curState.isAir() && !curState.canBeReplaced()) {
                             serverLevel.destroyBlock(target.pos(), true);
                         }
-                        serverLevel.setBlock(target.pos(), target.state(), 3);
+                        serverLevel.setBlock(target.pos(), target.state(), net.minecraft.world.level.block.Block.UPDATE_ALL);
                         serverLevel.sendParticles(WELD_AMBER, tVec.x, tVec.y, tVec.z, 8, 0.25, 0.25, 0.25, 0.02);
                         serverLevel.playSound(null, target.pos(), SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.45F, 1.5F);
                         repairQueue.remove(0);
@@ -970,12 +970,39 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     }
 
     private boolean extractBlockFromTerminal(ServerLevel level, net.minecraft.world.item.Item item) {
+        if (item == net.minecraft.world.item.Items.AIR) return false;
         if (linkedTerminalPos == null || !level.isLoaded(linkedTerminalPos)) return false;
         if (!(level.getBlockEntity(linkedTerminalPos) instanceof TerminalBlockEntity terminal)) return false;
-        var net = terminal.getStorageNetwork();
-        if (net == null) return false;
-        ItemStack extracted = net.extractItemFromAttached(level, new ItemStack(item), 1, false);
-        return !extracted.isEmpty();
+        ItemStack prototype = new ItemStack(item);
+        var storageNet = terminal.getStorageNetwork();
+        if (storageNet != null) {
+            ItemStack extracted = storageNet.extractItemFromAttached(level, prototype, 1, false, false, null);
+            if (!extracted.isEmpty()) return true;
+        }
+        // Fallback: check Capabilities.Item.BLOCK on the 6 adjacent blocks next to the linked Terminal
+        for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.values()) {
+            BlockPos adj = linkedTerminalPos.relative(dir);
+            if (!level.isLoaded(adj)) continue;
+            var handler = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, adj, dir.getOpposite());
+            if (handler == null) {
+                handler = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, adj, null);
+            }
+            if (handler == null) continue;
+            for (int s = 0; s < handler.size(); s++) {
+                var res = handler.getResource(s);
+                long amt = handler.getAmountAsLong(s);
+                if (!res.isEmpty() && amt > 0L && ItemStack.isSameItem(res.toStack(1), prototype)) {
+                    try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.open(null)) {
+                        int taken = handler.extract(s, res, 1, tx);
+                        if (taken > 0) {
+                            tx.commit();
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     @Nullable
@@ -1160,7 +1187,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
                     BlockPos p = new BlockPos(x, y, z);
                     if (!level.isLoaded(p)) continue;
                     BlockState st = level.getBlockState(p);
-                    if (isSkippedSnapshotBlock(st)) continue;
+                    if (isSkippedSnapshotBlock(level, p, st)) continue;
                     baseSnapshot.put(p.immutable(), st);
                 }
             }
@@ -1211,7 +1238,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
                         diffs.add(new com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.DiscrepancyEntry(
                                 p, com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.STATUS_MISSING, pIdx));
                     }
-                } else if (!cur.equals(expected) && isStrictOverwriteEffective() && isSafeToRepairOrOverwrite(level, p, cur)) {
+                } else if (!isRuntimeEquivalentState(cur, expected) && isStrictOverwriteEffective() && isSafeToRepairOrOverwrite(level, p, cur)) {
                     int pIdx = paletteMap.computeIfAbsent(expected, k -> { palette.add(k); return palette.size() - 1; });
                     diffs.add(new com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.DiscrepancyEntry(
                             p, com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.STATUS_MISMATCHED, pIdx));
@@ -1236,7 +1263,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
                             diffs.add(new com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.DiscrepancyEntry(
                                     wp, com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.STATUS_MISSING, pIdx));
                         }
-                    } else if (!cur.equals(expected) && isStrictOverwriteEffective() && isSafeToRepairOrOverwrite(level, wp, cur)) {
+                    } else if (!isRuntimeEquivalentState(cur, expected) && isStrictOverwriteEffective() && isSafeToRepairOrOverwrite(level, wp, cur)) {
                         int pIdx = paletteMap.computeIfAbsent(expected, k -> { palette.add(k); return palette.size() - 1; });
                         diffs.add(new com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.DiscrepancyEntry(
                                 wp, com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.STATUS_MISMATCHED, pIdx));
@@ -1258,13 +1285,45 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         }
     }
 
-    private static boolean isSkippedSnapshotBlock(BlockState state) {
-        if (com.cosmicchew.terminalmod.item.StructureBlueprintData.isExcludedBlock(state)) return true;
+    private static final java.util.Set<String> TRANSIENT_STATE_PROPERTIES = java.util.Set.of(
+            "lit", "powered", "formed", "active", "working", "enabled",
+            "triggered", "open", "occupied", "power", "charging", "online", "connected", "busy"
+    );
+
+    private static boolean isRuntimeEquivalentState(BlockState cur, BlockState expected) {
+        if (cur.equals(expected)) return true;
+        if (cur.getBlock() != expected.getBlock()) return false;
+        for (var prop : expected.getProperties()) {
+            if (TRANSIENT_STATE_PROPERTIES.contains(prop.getName())) continue;
+            if (!cur.hasProperty(prop) || !cur.getValue(prop).equals(expected.getValue(prop))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isSkippedSnapshotBlock(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.isAir() || !state.getFluidState().isEmpty()) return true;
+        var block = state.getBlock();
+        if (block == net.minecraft.world.level.block.Blocks.BEDROCK
+                || block == net.minecraft.world.level.block.Blocks.COMMAND_BLOCK
+                || block == net.minecraft.world.level.block.Blocks.CHAIN_COMMAND_BLOCK
+                || block == net.minecraft.world.level.block.Blocks.REPEATING_COMMAND_BLOCK
+                || block == net.minecraft.world.level.block.Blocks.SPAWNER
+                || block == net.minecraft.world.level.block.Blocks.BARRIER
+                || block == net.minecraft.world.level.block.Blocks.STRUCTURE_BLOCK
+                || block == net.minecraft.world.level.block.Blocks.JIGSAW) {
+            return true;
+        }
+        if (state.getDestroySpeed(level, pos) < 0.0F) return true;
+        String regPath = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).getPath();
+        if (regPath.contains("contraption") || regPath.contains("moving_piston") || regPath.contains("piston_head")) {
+            return true;
+        }
         if (state.is(BlockTags.DIRT) || state.is(BlockTags.BASE_STONE_OVERWORLD)
                 || state.is(BlockTags.SAND) || state.is(BlockTags.LEAVES)) {
             return true;
         }
-        var block = state.getBlock();
         return block == net.minecraft.world.level.block.Blocks.GRASS_BLOCK
                 || block == net.minecraft.world.level.block.Blocks.GRAVEL
                 || block == net.minecraft.world.level.block.Blocks.CLAY
@@ -1281,7 +1340,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             BlockState cur = level.getBlockState(p);
             BlockState expected = entry.getValue();
             boolean needsRepair = ((cur.isAir() || cur.canBeReplaced()) && level.getBlockEntity(p) == null)
-                    || (isStrictOverwriteEffective() && !cur.equals(expected) && isSafeToRepairOrOverwrite(level, p, cur));
+                    || (isStrictOverwriteEffective() && !isRuntimeEquivalentState(cur, expected) && isSafeToRepairOrOverwrite(level, p, cur));
             if (needsRepair && !isQueuedForRepair(p)) {
                 repairQueue.add(new RepairTarget(p, expected));
             }
@@ -1297,7 +1356,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
                 BlockState cur = level.getBlockState(worldPos);
                 BlockState expected = bp.palette().get(b.paletteIndex());
                 boolean needsRepair = ((cur.isAir() || cur.canBeReplaced()) && level.getBlockEntity(worldPos) == null)
-                        || (isStrictOverwriteEffective() && !cur.equals(expected) && isSafeToRepairOrOverwrite(level, worldPos, cur));
+                        || (isStrictOverwriteEffective() && !isRuntimeEquivalentState(cur, expected) && isSafeToRepairOrOverwrite(level, worldPos, cur));
                 if (needsRepair && !isQueuedForRepair(worldPos)) {
                     repairQueue.add(new RepairTarget(worldPos.immutable(), expected));
                 }
@@ -1328,7 +1387,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     private void onAuthorizedPlayerPlace(ServerLevel level, BlockPos pos, BlockState placed) {
         if (!isWithinSnapshotZone(pos)) return;
         repairQueue.removeIf(rt -> rt.pos().equals(pos));
-        if (isSkippedSnapshotBlock(placed)) {
+        if (isSkippedSnapshotBlock(level, pos, placed)) {
             baseSnapshot.remove(pos);
         } else if (baseSnapshot.size() < 2048 || baseSnapshot.containsKey(pos)) {
             baseSnapshot.put(pos.immutable(), placed);
