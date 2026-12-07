@@ -61,6 +61,7 @@ public final class MultiblockSilhouetteRenderer {
     private static Direction pinnedFace = Direction.NORTH;
     private static Direction pinnedFacing = Direction.SOUTH;
     private static BlockPos pinnedAnchorMin = null;
+    private static BlockPos lastFreeAnchorClickPos = null;
     private static long pinnedUntilGameTime = 0L;
 
     private record DiagnosticHighlight(BlockPos pos, boolean invalidInterior) {}
@@ -236,8 +237,93 @@ public final class MultiblockSilhouetteRenderer {
     public static void clearPinned() {
         pinnedPortPos = null;
         pinnedAnchorMin = null;
+        lastFreeAnchorClickPos = null;
         pinnedFacing = Direction.SOUTH;
         pinnedUntilGameTime = 0L;
+    }
+
+    @org.jetbrains.annotations.Nullable
+    private static BlueprintType getHeldStructureBlueprintType(Player player) {
+        if (player == null) return null;
+        for (ItemStack hand : new ItemStack[]{player.getMainHandItem(), player.getOffhandItem()}) {
+            if (hand.getItem() instanceof com.cosmicchew.terminalmod.item.StructureBlueprintItem sbp) {
+                return blueprintTypeFromStructureId(sbp.getStructureType());
+            }
+        }
+        return null;
+    }
+
+    private static BlockPos computeAnchoredMinFromClick(BlockPos hitPos, Direction face, Direction playerDir, int size) {
+        int half = size / 2;
+        BlockPos start = hitPos.relative(face);
+        if (face == Direction.UP) {
+            return new BlockPos(start.getX() - half + playerDir.getStepX() * half, start.getY(), start.getZ() - half + playerDir.getStepZ() * half);
+        }
+        if (face == Direction.DOWN) {
+            return new BlockPos(start.getX() - half + playerDir.getStepX() * half, start.getY() - (size - 1), start.getZ() - half + playerDir.getStepZ() * half);
+        }
+        int minX = (face.getAxis() == Direction.Axis.X)
+                ? (face.getStepX() > 0 ? start.getX() : start.getX() - (size - 1))
+                : start.getX() - half;
+        int minZ = (face.getAxis() == Direction.Axis.Z)
+                ? (face.getStepZ() > 0 ? start.getZ() : start.getZ() - (size - 1))
+                : start.getZ() - half;
+        return new BlockPos(minX, start.getY(), minZ);
+    }
+
+    private static void cycleBlueprintSize(Player player, BlueprintType type) {
+        int minIdx = (type == BlueprintType.STEAM_TURBINE) ? 1 : 0;
+        sizeStepIndex = (sizeStepIndex + 1 >= SIZE_STEPS.length) ? minIdx : Math.max(minIdx, sizeStepIndex + 1);
+        int size = getSelectedSize();
+        if (pinnedAnchorMin != null && pinnedPortPos == null && lastFreeAnchorClickPos != null && pinnedType == type) {
+            pinnedAnchorMin = computeAnchoredMinFromClick(lastFreeAnchorClickPos, pinnedFace, player.getDirection(), size);
+        }
+        player.sendOverlayMessage(Component.translatable("aioterminalmod.message.reactor.silhouette_size", size, size, size)
+                .withStyle(ChatFormatting.AQUA));
+    }
+
+    public static void handleStructureBlueprintUseOnBlock(
+            com.cosmicchew.terminalmod.item.StructureBlueprintItem item,
+            Level level, BlockPos clickedPos, Direction face, Player player, boolean shift) {
+        if (level == null || clickedPos == null || player == null) return;
+        BlueprintType type = blueprintTypeFromStructureId(item.getStructureType());
+        if (shift) {
+            cycleBlueprintSize(player, type);
+            return;
+        }
+        if (pinnedPortPos == null && pinnedAnchorMin != null && pinnedType == type && clickedPos.equals(lastFreeAnchorClickPos)) {
+            clearPinned();
+            player.sendOverlayMessage(Component.translatable("aioterminalmod.message.structure_blueprint.cleared")
+                    .withStyle(ChatFormatting.YELLOW));
+            return;
+        }
+        if (type == BlueprintType.STEAM_TURBINE && sizeStepIndex < 1) {
+            sizeStepIndex = 1;
+        }
+        int size = getSelectedSize();
+        pinnedType = type;
+        pinnedPortPos = null;
+        pinnedFace = (face != null) ? face : Direction.UP;
+        pinnedFacing = player.getDirection().getOpposite();
+        pinnedAnchorMin = computeAnchoredMinFromClick(clickedPos, pinnedFace, player.getDirection(), size);
+        lastFreeAnchorClickPos = clickedPos.immutable();
+        pinnedUntilGameTime = level.getGameTime() + 1200L; // 60 seconds
+        player.sendOverlayMessage(Component.translatable("aioterminalmod.message.structure_blueprint.projected", size, size, size)
+                .withStyle(ChatFormatting.AQUA));
+    }
+
+    public static void handleStructureBlueprintUseInAir(
+            com.cosmicchew.terminalmod.item.StructureBlueprintItem item,
+            Level level, Player player, boolean shift) {
+        if (level == null || player == null || !shift) return;
+        BlueprintType type = blueprintTypeFromStructureId(item.getStructureType());
+        if (pinnedAnchorMin != null) {
+            clearPinned();
+            player.sendOverlayMessage(Component.translatable("aioterminalmod.message.structure_blueprint.cleared")
+                    .withStyle(ChatFormatting.YELLOW));
+        } else {
+            cycleBlueprintSize(player, type);
+        }
     }
 
     @SubscribeEvent
@@ -339,14 +425,15 @@ public final class MultiblockSilhouetteRenderer {
         Minecraft mc = Minecraft.getInstance();
         Player player = mc.player;
         if (player == null || mc.screen != null || !player.isShiftKeyDown()) return;
-        if (!isHoldingReactorPort(player) && !isHoldingPowerBankPort(player) && !isHoldingSteamTurbinePort(player) && !isHoldingSpaceElevator(player) && pinnedAnchorMin == null) return;
+        BlueprintType heldBpType = getHeldStructureBlueprintType(player);
+        if (!isHoldingReactorPort(player) && !isHoldingPowerBankPort(player) && !isHoldingSteamTurbinePort(player) && !isHoldingSpaceElevator(player) && heldBpType == null && pinnedAnchorMin == null) return;
         if (pinnedType == BlueprintType.SPACE_ELEVATOR && pinnedPortPos != null) return;
 
         double delta = event.getScrollDeltaY();
         if (delta == 0.0) return;
 
         int minStepIdx = ((pinnedAnchorMin != null && pinnedType == BlueprintType.STEAM_TURBINE)
-                || (pinnedAnchorMin == null && isHoldingSteamTurbinePort(player))) ? 1 : 0;
+                || (pinnedAnchorMin == null && (isHoldingSteamTurbinePort(player) || heldBpType == BlueprintType.STEAM_TURBINE))) ? 1 : 0;
         int nextIdx = sizeStepIndex + (delta > 0 ? 1 : -1);
         sizeStepIndex = Mth.clamp(nextIdx, minStepIdx, SIZE_STEPS.length - 1);
         int size = getSelectedSize();
@@ -490,11 +577,13 @@ public final class MultiblockSilhouetteRenderer {
         BlueprintType activeType = pinnedType;
         int size = getSelectedSize();
         boolean fromHand = false;
-        if (anchorMin == null && (isHoldingReactorPort(player) || isHoldingPowerBankPort(player) || isHoldingSteamTurbinePort(player) || isHoldingSpaceElevator(player))) {
+        BlueprintType heldBpType = getHeldStructureBlueprintType(player);
+        if (anchorMin == null && (isHoldingReactorPort(player) || isHoldingPowerBankPort(player) || isHoldingSteamTurbinePort(player) || isHoldingSpaceElevator(player) || heldBpType != null)) {
             activeType = isHoldingSpaceElevator(player)
                     ? BlueprintType.SPACE_ELEVATOR
                     : (isHoldingPowerBankPort(player) ? BlueprintType.POWER_BANK
-                    : (isHoldingSteamTurbinePort(player) ? BlueprintType.STEAM_TURBINE : BlueprintType.NUCLEAR_REACTOR));
+                    : (isHoldingSteamTurbinePort(player) ? BlueprintType.STEAM_TURBINE
+                    : (heldBpType != null ? heldBpType : BlueprintType.NUCLEAR_REACTOR)));
             if (activeType == BlueprintType.STEAM_TURBINE && size < 5) {
                 size = 5;
             }

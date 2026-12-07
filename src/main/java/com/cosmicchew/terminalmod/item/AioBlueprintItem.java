@@ -33,7 +33,9 @@ public class AioBlueprintItem extends Item {
 
     public static boolean isBlueprintSource(ItemStack stack) {
         if (stack.isEmpty()) return false;
-        return stack.getItem() instanceof AioBlueprintItem || stack.getItem() instanceof AioBlueprintScannerItem;
+        return stack.getItem() instanceof AioBlueprintItem
+                || stack.getItem() instanceof AioBlueprintScannerItem
+                || stack.getItem() instanceof StructureBlueprintItem;
     }
 
     @Override

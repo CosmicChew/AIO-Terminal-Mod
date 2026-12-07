@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "aioterminalmod:blank_blueprint",
+    "minecraft:string",
+    "#c:rods/wooden",
+    [
+      "minecraft:black_dye",
+      "minecraft:ink_sac"
+    ],
+    "#c:glass_blocks",
+    "#c:glass_blocks",
+    "aioterminalmod:turbine_rotor_blade"
+  ],
+  "result": {
+    "id": "aioterminalmod:steam_turbine_blueprint",
+    "count": 1
+  }
+}

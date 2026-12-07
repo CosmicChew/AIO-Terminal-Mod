@@ -104,6 +104,17 @@ public record ConstructorRobotActionPayload(
                         if (bp != null) {
                             int maxDim = Math.max(bp.dimensions().getX(), Math.max(bp.dimensions().getY(), bp.dimensions().getZ()));
                             tasks.add(new ConstructorRobotData.RobotBuildTask(2, maxDim, payload.pos(), payload.facing(), true, Optional.of(bp)));
+                        } else {
+                            ItemStack sbpStack = (bpItem.getItem() instanceof com.cosmicchew.terminalmod.item.StructureBlueprintItem)
+                                    ? bpItem
+                                    : (sp.getMainHandItem().getItem() instanceof com.cosmicchew.terminalmod.item.StructureBlueprintItem
+                                    ? sp.getMainHandItem() : sp.getOffhandItem());
+                            if (sbpStack.getItem() instanceof com.cosmicchew.terminalmod.item.StructureBlueprintItem sbp) {
+                                int stType = sbp.getStructureType();
+                                int minS = (stType == com.cosmicchew.terminalmod.block.multiblock.MultiblockBlueprintRegistry.STRUCTURE_STEAM_TURBINE) ? 5 : 3;
+                                int sz = Math.clamp(payload.arg1() > 0 ? payload.arg1() : sbp.getDefaultSize(), minS, 18);
+                                tasks.add(new ConstructorRobotData.RobotBuildTask(stType, sz, payload.pos(), payload.facing(), true));
+                            }
                         }
                     } else if (type == 3) {
                         tasks.add(new ConstructorRobotData.RobotBuildTask(3, 11, payload.pos(), payload.facing(), true));

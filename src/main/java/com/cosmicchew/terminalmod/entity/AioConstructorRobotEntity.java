@@ -1317,6 +1317,19 @@ public class AioConstructorRobotEntity extends PathfinderMob implements MenuProv
                 }
                 return InteractionResult.SUCCESS;
             }
+        } else if (held.getItem() instanceof com.cosmicchew.terminalmod.item.StructureBlueprintItem sbp) {
+            if (!level().isClientSide()) {
+                BlockPos anchor = this.blockPosition().relative(player.getDirection(), 2);
+                int sz = sbp.getDefaultSize();
+                this.tasks.add(new ConstructorRobotData.RobotBuildTask(
+                        sbp.getStructureType(), sz, anchor, player.getDirection().getOpposite(), true));
+                level().playSound(null, blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8F, 1.3F);
+                var bpPreview = com.cosmicchew.terminalmod.item.StructureBlueprintItem.buildBlueprintData(sbp.getStructureType(), sz);
+                player.sendOverlayMessage(Component.translatable("aioterminalmod.message.robot.blueprint_loaded",
+                        bpPreview.name(), sz, sz, sz, bpPreview.blocks().size())
+                        .withStyle(ChatFormatting.GREEN));
+            }
+            return InteractionResult.SUCCESS;
         }
 
         if (player.isShiftKeyDown() && (held.isEmpty() || NetworkSecurityHelper.isWrench(held))) {

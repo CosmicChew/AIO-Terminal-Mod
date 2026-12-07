@@ -74,6 +74,23 @@ public class ClientModEvents {
                 SeismicThumperScreen::onSyncReceived;
         com.cosmicchew.terminalmod.network.TelemetryEntitySyncPayload.clientHandler =
                 com.cosmicchew.terminalmod.client.render.TelemetryVisorClientRenderer::onEntityTelemetrySync;
+        com.cosmicchew.terminalmod.item.StructureBlueprintItem.clientHandler =
+                new com.cosmicchew.terminalmod.item.StructureBlueprintItem.ClientPreviewHandler() {
+                    @Override
+                    public void onUseOnBlock(com.cosmicchew.terminalmod.item.StructureBlueprintItem item, net.minecraft.world.level.Level level,
+                                             net.minecraft.core.BlockPos clickedPos, net.minecraft.core.Direction face,
+                                             net.minecraft.world.entity.player.Player player, boolean shift) {
+                        com.cosmicchew.terminalmod.client.render.MultiblockSilhouetteRenderer
+                                .handleStructureBlueprintUseOnBlock(item, level, clickedPos, face, player, shift);
+                    }
+
+                    @Override
+                    public void onUseInAir(com.cosmicchew.terminalmod.item.StructureBlueprintItem item, net.minecraft.world.level.Level level,
+                                           net.minecraft.world.entity.player.Player player, boolean shift) {
+                        com.cosmicchew.terminalmod.client.render.MultiblockSilhouetteRenderer
+                                .handleStructureBlueprintUseInAir(item, level, player, shift);
+                    }
+                };
     }
 
     @SubscribeEvent

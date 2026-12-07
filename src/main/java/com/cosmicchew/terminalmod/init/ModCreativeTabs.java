@@ -130,6 +130,10 @@ public class ModCreativeTabs {
                         output.accept(ModItems.AIO_CONSTRUCTOR_ROBOT.get());
                         output.accept(ModItems.AIO_BLUEPRINT_SCANNER.get());
                         output.accept(ModItems.AIO_BLUEPRINT.get());
+                        output.accept(ModItems.BLANK_BLUEPRINT.get());
+                        output.accept(ModItems.NUCLEAR_REACTOR_BLUEPRINT.get());
+                        output.accept(ModItems.STEAM_TURBINE_BLUEPRINT.get());
+                        output.accept(ModItems.BATTERY_BANK_BLUEPRINT.get());
                         output.accept(ModItems.AIO_BLUEPRINT_TABLE_ITEM.get());
                         output.accept(ModItems.TITANIUM_DRONE_CHASSIS.get());
                         output.accept(ModItems.BRUSHLESS_THRUSTER_ROTOR.get());

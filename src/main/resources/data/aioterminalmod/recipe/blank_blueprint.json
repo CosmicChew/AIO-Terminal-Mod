@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:paper",
+    "#c:dyes/blue"
+  ],
+  "result": {
+    "id": "aioterminalmod:blank_blueprint",
+    "count": 2
+  }
+}
