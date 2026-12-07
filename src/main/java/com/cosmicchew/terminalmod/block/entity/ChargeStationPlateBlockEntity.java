@@ -170,7 +170,7 @@ public class ChargeStationPlateBlockEntity extends BlockEntity {
                 int invSize = player.getInventory().getContainerSize();
                 for (int slot = 0; slot < invSize && budget > 0 && this.storedEnergy > 0; slot++) {
                     ItemStack stack = player.getInventory().getItem(slot);
-                    if (stack.isEmpty()) continue;
+                    if (stack == null || stack.isEmpty()) continue;
 
                     int accepted = EnergyChargeHelper.chargeInPlace(stack, Math.min(budget, this.storedEnergy));
                     if (accepted > 0) {

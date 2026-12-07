@@ -43,16 +43,20 @@ public final class EnergyChargeHelper {
         }
 
         // Generic NeoForge FE capability. ItemAccess.forStack mutates this exact stack instance on commit.
-        EnergyHandler handler = ItemAccess.forStack(stack).getCapability(Capabilities.Energy.ITEM);
-        if (handler == null) return 0;
-        if (handler.getAmountAsLong() >= handler.getCapacityAsLong()) return 0;
+        try {
+            EnergyHandler handler = ItemAccess.forStack(stack).getCapability(Capabilities.Energy.ITEM);
+            if (handler == null) return 0;
+            if (handler.getAmountAsLong() >= handler.getCapacityAsLong()) return 0;
 
-        try (Transaction tx = Transaction.open(null)) {
-            int accepted = handler.insert(maxTransfer, tx);
-            if (accepted > 0) {
-                tx.commit();
-                return accepted;
+            try (Transaction tx = Transaction.open(null)) {
+                int accepted = handler.insert(maxTransfer, tx);
+                if (accepted > 0) {
+                    tx.commit();
+                    return accepted;
+                }
             }
+        } catch (RuntimeException ignored) {
+            return 0;
         }
         return 0;
     }
