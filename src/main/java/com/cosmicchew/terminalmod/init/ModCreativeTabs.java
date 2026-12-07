@@ -93,6 +93,8 @@ public class ModCreativeTabs {
                         output.accept(ModItems.MIND_CHIP_LOGISTICS.get());
                         output.accept(ModItems.MIND_CHIP_MEDIC.get());
                         output.accept(ModItems.MIND_CHIP_SENTRY.get());
+                        output.accept(ModItems.SCANNER_GUN.get());
+                        output.accept(ModItems.SECURITY_REPAIR_DRONE_TABLET.get());
                         output.accept(ModItems.AIO_ORBITAL_SPACE_ELEVATOR_CONTROLLER_ITEM.get());
                         output.accept(ModItems.AIO_REINFORCED_TITANIUM_TRUSS_ITEM.get());
                         output.accept(ModItems.AIO_CARBON_TETHER_CABLE_BLOCK_ITEM.get());

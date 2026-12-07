@@ -1244,5 +1244,22 @@
   "aioterminalmod.configuration.mekHudCalloutDurationSeconds": "HUD Callout Duration (Seconds)",
   "aioterminalmod.configuration.mekCalloutSoundEffects": "Mek Callout Audio Cues",
   "aioterminalmod.configuration.mekMirrorCalloutsToChat": "Mirror Mek Callouts To Chat",
-  "guidebook.aioterminalmod.chapter.mek_followers.p6": "§e§lTactical Callout Logs & Sortie Reports§r\nClick §b[LOG]§r inside the AIO Terminal §eSquad Command§r panel to view the last 50 rate-limited combat, mining, logistics, medic, and critical callouts (click any entry to ping the unit in-world), or switch to §b[STAT]§r to inspect session kills, damage, mined blocks, restocks, stims, and total FE consumed."
+  "guidebook.aioterminalmod.chapter.mek_followers.p6": "§e§lTactical Callout Logs & Sortie Reports§r\nClick §b[LOG]§r inside the AIO Terminal §eSquad Command§r panel to view the last 50 rate-limited combat, mining, logistics, medic, and critical callouts (click any entry to ping the unit in-world), or switch to §b[STAT]§r to inspect session kills, damage, mined blocks, restocks, stims, and total FE consumed.",
+  "guidebook.aioterminalmod.chapter.mek_followers.p7": "§a§lScanner Gun (0/50 Knowledge), Smart Mobility & Command Tablet§r\nScan valid mobs and blocks with the §bScanner Gun§r to train Mind-Chip Knowledge from §e0/50§r up to §a50/50§r for scaling efficiency bonuses. Mek Followers also sprint-jump to keep up, leap safely across 2+ block ground gaps, target Slimes/Magma Cubes, and draw wireless FE from any equipped Solar/Nuclear AIO Mek Suit piece. Use the §bAIO Drone & Mek Command Tablet§r to command all active followers, drones, and robots remotely.",
+  "item.aioterminalmod.scanner_gun": "AIO Scanner Gun",
+  "item.aioterminalmod.security_repair_drone_tablet": "AIO Drone & Mek Command Tablet",
+  "tooltip.aioterminalmod.mind_chip.knowledge": "Knowledge: %d / %d",
+  "tooltip.aioterminalmod.scanner_gun.line1": "Right-click mobs or blocks to train Mind-Chip Knowledge (0/50 -> 50/50).",
+  "tooltip.aioterminalmod.scanner_gun.line2": "Grants scaling damage, mining speed, and efficiency bonuses.",
+  "message.aioterminalmod.scanner_gun.no_chip": "Hold a Mind-Chip in your offhand/inventory or target a Mek Follower.",
+  "message.aioterminalmod.scanner_gun.invalid_target": "Target is not valid for %s Mind-Chip training.",
+  "message.aioterminalmod.scanner_gun.maxed": "%s Mind-Chip Knowledge is already maxed (50/50)!",
+  "message.aioterminalmod.scanner_gun.cooldown": "Target recently scanned — scan a different mob or block.",
+  "message.aioterminalmod.scanner_gun.scanned": "Scanner Gun: %s Knowledge %d/%d",
+  "tooltip.aioterminalmod.command_tablet.line1": "Right-click to open the unified AIO Drone & Mek Command Tablet.",
+  "gui.aioterminalmod.command_tablet.title": "AIO Drone & Mek Command Tablet",
+  "gui.aioterminalmod.command_tablet.empty": "No active Mek Followers, Drones, or Robots deployed.",
+  "aioterminalmod.configuration.mekFollowerWirelessChargeRange": "Mek Follower Wireless Suit Charge Range",
+  "aioterminalmod.configuration.mekFollowerWirelessChargeRate": "Mek Follower Wireless Suit Charge Rate (FE/t)",
+  "aioterminalmod.configuration.mekFollowerMaxSafeFallBlocks": "Mek Follower Max Safe Gap-Leap Fall (Blocks)"
 }

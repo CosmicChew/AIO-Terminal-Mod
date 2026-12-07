@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "T": "#c:plates/titanium",
+    "W": "aioterminalmod:silicon_wafer",
+    "L": "aioterminalmod:optical_lidar_sensor",
+    "C": "aioterminalmod:basic_chip",
+    "P": "aioterminalmod:polyethylene_sheet"
+  },
+  "pattern": [
+    "TTL",
+    "WCP",
+    "T  "
+  ],
+  "result": { "id": "aioterminalmod:scanner_gun", "count": 1 }
+}

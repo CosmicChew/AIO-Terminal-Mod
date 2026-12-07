@@ -56,6 +56,7 @@ public class ClientModEvents {
         event.register(ModMenuTypes.HOLOGRAPHIC_PYLON_MENU.get(), HolographicProjectorPylonScreen::new);
         event.register(ModMenuTypes.SECURITY_DRONE_MENU.get(), SecurityDroneScreen::new);
         event.register(ModMenuTypes.MEK_FOLLOWER_MENU.get(), MekFollowerScreen::new);
+        event.register(ModMenuTypes.AIO_COMMAND_TABLET_MENU.get(), AioCommandTabletScreen::new);
         event.register(ModMenuTypes.SPACE_ELEVATOR_MENU.get(), AioOrbitalSpaceElevatorScreen::new);
         event.register(ModMenuTypes.AIO_BLUEPRINT_TABLE_MENU.get(), AioBlueprintTableScreen::new);
 
@@ -75,6 +76,8 @@ public class ClientModEvents {
                 TerminalScreen::onSquadSync;
         com.cosmicchew.terminalmod.network.MekCalloutPayload.clientHandler =
                 MekCalloutClientStore::onCalloutReceived;
+        com.cosmicchew.terminalmod.network.AioCommandTabletSyncPayload.clientHandler =
+                AioCommandTabletScreen::onSyncReceived;
         com.cosmicchew.terminalmod.network.SeismicThumperSyncPayload.clientHandler =
                 SeismicThumperScreen::onSyncReceived;
         com.cosmicchew.terminalmod.network.TelemetryEntitySyncPayload.clientHandler =

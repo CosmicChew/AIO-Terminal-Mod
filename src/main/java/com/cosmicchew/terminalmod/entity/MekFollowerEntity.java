@@ -54,6 +54,7 @@ import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -145,7 +146,9 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
     @Nullable private String linkedTerminalDim = null;
     private BlockPos guardAnchor = BlockPos.ZERO;
     @Nullable private BlockPos targetChargerPos = null;
+    @Nullable private BlockPos boundChargerPos = null;
     @Nullable private net.minecraft.world.phys.Vec3 cachedFormationTarget = null;
+    private int jumpCooldown = 0;
     private int actionCooldown = 0;
     private int taskTimer = 0;
     private boolean syncingEquipment = false;
@@ -619,6 +622,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         if (!(level() instanceof ServerLevel serverLevel)) return;
 
         if (actionCooldown > 0) actionCooldown--;
+        if (jumpCooldown > 0) jumpCooldown--;
         taskTimer++;
 
         // 1. Wireless trickle charging from owner's Solar/Nuclear AIO Mek Chestplate within 16 blocks
@@ -647,24 +651,29 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         float lowThreshold = (getInstalledMindChip() != null
                 ? chipData.returnToChargePercent()
                 : ServerConfig.getMekFollowerLowBatteryPercent()) / 100.0F;
-        boolean chargingState = (status == STATUS_CHARGING || status == STATUS_LOW_BATTERY || commandMode == MekFollowerCommandMode.CHARGE);
-        if (energy <= Math.round(maxE * lowThreshold)) {
-            if (commandMode != MekFollowerCommandMode.CHARGE) {
+        boolean manualCharge = (commandMode == MekFollowerCommandMode.CHARGE);
+        boolean chargingState = (status == STATUS_CHARGING || status == STATUS_LOW_BATTERY || manualCharge);
+        int targetChargePct = manualCharge ? maxE : Math.round(maxE * 0.95F);
+        if (energy <= Math.round(maxE * lowThreshold) || manualCharge) {
+            this.setTarget(null);
+            if (!manualCharge) {
                 status = STATUS_LOW_BATTERY;
+                int pct = maxE > 0 ? Math.round((energy * 100.0F) / maxE) : 0;
+                emitCallout(serverLevel, MekCalloutPayload.Category.LOW_SUPPLIES, MekCalloutPayload.Severity.WARNING,
+                        String.format("Low battery (%d%%) — returning to Charge Station Plate", pct));
             }
-            int pct = maxE > 0 ? Math.round((energy * 100.0F) / maxE) : 0;
-            emitCallout(serverLevel, MekCalloutPayload.Category.LOW_SUPPLIES, MekCalloutPayload.Severity.WARNING,
-                    String.format("Low battery (%d%%) — returning to Charge Station Plate", pct));
-            handleChargingNavigation(serverLevel, maxE);
-            if (taskTimer % 5 == 0) syncDataToClient();
-            return;
-        } else if (chargingState && energy < Math.round(maxE * 0.95F)) {
-            handleChargingNavigation(serverLevel, maxE);
-            if (taskTimer % 5 == 0) syncDataToClient();
-            return;
-        } else if (commandMode == MekFollowerCommandMode.CHARGE && energy >= Math.round(maxE * 0.95F)) {
+            if (energy < targetChargePct) {
+                handleChargingNavigation(serverLevel, maxE);
+                if (taskTimer % 5 == 0) syncDataToClient();
+                return;
+            }
             setCommandMode(MekFollowerCommandMode.FOLLOW);
             targetChargerPos = null;
+        } else if (chargingState && energy < targetChargePct) {
+            this.setTarget(null);
+            handleChargingNavigation(serverLevel, maxE);
+            if (taskTimer % 5 == 0) syncDataToClient();
+            return;
         }
 
         // 3. Mind-Chip Behavior Execution
@@ -704,18 +713,25 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
     private void tryWirelessSuitCharge(ServerLevel level) {
         if (ownerUUID == null || energy >= getMaxEnergy()) return;
         ServerPlayer owner = level.getServer().getPlayerList().getPlayer(ownerUUID);
-        if (owner == null || owner.level() != level || owner.distanceToSqr(this) > 256.0) return;
+        int range = ServerConfig.getMekFollowerWirelessChargeRange();
+        if (owner == null || owner.level() != level || owner.distanceToSqr(this) > (double) range * range) return;
 
-        ItemStack chest = owner.getItemBySlot(EquipmentSlot.CHEST);
-        if (!(chest.getItem() instanceof AioMekArmorItem)) return;
-        SuitChargeModule mod = AioMekArmorItem.getChargeModule(chest);
-        if (!mod.supportsInventoryPowerSharing()) return;
-
-        int trickle = Math.min(250, getMaxEnergy() - energy);
-        if (trickle <= 0) return;
-        int pulled = AioMekArmorItem.consumeEnergy(chest, trickle);
-        if (pulled > 0) {
-            receiveEnergy(pulled);
+        int budget = Math.min(ServerConfig.getMekFollowerWirelessChargeRate(), getMaxEnergy() - energy);
+        int totalPulled = 0;
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.CHEST, EquipmentSlot.HEAD, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            if (budget <= 0) break;
+            ItemStack piece = owner.getItemBySlot(slot);
+            if (!(piece.getItem() instanceof AioMekArmorItem)) continue;
+            SuitChargeModule mod = AioMekArmorItem.getChargeModule(piece);
+            if (!mod.supportsInventoryPowerSharing()) continue;
+            int pulled = AioMekArmorItem.consumeEnergy(piece, budget);
+            if (pulled > 0) {
+                totalPulled += pulled;
+                budget -= pulled;
+            }
+        }
+        if (totalPulled > 0) {
+            receiveEnergy(totalPulled);
             if (taskTimer % 10 == 0) {
                 level.sendParticles(CYAN_SPARK, getX(), getY() + 1.2, getZ(), 2, 0.2, 0.2, 0.2, 0.01);
             }
@@ -723,30 +739,40 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
     }
 
     private void handleChargingNavigation(ServerLevel level, int maxE) {
-        if (targetChargerPos == null || !(level.getBlockEntity(targetChargerPos) instanceof ChargeStationPlateBlockEntity pad)
-                || pad.getStoredEnergy() <= 0) {
+        if (boundChargerPos != null && level.isLoaded(boundChargerPos)
+                && level.getBlockEntity(boundChargerPos) instanceof ChargeStationPlateBlockEntity boundPad
+                && (boundPad.getStoredEnergy() > 0 || commandMode == MekFollowerCommandMode.CHARGE)) {
+            targetChargerPos = boundChargerPos;
+        } else if (targetChargerPos == null || !(level.getBlockEntity(targetChargerPos) instanceof ChargeStationPlateBlockEntity pad)
+                || (pad.getStoredEnergy() <= 0 && commandMode != MekFollowerCommandMode.CHARGE)) {
             targetChargerPos = findNearestChargePad(level);
         }
         if (targetChargerPos == null) {
             status = STATUS_LOW_BATTERY;
             return;
         }
-        double distSq = this.distanceToSqr(targetChargerPos.getX() + 0.5, targetChargerPos.getY() + 0.1, targetChargerPos.getZ() + 0.5);
-        if (distSq <= 2.25) {
+        net.minecraft.world.phys.Vec3 padCenter = new net.minecraft.world.phys.Vec3(
+                targetChargerPos.getX() + 0.5, targetChargerPos.getY() + 0.1, targetChargerPos.getZ() + 0.5);
+        double distSq = this.distanceToSqr(padCenter);
+        if (distSq <= 1.8) {
             this.getNavigation().stop();
+            this.boundChargerPos = targetChargerPos.immutable();
             status = STATUS_CHARGING;
         } else {
             status = STATUS_LOW_BATTERY;
-            this.getNavigation().moveTo(targetChargerPos.getX() + 0.5, targetChargerPos.getY() + 0.1, targetChargerPos.getZ() + 0.5, 1.15);
+            this.getNavigation().moveTo(padCenter.x, padCenter.y, padCenter.z, 1.2);
+            handleSmartMobility(level, padCenter, false);
         }
     }
 
     @Nullable
     private BlockPos findNearestChargePad(ServerLevel level) {
-        int radius = ServerConfig.getRobotChargePadSearchRadius();
+        int radius = Math.max(48, ServerConfig.getRobotChargePadSearchRadius());
         BlockPos origin = blockPosition();
-        BlockPos best = null;
-        double bestDist = Double.MAX_VALUE;
+        BlockPos bestPowered = null;
+        double bestPoweredDist = Double.MAX_VALUE;
+        BlockPos bestAny = null;
+        double bestAnyDist = Double.MAX_VALUE;
         int chunkR = (radius >> 4) + 1;
         int minCx = (origin.getX() >> 4) - chunkR;
         int maxCx = (origin.getX() >> 4) + chunkR;
@@ -756,17 +782,22 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
             for (int cz = minCz; cz <= maxCz; cz++) {
                 if (!level.hasChunk(cx, cz)) continue;
                 for (BlockEntity be : level.getChunk(cx, cz).getBlockEntities().values()) {
-                    if (be instanceof ChargeStationPlateBlockEntity pad && pad.getStoredEnergy() > 0) {
+                    if (be instanceof ChargeStationPlateBlockEntity pad) {
                         double d = pad.getBlockPos().distSqr(origin);
-                        if (d <= (double) radius * radius && d < bestDist) {
-                            bestDist = d;
-                            best = pad.getBlockPos();
+                        if (d > (double) radius * radius) continue;
+                        if (pad.getStoredEnergy() > 0 && d < bestPoweredDist) {
+                            bestPoweredDist = d;
+                            bestPowered = pad.getBlockPos();
+                        }
+                        if (d < bestAnyDist) {
+                            bestAnyDist = d;
+                            bestAny = pad.getBlockPos();
                         }
                     }
                 }
             }
         }
-        return best;
+        return bestPowered != null ? bestPowered : bestAny;
     }
 
     private void handleMovementPosture(ServerLevel level) {
@@ -832,14 +863,107 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         if (distSq > 784.0) { // > 28 blocks: teleport near formation target safely
             this.teleportTo(cachedFormationTarget.x, cachedFormationTarget.y, cachedFormationTarget.z);
             this.getNavigation().stop();
+            this.setSprinting(false);
             status = STATUS_FOLLOWING;
         } else if (this.distanceToSqr(cachedFormationTarget) > 2.25) {
-            this.getNavigation().moveTo(cachedFormationTarget.x, cachedFormationTarget.y, cachedFormationTarget.z, 1.15);
+            boolean sprintFollow = distSq > 36.0 || owner.isSprinting();
+            this.getNavigation().moveTo(cachedFormationTarget.x, cachedFormationTarget.y, cachedFormationTarget.z, sprintFollow ? 1.35 : 1.15);
+            handleSmartMobility(level, cachedFormationTarget, sprintFollow);
             status = STATUS_FOLLOWING;
         } else {
             this.getNavigation().stop();
+            this.setSprinting(false);
             status = STATUS_IDLE;
         }
+    }
+
+    /**
+     * Smart obstacle lookahead, sprint-jumping, lava avoidance, and safe ground-gap "Leap of Faith".
+     */
+    private void handleSmartMobility(ServerLevel level, net.minecraft.world.phys.Vec3 dest, boolean shouldSprint) {
+        this.setSprinting(shouldSprint);
+        if (!this.onGround()) return;
+
+        double dx = dest.x - this.getX();
+        double dz = dest.z - this.getZ();
+        double horizLen = Math.sqrt(dx * dx + dz * dz);
+        if (horizLen < 0.5) return;
+        double dirX = dx / horizLen;
+        double dirZ = dz / horizLen;
+
+        // 1. Check 1.2 blocks ahead for lava/fire hazard, 1-block step-up, or >=2 block drop
+        BlockPos aheadFeet = BlockPos.containing(this.getX() + dirX * 1.2, this.getY(), this.getZ() + dirZ * 1.2);
+        if (!level.isLoaded(aheadFeet)) return;
+
+        if (isHazardBlock(level, aheadFeet) || isHazardBlock(level, aheadFeet.below())) {
+            this.getNavigation().stop();
+            this.setDeltaMovement(0, this.getDeltaMovement().y, 0);
+            return;
+        }
+
+        // 1-block ledge step-up auto-jump
+        if (!level.getBlockState(aheadFeet).getCollisionShape(level, aheadFeet).isEmpty()
+                && level.getBlockState(aheadFeet.above()).getCollisionShape(level, aheadFeet.above()).isEmpty()
+                && jumpCooldown <= 0) {
+            this.jumpFromGround();
+            jumpCooldown = 10;
+            return;
+        }
+
+        // 2. Ground-Gap Detection (>= 2 blocks deep) & Safe "Leap of Faith"
+        if (level.getBlockState(aheadFeet).getCollisionShape(level, aheadFeet).isEmpty()
+                && level.getBlockState(aheadFeet.below()).getCollisionShape(level, aheadFeet.below()).isEmpty()) {
+            int maxSafeFall = ServerConfig.getMekFollowerMaxSafeFallBlocks();
+            net.minecraft.world.phys.Vec3 landing = findSafeGapLanding(level, dirX, dirZ, maxSafeFall);
+            if (landing != null && jumpCooldown <= 0) {
+                this.setSprinting(true);
+                this.setDeltaMovement(dirX * 0.44, 0.52, dirZ * 0.44);
+                this.needsSync = true;
+                jumpCooldown = 18;
+            } else if (landing == null) {
+                // Gap too wide or lethal drop: brake safely at ledge
+                this.getNavigation().stop();
+                this.setDeltaMovement(0, this.getDeltaMovement().y, 0);
+            }
+            return;
+        }
+
+        // 3. Timed forward sprint-jump on flat terrain when keeping up with sprinting owner
+        if (shouldSprint && jumpCooldown <= 0 && horizLen > 6.0 && taskTimer % 16 == 0) {
+            this.setDeltaMovement(dirX * 0.36, 0.42, dirZ * 0.36);
+            this.needsSync = true;
+            jumpCooldown = 14;
+        }
+    }
+
+    @Nullable
+    private net.minecraft.world.phys.Vec3 findSafeGapLanding(ServerLevel level, double dirX, double dirZ, int maxSafeFall) {
+        for (double dist = 2.0; dist <= 3.5; dist += 0.75) {
+            int lx = net.minecraft.util.Mth.floor(this.getX() + dirX * dist);
+            int lz = net.minecraft.util.Mth.floor(this.getZ() + dirZ * dist);
+            for (int dy = 1; dy >= -maxSafeFall; dy--) {
+                BlockPos feet = new BlockPos(lx, net.minecraft.util.Mth.floor(this.getY()) + dy, lz);
+                if (!level.isLoaded(feet)) continue;
+                BlockState below = level.getBlockState(feet.below());
+                BlockState atFeet = level.getBlockState(feet);
+                BlockState head = level.getBlockState(feet.above());
+                if (!isHazardBlock(level, feet) && !isHazardBlock(level, feet.below())
+                        && !below.getCollisionShape(level, feet.below()).isEmpty()
+                        && atFeet.getCollisionShape(level, feet).isEmpty()
+                        && head.getCollisionShape(level, feet.above()).isEmpty()) {
+                    return new net.minecraft.world.phys.Vec3(lx + 0.5, feet.getY(), lz + 0.5);
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean isHazardBlock(ServerLevel level, BlockPos pos) {
+        BlockState s = level.getBlockState(pos);
+        return s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)
+                || s.is(net.minecraft.world.level.block.Blocks.FIRE)
+                || s.is(net.minecraft.world.level.block.Blocks.SOUL_FIRE)
+                || s.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK);
     }
 
     // --- Mind-Chip 1: COMBAT (MK-I / MK-II / MK-III) ---
@@ -869,6 +993,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
             this.swing(InteractionHand.MAIN_HAND);
             float dmg = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
             if (data.chipTier() >= 2) dmg *= 1.15F;
+            dmg *= (1.0F + 0.30F * (data.knowledge() / (float) MindChipData.MAX_KNOWLEDGE));
             target.hurtServer(level, this.damageSources().mobAttack(this), dmg);
             statDamageDealt += Math.round(dmg);
             if (!target.isAlive()) {
@@ -918,7 +1043,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
 
     private boolean isAllowedCombatTarget(LivingEntity e, MindChipData data) {
         if (e instanceof EnderMan) return data.targetEndermen();
-        if (e instanceof Monster) return data.targetHostileMobs();
+        if (e instanceof Monster || e instanceof Enemy) return data.targetHostileMobs();
         return (pvpGuard || data.pvpGuard()) && e instanceof Player;
     }
 
@@ -966,7 +1091,8 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
                         }
                     }
                     this.swing(InteractionHand.MAIN_HAND);
-                    actionCooldown = data.chipTier() >= 2 ? 10 : 15;
+                    int knowBonus = Math.round(4.0F * (data.knowledge() / (float) MindChipData.MAX_KNOWLEDGE));
+                    actionCooldown = Math.max(4, (data.chipTier() >= 2 ? 10 : 15) - knowBonus);
                 }
             } else if (commandMode != MekFollowerCommandMode.HOLD) {
                 this.getNavigation().moveTo(orePos.getX() + 0.5, orePos.getY(), orePos.getZ() + 0.5, 1.15);
@@ -1223,6 +1349,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         if (ownerUUID != null) output.putString("OwnerUUID", ownerUUID.toString());
         if (linkedTerminalPos != null) output.putLong("TerminalPos", linkedTerminalPos.asLong());
         if (linkedTerminalDim != null) output.putString("TerminalDim", linkedTerminalDim);
+        if (boundChargerPos != null) output.putLong("BoundChargerPos", boundChargerPos.asLong());
         output.putLong("GuardAnchor", guardAnchor.asLong());
         ValueOutput.TypedOutputList<ItemStack> invList = output.list("FollowerInventory", ItemStack.OPTIONAL_CODEC);
         for (int i = 0; i < INVENTORY_SIZE; i++) {
@@ -1242,6 +1369,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         });
         input.getLong("TerminalPos").ifPresent(l -> this.linkedTerminalPos = BlockPos.of(l));
         input.getString("TerminalDim").ifPresent(d -> this.linkedTerminalDim = d);
+        input.getLong("BoundChargerPos").ifPresent(l -> this.boundChargerPos = BlockPos.of(l));
         input.getLong("GuardAnchor").ifPresent(l -> this.guardAnchor = BlockPos.of(l));
         ValueInput.TypedInputList<ItemStack> invList = input.listOrEmpty("FollowerInventory", ItemStack.OPTIONAL_CODEC);
         int idx = 0;

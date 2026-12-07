@@ -28,7 +28,7 @@ public class MekFollowerScreen extends AbstractContainerScreen<MekFollowerMenu> 
     private Button pvpGuardBtn;
 
     public MekFollowerScreen(MekFollowerMenu menu, Inventory playerInv, Component title) {
-        super(menu, playerInv, title, 222, 208);
+        super(menu, playerInv, title, 240, 208);
     }
 
     @Override
@@ -38,19 +38,22 @@ public class MekFollowerScreen extends AbstractContainerScreen<MekFollowerMenu> 
         this.topPos = (this.height - this.imageHeight) / 2;
 
         String[] shortLabels = {"Follow", "Hold", "Guard", "Charge"};
+        int[] widths = {33, 25, 31, 35};
+        int curX = this.leftPos + 104;
         for (int i = 0; i < 4; i++) {
             final int modeIdx = i;
             modeButtons[i] = Button.builder(Component.literal(shortLabels[i]), b ->
                     ClientPacketDistributor.sendToServer(new MekFollowerActionPayload(
                             this.menu.getEntityId(), MekFollowerActionPayload.ACTION_SET_MODE, modeIdx))
-            ).bounds(this.leftPos + 105 + i * 28, this.topPos + 82, 26, 14).build();
+            ).bounds(curX, this.topPos + 82, widths[i], 14).build();
             this.addRenderableWidget(modeButtons[i]);
+            curX += widths[i] + 2;
         }
 
         this.pvpGuardBtn = Button.builder(Component.literal("PvP: OFF"), b ->
                 ClientPacketDistributor.sendToServer(new MekFollowerActionPayload(
                         this.menu.getEntityId(), MekFollowerActionPayload.ACTION_TOGGLE_PVP_GUARD, 0))
-        ).bounds(this.leftPos + 162, this.topPos + 8, 52, 14).build();
+        ).bounds(this.leftPos + 180, this.topPos + 8, 52, 14).build();
         this.addRenderableWidget(this.pvpGuardBtn);
     }
 
@@ -94,7 +97,7 @@ public class MekFollowerScreen extends AbstractContainerScreen<MekFollowerMenu> 
         }
 
         // FE Bar & Status
-        int bx = x + 8, by = y + 100, bw = 206, bh = 8;
+        int bx = x + 8, by = y + 100, bw = 224, bh = 8;
         drawOutline(graphics, bx - 1, by - 1, bw + 2, bh + 2, 0xFF2A3548);
         graphics.fill(bx, by, bx + bw, by + bh, 0xFF0A0D12);
         float ratio = Mth.clamp((float) energy / (float) maxE, 0.0F, 1.0F);

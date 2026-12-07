@@ -57,6 +57,9 @@ public class MindChipItem extends Item {
         tooltipAdder.accept(Component.translatable("tooltip.aioterminalmod.mind_chip.tier_badge",
                         data.getTierRoman(), data.returnToChargePercent(), data.idleSleepMode() ? "ON" : "OFF")
                 .withStyle(tierColor(data.chipTier())));
+        tooltipAdder.accept(Component.translatable("tooltip.aioterminalmod.mind_chip.knowledge",
+                        data.knowledge(), MindChipData.MAX_KNOWLEDGE)
+                .withStyle(data.knowledge() >= MindChipData.MAX_KNOWLEDGE ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
 
         if (flag.hasShiftDown()) {
             switch (chipType) {

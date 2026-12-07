@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "T": "#c:plates/titanium",
+    "W": "aioterminalmod:silicon_wafer",
+    "C": "aioterminalmod:positronic_logic_core",
+    "P": "aioterminalmod:polyethylene_sheet",
+    "G": "aioterminalmod:copper_wire"
+  },
+  "pattern": [
+    "TPT",
+    "WCW",
+    "TGT"
+  ],
+  "result": { "id": "aioterminalmod:security_repair_drone_tablet", "count": 1 }
+}

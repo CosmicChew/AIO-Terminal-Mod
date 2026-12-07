@@ -1290,6 +1290,16 @@ public class ModItems {
             p -> new com.cosmicchew.terminalmod.item.MindChipItem(com.cosmicchew.terminalmod.item.MindChipType.SENTRY, p),
             p -> p.stacksTo(1)
     );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.ScannerGunItem> SCANNER_GUN = ITEMS.registerItem(
+            "scanner_gun",
+            com.cosmicchew.terminalmod.item.ScannerGunItem::new,
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.AioCommandTabletItem> SECURITY_REPAIR_DRONE_TABLET = ITEMS.registerItem(
+            "security_repair_drone_tablet",
+            com.cosmicchew.terminalmod.item.AioCommandTabletItem::new,
+            p -> p.stacksTo(1)
+    );
 
     // AIO Orbital Space Elevator Structural BlockItems
     public static final DeferredItem<BlockItem> AIO_ORBITAL_SPACE_ELEVATOR_CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem(

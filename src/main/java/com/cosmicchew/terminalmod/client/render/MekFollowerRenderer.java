@@ -140,8 +140,8 @@ public class MekFollowerRenderer extends EntityRenderer<MekFollowerEntity, MekFo
         submitBox(poseStack, collector, chassisModel, 0.0F, -0.28F, 0.0F, 0.18F, 0.62F, 0.20F, slateDark);
         if (!state.mainHandItem.isEmpty()) {
             poseStack.pushPose();
-            poseStack.translate(0.0F, -0.58F, 0.14F);
-            poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
+            poseStack.translate(0.0F, -0.52F, 0.12F);
+            poseStack.mulPose(Axis.XP.rotationDegrees(20.0F));
             poseStack.scale(0.85F, 0.85F, 0.85F);
             state.mainHandItem.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
             poseStack.popPose();
@@ -155,8 +155,8 @@ public class MekFollowerRenderer extends EntityRenderer<MekFollowerEntity, MekFo
         submitBox(poseStack, collector, chassisModel, 0.0F, -0.28F, 0.0F, 0.18F, 0.62F, 0.20F, slateDark);
         if (!state.offHandItem.isEmpty()) {
             poseStack.pushPose();
-            poseStack.translate(0.0F, -0.58F, 0.14F);
-            poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
+            poseStack.translate(0.0F, -0.52F, 0.12F);
+            poseStack.mulPose(Axis.XP.rotationDegrees(20.0F));
             poseStack.scale(0.85F, 0.85F, 0.85F);
             state.offHandItem.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
             poseStack.popPose();

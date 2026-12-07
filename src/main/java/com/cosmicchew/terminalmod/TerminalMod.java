@@ -206,6 +206,8 @@ public class TerminalMod {
             registrar.playToServer(TerminalSquadActionPayload.TYPE, TerminalSquadActionPayload.STREAM_CODEC, TerminalSquadActionPayload::handle);
             registrar.playToClient(TerminalSquadSyncPayload.TYPE, TerminalSquadSyncPayload.STREAM_CODEC, TerminalSquadSyncPayload::handle);
             registrar.playToClient(MekCalloutPayload.TYPE, MekCalloutPayload.STREAM_CODEC, MekCalloutPayload::handle);
+            registrar.playToServer(AioCommandTabletActionPayload.TYPE, AioCommandTabletActionPayload.STREAM_CODEC, AioCommandTabletActionPayload::handle);
+            registrar.playToClient(AioCommandTabletSyncPayload.TYPE, AioCommandTabletSyncPayload.STREAM_CODEC, AioCommandTabletSyncPayload::handle);
             registrar.playToServer(AioSpaceElevatorActionPayload.TYPE, AioSpaceElevatorActionPayload.STREAM_CODEC, AioSpaceElevatorActionPayload::handle);
             registrar.playToServer(AioBlueprintTableActionPayload.TYPE, AioBlueprintTableActionPayload.STREAM_CODEC, AioBlueprintTableActionPayload::handle);
             registrar.playToServer(AioDimensionalRiftActionPayload.TYPE, AioDimensionalRiftActionPayload.STREAM_CODEC, AioDimensionalRiftActionPayload::handle);

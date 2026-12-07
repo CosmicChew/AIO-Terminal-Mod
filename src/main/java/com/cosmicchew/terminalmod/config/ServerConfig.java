@@ -103,6 +103,9 @@ public class ServerConfig {
     private static final ModConfigSpec.BooleanValue MEK_ENABLE_TACTICAL_CALLOUTS;
     private static final ModConfigSpec.IntValue MEK_CALLOUT_COOLDOWN_SECONDS;
     private static final ModConfigSpec.BooleanValue MEK_SHARE_CALLOUTS_WITH_TEAM;
+    private static final ModConfigSpec.IntValue MEK_FOLLOWER_WIRELESS_CHARGE_RANGE;
+    private static final ModConfigSpec.IntValue MEK_FOLLOWER_WIRELESS_CHARGE_RATE;
+    private static final ModConfigSpec.IntValue MEK_FOLLOWER_MAX_SAFE_FALL_BLOCKS;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -380,6 +383,15 @@ public class ServerConfig {
         MEK_SHARE_CALLOUTS_WITH_TEAM = builder
                 .comment("Share Mek Follower tactical callouts with allied teammates")
                 .define("mekShareCalloutsWithTeam", false);
+        MEK_FOLLOWER_WIRELESS_CHARGE_RANGE = builder
+                .comment("Range in blocks within which Solar/Nuclear AIO Mek Suit pieces wirelessly charge Mek Followers")
+                .defineInRange("mekFollowerWirelessChargeRange", 16, 4, 64);
+        MEK_FOLLOWER_WIRELESS_CHARGE_RATE = builder
+                .comment("Maximum FE/t transferred wirelessly from an owner's AIO Mek Suit to each Mek Follower")
+                .defineInRange("mekFollowerWirelessChargeRate", 500, 50, 5000);
+        MEK_FOLLOWER_MAX_SAFE_FALL_BLOCKS = builder
+                .comment("Maximum drop depth in blocks a Mek Follower will consider safe when leaping across ground gaps")
+                .defineInRange("mekFollowerMaxSafeFallBlocks", 5, 3, 10);
         builder.pop();
 
         SPEC = builder.build();
@@ -931,5 +943,26 @@ public class ServerConfig {
             if (SPEC.isLoaded()) return MEK_SHARE_CALLOUTS_WITH_TEAM.get();
         } catch (Exception ignored) {}
         return false;
+    }
+
+    public static int getMekFollowerWirelessChargeRange() {
+        try {
+            if (SPEC.isLoaded()) return MEK_FOLLOWER_WIRELESS_CHARGE_RANGE.get();
+        } catch (Exception ignored) {}
+        return 16;
+    }
+
+    public static int getMekFollowerWirelessChargeRate() {
+        try {
+            if (SPEC.isLoaded()) return MEK_FOLLOWER_WIRELESS_CHARGE_RATE.get();
+        } catch (Exception ignored) {}
+        return 500;
+    }
+
+    public static int getMekFollowerMaxSafeFallBlocks() {
+        try {
+            if (SPEC.isLoaded()) return MEK_FOLLOWER_MAX_SAFE_FALL_BLOCKS.get();
+        } catch (Exception ignored) {}
+        return 5;
     }
 }

@@ -12,10 +12,12 @@ import java.util.List;
 /**
  * Persistent DataComponent stored on {@link MindChipItem} stacks:
  * - {@code chipTier}: 1 (MK-I), 2 (MK-II), 3 (MK-III)
+ * - {@code knowledge}: 0 to 50 (trained via Scanner Gun)
  * - Role-specific AI rule filters and universal power conservation settings.
  */
 public record MindChipData(
         int chipTier,
+        int knowledge,
         // Combat & Sentry target filters
         boolean targetHostileMobs,
         boolean creeperSafeDistance,
@@ -40,12 +42,13 @@ public record MindChipData(
 ) {
     public static final int MIN_TIER = 1;
     public static final int MAX_TIER = 3;
+    public static final int MAX_KNOWLEDGE = 50;
     public static final int PRIORITY_CLOSEST = 0;
     public static final int PRIORITY_LOWEST_HP = 1;
     public static final int PRIORITY_OWNER_THREAT = 2;
 
     public static final MindChipData DEFAULT = new MindChipData(
-            1,
+            1, 0,
             true, true, false, false, PRIORITY_OWNER_THREAT,
             true, true, List.of(),
             16, 16, 16, List.of(),
@@ -55,6 +58,7 @@ public record MindChipData(
 
     public MindChipData {
         chipTier = Math.clamp(chipTier, MIN_TIER, MAX_TIER);
+        knowledge = Math.clamp(knowledge, 0, MAX_KNOWLEDGE);
         targetPriority = Math.clamp(targetPriority, 0, 2);
         minFoodThreshold = Math.clamp(minFoodThreshold, 4, 64);
         minAmmoThreshold = Math.clamp(minAmmoThreshold, 4, 64);
@@ -67,13 +71,13 @@ public record MindChipData(
 
     public static final Codec<MindChipData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.optionalFieldOf("chip_tier", 1).forGetter(MindChipData::chipTier),
+            Codec.INT.optionalFieldOf("knowledge", 0).forGetter(MindChipData::knowledge),
             Codec.BOOL.optionalFieldOf("target_hostile_mobs", true).forGetter(MindChipData::targetHostileMobs),
             Codec.BOOL.optionalFieldOf("creeper_safe_distance", true).forGetter(MindChipData::creeperSafeDistance),
             Codec.BOOL.optionalFieldOf("target_endermen", false).forGetter(MindChipData::targetEndermen),
             Codec.BOOL.optionalFieldOf("pvp_guard", false).forGetter(MindChipData::pvpGuard),
             Codec.INT.optionalFieldOf("target_priority", PRIORITY_OWNER_THREAT).forGetter(MindChipData::targetPriority),
-            Codec.BOOL.optionalFieldOf("ore_tag_filter", true).forGetter(MindChipData::oreTagFilter),
-            Codec.BOOL.optionalFieldOf("skip_vanilla_stone", true).forGetter(MindChipData::skipVanillaStone),
+            Codec.INT.optionalFieldOf("miner_flags", 3).forGetter(d -> (d.oreTagFilter() ? 1 : 0) | (d.skipVanillaStone() ? 2 : 0)),
             Codec.STRING.listOf().optionalFieldOf("block_filter_ids", List.of()).forGetter(MindChipData::blockFilterIds),
             Codec.INT.optionalFieldOf("min_food_threshold", 16).forGetter(MindChipData::minFoodThreshold),
             Codec.INT.optionalFieldOf("min_ammo_threshold", 16).forGetter(MindChipData::minAmmoThreshold),
@@ -82,11 +86,13 @@ public record MindChipData(
             Codec.INT.optionalFieldOf("medic_hp_percent", 50).forGetter(MindChipData::medicHpPercent),
             Codec.BOOL.optionalFieldOf("medic_self_only", false).forGetter(MindChipData::medicSelfOnly),
             Codec.INT.optionalFieldOf("return_to_charge_percent", 15).forGetter(d -> d.idleSleepMode() ? -d.returnToChargePercent() : d.returnToChargePercent())
-    ).apply(instance, (tier, hostile, creeperSafe, endermen, pvp, prio, oreTag, skipStone, blocks,
+    ).apply(instance, (tier, know, hostile, creeperSafe, endermen, pvp, prio, minerFlags, blocks,
                        food, ammo, torch, restock, medicHp, selfOnly, chargeAndSleep) -> {
+        boolean oreTag = (minerFlags & 1) != 0;
+        boolean skipStone = (minerFlags & 2) != 0;
         boolean sleep = chargeAndSleep < 0;
         int chargePct = Math.abs(chargeAndSleep);
-        return new MindChipData(tier, hostile, creeperSafe, endermen, pvp, prio,
+        return new MindChipData(tier, know, hostile, creeperSafe, endermen, pvp, prio,
                 oreTag, skipStone, blocks, food, ammo, torch, restock, medicHp, selfOnly, chargePct, sleep);
     }));
 
@@ -94,6 +100,7 @@ public record MindChipData(
         @Override
         public MindChipData decode(RegistryFriendlyByteBuf buf) {
             int tier = ByteBufCodecs.VAR_INT.decode(buf);
+            int know = ByteBufCodecs.VAR_INT.decode(buf);
             boolean hostile = ByteBufCodecs.BOOL.decode(buf);
             boolean creeperSafe = ByteBufCodecs.BOOL.decode(buf);
             boolean endermen = ByteBufCodecs.BOOL.decode(buf);
@@ -114,13 +121,14 @@ public record MindChipData(
             boolean selfOnly = ByteBufCodecs.BOOL.decode(buf);
             int chargePct = ByteBufCodecs.VAR_INT.decode(buf);
             boolean sleep = ByteBufCodecs.BOOL.decode(buf);
-            return new MindChipData(tier, hostile, creeperSafe, endermen, pvp, priority,
+            return new MindChipData(tier, know, hostile, creeperSafe, endermen, pvp, priority,
                     oreTag, skipStone, blocks, food, ammo, torch, restock, medicHp, selfOnly, chargePct, sleep);
         }
 
         @Override
         public void encode(RegistryFriendlyByteBuf buf, MindChipData val) {
             ByteBufCodecs.VAR_INT.encode(buf, val.chipTier());
+            ByteBufCodecs.VAR_INT.encode(buf, val.knowledge());
             ByteBufCodecs.BOOL.encode(buf, val.targetHostileMobs());
             ByteBufCodecs.BOOL.encode(buf, val.creeperSafeDistance());
             ByteBufCodecs.BOOL.encode(buf, val.targetEndermen());
@@ -153,37 +161,43 @@ public record MindChipData(
     }
 
     public MindChipData withTier(int newTier) {
-        return new MindChipData(newTier, targetHostileMobs, creeperSafeDistance, targetEndermen, pvpGuard, targetPriority,
+        return new MindChipData(newTier, knowledge, targetHostileMobs, creeperSafeDistance, targetEndermen, pvpGuard, targetPriority,
+                oreTagFilter, skipVanillaStone, blockFilterIds, minFoodThreshold, minAmmoThreshold, minTorchThreshold,
+                customRestockIds, medicHpPercent, medicSelfOnly, returnToChargePercent, idleSleepMode);
+    }
+
+    public MindChipData withKnowledge(int newKnowledge) {
+        return new MindChipData(chipTier, newKnowledge, targetHostileMobs, creeperSafeDistance, targetEndermen, pvpGuard, targetPriority,
                 oreTagFilter, skipVanillaStone, blockFilterIds, minFoodThreshold, minAmmoThreshold, minTorchThreshold,
                 customRestockIds, medicHpPercent, medicSelfOnly, returnToChargePercent, idleSleepMode);
     }
 
     public MindChipData withCombatFilters(boolean hostile, boolean creeperSafe, boolean endermen, boolean pvp, int priority) {
-        return new MindChipData(chipTier, hostile, creeperSafe, endermen, pvp, priority,
+        return new MindChipData(chipTier, knowledge, hostile, creeperSafe, endermen, pvp, priority,
                 oreTagFilter, skipVanillaStone, blockFilterIds, minFoodThreshold, minAmmoThreshold, minTorchThreshold,
                 customRestockIds, medicHpPercent, medicSelfOnly, returnToChargePercent, idleSleepMode);
     }
 
     public MindChipData withMinerFilters(boolean oreTag, boolean skipStone, List<String> blocks) {
-        return new MindChipData(chipTier, targetHostileMobs, creeperSafeDistance, targetEndermen, pvpGuard, targetPriority,
+        return new MindChipData(chipTier, knowledge, targetHostileMobs, creeperSafeDistance, targetEndermen, pvpGuard, targetPriority,
                 oreTag, skipStone, blocks, minFoodThreshold, minAmmoThreshold, minTorchThreshold,
                 customRestockIds, medicHpPercent, medicSelfOnly, returnToChargePercent, idleSleepMode);
     }
 
     public MindChipData withLogisticsFilters(int food, int ammo, int torch, List<String> customIds) {
-        return new MindChipData(chipTier, targetHostileMobs, creeperSafeDistance, targetEndermen, pvpGuard, targetPriority,
+        return new MindChipData(chipTier, knowledge, targetHostileMobs, creeperSafeDistance, targetEndermen, pvpGuard, targetPriority,
                 oreTagFilter, skipVanillaStone, blockFilterIds, food, ammo, torch, customIds,
                 medicHpPercent, medicSelfOnly, returnToChargePercent, idleSleepMode);
     }
 
     public MindChipData withMedicFilters(int hpPct, boolean selfOnly) {
-        return new MindChipData(chipTier, targetHostileMobs, creeperSafeDistance, targetEndermen, pvpGuard, targetPriority,
+        return new MindChipData(chipTier, knowledge, targetHostileMobs, creeperSafeDistance, targetEndermen, pvpGuard, targetPriority,
                 oreTagFilter, skipVanillaStone, blockFilterIds, minFoodThreshold, minAmmoThreshold, minTorchThreshold,
                 customRestockIds, hpPct, selfOnly, returnToChargePercent, idleSleepMode);
     }
 
     public MindChipData withPowerRules(int chargePct, boolean sleepMode) {
-        return new MindChipData(chipTier, targetHostileMobs, creeperSafeDistance, targetEndermen, pvpGuard, targetPriority,
+        return new MindChipData(chipTier, knowledge, targetHostileMobs, creeperSafeDistance, targetEndermen, pvpGuard, targetPriority,
                 oreTagFilter, skipVanillaStone, blockFilterIds, minFoodThreshold, minAmmoThreshold, minTorchThreshold,
                 customRestockIds, medicHpPercent, medicSelfOnly, chargePct, sleepMode);
     }
