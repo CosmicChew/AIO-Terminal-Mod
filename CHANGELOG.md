@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.1.0] - 2026-12-07
+
+> *Note: Mod code, 2D textures, and 3D voxel models were generated with AI assistance based on original mod concepts, mechanics, and feature designs created by CosmicChew.*
+
+### Added
+- **Decoupled Picture-in-Picture (PiP) Surveillance & Recon Suite:**
+  - **Team Body-Cam & Telemetry Visor HUD:** Live offscreen PiP body-cam feed rendering with Night-Vision and Thermal imaging modes.
+  - **AIO Security Camera:** Gimbal pan/tilt camera supporting `1x`–`8x` optical zoom, `P1`–`P4` patrol presets, motion-detection cone, and redstone/comparator output.
+  - **Signal Relays & Subspace Antenna:** Basic and Advanced AIO Signal Relays plus Quantum AIO Subspace Antenna for range extension, multi-hop routing, and cross-dimension links.
+  - **Encrypted Frequency Channels & AIO Encryption Keycard:** Channel access modes (`PUBLIC`, `OWNER_ONLY`, `TEAM_LOCKED`, `KEYCARD_ONLY`) secured by the AIO Encryption Keycard.
+  - **AIO Tactical Table & Storage Drive Archive:** Multi-feed surveillance table with primary viewport controls and Storage Drive snapshot capture/archive playback.
+  - **AIO Scout Drone & Drone Docking/Recharge Pad:** Live PiP Scout Drone feed with remote piloting and automated `WP1`–`WP8` waypoint patrol, recharge, and relaunch loops.
+
+---
+
 ## [1.0.9] - 2026-12-06
 
 > *Note: Mod code, 2D textures, and 3D voxel models were generated with AI assistance based on original mod concepts, mechanics, and feature designs created by CosmicChew.*
