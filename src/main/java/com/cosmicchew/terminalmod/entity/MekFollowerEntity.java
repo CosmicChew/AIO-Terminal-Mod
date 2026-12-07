@@ -7,6 +7,7 @@ import com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat;
 import com.cosmicchew.terminalmod.config.ServerConfig;
 import com.cosmicchew.terminalmod.init.ModItems;
 import com.cosmicchew.terminalmod.item.AioMekArmorItem;
+import com.cosmicchew.terminalmod.item.AioMekSwordItem;
 import com.cosmicchew.terminalmod.item.EnergyChargeHelper;
 import com.cosmicchew.terminalmod.item.MekFollowerCommandMode;
 import com.cosmicchew.terminalmod.item.MekFollowerData;
@@ -150,6 +151,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
     @Nullable private net.minecraft.world.phys.Vec3 cachedFormationTarget = null;
     private int jumpCooldown = 0;
     private int actionCooldown = 0;
+    private int aioSwordSpecialCooldown = 0;
     private int taskTimer = 0;
     private boolean syncingEquipment = false;
 
@@ -357,6 +359,10 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         statItemsRestocked = 0;
         statStimsApplied = 0;
         statFeConsumed = 0L;
+    }
+
+    public void consumeSpecialEnergy(int amount) {
+        consumeInternalFe(amount);
     }
 
     private void consumeInternalFe(int amount) {
@@ -623,6 +629,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
 
         if (actionCooldown > 0) actionCooldown--;
         if (jumpCooldown > 0) jumpCooldown--;
+        if (aioSwordSpecialCooldown > 0) aioSwordSpecialCooldown--;
         taskTimer++;
 
         // 1. Wireless trickle charging from owner's Solar/Nuclear AIO Mek Chestplate within 16 blocks
@@ -981,6 +988,8 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         this.getLookControl().setLookAt(target, 30.0F, 30.0F);
         double distSq = this.distanceToSqr(target);
 
+        tryExecuteAioSwordSpecial(level, target, data);
+
         // Creeper safe distance rule
         if (target instanceof Creeper && data.creeperSafeDistance() && distSq < 12.25) {
             this.getNavigation().stop();
@@ -1009,6 +1018,63 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
             level.playSound(null, blockPosition(), SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.NEUTRAL, 0.7F, 1.0F);
         }
         return true;
+    }
+
+    private void tryExecuteAioSwordSpecial(ServerLevel level, LivingEntity target, MindChipData data) {
+        if (!ServerConfig.isMekAllowAioSwordSpecial() || !data.allowAioSwordSpecial() || aioSwordSpecialCooldown > 0) {
+            return;
+        }
+        InteractionHand swordHand = null;
+        ItemStack swordStack = ItemStack.EMPTY;
+        if (getMainHandItem().getItem() instanceof AioMekSwordItem) {
+            swordHand = InteractionHand.MAIN_HAND;
+            swordStack = getMainHandItem();
+        } else if (getOffhandItem().getItem() instanceof AioMekSwordItem) {
+            swordHand = InteractionHand.OFF_HAND;
+            swordStack = getOffhandItem();
+        }
+        if (swordHand == null || !this.hasLineOfSight(target)) return;
+
+        // Minimum battery reserve guard (prevents draining dry and forcing immediate retreat)
+        int maxE = getMaxEnergy();
+        int reserveThreshold = Math.round(maxE * (ServerConfig.getMekAioSwordMinBatteryPercent() / 100.0F));
+        boolean swordHasFe = AioMekSwordItem.getStoredEnergy(swordStack) >= AioMekSwordItem.RAZOR_SLASH_FE_COST;
+        boolean mekHasReserve = swordHasFe
+                ? (energy >= reserveThreshold)
+                : (energy - AioMekSwordItem.RAZOR_SLASH_FE_COST >= reserveThreshold);
+        if (!mekHasReserve) return;
+
+        // Threat threshold guard: crowd control, high-HP target, owner peel, or safe gap-close
+        double distSq = this.distanceToSqr(target);
+        boolean highHp = target.getHealth() >= 20.0F;
+        int nearbyHostiles = level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(5.0),
+                e -> e.isAlive() && !isAlliedEntity(e) && (e instanceof Monster || e instanceof Enemy)).size();
+        boolean crowdControl = nearbyHostiles >= 2;
+
+        boolean ownerPeel = false;
+        if (ownerUUID != null) {
+            ServerPlayer owner = level.getServer().getPlayerList().getPlayer(ownerUUID);
+            if (owner != null && owner.level() == level) {
+                ownerPeel = (owner.getLastHurtByMob() == target);
+                if (!crowdControl) {
+                    int nearOwner = level.getEntitiesOfClass(LivingEntity.class, owner.getBoundingBox().inflate(5.0),
+                            e -> e.isAlive() && !isAlliedEntity(e) && (e instanceof Monster || e instanceof Enemy)).size();
+                    if (nearOwner >= 2) crowdControl = true;
+                }
+            }
+        }
+        boolean gapClose = distSq >= 16.0 && distSq <= 100.0;
+        if (!highHp && !crowdControl && !ownerPeel && !gapClose) return;
+
+        this.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        if (AioMekSwordItem.triggerAioSwordSpecial(level, this, swordHand, swordStack, target)) {
+            aioSwordSpecialCooldown = Math.max(
+                    ServerConfig.getMekAioSwordSpecialCooldownTicks(),
+                    AioMekSwordItem.RAZOR_SLASH_COOLDOWN_TICKS
+            );
+            emitCallout(level, MekCalloutPayload.Category.COMBAT_CONTACT, MekCalloutPayload.Severity.ROUTINE,
+                    String.format("Executed AIO Sword special strike on %s.", target.getDisplayName().getString()));
+        }
     }
 
     @Nullable
@@ -1309,6 +1375,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         boolean engaged = false;
         if (threat != null && this.distanceToSqr(threat) <= 196.0) {
             this.getLookControl().setLookAt(threat, 30.0F, 30.0F);
+            tryExecuteAioSwordSpecial(level, threat, data);
             if (this.distanceToSqr(threat) <= 9.0 && actionCooldown <= 0) {
                 this.swing(InteractionHand.MAIN_HAND);
                 float dmg = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);

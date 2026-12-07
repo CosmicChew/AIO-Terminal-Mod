@@ -71,7 +71,7 @@ public class RazorSlashEntity extends Entity {
         builder.define(DATA_ROLL, 25.0F);
     }
 
-    public void configure(Player owner, Vec3 direction, float baseDamage, MekSwordModuleData modules, float rollAngle) {
+    public void configure(LivingEntity owner, Vec3 direction, float baseDamage, MekSwordModuleData modules, float rollAngle) {
         this.ownerUuid = owner.getUUID();
         this.baseDamage = baseDamage;
         this.sharpnessLevel = modules.sharpness();
@@ -153,13 +153,18 @@ public class RazorSlashEntity extends Entity {
     }
 
     private void hitEntitiesAlongSegment(ServerLevel serverLevel, Vec3 start, Vec3 end, Vec3 motion) {
-        Player owner = getOwnerPlayer();
+        Entity ownerEntity = ownerUuid != null ? serverLevel.getEntity(ownerUuid) : null;
+        Player owner = ownerEntity instanceof Player p ? p : getOwnerPlayer();
+        MekFollowerEntity mekOwner = ownerEntity instanceof MekFollowerEntity m ? m : null;
         AABB sweepBox = this.getBoundingBox().expandTowards(motion).inflate(0.65);
         List<LivingEntity> candidates = serverLevel.getEntitiesOfClass(LivingEntity.class, sweepBox,
                 e -> e.isAlive() && !e.isSpectator() && !hitEntityIds.contains(e.getId()));
 
         for (LivingEntity target : candidates) {
-            if (owner != null && target.getUUID().equals(owner.getUUID())) {
+            if (ownerUuid != null && target.getUUID().equals(ownerUuid)) {
+                continue;
+            }
+            if (mekOwner != null && mekOwner.isAlliedEntity(target)) {
                 continue;
             }
             if (target instanceof Player targetPlayer && owner != null && !owner.canHarmPlayer(targetPlayer)) {
@@ -174,7 +179,9 @@ public class RazorSlashEntity extends Entity {
             float damage = computeDamageFor(target);
             DamageSource source = owner != null
                     ? serverLevel.damageSources().playerAttack(owner)
-                    : serverLevel.damageSources().thrown(this, null);
+                    : (mekOwner != null
+                        ? serverLevel.damageSources().mobAttack(mekOwner)
+                        : serverLevel.damageSources().thrown(this, null));
 
             if (target.hurtServer(serverLevel, source, damage)) {
                 if (fireAspectLevel > 0) {

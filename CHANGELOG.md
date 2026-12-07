@@ -28,6 +28,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Added **AIO Scanner Gun** (`scanner_gun`) to scan unique mobs/blocks (with per-target cooldown) and train Mind-Chip Knowledge from `0/50` to `50/50` for scaling damage and mining speed bonuses.
   - Added **AIO Drone & Mek Command Tablet** (`security_repair_drone_tablet`) opening a unified command GUI for active Mek Followers, Security Drones, and Constructor Robots (never spawning entities on right-click).
   - Fixed 4-slot wireless Solar/Nuclear AIO Mek Suit charging (`500 FE/t` up to `100%`), unclipped `MekFollowerScreen` posture buttons, `boundChargerPos` + Charge Station Plate pathfinding, upright hand weapon/tool alignment in `MekFollowerRenderer`, `Slime`/`MagmaCube` (`Enemy`) targeting, and smart obstacle/sprint-jump/safe ground-gap leaping (`<= 3.5` blocks wide, `<= 5` blocks fall).
+- **Anti-Spam AIO Mek Sword Special for Mek Followers (`AioMekSwordItem`, `RazorSlashEntity`, `MekFollowerEntity`):**
+  - Refactored `AioMekSwordItem.triggerAioSwordSpecial` and `RazorSlashEntity` for non-player `MekFollowerEntity` execution with owner/team friendly-fire protection.
+  - Enforced server-side `mekAioSwordSpecialCooldownTicks` (`120` ticks), `mekAioSwordMinBatteryPercent` (`25%`) reserve, line-of-sight, and tactical threat gating (2+ nearby hostiles, `>= 20` HP target, owner peel, or `4–10m` gap-close), plus `Slash: ON/OFF` toggle in the AIO Workbench Mind-Chip Programmer.
 - **Decoupled Picture-in-Picture (PiP) Surveillance & Recon Suite:**
   - **Team Body-Cam & Telemetry Visor HUD:** Live offscreen PiP body-cam feed rendering with Night-Vision and Thermal imaging modes.
   - **AIO Security Camera:** Gimbal pan/tilt camera supporting `1x`–`8x` optical zoom, `P1`–`P4` patrol presets, motion-detection cone, and redstone/comparator output.

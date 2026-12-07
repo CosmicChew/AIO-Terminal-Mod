@@ -159,30 +159,52 @@ public class AioMekSwordItem extends Item {
                         .withStyle(ChatFormatting.RED));
                 return InteractionResult.FAIL;
             }
-
-            if (!creative) {
-                consumeEnergy(stack, RAZOR_SLASH_FE_COST);
+            if (!triggerAioSwordSpecial(level, player, hand, stack, null)) {
+                return InteractionResult.FAIL;
             }
-
-            Vec3 look = player.getLookAngle().normalize();
-            Vec3 spawnPos = player.getEyePosition().add(look.scale(1.1)).subtract(0.0, 0.12, 0.0);
-
-            RazorSlashEntity slash = new RazorSlashEntity(ModEntities.RAZOR_SLASH.get(), level);
-            slash.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
-            float rollAngle = ((player.tickCount % 2 == 0) ? 28.0F : -28.0F) + (level.getRandom().nextFloat() - 0.5F) * 14.0F;
-            slash.configure(player, look, BASE_TOTAL_DAMAGE, getModuleData(stack), rollAngle);
-            level.addFreshEntity(slash);
-
-            level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.9F, 1.35F);
-            level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.55F, 1.65F);
-
             player.getCooldowns().addCooldown(stack, RAZOR_SLASH_COOLDOWN_TICKS);
-            player.swing(hand, true);
         }
 
         return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * Fires the AIO Mek Sword's Razor Slash special ability for either a {@link Player}
+     * or a non-player {@link LivingEntity} (such as {@link com.cosmicchew.terminalmod.entity.MekFollowerEntity}).
+     */
+    public static boolean triggerAioSwordSpecial(Level level, LivingEntity user, InteractionHand hand,
+                                                  ItemStack stack, @org.jetbrains.annotations.Nullable LivingEntity target) {
+        if (level.isClientSide() || stack.isEmpty() || !(stack.getItem() instanceof AioMekSwordItem)) return false;
+
+        boolean creative = user instanceof Player p && p.getAbilities().instabuild;
+        if (!creative) {
+            if (getStoredEnergy(stack) >= RAZOR_SLASH_FE_COST) {
+                consumeEnergy(stack, RAZOR_SLASH_FE_COST);
+            } else if (user instanceof com.cosmicchew.terminalmod.entity.MekFollowerEntity mek
+                    && mek.getEnergy() >= RAZOR_SLASH_FE_COST) {
+                mek.consumeSpecialEnergy(RAZOR_SLASH_FE_COST);
+            } else {
+                return false;
+            }
+        }
+
+        Vec3 eye = user.getEyePosition();
+        Vec3 look = (target != null)
+                ? target.getEyePosition().subtract(eye).normalize()
+                : user.getLookAngle().normalize();
+        Vec3 spawnPos = eye.add(look.scale(1.1)).subtract(0.0, 0.12, 0.0);
+
+        RazorSlashEntity slash = new RazorSlashEntity(ModEntities.RAZOR_SLASH.get(), level);
+        slash.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
+        float rollAngle = ((user.tickCount % 2 == 0) ? 28.0F : -28.0F) + (level.getRandom().nextFloat() - 0.5F) * 14.0F;
+        slash.configure(user, look, BASE_TOTAL_DAMAGE, getModuleData(stack), rollAngle);
+        level.addFreshEntity(slash);
+
+        SoundSource src = user instanceof Player ? SoundSource.PLAYERS : SoundSource.NEUTRAL;
+        level.playSound(null, user.getX(), user.getY(), user.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, src, 0.9F, 1.35F);
+        level.playSound(null, user.getX(), user.getY(), user.getZ(), SoundEvents.TRIDENT_THROW.value(), src, 0.55F, 1.65F);
+        user.swing(hand, true);
+        return true;
     }
 
     @Override

@@ -106,6 +106,9 @@ public class ServerConfig {
     private static final ModConfigSpec.IntValue MEK_FOLLOWER_WIRELESS_CHARGE_RANGE;
     private static final ModConfigSpec.IntValue MEK_FOLLOWER_WIRELESS_CHARGE_RATE;
     private static final ModConfigSpec.IntValue MEK_FOLLOWER_MAX_SAFE_FALL_BLOCKS;
+    private static final ModConfigSpec.BooleanValue MEK_ALLOW_AIO_SWORD_SPECIAL;
+    private static final ModConfigSpec.IntValue MEK_AIO_SWORD_SPECIAL_COOLDOWN_TICKS;
+    private static final ModConfigSpec.IntValue MEK_AIO_SWORD_MIN_BATTERY_PERCENT;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -392,6 +395,15 @@ public class ServerConfig {
         MEK_FOLLOWER_MAX_SAFE_FALL_BLOCKS = builder
                 .comment("Maximum drop depth in blocks a Mek Follower will consider safe when leaping across ground gaps")
                 .defineInRange("mekFollowerMaxSafeFallBlocks", 5, 3, 10);
+        MEK_ALLOW_AIO_SWORD_SPECIAL = builder
+                .comment("Allow Mek Followers equipped with an AIO Mek Sword to fire its Razor Slash special attack")
+                .define("mekAllowAioSwordSpecial", true);
+        MEK_AIO_SWORD_SPECIAL_COOLDOWN_TICKS = builder
+                .comment("Server-enforced cooldown in ticks between AIO Sword special attacks by a Mek Follower")
+                .defineInRange("mekAioSwordSpecialCooldownTicks", 120, 40, 600);
+        MEK_AIO_SWORD_MIN_BATTERY_PERCENT = builder
+                .comment("Minimum remaining battery percentage required after an AIO Sword special attack")
+                .defineInRange("mekAioSwordMinBatteryPercent", 25, 15, 80);
         builder.pop();
 
         SPEC = builder.build();
@@ -964,5 +976,26 @@ public class ServerConfig {
             if (SPEC.isLoaded()) return MEK_FOLLOWER_MAX_SAFE_FALL_BLOCKS.get();
         } catch (Exception ignored) {}
         return 5;
+    }
+
+    public static boolean isMekAllowAioSwordSpecial() {
+        try {
+            if (SPEC.isLoaded()) return MEK_ALLOW_AIO_SWORD_SPECIAL.get();
+        } catch (Exception ignored) {}
+        return true;
+    }
+
+    public static int getMekAioSwordSpecialCooldownTicks() {
+        try {
+            if (SPEC.isLoaded()) return MEK_AIO_SWORD_SPECIAL_COOLDOWN_TICKS.get();
+        } catch (Exception ignored) {}
+        return 120;
+    }
+
+    public static int getMekAioSwordMinBatteryPercent() {
+        try {
+            if (SPEC.isLoaded()) return MEK_AIO_SWORD_MIN_BATTERY_PERCENT.get();
+        } catch (Exception ignored) {}
+        return 25;
     }
 }

@@ -1261,5 +1261,9 @@
   "gui.aioterminalmod.command_tablet.empty": "No active Mek Followers, Drones, or Robots deployed.",
   "aioterminalmod.configuration.mekFollowerWirelessChargeRange": "Mek Follower Wireless Suit Charge Range",
   "aioterminalmod.configuration.mekFollowerWirelessChargeRate": "Mek Follower Wireless Suit Charge Rate (FE/t)",
-  "aioterminalmod.configuration.mekFollowerMaxSafeFallBlocks": "Mek Follower Max Safe Gap-Leap Fall (Blocks)"
+  "aioterminalmod.configuration.mekFollowerMaxSafeFallBlocks": "Mek Follower Max Safe Gap-Leap Fall (Blocks)",
+  "aioterminalmod.configuration.mekAllowAioSwordSpecial": "Allow Mek Follower AIO Sword Special",
+  "aioterminalmod.configuration.mekAioSwordSpecialCooldownTicks": "Mek AIO Sword Special Cooldown (Ticks)",
+  "aioterminalmod.configuration.mekAioSwordMinBatteryPercent": "Mek AIO Sword Min Battery Reserve (%)",
+  "guidebook.aioterminalmod.chapter.mek_followers.p8": "§c§lAIO Mek Sword Special (Anti-Spam Gated)§r\nEquipping an §eAIO Mek Sword§r lets Combat and Sentry Meks fire §cRazor Slash§r when all safety checks pass: valid line-of-sight, §b6s§r cooldown, §a>=25%§r battery reserve, and a tactical trigger (2+ nearby hostiles, target HP >= 20, owner peel, or 4–10m gap-close). Toggle per chip via §bSlash: ON/OFF§r in the AIO Workbench."
 }

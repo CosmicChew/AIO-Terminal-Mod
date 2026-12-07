@@ -530,11 +530,13 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
                 String prio = switch (data.targetPriority()) {
                     case MindChipData.PRIORITY_CLOSEST -> "Closest";
                     case MindChipData.PRIORITY_LOWEST_HP -> "Low HP";
-                    default -> "Owner 1st";
+                    default -> "Owner";
                 };
                 boolean prioUnlocked = data.chipTier() >= 2;
-                drawProgrammerBtn(graphics, bx, ry + 61, bw, 16,
-                        prioUnlocked ? "Priority: " + prio : "Priority (MK-II+)", prioUnlocked, mouseX, mouseY);
+                drawProgrammerBtn(graphics, bx, ry + 61, halfW, 16,
+                        prioUnlocked ? "Prio:" + prio : "Prio(II+)", prioUnlocked, mouseX, mouseY);
+                drawProgrammerBtn(graphics, bx + halfW + 4, ry + 61, halfW, 16,
+                        "Slash:" + onOff(data.allowAioSwordSpecial()), data.allowAioSwordSpecial(), mouseX, mouseY);
             }
             case MINER -> {
                 drawProgrammerBtn(graphics, bx, ry + 21, halfW, 16, "#c:ores:" + onOff(data.oreTagFilter()), data.oreTagFilter(), mouseX, mouseY);
@@ -607,8 +609,10 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
                             next = data.withCombatFilters(data.targetHostileMobs(), data.creeperSafeDistance(), !data.targetEndermen(), data.pvpGuard(), data.targetPriority());
                         else if (insideRect(mx, my, bx + halfW + 4, ry + 41, halfW, 16))
                             next = data.withCombatFilters(data.targetHostileMobs(), data.creeperSafeDistance(), data.targetEndermen(), !data.pvpGuard(), data.targetPriority());
-                        else if (insideRect(mx, my, bx, ry + 61, bw, 16) && data.chipTier() >= 2)
+                        else if (insideRect(mx, my, bx, ry + 61, halfW, 16) && data.chipTier() >= 2)
                             next = data.withCombatFilters(data.targetHostileMobs(), data.creeperSafeDistance(), data.targetEndermen(), data.pvpGuard(), (data.targetPriority() + 1) % 3);
+                        else if (insideRect(mx, my, bx + halfW + 4, ry + 61, halfW, 16))
+                            next = data.withSwordSpecial(!data.allowAioSwordSpecial());
                     }
                     case MINER -> {
                         if (insideRect(mx, my, bx, ry + 21, halfW, 16))
