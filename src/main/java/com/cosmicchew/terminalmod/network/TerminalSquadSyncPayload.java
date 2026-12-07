@@ -36,7 +36,14 @@ public record TerminalSquadSyncPayload(
             int maxEnergy,
             int status,
             int commandMode,
-            BlockPos pos
+            BlockPos pos,
+            int kills,
+            int dmgDealt,
+            int dmgTaken,
+            int blocksMined,
+            int itemsRestocked,
+            int stimsApplied,
+            long feConsumed
     ) {}
 
     public static Consumer<TerminalSquadSyncPayload> clientHandler = p -> {};
@@ -64,7 +71,14 @@ public record TerminalSquadSyncPayload(
                         ByteBufCodecs.VAR_INT.decode(buf),
                         ByteBufCodecs.VAR_INT.decode(buf),
                         ByteBufCodecs.VAR_INT.decode(buf),
-                        BlockPos.STREAM_CODEC.decode(buf)
+                        BlockPos.STREAM_CODEC.decode(buf),
+                        ByteBufCodecs.VAR_INT.decode(buf),
+                        ByteBufCodecs.VAR_INT.decode(buf),
+                        ByteBufCodecs.VAR_INT.decode(buf),
+                        ByteBufCodecs.VAR_INT.decode(buf),
+                        ByteBufCodecs.VAR_INT.decode(buf),
+                        ByteBufCodecs.VAR_INT.decode(buf),
+                        ByteBufCodecs.VAR_LONG.decode(buf)
                 ));
             }
             int pCount = Math.min(16, Math.max(0, ByteBufCodecs.VAR_INT.decode(buf)));
@@ -96,6 +110,13 @@ public record TerminalSquadSyncPayload(
                 ByteBufCodecs.VAR_INT.encode(buf, e.status());
                 ByteBufCodecs.VAR_INT.encode(buf, e.commandMode());
                 BlockPos.STREAM_CODEC.encode(buf, e.pos());
+                ByteBufCodecs.VAR_INT.encode(buf, e.kills());
+                ByteBufCodecs.VAR_INT.encode(buf, e.dmgDealt());
+                ByteBufCodecs.VAR_INT.encode(buf, e.dmgTaken());
+                ByteBufCodecs.VAR_INT.encode(buf, e.blocksMined());
+                ByteBufCodecs.VAR_INT.encode(buf, e.itemsRestocked());
+                ByteBufCodecs.VAR_INT.encode(buf, e.stimsApplied());
+                ByteBufCodecs.VAR_LONG.encode(buf, e.feConsumed());
             }
             int pCount = Math.min(16, val.previewSlots().size());
             ByteBufCodecs.VAR_INT.encode(buf, pCount);

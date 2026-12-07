@@ -65,6 +65,9 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     @org.jetbrains.annotations.Nullable
     private static com.cosmicchew.terminalmod.network.TerminalSquadSyncPayload latestSquadSync = null;
     private int squadScrollOffset = 0;
+    private int squadDrawerMode = 0; // 0 = Roster, 1 = Tactical Log, 2 = Sortie Stats
+    private int squadLogFilter = 0;  // 0 = ALL, 1 = COMBAT, 2 = MINING, 3 = SUPPORT, 4 = WARNINGS
+    private int squadLogScroll = 0;
 
     public static void onLinkedRobotsSync(com.cosmicchew.terminalmod.network.TerminalLinkedRobotsSyncPayload payload) {
         latestRobotsSync = payload;
@@ -985,6 +988,60 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             int panelX = getLeftPanelX();
             int panelY = this.topPos;
             double mx = event.x(), my = event.y();
+
+            // Header mode toggle: [LOG] / [STAT] / [ROST]
+            if (insideRect(mx, my, panelX + 108, panelY + 4, 34, 11)) {
+                playButtonSound();
+                squadDrawerMode = (squadDrawerMode + 1) % 3;
+                return true;
+            }
+
+            if (squadDrawerMode == 1) {
+                for (int i = 0; i < 5; i++) {
+                    int fx = panelX + 8 + i * 41;
+                    if (insideRect(mx, my, fx, panelY + 18, 39, 13)) {
+                        playButtonSound();
+                        squadLogFilter = i;
+                        squadLogScroll = 0;
+                        return true;
+                    }
+                }
+                List<com.cosmicchew.terminalmod.network.MekCalloutPayload> filtered = getFilteredSquadLogs();
+                for (int row = 0; row < 4; row++) {
+                    int idx = squadLogScroll + row;
+                    if (idx >= filtered.size()) break;
+                    int ey = panelY + 36 + row * 28;
+                    if (insideRect(mx, my, panelX + 8, ey, 204, 25)) {
+                        playButtonSound();
+                        var entry = filtered.get(idx);
+                        ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSquadActionPayload(
+                                com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_FOLLOWER_PING,
+                                entry.followerEntityId(), 0));
+                        return true;
+                    }
+                }
+                if (insideRect(mx, my, panelX + 8, panelY + 150, 48, 13) && squadLogScroll > 0) {
+                    playButtonSound();
+                    squadLogScroll--;
+                    return true;
+                }
+                if (insideRect(mx, my, panelX + 60, panelY + 150, 48, 13) && squadLogScroll + 4 < filtered.size()) {
+                    playButtonSound();
+                    squadLogScroll++;
+                    return true;
+                }
+                return true;
+            }
+
+            if (squadDrawerMode == 2) {
+                if (insideRect(mx, my, panelX + 124, panelY + 150, 88, 13)) {
+                    playButtonSound();
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSquadActionPayload(
+                            com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_RESET_STATS, 0, 0));
+                    return true;
+                }
+                return true;
+            }
 
             float curSp = latestSquadSync != null ? latestSquadSync.spacing() : 5.0F;
             float maxSp = latestSquadSync != null ? latestSquadSync.maxSpacing() : 10.0F;
@@ -3131,14 +3188,90 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         }
     }
 
+    private List<com.cosmicchew.terminalmod.network.MekCalloutPayload> getFilteredSquadLogs() {
+        List<com.cosmicchew.terminalmod.network.MekCalloutPayload> all = MekCalloutClientStore.getLogEntries();
+        if (squadLogFilter == 0) return all;
+        return all.stream().filter(p -> switch (squadLogFilter) {
+            case 1 -> "COMBAT".equals(p.category().getFilterGroup());
+            case 2 -> "MINING".equals(p.category().getFilterGroup());
+            case 3 -> "SUPPORT".equals(p.category().getFilterGroup());
+            case 4 -> p.severity() != com.cosmicchew.terminalmod.network.MekCalloutPayload.Severity.ROUTINE;
+            default -> true;
+        }).toList();
+    }
+
     private void renderSquadLeftPanel(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
         int fIdx = latestSquadSync != null ? latestSquadSync.formationIndex() : 0;
         float spacing = latestSquadSync != null ? latestSquadSync.spacing() : 5.0F;
         drawFlatText(graphics, Component.translatable("gui.aioterminalmod.terminal.squad_command").getString(), panelX + 8, panelY + 6, 0xFF00E5FF);
+        String drawerLabel = squadDrawerMode == 0 ? "LOG" : (squadDrawerMode == 1 ? "STAT" : "ROST");
+        drawSmallButton(graphics, panelX + 108, panelY + 4, 34, 11, drawerLabel, mouseX, mouseY);
         drawFlatText(graphics, String.format(java.util.Locale.US, "%.1fm", spacing), panelX + 146, panelY + 6, 0xFF93C5FD);
 
         drawSmallButton(graphics, panelX + 178, panelY + 4, 14, 11, "-", mouseX, mouseY);
         drawSmallButton(graphics, panelX + 196, panelY + 4, 14, 11, "+", mouseX, mouseY);
+
+        if (squadDrawerMode == 1) {
+            String[] tabs = {"ALL", "CMB", "MIN", "SUP", "WRN"};
+            for (int i = 0; i < 5; i++) {
+                int bx = panelX + 8 + i * 41;
+                boolean sel = (i == squadLogFilter);
+                boolean hov = insideRect(mouseX, mouseY, bx, panelY + 18, 39, 13);
+                graphics.fill(bx, panelY + 18, bx + 39, panelY + 31, sel ? 0xFF16324A : (hov ? 0xFF1E293B : 0xFF111827));
+                drawBoxOutline(graphics, bx, panelY + 18, 39, 13, sel ? 0xFF00E5FF : 0xFF2A3644);
+                drawFlatCenteredText(graphics, tabs[i], bx + 19, panelY + 21, sel ? 0xFF00E5FF : 0xFFE2E8F0);
+            }
+            List<com.cosmicchew.terminalmod.network.MekCalloutPayload> logs = getFilteredSquadLogs();
+            if (logs.isEmpty()) {
+                drawFlatCenteredText(graphics, Component.translatable("gui.aioterminalmod.terminal.no_callouts").getString(),
+                        panelX + 110, panelY + 86, 0xFF94A3B8);
+            } else {
+                for (int row = 0; row < 4; row++) {
+                    int idx = squadLogScroll + row;
+                    if (idx >= logs.size()) break;
+                    var e = logs.get(idx);
+                    int ey = panelY + 36 + row * 28;
+                    graphics.fill(panelX + 8, ey, panelX + 212, ey + 25, 0xFF101722);
+                    drawBoxOutline(graphics, panelX + 8, ey, 204, 25, e.category().getColor());
+                    drawFlatText(graphics, e.followerName() + " [" + e.pos().getX() + "," + e.pos().getY() + "," + e.pos().getZ() + "]",
+                            panelX + 12, ey + 3, e.category().getColor());
+                    String msg = e.message();
+                    if (msg.length() > 34) msg = msg.substring(0, 31) + "...";
+                    drawFlatText(graphics, msg, panelX + 12, ey + 13, 0xFFE2E8F0);
+                }
+            }
+            drawSmallButton(graphics, panelX + 8, panelY + 150, 48, 13, "Prev", mouseX, mouseY);
+            drawSmallButton(graphics, panelX + 60, panelY + 150, 48, 13, "Next", mouseX, mouseY);
+            drawFlatText(graphics, logs.size() + " evt", panelX + 120, panelY + 153, 0xFF94A3B8);
+            return;
+        }
+
+        if (squadDrawerMode == 2) {
+            List<com.cosmicchew.terminalmod.network.TerminalSquadSyncPayload.FollowerEntry> followers =
+                    latestSquadSync != null ? latestSquadSync.followers() : List.of();
+            int kills = 0, dmgOut = 0, dmgIn = 0, mined = 0, restock = 0, stims = 0;
+            long feSpent = 0L;
+            for (var f : followers) {
+                kills += f.kills();
+                dmgOut += f.dmgDealt();
+                dmgIn += f.dmgTaken();
+                mined += f.blocksMined();
+                restock += f.itemsRestocked();
+                stims += f.stimsApplied();
+                feSpent += f.feConsumed();
+            }
+            drawFlatText(graphics, Component.translatable("gui.aioterminalmod.terminal.sortie_summary").getString(),
+                    panelX + 10, panelY + 24, 0xFF7DD3FC);
+            drawFlatText(graphics, "Hostiles Defeated: " + kills, panelX + 12, panelY + 40, 0xFFFF552D);
+            drawFlatText(graphics, "Damage Dealt / Taken: " + dmgOut + " / " + dmgIn, panelX + 12, panelY + 54, 0xFFE2E8F0);
+            drawFlatText(graphics, "Ores & Blocks Mined: " + mined, panelX + 12, panelY + 68, 0xFFF59E0B);
+            drawFlatText(graphics, "Items Restocked: " + restock, panelX + 12, panelY + 82, 0xFF00E5FF);
+            drawFlatText(graphics, "Healing Stims Applied: " + stims, panelX + 12, panelY + 96, 0xFF10B981);
+            drawFlatText(graphics, String.format(java.util.Locale.US, "Total FE Consumed: %,d FE", feSpent),
+                    panelX + 12, panelY + 110, 0xFF93C5FD);
+            drawSmallButton(graphics, panelX + 124, panelY + 150, 88, 13, "RESET STATS", mouseX, mouseY);
+            return;
+        }
 
         String[] formLabels = {"FREE", "WEDGE", "RING", "LINE"};
         for (int i = 0; i < 4; i++) {

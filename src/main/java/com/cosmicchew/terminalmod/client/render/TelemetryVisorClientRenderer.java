@@ -839,6 +839,25 @@ public final class TelemetryVisorClientRenderer {
             graphics.text(mc.font, radText, rx + 6, ry + 4, radColor, false);
         }
 
+        // Mek Follower Tactical Callout Banners (top-right rail)
+        var callouts = com.cosmicchew.terminalmod.client.MekCalloutClientStore.getActiveHudBanners();
+        if (!callouts.isEmpty()) {
+            int sw = mc.getWindow().getGuiScaledWidth();
+            for (int i = 0; i < callouts.size(); i++) {
+                var b = callouts.get(i);
+                var p = b.payload();
+                String line = "[" + p.followerName() + "] " + p.message();
+                if (line.length() > 54) line = line.substring(0, 51) + "...";
+                int bw = Math.min(sw / 2, mc.font.width(line) + 14);
+                int bx = sw - bw - 8;
+                int by = 28 + i * 18;
+                int borderCol = p.category().getColor();
+                graphics.fill(bx, by, bx + bw, by + 15, 0xD00F1622);
+                drawHudOutline(graphics, bx, by, bw, 15, borderCol);
+                graphics.text(mc.font, line, bx + 6, by + 4, borderCol, false);
+            }
+        }
+
         if (!isVisorActive(mc.player)) return;
         if (hoveredTarget == null && hoveredEntity == null && hoveredLiving == null) return;
 

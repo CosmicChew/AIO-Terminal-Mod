@@ -37,6 +37,7 @@ public record TerminalSquadActionPayload(int action, int entityId, int value) im
     public static final int ACTION_FOLLOWER_PING = 6;
     public static final int ACTION_CYCLE_FORMATION_KEY = 7;
     public static final int ACTION_TOGGLE_TACTICAL_KEY = 8;
+    public static final int ACTION_RESET_STATS = 9;
 
     public static final Type<TerminalSquadActionPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(TerminalMod.MODID, "terminal_squad_action"));
@@ -118,6 +119,9 @@ public record TerminalSquadActionPayload(int action, int entityId, int value) im
                     }
                     return;
                 }
+                case ACTION_RESET_STATS -> {
+                    for (MekFollowerEntity f : owned) f.resetSortieStats();
+                }
             }
             sendSync(sp, level, squad, owned, showPreview);
         });
@@ -164,7 +168,14 @@ public record TerminalSquadActionPayload(int action, int entityId, int value) im
                     f.getMaxEnergy(),
                     f.getStatus(),
                     f.getCommandMode().getIndex(),
-                    f.blockPosition()
+                    f.blockPosition(),
+                    f.getStatKills(),
+                    f.getStatDamageDealt(),
+                    f.getStatDamageTaken(),
+                    f.getStatBlocksMined(),
+                    f.getStatItemsRestocked(),
+                    f.getStatStimsApplied(),
+                    f.getStatFeConsumed()
             ));
         }
         List<BlockPos> previews = new ArrayList<>();

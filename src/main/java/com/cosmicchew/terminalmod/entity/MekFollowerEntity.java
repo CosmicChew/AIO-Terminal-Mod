@@ -17,6 +17,7 @@ import com.cosmicchew.terminalmod.item.MindChipType;
 import com.cosmicchew.terminalmod.item.RobotPowerCellItem;
 import com.cosmicchew.terminalmod.item.SuitChargeModule;
 import com.cosmicchew.terminalmod.menu.MekFollowerMenu;
+import com.cosmicchew.terminalmod.network.MekCalloutPayload;
 import com.cosmicchew.terminalmod.network.SonarPulseResultPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -148,6 +149,16 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
     private int actionCooldown = 0;
     private int taskTimer = 0;
     private boolean syncingEquipment = false;
+
+    // Session Sortie Counters & Callout Cooldowns
+    private int statKills = 0;
+    private int statDamageDealt = 0;
+    private int statDamageTaken = 0;
+    private int statBlocksMined = 0;
+    private int statItemsRestocked = 0;
+    private int statStimsApplied = 0;
+    private long statFeConsumed = 0L;
+    private final long[] lastCalloutMs = new long[MekCalloutPayload.Category.values().length];
 
     private final EnergyHandler energyHandler = new EnergyHandler() {
         @Override
@@ -327,6 +338,61 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         this.linkedTerminalDim = dim;
     }
 
+    public int getStatKills() { return statKills; }
+    public int getStatDamageDealt() { return statDamageDealt; }
+    public int getStatDamageTaken() { return statDamageTaken; }
+    public int getStatBlocksMined() { return statBlocksMined; }
+    public int getStatItemsRestocked() { return statItemsRestocked; }
+    public int getStatStimsApplied() { return statStimsApplied; }
+    public long getStatFeConsumed() { return statFeConsumed; }
+
+    public void resetSortieStats() {
+        statKills = 0;
+        statDamageDealt = 0;
+        statDamageTaken = 0;
+        statBlocksMined = 0;
+        statItemsRestocked = 0;
+        statStimsApplied = 0;
+        statFeConsumed = 0L;
+    }
+
+    private void consumeInternalFe(int amount) {
+        if (amount <= 0 || energy <= 0) return;
+        int spent = Math.min(energy, amount);
+        energy -= spent;
+        statFeConsumed += spent;
+    }
+
+    private void emitCallout(ServerLevel level, MekCalloutPayload.Category cat, MekCalloutPayload.Severity sev, String msg) {
+        if (!ServerConfig.isMekEnableTacticalCallouts() || ownerUUID == null) return;
+        long now = System.currentTimeMillis();
+        long cdMs = (sev == MekCalloutPayload.Severity.CRITICAL) ? 0L : ServerConfig.getMekCalloutCooldownSeconds() * 1000L;
+        if (now - lastCalloutMs[cat.getIdx()] < cdMs) return;
+        lastCalloutMs[cat.getIdx()] = now;
+
+        MekCalloutPayload pkt = new MekCalloutPayload(
+                this.getId(),
+                this.getDisplayName().getString(),
+                getInstalledChipOrdinal(),
+                cat.getIdx(),
+                sev.ordinal(),
+                msg,
+                this.blockPosition(),
+                level.getGameTime()
+        );
+        ServerPlayer owner = level.getServer().getPlayerList().getPlayer(ownerUUID);
+        if (owner != null && owner.level() == level) {
+            PacketDistributor.sendToPlayer(owner, pkt);
+        }
+        if (ServerConfig.isMekShareCalloutsWithTeam()) {
+            for (ServerPlayer sp : level.players()) {
+                if (sp != owner && isAlliedEntity(sp) && sp.distanceToSqr(this) <= 16384.0) {
+                    PacketDistributor.sendToPlayer(sp, pkt);
+                }
+            }
+        }
+    }
+
     public int receiveEnergy(int maxReceive) {
         int maxE = getMaxEnergy();
         if (maxReceive <= 0 || energy >= maxE) return 0;
@@ -468,9 +534,14 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
                             this.getDisplayName().getString()).withStyle(ChatFormatting.RED));
                 }
             }
+            emitCallout(level, MekCalloutPayload.Category.UNIT_DOWNED, MekCalloutPayload.Severity.CRITICAL,
+                    String.format("CRITICAL: %s disabled at %d, %d, %d — reboot required!",
+                            getDisplayName().getString(), blockPosition().getX(), blockPosition().getY(), blockPosition().getZ()));
             return false;
         }
-        return super.hurtServer(level, source, amount);
+        boolean hit = super.hurtServer(level, source, amount);
+        if (hit) statDamageTaken += Math.round(amount);
+        return hit;
     }
 
     @Override
@@ -581,6 +652,9 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
             if (commandMode != MekFollowerCommandMode.CHARGE) {
                 status = STATUS_LOW_BATTERY;
             }
+            int pct = maxE > 0 ? Math.round((energy * 100.0F) / maxE) : 0;
+            emitCallout(serverLevel, MekCalloutPayload.Category.LOW_SUPPLIES, MekCalloutPayload.Severity.WARNING,
+                    String.format("Low battery (%d%%) — returning to Charge Station Plate", pct));
             handleChargingNavigation(serverLevel, maxE);
             if (taskTimer % 5 == 0) syncDataToClient();
             return;
@@ -614,12 +688,12 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
             if (!didWork && commandMode == MekFollowerCommandMode.HOLD && chip != null && chipData.idleSleepMode()) {
                 idleDrain = Math.max(1, idleDrain / 4);
             }
-            energy = Math.max(0, energy - idleDrain);
+            consumeInternalFe(idleDrain);
         }
 
         if (didWork) {
             status = STATUS_ACTIVE;
-            energy = Math.max(0, energy - ServerConfig.getMekFollowerActionFePerTick());
+            consumeInternalFe(ServerConfig.getMekFollowerActionFePerTick());
         } else {
             handleMovementPosture(serverLevel);
         }
@@ -777,6 +851,9 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
             return false;
         }
         this.setTarget(target);
+        emitCallout(level, MekCalloutPayload.Category.COMBAT_CONTACT, MekCalloutPayload.Severity.ROUTINE,
+                String.format("Hostile contact: %s at %d, %d, %d.",
+                        target.getDisplayName().getString(), target.blockPosition().getX(), target.blockPosition().getY(), target.blockPosition().getZ()));
         this.getLookControl().setLookAt(target, 30.0F, 30.0F);
         double distSq = this.distanceToSqr(target);
 
@@ -793,6 +870,12 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
             float dmg = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
             if (data.chipTier() >= 2) dmg *= 1.15F;
             target.hurtServer(level, this.damageSources().mobAttack(this), dmg);
+            statDamageDealt += Math.round(dmg);
+            if (!target.isAlive()) {
+                statKills++;
+                emitCallout(level, MekCalloutPayload.Category.COMBAT_KILL, MekCalloutPayload.Severity.ROUTINE,
+                        String.format("Neutralized %s.", target.getDisplayName().getString()));
+            }
             actionCooldown = switch (data.chipTier()) {
                 case 2 -> 12; // +25% cadence
                 case 3 -> 9;  // +45% cadence
@@ -898,10 +981,22 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         ItemStack tool = inventory.getItem(SLOT_MAINHAND);
         List<ItemStack> minedDrops = Block.getDrops(state, level, pos, level.getBlockEntity(pos), this, tool);
         level.destroyBlock(pos, false, this);
+        statBlocksMined++;
+        int harvestedCount = 0;
+        String firstDropName = state.getBlock().getName().getString();
         for (ItemStack d : minedDrops) {
+            if (harvestedCount == 0 && !d.isEmpty()) firstDropName = d.getHoverName().getString();
+            harvestedCount += d.getCount();
             ItemStack rem = insertIntoCargo(d);
             if (!rem.isEmpty()) spawnAtLocation(level, rem);
         }
+        int usedSlots = 0;
+        for (int i = CARGO_START; i < INVENTORY_SIZE; i++) {
+            if (!inventory.getItem(i).isEmpty()) usedSlots++;
+        }
+        int fillPct = Math.round((usedSlots * 100.0F) / (INVENTORY_SIZE - CARGO_START));
+        emitCallout(level, MekCalloutPayload.Category.MINING_HAUL, MekCalloutPayload.Severity.ROUTINE,
+                String.format("Harvested %dx %s; cargo at %d%%.", Math.max(1, harvestedCount), firstDropName, fillPct));
     }
 
     private boolean matchesMinerFilter(BlockState state, MindChipData data) {
@@ -1017,7 +1112,10 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
                 ItemStack pulled = terminal.extractItemFromDrives(s.copyWithCount(1), needed, false);
                 if (!pulled.isEmpty()) {
                     s.grow(pulled.getCount());
+                    statItemsRestocked += pulled.getCount();
                     restocked = true;
+                    emitCallout(level, MekCalloutPayload.Category.LOGISTICS_RESTOCK, MekCalloutPayload.Severity.ROUTINE,
+                            String.format("Restocked %dx %s to %s.", pulled.getCount(), pulled.getHoverName().getString(), owner.getName().getString()));
                 }
             }
         }
@@ -1060,7 +1158,10 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
                     if (ally.isUnderWater()) ally.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 200, 0, false, true));
                 }
                 level.sendParticles(ParticleTypes.HEART, ally.getX(), ally.getY() + 1.4, ally.getZ(), 4, 0.3, 0.3, 0.3, 0.02);
+                statStimsApplied++;
                 healed = true;
+                emitCallout(level, MekCalloutPayload.Category.MEDIC_TRIAGE, MekCalloutPayload.Severity.ROUTINE,
+                        String.format("Administered nano-stim to %s (HP restored).", ally.getName().getString()));
             }
         }
         return healed;

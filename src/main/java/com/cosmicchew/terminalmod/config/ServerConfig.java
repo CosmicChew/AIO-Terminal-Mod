@@ -100,6 +100,9 @@ public class ServerConfig {
     private static final ModConfigSpec.BooleanValue MEK_FOLLOWER_ALLOW_MK3_CHIPS;
     private static final ModConfigSpec.IntValue MEK_SQUAD_FORMATION_UPDATE_INTERVAL_TICKS;
     private static final ModConfigSpec.DoubleValue MEK_SQUAD_MAX_FORMATION_RADIUS;
+    private static final ModConfigSpec.BooleanValue MEK_ENABLE_TACTICAL_CALLOUTS;
+    private static final ModConfigSpec.IntValue MEK_CALLOUT_COOLDOWN_SECONDS;
+    private static final ModConfigSpec.BooleanValue MEK_SHARE_CALLOUTS_WITH_TEAM;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -368,6 +371,15 @@ public class ServerConfig {
         MEK_SQUAD_MAX_FORMATION_RADIUS = builder
                 .comment("Maximum configurable squad formation spacing/radius in blocks")
                 .defineInRange("mekSquadMaxFormationRadius", 10.0, 4.0, 16.0);
+        MEK_ENABLE_TACTICAL_CALLOUTS = builder
+                .comment("Enable event-driven tactical callouts from Mek Followers to owners")
+                .define("mekEnableTacticalCallouts", true);
+        MEK_CALLOUT_COOLDOWN_SECONDS = builder
+                .comment("Per-follower category cooldown in seconds for routine tactical callouts")
+                .defineInRange("mekCalloutCooldownSeconds", 8, 2, 60);
+        MEK_SHARE_CALLOUTS_WITH_TEAM = builder
+                .comment("Share Mek Follower tactical callouts with allied teammates")
+                .define("mekShareCalloutsWithTeam", false);
         builder.pop();
 
         SPEC = builder.build();
@@ -898,5 +910,26 @@ public class ServerConfig {
             if (SPEC.isLoaded()) return MEK_SQUAD_MAX_FORMATION_RADIUS.get();
         } catch (Exception ignored) {}
         return 10.0;
+    }
+
+    public static boolean isMekEnableTacticalCallouts() {
+        try {
+            if (SPEC.isLoaded()) return MEK_ENABLE_TACTICAL_CALLOUTS.get();
+        } catch (Exception ignored) {}
+        return true;
+    }
+
+    public static int getMekCalloutCooldownSeconds() {
+        try {
+            if (SPEC.isLoaded()) return MEK_CALLOUT_COOLDOWN_SECONDS.get();
+        } catch (Exception ignored) {}
+        return 8;
+    }
+
+    public static boolean isMekShareCalloutsWithTeam() {
+        try {
+            if (SPEC.isLoaded()) return MEK_SHARE_CALLOUTS_WITH_TEAM.get();
+        } catch (Exception ignored) {}
+        return false;
     }
 }

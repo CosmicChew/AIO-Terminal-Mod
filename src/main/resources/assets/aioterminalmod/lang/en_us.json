@@ -1233,5 +1233,16 @@
   "message.aioterminalmod.squad.order_hold": "Squad (%d) set to: Hold Position",
   "message.aioterminalmod.squad.order_rally": "Squad (%d) rallying to @Me!",
   "aioterminalmod.configuration.mekSquadFormationUpdateIntervalTicks": "Squad Formation Update Interval (Ticks)",
-  "aioterminalmod.configuration.mekSquadMaxFormationRadius": "Max Squad Formation Radius (Blocks)"
+  "aioterminalmod.configuration.mekSquadMaxFormationRadius": "Max Squad Formation Radius (Blocks)",
+  "gui.aioterminalmod.terminal.no_callouts": "No tactical callouts recorded yet.",
+  "gui.aioterminalmod.terminal.sortie_summary": "Squad Sortie Report",
+  "key.aioterminalmod.focus_last_callout": "Focus Last Callout Mek Unit",
+  "aioterminalmod.configuration.mekEnableTacticalCallouts": "Enable Mek Tactical Callouts",
+  "aioterminalmod.configuration.mekCalloutCooldownSeconds": "Mek Callout Cooldown (Seconds)",
+  "aioterminalmod.configuration.mekShareCalloutsWithTeam": "Share Mek Callouts With Team",
+  "aioterminalmod.configuration.mekHudCalloutVerbosity": "HUD Callout Banner Verbosity",
+  "aioterminalmod.configuration.mekHudCalloutDurationSeconds": "HUD Callout Duration (Seconds)",
+  "aioterminalmod.configuration.mekCalloutSoundEffects": "Mek Callout Audio Cues",
+  "aioterminalmod.configuration.mekMirrorCalloutsToChat": "Mirror Mek Callouts To Chat",
+  "guidebook.aioterminalmod.chapter.mek_followers.p6": "§e§lTactical Callout Logs & Sortie Reports§r\nClick §b[LOG]§r inside the AIO Terminal §eSquad Command§r panel to view the last 50 rate-limited combat, mining, logistics, medic, and critical callouts (click any entry to ping the unit in-world), or switch to §b[STAT]§r to inspect session kills, damage, mined blocks, restocks, stims, and total FE consumed."
 }

@@ -73,6 +73,8 @@ public class ClientModEvents {
                 TerminalScreen::onLinkedRobotsSync;
         com.cosmicchew.terminalmod.network.TerminalSquadSyncPayload.clientHandler =
                 TerminalScreen::onSquadSync;
+        com.cosmicchew.terminalmod.network.MekCalloutPayload.clientHandler =
+                MekCalloutClientStore::onCalloutReceived;
         com.cosmicchew.terminalmod.network.SeismicThumperSyncPayload.clientHandler =
                 SeismicThumperScreen::onSyncReceived;
         com.cosmicchew.terminalmod.network.TelemetryEntitySyncPayload.clientHandler =
@@ -197,6 +199,7 @@ public class ClientModEvents {
         event.register(KeyBindings.CYCLE_FOLLOWER_MODE_KEY);
         event.register(KeyBindings.CYCLE_SQUAD_FORMATION_KEY);
         event.register(KeyBindings.SQUAD_TACTICAL_ORDER_KEY);
+        event.register(KeyBindings.FOCUS_LAST_CALLOUT_KEY);
     }
 
     @SubscribeEvent
@@ -298,6 +301,14 @@ public class ClientModEvents {
             if (mc.screen == null && mc.player != null) {
                 ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSquadActionPayload(
                         com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_TOGGLE_TACTICAL_KEY, 0, 0));
+            }
+        }
+        while (KeyBindings.FOCUS_LAST_CALLOUT_KEY.consumeClick()) {
+            Minecraft mc = Minecraft.getInstance();
+            int id = MekCalloutClientStore.getLastCalloutEntityId();
+            if (mc.screen == null && mc.player != null && id > 0) {
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSquadActionPayload(
+                        com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_FOLLOWER_PING, id, 0));
             }
         }
     }

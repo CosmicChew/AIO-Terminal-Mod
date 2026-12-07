@@ -19,6 +19,7 @@ public class KeyBindings {
     public static final String KEY_CYCLE_FOLLOWER_MODE = "key.aioterminalmod.cycle_follower_mode";
     public static final String KEY_CYCLE_SQUAD_FORMATION = "key.aioterminalmod.cycle_squad_formation";
     public static final String KEY_SQUAD_TACTICAL_ORDER = "key.aioterminalmod.squad_tactical_order";
+    public static final String KEY_FOCUS_LAST_CALLOUT = "key.aioterminalmod.focus_last_callout";
 
     public static final KeyMapping OPEN_TERMINAL_KEY = new KeyMapping(
             KEY_OPEN_TERMINAL,
@@ -78,6 +79,13 @@ public class KeyBindings {
 
     public static final KeyMapping SQUAD_TACTICAL_ORDER_KEY = new KeyMapping(
             KEY_SQUAD_TACTICAL_ORDER,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_UNKNOWN,
+            AIO_TERMINAL_CATEGORY
+    );
+
+    public static final KeyMapping FOCUS_LAST_CALLOUT_KEY = new KeyMapping(
+            KEY_FOCUS_LAST_CALLOUT,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_UNKNOWN,
             AIO_TERMINAL_CATEGORY
