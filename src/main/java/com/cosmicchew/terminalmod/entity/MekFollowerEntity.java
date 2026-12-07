@@ -447,6 +447,9 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         for (int i = 0; i < INVENTORY_SIZE; i++) {
             items.add(inventory.getItem(i).copy());
         }
+        Optional<net.minecraft.core.GlobalPos> padGlobalPos = boundChargerPos != null && this.level() != null
+                ? Optional.of(net.minecraft.core.GlobalPos.of(this.level().dimension(), boundChargerPos.immutable()))
+                : Optional.empty();
         return new MekFollowerData(
                 energy,
                 commandMode.getIndex(),
@@ -455,6 +458,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
                 this.hasCustomName() ? Optional.of(this.getCustomName().getString()) : Optional.empty(),
                 Optional.ofNullable(linkedTerminalPos),
                 Optional.ofNullable(linkedTerminalDim),
+                padGlobalPos,
                 items
         );
     }
@@ -470,6 +474,11 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         });
         this.linkedTerminalPos = data.terminalPos().orElse(null);
         this.linkedTerminalDim = data.terminalDim().orElse(null);
+        this.boundChargerPos = data.chargePadPos()
+                .filter(gp -> this.level() == null || gp.dimension().equals(this.level().dimension()))
+                .map(net.minecraft.core.GlobalPos::pos)
+                .map(BlockPos::immutable)
+                .orElse(null);
         List<ItemStack> items = data.inventory();
         for (int i = 0; i < INVENTORY_SIZE; i++) {
             inventory.setItem(i, i < items.size() ? items.get(i).copy() : ItemStack.EMPTY);

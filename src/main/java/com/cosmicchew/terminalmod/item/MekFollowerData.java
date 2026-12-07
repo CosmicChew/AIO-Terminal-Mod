@@ -3,6 +3,7 @@ package com.cosmicchew.terminalmod.item;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -24,12 +25,13 @@ public record MekFollowerData(
         Optional<String> customName,
         Optional<BlockPos> terminalPos,
         Optional<String> terminalDim,
+        Optional<GlobalPos> chargePadPos,
         List<ItemStack> inventory
 ) {
     public static final int INVENTORY_SIZE = 26;
 
     public static final MekFollowerData EMPTY = new MekFollowerData(
-            0, 0, false, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), List.of()
+            0, 0, false, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), List.of()
     );
 
     public static final Codec<MekFollowerData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -40,6 +42,7 @@ public record MekFollowerData(
             Codec.STRING.optionalFieldOf("custom_name").forGetter(MekFollowerData::customName),
             BlockPos.CODEC.optionalFieldOf("terminal_pos").forGetter(MekFollowerData::terminalPos),
             Codec.STRING.optionalFieldOf("terminal_dim").forGetter(MekFollowerData::terminalDim),
+            GlobalPos.CODEC.optionalFieldOf("charge_pad_pos").forGetter(MekFollowerData::chargePadPos),
             ItemStack.OPTIONAL_CODEC.listOf().optionalFieldOf("inventory", List.of()).forGetter(MekFollowerData::inventory)
     ).apply(instance, MekFollowerData::new));
 
@@ -53,12 +56,13 @@ public record MekFollowerData(
             Optional<String> name = ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8).decode(buf);
             Optional<BlockPos> tPos = ByteBufCodecs.optional(BlockPos.STREAM_CODEC).decode(buf);
             Optional<String> tDim = ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8).decode(buf);
+            Optional<GlobalPos> padPos = ByteBufCodecs.optional(GlobalPos.STREAM_CODEC).decode(buf);
             int count = Math.min(INVENTORY_SIZE, Math.max(0, ByteBufCodecs.VAR_INT.decode(buf)));
             List<ItemStack> inv = new ArrayList<>(count);
             for (int i = 0; i < count; i++) {
                 inv.add(ItemStack.OPTIONAL_STREAM_CODEC.decode(buf));
             }
-            return new MekFollowerData(energy, mode, pvpGuard, owner, name, tPos, tDim, inv);
+            return new MekFollowerData(energy, mode, pvpGuard, owner, name, tPos, tDim, padPos, inv);
         }
 
         @Override
@@ -70,6 +74,7 @@ public record MekFollowerData(
             ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8).encode(buf, val.customName());
             ByteBufCodecs.optional(BlockPos.STREAM_CODEC).encode(buf, val.terminalPos());
             ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8).encode(buf, val.terminalDim());
+            ByteBufCodecs.optional(GlobalPos.STREAM_CODEC).encode(buf, val.chargePadPos());
             List<ItemStack> inv = val.inventory();
             int count = Math.min(INVENTORY_SIZE, inv.size());
             ByteBufCodecs.VAR_INT.encode(buf, count);
@@ -81,7 +86,12 @@ public record MekFollowerData(
 
     public MekFollowerData withTerminal(BlockPos pos, String dim) {
         return new MekFollowerData(energy, commandMode, pvpGuard, ownerUuid, customName,
-                Optional.of(pos.immutable()), Optional.of(dim), inventory);
+                Optional.of(pos.immutable()), Optional.of(dim), chargePadPos, inventory);
+    }
+
+    public MekFollowerData withChargePad(GlobalPos padPos) {
+        return new MekFollowerData(energy, commandMode, pvpGuard, ownerUuid, customName,
+                terminalPos, terminalDim, Optional.of(padPos), inventory);
     }
 
     public Optional<MindChipType> getInstalledChipType() {

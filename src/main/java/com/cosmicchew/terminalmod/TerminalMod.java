@@ -766,8 +766,10 @@ public class TerminalMod {
 
             if (isTerminalBlock || isNetworkDevice) {
                 ItemStack held = event.getItemStack();
-                boolean isWrench = NetworkSecurityHelper.isWrench(held)
-                        || (player.isSecondaryUseActive() && !held.isEmpty() && !(held.getItem() instanceof BlockItem) && !(held.getItem() instanceof BucketItem));
+                boolean isFollowerLinker = held.getItem() instanceof com.cosmicchew.terminalmod.item.MekFollowerItem
+                        || held.getItem() instanceof com.cosmicchew.terminalmod.item.AioConstructorRobotItem;
+                boolean isWrench = !isFollowerLinker && (NetworkSecurityHelper.isWrench(held)
+                        || (player.isSecondaryUseActive() && !held.isEmpty() && !(held.getItem() instanceof BlockItem) && !(held.getItem() instanceof BucketItem)));
                 if (isWrench) {
                     if (!NetworkSecurityHelper.canDismantleOrRotate(level, pos, player)) {
                         event.setCanceled(true);
