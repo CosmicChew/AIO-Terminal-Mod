@@ -22,7 +22,7 @@ public class SecurityDroneMenu extends AbstractContainerMenu {
     private final AioSecurityDroneEntity serverDrone;
 
     public SecurityDroneMenu(int containerId, Inventory playerInventory, CompoundTag initialData) {
-        this(containerId, playerInventory, new SimpleContainer(2), new SimpleContainerData(16),
+        this(containerId, playerInventory, new SimpleContainer(2), new SimpleContainerData(17),
                 initialData.getIntOr("EntityId", -1), null);
     }
 
@@ -55,11 +55,11 @@ public class SecurityDroneMenu extends AbstractContainerMenu {
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, 26 + col * 18, 180 + row * 18));
+                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, 26 + col * 18, 186 + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInventory, col, 26 + col * 18, 238));
+            this.addSlot(new Slot(playerInventory, col, 26 + col * 18, 244));
         }
     }
 

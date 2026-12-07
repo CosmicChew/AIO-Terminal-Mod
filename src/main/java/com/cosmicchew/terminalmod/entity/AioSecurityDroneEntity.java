@@ -148,6 +148,8 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_SHOW_GHOST_PREVIEW =
             SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_STRICT_OVERWRITE =
+            SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.BOOLEAN);
 
     private record RepairTarget(BlockPos pos, BlockState state) {
         static final com.mojang.serialization.Codec<RepairTarget> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.create(inst -> inst.group(
@@ -173,6 +175,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     private int overlaySyncTick = 0;
     private boolean showZoneWireframe = false;
     private boolean showGhostPreview = true;
+    private boolean strictOverwrite = false;
     private int energy = 0;
     private int mode = MODE_SENTRY_AND_REPAIR;
     private int flightMode = FLIGHT_PATROL;
@@ -223,12 +226,13 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
                 case 13 -> getMonitoredBlockCount();
                 case 14 -> showZoneWireframe ? 1 : 0;
                 case 15 -> showGhostPreview ? 1 : 0;
+                case 16 -> strictOverwrite ? 1 : 0;
                 default -> 0;
             };
         }
 
         @Override public void set(int index, int value) {}
-        @Override public int getCount() { return 16; }
+        @Override public int getCount() { return 17; }
     };
 
     public AioSecurityDroneEntity(EntityType<? extends PathfinderMob> type, Level level) {
@@ -272,6 +276,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         builder.define(DATA_MONITORED_BLOCKS, 0);
         builder.define(DATA_SHOW_ZONE_WIREFRAME, false);
         builder.define(DATA_SHOW_GHOST_PREVIEW, true);
+        builder.define(DATA_STRICT_OVERWRITE, false);
     }
 
     public SimpleContainer getPowerCellContainer() { return powerCellContainer; }
@@ -293,6 +298,10 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     public int getAccessLock() { return level().isClientSide() ? entityData.get(DATA_ACCESS_LOCK) : accessLock; }
     public boolean isShowZoneWireframe() { return level().isClientSide() ? entityData.get(DATA_SHOW_ZONE_WIREFRAME) : showZoneWireframe; }
     public boolean isShowGhostPreview() { return level().isClientSide() ? entityData.get(DATA_SHOW_GHOST_PREVIEW) : showGhostPreview; }
+    public boolean isStrictOverwrite() { return level().isClientSide() ? entityData.get(DATA_STRICT_OVERWRITE) : strictOverwrite; }
+    public boolean isStrictOverwriteEffective() {
+        return strictOverwrite && com.cosmicchew.terminalmod.config.ServerConfig.isMekRepairDroneAllowStrictOverwrite();
+    }
     public boolean hasBoundChargerPad() { return level().isClientSide() ? entityData.get(DATA_HAS_BOUND_PAD) : boundChargerPos != null; }
     public ItemStack getInstalledBlueprint() { return powerCellContainer.getItem(1); }
     public int getMonitoredBlockCount() {
@@ -388,6 +397,22 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         }
     }
 
+    public boolean toggleStrictOverwrite() {
+        if (!com.cosmicchew.terminalmod.config.ServerConfig.isMekRepairDroneAllowStrictOverwrite()) {
+            this.strictOverwrite = false;
+            if (!level().isClientSide()) entityData.set(DATA_STRICT_OVERWRITE, false);
+            return false;
+        }
+        this.strictOverwrite = !this.strictOverwrite;
+        if (!level().isClientSide()) {
+            entityData.set(DATA_STRICT_OVERWRITE, this.strictOverwrite);
+            if (level() instanceof ServerLevel sl) {
+                sendSnapshotOverlayUpdate(sl);
+            }
+        }
+        return this.strictOverwrite;
+    }
+
     public void cycleAccessLock() {
         this.accessLock = (this.accessLock + 1) % 3;
         if (!level().isClientSide()) entityData.set(DATA_ACCESS_LOCK, this.accessLock);
@@ -437,6 +462,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         entityData.set(DATA_MONITORED_BLOCKS, getMonitoredBlockCount());
         entityData.set(DATA_SHOW_ZONE_WIREFRAME, showZoneWireframe);
         entityData.set(DATA_SHOW_GHOST_PREVIEW, showGhostPreview);
+        entityData.set(DATA_STRICT_OVERWRITE, strictOverwrite);
     }
 
     private void syncFromPowerCell() {
@@ -617,7 +643,8 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             if (!serverLevel.isLoaded(target.pos())) {
                 return;
             }
-            if (!serverLevel.getBlockState(target.pos()).isAir() && !serverLevel.getBlockState(target.pos()).canBeReplaced()) {
+            BlockState curState = serverLevel.getBlockState(target.pos());
+            if (!isSafeToRepairOrOverwrite(serverLevel, target.pos(), curState)) {
                 repairQueue.remove(0);
             } else {
                 setStatus(STATUS_REPAIRING);
@@ -627,6 +654,9 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
                 } else {
                     getNavigation().stop();
                     if (extractBlockFromTerminal(serverLevel, target.state().getBlock().asItem())) {
+                        if (!curState.isAir() && !curState.canBeReplaced()) {
+                            serverLevel.destroyBlock(target.pos(), true);
+                        }
                         serverLevel.setBlock(target.pos(), target.state(), 3);
                         serverLevel.sendParticles(WELD_AMBER, tVec.x, tVec.y, tVec.z, 8, 0.25, 0.25, 0.25, 0.02);
                         serverLevel.playSound(null, target.pos(), SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.45F, 1.5F);
@@ -1083,6 +1113,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         if (ownerUUID != null) output.putString("OwnerUUID", ownerUUID.toString());
         output.putBoolean("ShowZoneWireframe", showZoneWireframe);
         output.putBoolean("ShowGhostPreview", showGhostPreview);
+        output.putBoolean("StrictOverwrite", strictOverwrite);
         output.store("DroneData", SecurityDroneData.CODEC, saveToData());
         ItemStack bpStack = getInstalledBlueprint();
         if (!bpStack.isEmpty()) {
@@ -1103,6 +1134,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         input.getLong("BoundChargerPos").ifPresent(l -> this.boundChargerPos = BlockPos.of(l));
         this.showZoneWireframe = input.getBooleanOr("ShowZoneWireframe", false);
         this.showGhostPreview = input.getBooleanOr("ShowGhostPreview", true);
+        this.strictOverwrite = input.getBooleanOr("StrictOverwrite", false);
         String ownerStr = input.getStringOr("OwnerUUID", "");
         if (!ownerStr.isEmpty()) {
             try { this.ownerUUID = UUID.fromString(ownerStr); } catch (IllegalArgumentException ignored) {}
@@ -1174,10 +1206,12 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
                 BlockState cur = level.getBlockState(p);
                 BlockState expected = entry.getValue();
                 if (cur.isAir() || cur.canBeReplaced()) {
-                    int pIdx = paletteMap.computeIfAbsent(expected, k -> { palette.add(k); return palette.size() - 1; });
-                    diffs.add(new com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.DiscrepancyEntry(
-                            p, com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.STATUS_MISSING, pIdx));
-                } else if (!cur.equals(expected)) {
+                    if (level.getBlockEntity(p) == null) {
+                        int pIdx = paletteMap.computeIfAbsent(expected, k -> { palette.add(k); return palette.size() - 1; });
+                        diffs.add(new com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.DiscrepancyEntry(
+                                p, com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.STATUS_MISSING, pIdx));
+                    }
+                } else if (!cur.equals(expected) && isStrictOverwriteEffective() && isSafeToRepairOrOverwrite(level, p, cur)) {
                     int pIdx = paletteMap.computeIfAbsent(expected, k -> { palette.add(k); return palette.size() - 1; });
                     diffs.add(new com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.DiscrepancyEntry(
                             p, com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.STATUS_MISMATCHED, pIdx));
@@ -1197,10 +1231,12 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
                     BlockState cur = level.getBlockState(wp);
                     BlockState expected = bp.palette().get(b.paletteIndex());
                     if (cur.isAir() || cur.canBeReplaced()) {
-                        int pIdx = paletteMap.computeIfAbsent(expected, k -> { palette.add(k); return palette.size() - 1; });
-                        diffs.add(new com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.DiscrepancyEntry(
-                                wp, com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.STATUS_MISSING, pIdx));
-                    } else if (!cur.equals(expected)) {
+                        if (level.getBlockEntity(wp) == null) {
+                            int pIdx = paletteMap.computeIfAbsent(expected, k -> { palette.add(k); return palette.size() - 1; });
+                            diffs.add(new com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.DiscrepancyEntry(
+                                    wp, com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.STATUS_MISSING, pIdx));
+                        }
+                    } else if (!cur.equals(expected) && isStrictOverwriteEffective() && isSafeToRepairOrOverwrite(level, wp, cur)) {
                         int pIdx = paletteMap.computeIfAbsent(expected, k -> { palette.add(k); return palette.size() - 1; });
                         diffs.add(new com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.DiscrepancyEntry(
                                 wp, com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.STATUS_MISMATCHED, pIdx));
@@ -1243,8 +1279,11 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             BlockPos p = entry.getKey();
             if (!level.isLoaded(p)) continue;
             BlockState cur = level.getBlockState(p);
-            if ((cur.isAir() || cur.canBeReplaced()) && !isQueuedForRepair(p)) {
-                repairQueue.add(new RepairTarget(p, entry.getValue()));
+            BlockState expected = entry.getValue();
+            boolean needsRepair = ((cur.isAir() || cur.canBeReplaced()) && level.getBlockEntity(p) == null)
+                    || (isStrictOverwriteEffective() && !cur.equals(expected) && isSafeToRepairOrOverwrite(level, p, cur));
+            if (needsRepair && !isQueuedForRepair(p)) {
+                repairQueue.add(new RepairTarget(p, expected));
             }
         }
         var bp = com.cosmicchew.terminalmod.item.AioBlueprintItem.getBlueprint(getInstalledBlueprint());
@@ -1256,9 +1295,79 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
                 BlockPos worldPos = origin.offset(b.relPos());
                 if (!level.isLoaded(worldPos)) continue;
                 BlockState cur = level.getBlockState(worldPos);
-                if ((cur.isAir() || cur.canBeReplaced()) && !isQueuedForRepair(worldPos)) {
-                    repairQueue.add(new RepairTarget(worldPos.immutable(), bp.palette().get(b.paletteIndex())));
+                BlockState expected = bp.palette().get(b.paletteIndex());
+                boolean needsRepair = ((cur.isAir() || cur.canBeReplaced()) && level.getBlockEntity(worldPos) == null)
+                        || (isStrictOverwriteEffective() && !cur.equals(expected) && isSafeToRepairOrOverwrite(level, worldPos, cur));
+                if (needsRepair && !isQueuedForRepair(worldPos)) {
+                    repairQueue.add(new RepairTarget(worldPos.immutable(), expected));
                 }
+            }
+        }
+    }
+
+    private boolean isSafeToRepairOrOverwrite(ServerLevel level, BlockPos pos, BlockState cur) {
+        if (level.getBlockEntity(pos) != null) return false;
+        if (cur.isAir() || cur.canBeReplaced()) return true;
+        if (!isStrictOverwriteEffective()) return false;
+        if (cur.getDestroySpeed(level, pos) < 0.0F) return false;
+        if (cur.is(BlockTags.BEDS) || cur.is(BlockTags.PORTALS)) return false;
+        var b = cur.getBlock();
+        return b != net.minecraft.world.level.block.Blocks.NETHER_PORTAL
+                && b != net.minecraft.world.level.block.Blocks.END_PORTAL
+                && b != net.minecraft.world.level.block.Blocks.END_PORTAL_FRAME;
+    }
+
+    private boolean isWithinSnapshotZone(BlockPos pos) {
+        if (baseSnapshot.isEmpty()) return false;
+        BlockPos anchor = getEffectiveAnchor();
+        return pos.getX() >= anchor.getX() - 8 && pos.getX() <= anchor.getX() + 7
+                && pos.getY() >= anchor.getY() - 4 && pos.getY() <= anchor.getY() + 11
+                && pos.getZ() >= anchor.getZ() - 8 && pos.getZ() <= anchor.getZ() + 7;
+    }
+
+    private void onAuthorizedPlayerPlace(ServerLevel level, BlockPos pos, BlockState placed) {
+        if (!isWithinSnapshotZone(pos)) return;
+        repairQueue.removeIf(rt -> rt.pos().equals(pos));
+        if (isSkippedSnapshotBlock(placed)) {
+            baseSnapshot.remove(pos);
+        } else if (baseSnapshot.size() < 2048 || baseSnapshot.containsKey(pos)) {
+            baseSnapshot.put(pos.immutable(), placed);
+        }
+        syncAllEntityData();
+        if (showZoneWireframe) sendSnapshotOverlayUpdate(level);
+    }
+
+    private void onAuthorizedPlayerBreak(ServerLevel level, BlockPos pos) {
+        if (!isWithinSnapshotZone(pos)) return;
+        repairQueue.removeIf(rt -> rt.pos().equals(pos));
+        if (baseSnapshot.remove(pos) != null) {
+            syncAllEntityData();
+            if (showZoneWireframe) sendSnapshotOverlayUpdate(level);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onBlockPlacedByPlayer(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel serverLevel)) return;
+        if (!(event.getEntity() instanceof ServerPlayer sp)) return;
+        BlockPos pos = event.getPos();
+        AABB box = new AABB(pos).inflate(64.0);
+        for (AioSecurityDroneEntity drone : serverLevel.getEntitiesOfClass(AioSecurityDroneEntity.class, box)) {
+            if (!drone.baseSnapshot.isEmpty() && drone.canAccess(sp)) {
+                drone.onAuthorizedPlayerPlace(serverLevel, pos, event.getPlacedBlock());
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onBlockBrokenByPlayer(net.neoforged.neoforge.event.level.block.BreakBlockEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel serverLevel)) return;
+        if (!(event.getPlayer() instanceof ServerPlayer sp)) return;
+        BlockPos pos = event.getPos();
+        AABB box = new AABB(pos).inflate(64.0);
+        for (AioSecurityDroneEntity drone : serverLevel.getEntitiesOfClass(AioSecurityDroneEntity.class, box)) {
+            if (!drone.baseSnapshot.isEmpty() && drone.canAccess(sp)) {
+                drone.onAuthorizedPlayerBreak(serverLevel, pos);
             }
         }
     }

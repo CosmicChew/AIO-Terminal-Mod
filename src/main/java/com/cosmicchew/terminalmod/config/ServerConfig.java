@@ -83,6 +83,7 @@ public class ServerConfig {
     private static final ModConfigSpec.IntValue ROBOT_CHARGE_PAD_SEARCH_RADIUS;
     private static final ModConfigSpec.IntValue ROBOT_MAX_WORK_RANGE;
     private static final ModConfigSpec.IntValue MAX_DEPLOYED_DRONES_PER_PLAYER;
+    private static final ModConfigSpec.BooleanValue MEK_REPAIR_DRONE_ALLOW_STRICT_OVERWRITE;
 
     // [space_elevator]
     private static final ModConfigSpec.DoubleValue PHASE_ITEM_COST_MULTIPLIER;
@@ -330,6 +331,9 @@ public class ServerConfig {
         MAX_DEPLOYED_DRONES_PER_PLAYER = builder
                 .comment("Maximum simultaneous AIO Constructor Robots + AIO Security Drones owned by a single player")
                 .defineInRange("maxDeployedDronesPerPlayer", 8, 1, 32);
+        MEK_REPAIR_DRONE_ALLOW_STRICT_OVERWRITE = builder
+                .comment("Allow players to enable Strict Overwrite on Repair Drones (default false: non-destructive restore-only mode)")
+                .define("mekRepairDroneAllowStrictOverwrite", false);
         builder.pop();
 
         // [space_elevator]
@@ -843,6 +847,13 @@ public class ServerConfig {
             if (SPEC.isLoaded()) return MAX_DEPLOYED_DRONES_PER_PLAYER.get();
         } catch (Exception ignored) {}
         return 8;
+    }
+
+    public static boolean isMekRepairDroneAllowStrictOverwrite() {
+        try {
+            if (SPEC.isLoaded()) return MEK_REPAIR_DRONE_ALLOW_STRICT_OVERWRITE.get();
+        } catch (Exception ignored) {}
+        return false;
     }
 
     public static double getPhaseItemCostMultiplier() {

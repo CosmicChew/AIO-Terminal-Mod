@@ -30,9 +30,10 @@ public class SecurityDroneScreen extends AbstractContainerScreen<SecurityDroneMe
     private Button pvpBtn;
     private Button wireframeBtn;
     private Button ghostBtn;
+    private Button strictBtn;
 
     public SecurityDroneScreen(SecurityDroneMenu menu, Inventory playerInventory, Component title) {
-        super(menu, playerInventory, title, 214, 262);
+        super(menu, playerInventory, title, 214, 268);
     }
 
     @Override
@@ -125,6 +126,11 @@ public class SecurityDroneScreen extends AbstractContainerScreen<SecurityDroneMe
                 sendAction(SecurityDroneActionPayload.ACTION_TOGGLE_GHOST_PREVIEW, 0)
         ).bounds(this.leftPos + 142, this.topPos + 157, 60, 14).build();
         this.addRenderableWidget(this.ghostBtn);
+
+        this.strictBtn = Button.builder(Component.literal("Strict: OFF"), b ->
+                sendAction(SecurityDroneActionPayload.ACTION_TOGGLE_STRICT_OVERWRITE, 0)
+        ).bounds(this.leftPos + 142, this.topPos + 172, 60, 12).build();
+        this.addRenderableWidget(this.strictBtn);
     }
 
     private void sendAction(int action, int value) {
@@ -201,6 +207,8 @@ public class SecurityDroneScreen extends AbstractContainerScreen<SecurityDroneMe
         if (this.wireframeBtn != null) this.wireframeBtn.setMessage(Component.literal(wire ? "Zone: ON" : "Zone: OFF"));
         boolean ghost = drone != null ? drone.isShowGhostPreview() : this.menu.getData().get(15) != 0;
         if (this.ghostBtn != null) this.ghostBtn.setMessage(Component.literal(ghost ? "Ghost: ON" : "Ghost: OFF"));
+        boolean strict = drone != null ? drone.isStrictOverwrite() : this.menu.getData().get(16) != 0;
+        if (this.strictBtn != null) this.strictBtn.setMessage(Component.literal(strict ? "Strict: ON" : "Strict: OFF"));
 
         RobotPowerCellTier tier = tierIdx >= 0 ? RobotPowerCellTier.byIndex(tierIdx) : null;
         int bx = x + 12, by = y + 63, bw = 190, bh = 8;
@@ -231,7 +239,7 @@ public class SecurityDroneScreen extends AbstractContainerScreen<SecurityDroneMe
         int monitored = drone != null ? drone.getMonitoredBlockCount() : this.menu.getData().get(13);
         String snapStatus = monitored > 0 ? ("MONITORING " + monitored + " BLOCKS") : "NO BASE SNAPSHOT RECORDED";
         int snapColor = monitored > 0 ? 0xFF34D399 : 0xFFFBBF24;
-        graphics.text(this.font, snapStatus, x + 12, y + 172, snapColor, false);
+        graphics.text(this.font, snapStatus, x + 12, y + 174, snapColor, false);
 
         for (int i = 0; i < this.menu.slots.size(); i++) {
             Slot s = this.menu.slots.get(i);

@@ -25,6 +25,7 @@ public record SecurityDroneActionPayload(int entityId, int action, int value, St
     public static final int ACTION_TOGGLE_WIREFRAME = 10;
     public static final int ACTION_TOGGLE_ALL_NEARBY_WIREFRAMES = 11;
     public static final int ACTION_TOGGLE_GHOST_PREVIEW = 12;
+    public static final int ACTION_TOGGLE_STRICT_OVERWRITE = 13;
 
     public SecurityDroneActionPayload(int entityId, int action) {
         this(entityId, action, 0, "");
@@ -98,6 +99,16 @@ public record SecurityDroneActionPayload(int entityId, int action, int value, St
                     }
                     case ACTION_TOGGLE_WIREFRAME -> drone.toggleZoneWireframe();
                     case ACTION_TOGGLE_GHOST_PREVIEW -> drone.toggleGhostPreview();
+                    case ACTION_TOGGLE_STRICT_OVERWRITE -> {
+                        if (!com.cosmicchew.terminalmod.config.ServerConfig.isMekRepairDroneAllowStrictOverwrite()) {
+                            sp.sendOverlayMessage(Component.literal("Strict Overwrite is disabled in Server Config (Restore-Only Mode).")
+                                    .withStyle(net.minecraft.ChatFormatting.YELLOW));
+                        } else {
+                            boolean on = drone.toggleStrictOverwrite();
+                            sp.sendOverlayMessage(Component.literal("Strict Overwrite: " + (on ? "ON (Non-TE Blocks)" : "OFF (Restore-Only)"))
+                                    .withStyle(on ? net.minecraft.ChatFormatting.GOLD : net.minecraft.ChatFormatting.GREEN));
+                        }
+                    }
                 }
             }
         });
