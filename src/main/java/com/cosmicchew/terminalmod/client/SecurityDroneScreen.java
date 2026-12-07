@@ -28,6 +28,7 @@ public class SecurityDroneScreen extends AbstractContainerScreen<SecurityDroneMe
     private Button sonarBtn;
     private Button alertsBtn;
     private Button pvpBtn;
+    private Button wireframeBtn;
 
     public SecurityDroneScreen(SecurityDroneMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, 214, 262);
@@ -110,9 +111,14 @@ public class SecurityDroneScreen extends AbstractContainerScreen<SecurityDroneMe
         this.addRenderableWidget(this.alertsBtn);
         this.addRenderableWidget(this.pvpBtn);
 
-        this.addRenderableWidget(Button.builder(Component.literal("RECORD BASE SNAPSHOT"), b ->
+        this.addRenderableWidget(Button.builder(Component.literal("Record Snapshot"), b ->
                 sendAction(SecurityDroneActionPayload.ACTION_RECORD_SNAPSHOT, 0)
-        ).bounds(this.leftPos + 12, this.topPos + 157, 190, 14).build());
+        ).bounds(this.leftPos + 12, this.topPos + 157, 102, 14).build());
+
+        this.wireframeBtn = Button.builder(Component.literal("Zone: OFF"), b ->
+                sendAction(SecurityDroneActionPayload.ACTION_TOGGLE_WIREFRAME, 0)
+        ).bounds(this.leftPos + 118, this.topPos + 157, 84, 14).build();
+        this.addRenderableWidget(this.wireframeBtn);
     }
 
     private void sendAction(int action, int value) {
@@ -185,6 +191,8 @@ public class SecurityDroneScreen extends AbstractContainerScreen<SecurityDroneMe
         if (this.sonarBtn != null) this.sonarBtn.setMessage(Component.literal("Sonar: " + (sonar ? "ON" : "OFF")));
         if (this.alertsBtn != null) this.alertsBtn.setMessage(Component.literal("Alerts: " + (alerts ? "ON" : "OFF")));
         if (this.pvpBtn != null) this.pvpBtn.setMessage(Component.literal("PvP: " + (pvp ? "ON" : "OFF")));
+        boolean wire = drone != null ? drone.isShowZoneWireframe() : this.menu.getData().get(14) != 0;
+        if (this.wireframeBtn != null) this.wireframeBtn.setMessage(Component.literal(wire ? "Zone: ON" : "Zone: OFF"));
 
         RobotPowerCellTier tier = tierIdx >= 0 ? RobotPowerCellTier.byIndex(tierIdx) : null;
         int bx = x + 12, by = y + 63, bw = 190, bh = 8;

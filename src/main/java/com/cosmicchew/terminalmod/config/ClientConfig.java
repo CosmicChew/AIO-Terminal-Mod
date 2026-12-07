@@ -14,6 +14,7 @@ public class ClientConfig {
 
     // [rendering]
     private static final ModConfigSpec.IntValue TANK_FLUID_RENDER_DISTANCE;
+    private static final ModConfigSpec.BooleanValue PIP_SHOW_REPAIR_DRONE_WIREFRAME;
 
     // [mek_hud]
     private static final ModConfigSpec.EnumValue<CalloutVerbosity> MEK_HUD_CALLOUT_VERBOSITY;
@@ -28,6 +29,9 @@ public class ClientConfig {
         TANK_FLUID_RENDER_DISTANCE = builder
                 .comment("Maximum render distance in blocks for internal multiblock tank fluid")
                 .defineInRange("tankFluidRenderDistance", 128, 32, 512);
+        PIP_SHOW_REPAIR_DRONE_WIREFRAME = builder
+                .comment("Render holographic cyan Repair Drone snapshot zone wireframes and discrepancy highlights when enabled on a drone")
+                .define("pipShowRepairDroneWireframe", true);
         builder.pop();
 
         builder.comment("Mek Follower Telemetry Visor HUD callout settings").push("mek_hud");
@@ -53,6 +57,13 @@ public class ClientConfig {
             if (SPEC.isLoaded()) return TANK_FLUID_RENDER_DISTANCE.get();
         } catch (Exception ignored) {}
         return 128;
+    }
+
+    public static boolean isPipShowRepairDroneWireframe() {
+        try {
+            if (SPEC.isLoaded()) return PIP_SHOW_REPAIR_DRONE_WIREFRAME.get();
+        } catch (Exception ignored) {}
+        return true;
     }
 
     public static CalloutVerbosity getMekHudCalloutVerbosity() {

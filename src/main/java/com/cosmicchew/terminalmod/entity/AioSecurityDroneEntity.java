@@ -144,6 +144,8 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> DATA_MONITORED_BLOCKS =
             SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_SHOW_ZONE_WIREFRAME =
+            SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.BOOLEAN);
 
     private record RepairTarget(BlockPos pos, BlockState state) {
         static final com.mojang.serialization.Codec<RepairTarget> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.create(inst -> inst.group(
@@ -166,6 +168,8 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     private final List<RepairTarget> repairQueue = new ArrayList<>();
     private final java.util.Map<BlockPos, BlockState> baseSnapshot = new java.util.LinkedHashMap<>();
     private int snapshotScanTick = 0;
+    private int overlaySyncTick = 0;
+    private boolean showZoneWireframe = false;
     private int energy = 0;
     private int mode = MODE_SENTRY_AND_REPAIR;
     private int flightMode = FLIGHT_PATROL;
@@ -214,12 +218,13 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
                 case 11 -> pvpAlert ? 1 : 0;
                 case 12 -> accessLock;
                 case 13 -> getMonitoredBlockCount();
+                case 14 -> showZoneWireframe ? 1 : 0;
                 default -> 0;
             };
         }
 
         @Override public void set(int index, int value) {}
-        @Override public int getCount() { return 14; }
+        @Override public int getCount() { return 15; }
     };
 
     public AioSecurityDroneEntity(EntityType<? extends PathfinderMob> type, Level level) {
@@ -261,6 +266,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         builder.define(DATA_ACCESS_LOCK, ACCESS_OWNER_ONLY);
         builder.define(DATA_HAS_BOUND_PAD, false);
         builder.define(DATA_MONITORED_BLOCKS, 0);
+        builder.define(DATA_SHOW_ZONE_WIREFRAME, false);
     }
 
     public SimpleContainer getPowerCellContainer() { return powerCellContainer; }
@@ -280,6 +286,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     public boolean isAlertNotifications() { return level().isClientSide() ? entityData.get(DATA_ALERT_NOTIFICATIONS) : alertNotifications; }
     public boolean isPvpAlert() { return level().isClientSide() ? entityData.get(DATA_PVP_ALERT) : pvpAlert; }
     public int getAccessLock() { return level().isClientSide() ? entityData.get(DATA_ACCESS_LOCK) : accessLock; }
+    public boolean isShowZoneWireframe() { return level().isClientSide() ? entityData.get(DATA_SHOW_ZONE_WIREFRAME) : showZoneWireframe; }
     public boolean hasBoundChargerPad() { return level().isClientSide() ? entityData.get(DATA_HAS_BOUND_PAD) : boundChargerPos != null; }
     public ItemStack getInstalledBlueprint() { return powerCellContainer.getItem(1); }
     public int getMonitoredBlockCount() {
@@ -348,6 +355,26 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         if (!level().isClientSide()) entityData.set(DATA_PVP_ALERT, this.pvpAlert);
     }
 
+    public void toggleZoneWireframe() {
+        this.showZoneWireframe = !this.showZoneWireframe;
+        if (!level().isClientSide()) {
+            entityData.set(DATA_SHOW_ZONE_WIREFRAME, this.showZoneWireframe);
+            if (level() instanceof ServerLevel sl) {
+                sendSnapshotOverlayUpdate(sl);
+            }
+        }
+    }
+
+    public void setZoneWireframe(boolean show) {
+        this.showZoneWireframe = show;
+        if (!level().isClientSide()) {
+            entityData.set(DATA_SHOW_ZONE_WIREFRAME, this.showZoneWireframe);
+            if (level() instanceof ServerLevel sl) {
+                sendSnapshotOverlayUpdate(sl);
+            }
+        }
+    }
+
     public void cycleAccessLock() {
         this.accessLock = (this.accessLock + 1) % 3;
         if (!level().isClientSide()) entityData.set(DATA_ACCESS_LOCK, this.accessLock);
@@ -395,6 +422,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         entityData.set(DATA_ACCESS_LOCK, accessLock);
         entityData.set(DATA_HAS_BOUND_PAD, boundChargerPos != null);
         entityData.set(DATA_MONITORED_BLOCKS, getMonitoredBlockCount());
+        entityData.set(DATA_SHOW_ZONE_WIREFRAME, showZoneWireframe);
     }
 
     private void syncFromPowerCell() {
@@ -559,6 +587,14 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         if (mode != MODE_SENTRY_ONLY && linkedTerminalPos != null && ++snapshotScanTick >= 20) {
             snapshotScanTick = 0;
             scanSnapshotAndBlueprintForRepairs(serverLevel);
+        }
+
+        // 3b. Throttled Holographic Zone Wireframe & Discrepancy Sync (every 20 ticks when enabled)
+        if (++overlaySyncTick >= 20) {
+            overlaySyncTick = 0;
+            if (showZoneWireframe && getMonitoredBlockCount() > 0) {
+                sendSnapshotOverlayUpdate(serverLevel);
+            }
         }
 
         // 4. Structural Repair priority (if not actively firing and Repair is enabled)
@@ -1031,6 +1067,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         output.putLong("HomeAnchor", homeAnchor.asLong());
         if (boundChargerPos != null) output.putLong("BoundChargerPos", boundChargerPos.asLong());
         if (ownerUUID != null) output.putString("OwnerUUID", ownerUUID.toString());
+        output.putBoolean("ShowZoneWireframe", showZoneWireframe);
         output.store("DroneData", SecurityDroneData.CODEC, saveToData());
         ItemStack bpStack = getInstalledBlueprint();
         if (!bpStack.isEmpty()) {
@@ -1049,6 +1086,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         super.readAdditionalSaveData(input);
         this.homeAnchor = BlockPos.of(input.getLongOr("HomeAnchor", 0L));
         input.getLong("BoundChargerPos").ifPresent(l -> this.boundChargerPos = BlockPos.of(l));
+        this.showZoneWireframe = input.getBooleanOr("ShowZoneWireframe", false);
         String ownerStr = input.getStringOr("OwnerUUID", "");
         if (!ownerStr.isEmpty()) {
             try { this.ownerUUID = UUID.fromString(ownerStr); } catch (IllegalArgumentException ignored) {}
@@ -1080,8 +1118,83 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             }
         }
         syncAllEntityData();
+        sendSnapshotOverlayUpdate(level);
         level.playSound(null, blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.NEUTRAL, 0.7F, 1.35F);
         return baseSnapshot.size();
+    }
+
+    public void sendSnapshotOverlayUpdate(ServerLevel level) {
+        List<ServerPlayer> viewers = new ArrayList<>();
+        for (ServerPlayer sp : level.getServer().getPlayerList().getPlayers()) {
+            if (sp.level() == level && canAccess(sp) && sp.distanceToSqr(this) <= 4096.0) {
+                viewers.add(sp);
+            }
+        }
+        if (viewers.isEmpty()) return;
+
+        boolean hasSnap = getMonitoredBlockCount() > 0;
+        if (!hasSnap || !showZoneWireframe) {
+            var emptyPayload = new com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload(
+                    getId(), hasSnap, showZoneWireframe, BlockPos.ZERO, BlockPos.ZERO, List.of());
+            for (ServerPlayer sp : viewers) {
+                PacketDistributor.sendToPlayer(sp, emptyPayload);
+            }
+            return;
+        }
+
+        BlockPos anchor = getEffectiveAnchor();
+        int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+        List<com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.DiscrepancyEntry> diffs = new ArrayList<>();
+
+        for (var entry : baseSnapshot.entrySet()) {
+            BlockPos p = entry.getKey();
+            minX = Math.min(minX, p.getX()); minY = Math.min(minY, p.getY()); minZ = Math.min(minZ, p.getZ());
+            maxX = Math.max(maxX, p.getX()); maxY = Math.max(maxY, p.getY()); maxZ = Math.max(maxZ, p.getZ());
+            if (diffs.size() < com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.MAX_DISCREPANCIES
+                    && level.isLoaded(p)) {
+                BlockState cur = level.getBlockState(p);
+                if (cur.isAir() || cur.canBeReplaced()) {
+                    diffs.add(new com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.DiscrepancyEntry(
+                            p, com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.STATUS_MISSING));
+                } else if (!cur.equals(entry.getValue())) {
+                    diffs.add(new com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.DiscrepancyEntry(
+                            p, com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.STATUS_MISMATCHED));
+                }
+            }
+        }
+
+        var bp = com.cosmicchew.terminalmod.item.AioBlueprintItem.getBlueprint(getInstalledBlueprint());
+        if (bp != null) {
+            for (var b : bp.blocks()) {
+                if (b.paletteIndex() < 0 || b.paletteIndex() >= bp.palette().size()) continue;
+                BlockPos wp = anchor.offset(b.relPos());
+                minX = Math.min(minX, wp.getX()); minY = Math.min(minY, wp.getY()); minZ = Math.min(minZ, wp.getZ());
+                maxX = Math.max(maxX, wp.getX()); maxY = Math.max(maxY, wp.getY()); maxZ = Math.max(maxZ, wp.getZ());
+                if (diffs.size() < com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.MAX_DISCREPANCIES
+                        && level.isLoaded(wp)) {
+                    BlockState cur = level.getBlockState(wp);
+                    BlockState expected = bp.palette().get(b.paletteIndex());
+                    if (cur.isAir() || cur.canBeReplaced()) {
+                        diffs.add(new com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.DiscrepancyEntry(
+                                wp, com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.STATUS_MISSING));
+                    } else if (!cur.equals(expected)) {
+                        diffs.add(new com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.DiscrepancyEntry(
+                                wp, com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.STATUS_MISMATCHED));
+                    }
+                }
+            }
+        }
+
+        if (minX == Integer.MAX_VALUE) {
+            minX = anchor.getX() - 8; minY = anchor.getY() - 4; minZ = anchor.getZ() - 8;
+            maxX = anchor.getX() + 7; maxY = anchor.getY() + 11; maxZ = anchor.getZ() + 7;
+        }
+        var payload = new com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload(
+                getId(), true, true, new BlockPos(minX, minY, minZ), new BlockPos(maxX, maxY, maxZ), diffs);
+        for (ServerPlayer sp : viewers) {
+            PacketDistributor.sendToPlayer(sp, payload);
+        }
     }
 
     private static boolean isSkippedSnapshotBlock(BlockState state) {

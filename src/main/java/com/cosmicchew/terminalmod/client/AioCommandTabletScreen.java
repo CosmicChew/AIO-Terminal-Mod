@@ -91,6 +91,7 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
                     hpPct, fePct, u.pos().getX(), u.pos().getY(), u.pos().getZ()), x + 12, cy + 16, 0xFFCBD5E1, false);
 
             if (u.unitType() == AioCommandTabletSyncPayload.UNIT_DRONE) {
+                drawBtn(g, x + 82, cy + 16, 32, 13, "Zone", mouseX, mouseY);
                 drawBtn(g, x + 116, cy + 16, 32, 13, "Snap", mouseX, mouseY);
             }
             drawBtn(g, x + 150, cy + 16, 32, 13, "Mode", mouseX, mouseY);
@@ -114,6 +115,10 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
                 if (idx >= units.size()) break;
                 var u = units.get(idx);
                 int cy = y + 24 + row * 38;
+                if (u.unitType() == AioCommandTabletSyncPayload.UNIT_DRONE && inside(mx, my, x + 82, cy + 16, 32, 13)) {
+                    ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_TOGGLE_WIREFRAME, u.entityId()));
+                    return true;
+                }
                 if (u.unitType() == AioCommandTabletSyncPayload.UNIT_DRONE && inside(mx, my, x + 116, cy + 16, 32, 13)) {
                     ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_RECORD_SNAPSHOT, u.entityId()));
                     return true;

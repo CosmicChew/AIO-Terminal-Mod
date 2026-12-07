@@ -29,6 +29,7 @@ public record AioCommandTabletActionPayload(int action, int entityId) implements
     public static final int ACTION_RECALL_CHARGE = 2;
     public static final int ACTION_PING = 3;
     public static final int ACTION_RECORD_SNAPSHOT = 4;
+    public static final int ACTION_TOGGLE_WIREFRAME = 5;
 
     public static final Type<AioCommandTabletActionPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(TerminalMod.MODID, "aio_command_tablet_action"));
@@ -78,6 +79,11 @@ public record AioCommandTabletActionPayload(int action, int entityId) implements
                             sp.sendOverlayMessage(net.minecraft.network.chat.Component.literal(
                                     "Recorded Base Snapshot: MONITORING " + count + " BLOCKS")
                                     .withStyle(net.minecraft.ChatFormatting.GREEN));
+                        }
+                    }
+                    case ACTION_TOGGLE_WIREFRAME -> {
+                        if (target instanceof AioSecurityDroneEntity d) {
+                            d.toggleZoneWireframe();
                         }
                     }
                 }

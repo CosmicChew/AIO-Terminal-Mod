@@ -82,6 +82,8 @@ public class ClientModEvents {
                 SeismicThumperScreen::onSyncReceived;
         com.cosmicchew.terminalmod.network.TelemetryEntitySyncPayload.clientHandler =
                 com.cosmicchew.terminalmod.client.render.TelemetryVisorClientRenderer::onEntityTelemetrySync;
+        com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.clientHandler =
+                com.cosmicchew.terminalmod.client.render.RepairDroneWireframeRenderer::onOverlayReceived;
         com.cosmicchew.terminalmod.item.StructureBlueprintItem.clientHandler =
                 new com.cosmicchew.terminalmod.item.StructureBlueprintItem.ClientPreviewHandler() {
                     @Override
@@ -203,6 +205,7 @@ public class ClientModEvents {
         event.register(KeyBindings.CYCLE_SQUAD_FORMATION_KEY);
         event.register(KeyBindings.SQUAD_TACTICAL_ORDER_KEY);
         event.register(KeyBindings.FOCUS_LAST_CALLOUT_KEY);
+        event.register(KeyBindings.TOGGLE_REPAIR_ZONE_WIREFRAME_KEY);
     }
 
     @SubscribeEvent
@@ -312,6 +315,13 @@ public class ClientModEvents {
             if (mc.screen == null && mc.player != null && id > 0) {
                 ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSquadActionPayload(
                         com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_FOLLOWER_PING, id, 0));
+            }
+        }
+        while (KeyBindings.TOGGLE_REPAIR_ZONE_WIREFRAME_KEY.consumeClick()) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen == null && mc.player != null) {
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.SecurityDroneActionPayload(
+                        -1, com.cosmicchew.terminalmod.network.SecurityDroneActionPayload.ACTION_TOGGLE_ALL_NEARBY_WIREFRAMES));
             }
         }
     }

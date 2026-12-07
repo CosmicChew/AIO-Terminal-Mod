@@ -201,6 +201,7 @@ public class TerminalMod {
             registrar.playToServer(MassDriverLauncherActionPayload.TYPE, MassDriverLauncherActionPayload.STREAM_CODEC, MassDriverLauncherActionPayload::handle);
             registrar.playToServer(HolographicProjectorPylonActionPayload.TYPE, HolographicProjectorPylonActionPayload.STREAM_CODEC, HolographicProjectorPylonActionPayload::handle);
             registrar.playToServer(SecurityDroneActionPayload.TYPE, SecurityDroneActionPayload.STREAM_CODEC, SecurityDroneActionPayload::handle);
+            registrar.playToClient(RepairSnapshotOverlayPayload.TYPE, RepairSnapshotOverlayPayload.STREAM_CODEC, RepairSnapshotOverlayPayload::handle);
             registrar.playToServer(MekFollowerActionPayload.TYPE, MekFollowerActionPayload.STREAM_CODEC, MekFollowerActionPayload::handle);
             registrar.playToServer(MindChipWorkbenchPayload.TYPE, MindChipWorkbenchPayload.STREAM_CODEC, MindChipWorkbenchPayload::handle);
             registrar.playToServer(TerminalSquadActionPayload.TYPE, TerminalSquadActionPayload.STREAM_CODEC, TerminalSquadActionPayload::handle);
