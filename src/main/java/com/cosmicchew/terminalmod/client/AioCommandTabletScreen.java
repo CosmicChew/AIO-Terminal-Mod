@@ -77,13 +77,22 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
             drawOutline(g, x + 8, cy, w - 16, 34, accent);
 
             String tag = u.unitType() == 0 ? "[MEK]" : (u.unitType() == 1 ? "[DRONE]" : "[ROBOT]");
-            g.text(this.font, tag + " " + u.name(), x + 12, cy + 4, accent, false);
+            String snapSuffix = "";
+            if (u.unitType() == AioCommandTabletSyncPayload.UNIT_DRONE) {
+                snapSuffix = u.monitoredBlocks() > 0
+                        ? (" | MON:" + u.monitoredBlocks())
+                        : " | NO SNAP";
+            }
+            g.text(this.font, tag + " " + u.name() + snapSuffix, x + 12, cy + 4, accent, false);
 
             int hpPct = u.maxHp() > 0 ? Math.round((u.hp() * 100.0F) / u.maxHp()) : 0;
             int fePct = u.maxEnergy() > 0 ? Math.round((u.energy() * 100.0F) / u.maxEnergy()) : 0;
             g.text(this.font, String.format("HP:%d%% FE:%d%% (%d,%d,%d)",
                     hpPct, fePct, u.pos().getX(), u.pos().getY(), u.pos().getZ()), x + 12, cy + 16, 0xFFCBD5E1, false);
 
+            if (u.unitType() == AioCommandTabletSyncPayload.UNIT_DRONE) {
+                drawBtn(g, x + 116, cy + 16, 32, 13, "Snap", mouseX, mouseY);
+            }
             drawBtn(g, x + 150, cy + 16, 32, 13, "Mode", mouseX, mouseY);
             drawBtn(g, x + 184, cy + 16, 32, 13, "Chg", mouseX, mouseY);
             drawBtn(g, x + 218, cy + 16, 26, 13, "Ping", mouseX, mouseY);
@@ -105,6 +114,10 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
                 if (idx >= units.size()) break;
                 var u = units.get(idx);
                 int cy = y + 24 + row * 38;
+                if (u.unitType() == AioCommandTabletSyncPayload.UNIT_DRONE && inside(mx, my, x + 116, cy + 16, 32, 13)) {
+                    ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_RECORD_SNAPSHOT, u.entityId()));
+                    return true;
+                }
                 if (inside(mx, my, x + 150, cy + 16, 32, 13)) {
                     ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_CYCLE_MODE, u.entityId()));
                     return true;

@@ -30,7 +30,7 @@ public class SecurityDroneScreen extends AbstractContainerScreen<SecurityDroneMe
     private Button pvpBtn;
 
     public SecurityDroneScreen(SecurityDroneMenu menu, Inventory playerInventory, Component title) {
-        super(menu, playerInventory, title, 214, 244);
+        super(menu, playerInventory, title, 214, 262);
     }
 
     @Override
@@ -60,7 +60,7 @@ public class SecurityDroneScreen extends AbstractContainerScreen<SecurityDroneMe
 
         this.modeBtn = Button.builder(Component.literal("Sentry + Repair"), b ->
                 sendAction(SecurityDroneActionPayload.ACTION_CYCLE_MODE, 0)
-        ).bounds(this.leftPos + 34, this.topPos + 42, 168, 16).build();
+        ).bounds(this.leftPos + 34, this.topPos + 42, 146, 16).build();
         this.addRenderableWidget(this.modeBtn);
 
         // 4 Flight Duty Modes
@@ -109,6 +109,10 @@ public class SecurityDroneScreen extends AbstractContainerScreen<SecurityDroneMe
         this.addRenderableWidget(this.sonarBtn);
         this.addRenderableWidget(this.alertsBtn);
         this.addRenderableWidget(this.pvpBtn);
+
+        this.addRenderableWidget(Button.builder(Component.literal("RECORD BASE SNAPSHOT"), b ->
+                sendAction(SecurityDroneActionPayload.ACTION_RECORD_SNAPSHOT, 0)
+        ).bounds(this.leftPos + 12, this.topPos + 157, 190, 14).build());
     }
 
     private void sendAction(int action, int value) {
@@ -208,11 +212,16 @@ public class SecurityDroneScreen extends AbstractContainerScreen<SecurityDroneMe
         graphics.text(this.font, "Rad: " + radius + "m", x + 32, y + 122, 0xFF94A3B8, false);
         graphics.text(this.font, "Alt: " + altitude + "m", x + 132, y + 122, 0xFF94A3B8, false);
 
+        int monitored = drone != null ? drone.getMonitoredBlockCount() : this.menu.getData().get(13);
+        String snapStatus = monitored > 0 ? ("MONITORING " + monitored + " BLOCKS") : "NO BASE SNAPSHOT RECORDED";
+        int snapColor = monitored > 0 ? 0xFF34D399 : 0xFFFBBF24;
+        graphics.text(this.font, snapStatus, x + 12, y + 172, snapColor, false);
+
         for (int i = 0; i < this.menu.slots.size(); i++) {
             Slot s = this.menu.slots.get(i);
             int sx = x + s.x - 1, sy = y + s.y - 1;
             graphics.fill(sx, sy, sx + 18, sy + 18, 0xFF0E121A);
-            drawOutline(graphics, sx, sy, 18, 18, i == 0 ? 0xFF00E5FF : 0xFF2A3548);
+            drawOutline(graphics, sx, sy, 18, 18, i < 2 ? 0xFF00E5FF : 0xFF2A3548);
         }
     }
 

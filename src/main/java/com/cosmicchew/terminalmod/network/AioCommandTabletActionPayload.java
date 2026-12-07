@@ -28,6 +28,7 @@ public record AioCommandTabletActionPayload(int action, int entityId) implements
     public static final int ACTION_CYCLE_MODE = 1;
     public static final int ACTION_RECALL_CHARGE = 2;
     public static final int ACTION_PING = 3;
+    public static final int ACTION_RECORD_SNAPSHOT = 4;
 
     public static final Type<AioCommandTabletActionPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(TerminalMod.MODID, "aio_command_tablet_action"));
@@ -71,6 +72,14 @@ public record AioCommandTabletActionPayload(int action, int entityId) implements
                         PacketDistributor.sendToPlayer(sp, new SonarPulseResultPayload(
                                 target.getX(), target.getY() + 1.0, target.getZ(), 12.0F, 200, List.of(), List.of(pt)));
                     }
+                    case ACTION_RECORD_SNAPSHOT -> {
+                        if (target instanceof AioSecurityDroneEntity d) {
+                            int count = d.recordBaseSnapshot(level);
+                            sp.sendOverlayMessage(net.minecraft.network.chat.Component.literal(
+                                    "Recorded Base Snapshot: MONITORING " + count + " BLOCKS")
+                                    .withStyle(net.minecraft.ChatFormatting.GREEN));
+                        }
+                    }
                 }
             }
 
@@ -94,17 +103,17 @@ public record AioCommandTabletActionPayload(int action, int entityId) implements
                 units.add(new AioCommandTabletSyncPayload.UnitEntry(
                         AioCommandTabletSyncPayload.UNIT_MEK, f.getId(), f.getDisplayName().getString(),
                         f.getHealth(), f.getMaxHealth(), f.getEnergy(), f.getMaxEnergy(),
-                        f.getCommandMode().getIndex(), f.blockPosition()));
+                        f.getCommandMode().getIndex(), f.blockPosition(), 0));
             } else if (e instanceof AioSecurityDroneEntity d && uuid.equals(d.getOwnerUUID())) {
                 units.add(new AioCommandTabletSyncPayload.UnitEntry(
                         AioCommandTabletSyncPayload.UNIT_DRONE, d.getId(), d.getDisplayName().getString(),
                         d.getHealth(), d.getMaxHealth(), d.getEnergy(), d.getMaxEnergy(),
-                        d.getMode(), d.blockPosition()));
+                        d.getMode(), d.blockPosition(), d.getMonitoredBlockCount()));
             } else if (e instanceof AioConstructorRobotEntity r && uuid.equals(r.getOwnerUUID())) {
                 units.add(new AioCommandTabletSyncPayload.UnitEntry(
                         AioCommandTabletSyncPayload.UNIT_ROBOT, r.getId(), r.getDisplayName().getString(),
                         r.getHealth(), r.getMaxHealth(), r.getEnergy(), r.getMaxEnergy(),
-                        r.getStatus(), r.blockPosition()));
+                        r.getStatus(), r.blockPosition(), 0));
             }
         }
         PacketDistributor.sendToPlayer(sp, new AioCommandTabletSyncPayload(units));

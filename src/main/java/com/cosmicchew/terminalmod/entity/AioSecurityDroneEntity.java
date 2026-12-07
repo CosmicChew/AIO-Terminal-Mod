@@ -142,16 +142,30 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_HAS_BOUND_PAD =
             SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> DATA_MONITORED_BLOCKS =
+            SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.INT);
 
-    private record RepairTarget(BlockPos pos, BlockState state) {}
+    private record RepairTarget(BlockPos pos, BlockState state) {
+        static final com.mojang.serialization.Codec<RepairTarget> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.create(inst -> inst.group(
+                BlockPos.CODEC.fieldOf("pos").forGetter(RepairTarget::pos),
+                BlockState.CODEC.fieldOf("state").forGetter(RepairTarget::state)
+        ).apply(inst, RepairTarget::new));
+    }
 
-    private final SimpleContainer powerCellContainer = new SimpleContainer(1) {
-        @Override public boolean canPlaceItem(int index, ItemStack stack) { return RobotPowerCellItem.isPowerCell(stack); }
+    private final SimpleContainer powerCellContainer = new SimpleContainer(2) {
+        @Override
+        public boolean canPlaceItem(int index, ItemStack stack) {
+            if (index == 0) return RobotPowerCellItem.isPowerCell(stack);
+            if (index == 1) return com.cosmicchew.terminalmod.item.AioBlueprintItem.isBlueprintSource(stack);
+            return false;
+        }
         @Override public int getMaxStackSize() { return 1; }
         @Override public void setChanged() { super.setChanged(); syncFromPowerCell(); }
     };
 
     private final List<RepairTarget> repairQueue = new ArrayList<>();
+    private final java.util.Map<BlockPos, BlockState> baseSnapshot = new java.util.LinkedHashMap<>();
+    private int snapshotScanTick = 0;
     private int energy = 0;
     private int mode = MODE_SENTRY_AND_REPAIR;
     private int flightMode = FLIGHT_PATROL;
@@ -199,12 +213,13 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
                 case 10 -> alertNotifications ? 1 : 0;
                 case 11 -> pvpAlert ? 1 : 0;
                 case 12 -> accessLock;
+                case 13 -> getMonitoredBlockCount();
                 default -> 0;
             };
         }
 
         @Override public void set(int index, int value) {}
-        @Override public int getCount() { return 13; }
+        @Override public int getCount() { return 14; }
     };
 
     public AioSecurityDroneEntity(EntityType<? extends PathfinderMob> type, Level level) {
@@ -245,6 +260,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         builder.define(DATA_PVP_ALERT, false);
         builder.define(DATA_ACCESS_LOCK, ACCESS_OWNER_ONLY);
         builder.define(DATA_HAS_BOUND_PAD, false);
+        builder.define(DATA_MONITORED_BLOCKS, 0);
     }
 
     public SimpleContainer getPowerCellContainer() { return powerCellContainer; }
@@ -265,6 +281,14 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     public boolean isPvpAlert() { return level().isClientSide() ? entityData.get(DATA_PVP_ALERT) : pvpAlert; }
     public int getAccessLock() { return level().isClientSide() ? entityData.get(DATA_ACCESS_LOCK) : accessLock; }
     public boolean hasBoundChargerPad() { return level().isClientSide() ? entityData.get(DATA_HAS_BOUND_PAD) : boundChargerPos != null; }
+    public ItemStack getInstalledBlueprint() { return powerCellContainer.getItem(1); }
+    public int getMonitoredBlockCount() {
+        if (level().isClientSide()) return entityData.get(DATA_MONITORED_BLOCKS);
+        int bpCount = 0;
+        var bp = com.cosmicchew.terminalmod.item.AioBlueprintItem.getBlueprint(getInstalledBlueprint());
+        if (bp != null) bpCount = bp.blocks().size();
+        return baseSnapshot.size() + bpCount;
+    }
     public int getStatus() { return level().isClientSide() ? entityData.get(DATA_STATUS) : status; }
     public void setHomeAnchor(BlockPos pos) { this.homeAnchor = pos.immutable(); }
     @Nullable public UUID getOwnerUUID() { return ownerUUID; }
@@ -370,6 +394,7 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         entityData.set(DATA_PVP_ALERT, pvpAlert);
         entityData.set(DATA_ACCESS_LOCK, accessLock);
         entityData.set(DATA_HAS_BOUND_PAD, boundChargerPos != null);
+        entityData.set(DATA_MONITORED_BLOCKS, getMonitoredBlockCount());
     }
 
     private void syncFromPowerCell() {
@@ -530,7 +555,13 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             }
         }
 
-        // 3. Structural Repair priority (if not actively firing and Repair is enabled)
+        // 3. Periodic Base Snapshot & Slotted Blueprint integrity scan (every 20 ticks)
+        if (mode != MODE_SENTRY_ONLY && linkedTerminalPos != null && ++snapshotScanTick >= 20) {
+            snapshotScanTick = 0;
+            scanSnapshotAndBlueprintForRepairs(serverLevel);
+        }
+
+        // 4. Structural Repair priority (if not actively firing and Repair is enabled)
         if (mode != MODE_SENTRY_ONLY && !repairQueue.isEmpty()) {
             RepairTarget target = repairQueue.get(0);
             if (!serverLevel.isLoaded(target.pos())) {
@@ -1001,6 +1032,16 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         if (boundChargerPos != null) output.putLong("BoundChargerPos", boundChargerPos.asLong());
         if (ownerUUID != null) output.putString("OwnerUUID", ownerUUID.toString());
         output.store("DroneData", SecurityDroneData.CODEC, saveToData());
+        ItemStack bpStack = getInstalledBlueprint();
+        if (!bpStack.isEmpty()) {
+            output.store("BlueprintItem", ItemStack.OPTIONAL_CODEC, bpStack);
+        }
+        if (!baseSnapshot.isEmpty()) {
+            ValueOutput.TypedOutputList<RepairTarget> snapList = output.list("BaseSnapshot", RepairTarget.CODEC);
+            for (var entry : baseSnapshot.entrySet()) {
+                snapList.add(new RepairTarget(entry.getKey(), entry.getValue()));
+            }
+        }
     }
 
     @Override
@@ -1013,5 +1054,81 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             try { this.ownerUUID = UUID.fromString(ownerStr); } catch (IllegalArgumentException ignored) {}
         }
         input.read("DroneData", SecurityDroneData.CODEC).ifPresent(this::loadFromData);
+        input.read("BlueprintItem", ItemStack.OPTIONAL_CODEC).ifPresent(st -> this.powerCellContainer.setItem(1, st));
+        this.baseSnapshot.clear();
+        for (RepairTarget rt : input.listOrEmpty("BaseSnapshot", RepairTarget.CODEC)) {
+            this.baseSnapshot.put(rt.pos().immutable(), rt.state());
+        }
+        syncAllEntityData();
+    }
+
+    public int recordBaseSnapshot(ServerLevel level) {
+        BlockPos anchor = getEffectiveAnchor();
+        baseSnapshot.clear();
+        int minX = anchor.getX() - 8, maxX = anchor.getX() + 7;
+        int minY = anchor.getY() - 4, maxY = anchor.getY() + 11;
+        int minZ = anchor.getZ() - 8, maxZ = anchor.getZ() + 7;
+        for (int y = minY; y <= maxY && baseSnapshot.size() < 2048; y++) {
+            for (int x = minX; x <= maxX && baseSnapshot.size() < 2048; x++) {
+                for (int z = minZ; z <= maxZ && baseSnapshot.size() < 2048; z++) {
+                    BlockPos p = new BlockPos(x, y, z);
+                    if (!level.isLoaded(p)) continue;
+                    BlockState st = level.getBlockState(p);
+                    if (isSkippedSnapshotBlock(st)) continue;
+                    baseSnapshot.put(p.immutable(), st);
+                }
+            }
+        }
+        syncAllEntityData();
+        level.playSound(null, blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.NEUTRAL, 0.7F, 1.35F);
+        return baseSnapshot.size();
+    }
+
+    private static boolean isSkippedSnapshotBlock(BlockState state) {
+        if (com.cosmicchew.terminalmod.item.StructureBlueprintData.isExcludedBlock(state)) return true;
+        if (state.is(BlockTags.DIRT) || state.is(BlockTags.BASE_STONE_OVERWORLD)
+                || state.is(BlockTags.SAND) || state.is(BlockTags.LEAVES)) {
+            return true;
+        }
+        var block = state.getBlock();
+        return block == net.minecraft.world.level.block.Blocks.GRASS_BLOCK
+                || block == net.minecraft.world.level.block.Blocks.GRAVEL
+                || block == net.minecraft.world.level.block.Blocks.CLAY
+                || block == net.minecraft.world.level.block.Blocks.SNOW
+                || block == net.minecraft.world.level.block.Blocks.SNOW_BLOCK;
+    }
+
+    private void scanSnapshotAndBlueprintForRepairs(ServerLevel level) {
+        if (repairQueue.size() >= 128) return;
+        for (var entry : baseSnapshot.entrySet()) {
+            if (repairQueue.size() >= 128) break;
+            BlockPos p = entry.getKey();
+            if (!level.isLoaded(p)) continue;
+            BlockState cur = level.getBlockState(p);
+            if ((cur.isAir() || cur.canBeReplaced()) && !isQueuedForRepair(p)) {
+                repairQueue.add(new RepairTarget(p, entry.getValue()));
+            }
+        }
+        var bp = com.cosmicchew.terminalmod.item.AioBlueprintItem.getBlueprint(getInstalledBlueprint());
+        if (bp != null) {
+            BlockPos origin = getEffectiveAnchor();
+            for (var b : bp.blocks()) {
+                if (repairQueue.size() >= 128) break;
+                if (b.paletteIndex() < 0 || b.paletteIndex() >= bp.palette().size()) continue;
+                BlockPos worldPos = origin.offset(b.relPos());
+                if (!level.isLoaded(worldPos)) continue;
+                BlockState cur = level.getBlockState(worldPos);
+                if ((cur.isAir() || cur.canBeReplaced()) && !isQueuedForRepair(worldPos)) {
+                    repairQueue.add(new RepairTarget(worldPos.immutable(), bp.palette().get(b.paletteIndex())));
+                }
+            }
+        }
+    }
+
+    private boolean isQueuedForRepair(BlockPos pos) {
+        for (RepairTarget rt : repairQueue) {
+            if (rt.pos().equals(pos)) return true;
+        }
+        return false;
     }
 }

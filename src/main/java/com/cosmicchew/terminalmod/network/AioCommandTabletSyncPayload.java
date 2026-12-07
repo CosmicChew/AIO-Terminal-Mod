@@ -30,7 +30,8 @@ public record AioCommandTabletSyncPayload(List<UnitEntry> units) implements Cust
             int energy,
             int maxEnergy,
             int modeOrStatus,
-            BlockPos pos
+            BlockPos pos,
+            int monitoredBlocks
     ) {}
 
     public static Consumer<AioCommandTabletSyncPayload> clientHandler = p -> {};
@@ -53,7 +54,8 @@ public record AioCommandTabletSyncPayload(List<UnitEntry> units) implements Cust
                         ByteBufCodecs.VAR_INT.decode(buf),
                         ByteBufCodecs.VAR_INT.decode(buf),
                         ByteBufCodecs.VAR_INT.decode(buf),
-                        BlockPos.STREAM_CODEC.decode(buf)
+                        BlockPos.STREAM_CODEC.decode(buf),
+                        ByteBufCodecs.VAR_INT.decode(buf)
                 ));
             }
             return new AioCommandTabletSyncPayload(list);
@@ -74,6 +76,7 @@ public record AioCommandTabletSyncPayload(List<UnitEntry> units) implements Cust
                 ByteBufCodecs.VAR_INT.encode(buf, u.maxEnergy());
                 ByteBufCodecs.VAR_INT.encode(buf, u.modeOrStatus());
                 BlockPos.STREAM_CODEC.encode(buf, u.pos());
+                ByteBufCodecs.VAR_INT.encode(buf, u.monitoredBlocks());
             }
         }
     };

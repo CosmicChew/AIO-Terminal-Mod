@@ -21,6 +21,7 @@ public record SecurityDroneActionPayload(int entityId, int action, int value, St
     public static final int ACTION_TOGGLE_PVP_ALERT = 6;
     public static final int ACTION_CYCLE_ACCESS_LOCK = 7;
     public static final int ACTION_RENAME = 8;
+    public static final int ACTION_RECORD_SNAPSHOT = 9;
 
     public SecurityDroneActionPayload(int entityId, int action) {
         this(entityId, action, 0, "");
@@ -65,6 +66,13 @@ public record SecurityDroneActionPayload(int entityId, int action, int value, St
                             drone.setCustomName(null);
                         } else {
                             drone.setCustomName(Component.literal(trimmed.substring(0, Math.min(32, trimmed.length()))));
+                        }
+                    }
+                    case ACTION_RECORD_SNAPSHOT -> {
+                        if (sp.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                            int count = drone.recordBaseSnapshot(sl);
+                            sp.sendOverlayMessage(Component.literal("Recorded Base Snapshot: MONITORING " + count + " BLOCKS")
+                                    .withStyle(net.minecraft.ChatFormatting.GREEN));
                         }
                     }
                 }

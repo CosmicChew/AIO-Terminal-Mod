@@ -22,7 +22,7 @@ public class SecurityDroneMenu extends AbstractContainerMenu {
     private final AioSecurityDroneEntity serverDrone;
 
     public SecurityDroneMenu(int containerId, Inventory playerInventory, CompoundTag initialData) {
-        this(containerId, playerInventory, new SimpleContainer(1), new SimpleContainerData(13),
+        this(containerId, playerInventory, new SimpleContainer(2), new SimpleContainerData(14),
                 initialData.getIntOr("EntityId", -1), null);
     }
 
@@ -33,7 +33,7 @@ public class SecurityDroneMenu extends AbstractContainerMenu {
     private SecurityDroneMenu(int containerId, Inventory playerInventory, Container powerCell,
                               ContainerData data, int entityId, @Nullable AioSecurityDroneEntity serverDrone) {
         super(ModMenuTypes.SECURITY_DRONE_MENU.get(), containerId);
-        checkContainerSize(powerCell, 1);
+        checkContainerSize(powerCell, 2);
         this.entityId = entityId;
         this.data = data;
         this.serverDrone = serverDrone;
@@ -45,13 +45,21 @@ public class SecurityDroneMenu extends AbstractContainerMenu {
             @Override public int getMaxStackSize() { return 1; }
         });
 
+        // Slot 1: Custom Blueprint / Scanner slot
+        this.addSlot(new Slot(powerCell, 1, 186, 42) {
+            @Override public boolean mayPlace(ItemStack stack) {
+                return com.cosmicchew.terminalmod.item.AioBlueprintItem.isBlueprintSource(stack);
+            }
+            @Override public int getMaxStackSize() { return 1; }
+        });
+
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, 26 + col * 18, 162 + row * 18));
+                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, 26 + col * 18, 180 + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInventory, col, 26 + col * 18, 220));
+            this.addSlot(new Slot(playerInventory, col, 26 + col * 18, 238));
         }
     }
 
@@ -65,10 +73,12 @@ public class SecurityDroneMenu extends AbstractContainerMenu {
         if (slot != null && slot.hasItem()) {
             ItemStack inSlot = slot.getItem();
             copy = inSlot.copy();
-            if (index == 0) {
-                if (!this.moveItemStackTo(inSlot, 1, this.slots.size(), true)) return ItemStack.EMPTY;
+            if (index < 2) {
+                if (!this.moveItemStackTo(inSlot, 2, this.slots.size(), true)) return ItemStack.EMPTY;
             } else if (RobotPowerCellItem.isPowerCell(inSlot)) {
                 if (!this.moveItemStackTo(inSlot, 0, 1, false)) return ItemStack.EMPTY;
+            } else if (com.cosmicchew.terminalmod.item.AioBlueprintItem.isBlueprintSource(inSlot)) {
+                if (!this.moveItemStackTo(inSlot, 1, 2, false)) return ItemStack.EMPTY;
             } else {
                 return ItemStack.EMPTY;
             }
