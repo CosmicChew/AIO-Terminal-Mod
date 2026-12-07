@@ -70,12 +70,17 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
     private long activeGeneration = 0L;
     private boolean formed = false;
     private int mbSizeX = 0, mbSizeY = 0, mbSizeZ = 0;
+    private int mbMinX = 0, mbMinY = 0, mbMinZ = 0;
+    private int mbMaxX = 0, mbMaxY = 0, mbMaxZ = 0;
     private long syncedCapacity = 50_000_000L;
     private int rotorCount = 0;
     private int coilCount = 0;
     private int scanTicks = 0;
     private int steamRemainder = 0;
     private int excessMode = EXCESS_THROTTLE;
+    private int lastSyncedRpm = -1;
+    private float rotationAngle = 0.0F;
+    private float prevRotationAngle = 0.0F;
 
     private SteamTurbineMultiblock.ValidationResult multiblock =
             SteamTurbineMultiblock.ValidationResult.invalid("Standalone 1x1x1");
@@ -279,6 +284,24 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
         return formed ? fluidHandler : null;
     }
 
+    public int getMbMinX() { return mbMinX; }
+    public int getMbMinY() { return mbMinY; }
+    public int getMbMinZ() { return mbMinZ; }
+    public int getMbMaxX() { return mbMaxX; }
+    public int getMbMaxY() { return mbMaxY; }
+    public int getMbMaxZ() { return mbMaxZ; }
+    public float getRotationAngle() { return rotationAngle; }
+    public float getPrevRotationAngle() { return prevRotationAngle; }
+
+    public void clientTick(Level level, BlockPos pos, BlockState state) {
+        if (!level.isClientSide()) return;
+        this.prevRotationAngle = this.rotationAngle;
+        if (this.formed && this.rpm > 0) {
+            float degPerTick = (this.rpm / (float) MAX_RPM) * 24.0F;
+            this.rotationAngle = (this.rotationAngle + degPerTick) % 360.0F;
+        }
+    }
+
     private void syncToClient() {
         setChanged();
         if (level != null && !level.isClientSide()) {
@@ -297,6 +320,12 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
             this.mbSizeX = res.sizeX();
             this.mbSizeY = res.sizeY();
             this.mbSizeZ = res.sizeZ();
+            this.mbMinX = res.minX();
+            this.mbMinY = res.minY();
+            this.mbMinZ = res.minZ();
+            this.mbMaxX = res.maxX();
+            this.mbMaxY = res.maxY();
+            this.mbMaxZ = res.maxZ();
             this.rotorCount = res.rotorCount();
             this.coilCount = res.coilCount();
             this.syncedCapacity = res.computeEnergyCapacity();
@@ -315,6 +344,7 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
             for (BlockPos sPos : res.shellPositions()) {
                 setFormedState(level, sPos, true);
             }
+            setInteriorRotorFormed(level, res.minX(), res.minY(), res.minZ(), res.maxX(), res.maxY(), res.maxZ(), true);
             for (BlockPos pPos : res.portPositions()) {
                 if (level.getBlockEntity(pPos) instanceof SteamTurbinePortBlockEntity portBe) {
                     portBe.setControllerPos(worldPosition);
@@ -334,8 +364,13 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
 
     public void unformAll() {
         if (level == null || level.isClientSide()) return;
+        if (this.mbMaxX > this.mbMinX) {
+            setInteriorRotorFormed(level, this.mbMinX, this.mbMinY, this.mbMinZ, this.mbMaxX, this.mbMaxY, this.mbMaxZ, false);
+        }
         this.formed = false;
         this.mbSizeX = this.mbSizeY = this.mbSizeZ = 0;
+        this.mbMinX = this.mbMinY = this.mbMinZ = 0;
+        this.mbMaxX = this.mbMaxY = this.mbMaxZ = 0;
         this.rotorCount = this.coilCount = 0;
         this.activeGeneration = 0L;
         this.rpm = 0;
@@ -351,6 +386,22 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
         syncToClient();
     }
 
+    private static void setInteriorRotorFormed(Level level, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, boolean isFormed) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int x = minX + 1; x < maxX; x++) {
+            for (int y = minY + 1; y < maxY; y++) {
+                for (int z = minZ + 1; z < maxZ; z++) {
+                    cursor.set(x, y, z);
+                    BlockState st = level.getBlockState(cursor);
+                    if (st.hasProperty(com.cosmicchew.terminalmod.block.TurbineRotorBladeBlock.FORMED)
+                            && st.getValue(com.cosmicchew.terminalmod.block.TurbineRotorBladeBlock.FORMED) != isFormed) {
+                        level.setBlock(cursor, st.setValue(com.cosmicchew.terminalmod.block.TurbineRotorBladeBlock.FORMED, isFormed), 3);
+                    }
+                }
+            }
+        }
+    }
+
     private static void setFormedState(Level level, BlockPos pos, boolean isFormed) {
         BlockState st = level.getBlockState(pos);
         if (st.hasProperty(SteamTurbineControllerBlock.FORMED) && st.getValue(SteamTurbineControllerBlock.FORMED) != isFormed) {
@@ -359,6 +410,9 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
             level.setBlock(pos, st.setValue(SteamTurbinePortBlock.FORMED, isFormed), 3);
         } else if (st.hasProperty(TurbineCasingBlock.FORMED) && st.getValue(TurbineCasingBlock.FORMED) != isFormed) {
             level.setBlock(pos, st.setValue(TurbineCasingBlock.FORMED, isFormed), 3);
+        } else if (st.hasProperty(com.cosmicchew.terminalmod.block.TurbineRotorBladeBlock.FORMED)
+                && st.getValue(com.cosmicchew.terminalmod.block.TurbineRotorBladeBlock.FORMED) != isFormed) {
+            level.setBlock(pos, st.setValue(com.cosmicchew.terminalmod.block.TurbineRotorBladeBlock.FORMED, isFormed), 3);
         }
     }
 
@@ -489,7 +543,14 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
         if (wasLit != isLit) {
             level.setBlock(pos, state.setValue(SteamTurbineControllerBlock.LIT, isLit), 3);
         }
-        setChanged();
+        if (this.lastSyncedRpm < 0
+                || Math.abs(this.rpm - this.lastSyncedRpm) >= 15
+                || (this.rpm == 0 && this.lastSyncedRpm != 0)) {
+            this.lastSyncedRpm = this.rpm;
+            syncToClient();
+        } else {
+            setChanged();
+        }
     }
 
     private void pushEnergyFrom(Level level, BlockPos sourcePos) {
@@ -533,6 +594,12 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
         output.putInt("MbSizeX", mbSizeX);
         output.putInt("MbSizeY", mbSizeY);
         output.putInt("MbSizeZ", mbSizeZ);
+        output.putInt("MbMinX", mbMinX);
+        output.putInt("MbMinY", mbMinY);
+        output.putInt("MbMinZ", mbMinZ);
+        output.putInt("MbMaxX", mbMaxX);
+        output.putInt("MbMaxY", mbMaxY);
+        output.putInt("MbMaxZ", mbMaxZ);
         output.putLong("EffectiveCapacity", syncedCapacity);
     }
 
@@ -543,6 +610,12 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
         this.mbSizeX = Math.max(0, input.getIntOr("MbSizeX", 0));
         this.mbSizeY = Math.max(0, input.getIntOr("MbSizeY", 0));
         this.mbSizeZ = Math.max(0, input.getIntOr("MbSizeZ", 0));
+        this.mbMinX = input.getIntOr("MbMinX", 0);
+        this.mbMinY = input.getIntOr("MbMinY", 0);
+        this.mbMinZ = input.getIntOr("MbMinZ", 0);
+        this.mbMaxX = input.getIntOr("MbMaxX", 0);
+        this.mbMaxY = input.getIntOr("MbMaxY", 0);
+        this.mbMaxZ = input.getIntOr("MbMaxZ", 0);
         this.syncedCapacity = Math.max(1L, input.getLongOr("EffectiveCapacity", 50_000_000L));
         this.storedEnergy = Math.max(0L, Math.min(getEnergyCapacity(), input.getLongOr("StoredEnergyLong", 0L)));
         this.steamAmount = Math.max(0, Math.min(STEAM_CAPACITY, input.getIntOr("SteamAmount", 0)));
@@ -567,6 +640,12 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
         tag.putInt("MbSizeX", mbSizeX);
         tag.putInt("MbSizeY", mbSizeY);
         tag.putInt("MbSizeZ", mbSizeZ);
+        tag.putInt("MbMinX", mbMinX);
+        tag.putInt("MbMinY", mbMinY);
+        tag.putInt("MbMinZ", mbMinZ);
+        tag.putInt("MbMaxX", mbMaxX);
+        tag.putInt("MbMaxY", mbMaxY);
+        tag.putInt("MbMaxZ", mbMaxZ);
         tag.putLong("EffectiveCapacity", getEnergyCapacity());
         return tag;
     }

@@ -711,7 +711,7 @@ public class ModBlocks {
             p -> p.mapColor(MapColor.COLOR_LIGHT_GRAY).strength(1.0F, 16.0F).sound(SoundType.GLASS).noOcclusion()
     );
     public static final DeferredBlock<Block> TURBINE_ROTOR_BLADE = BLOCKS.registerBlock(
-            "turbine_rotor_blade", com.cosmicchew.terminalmod.block.TurbineComponentBlock::new,
+            "turbine_rotor_blade", com.cosmicchew.terminalmod.block.TurbineRotorBladeBlock::new,
             p -> p.mapColor(MapColor.METAL).strength(1.0F, 16.0F).sound(SoundType.METAL).noOcclusion()
     );
     public static final DeferredBlock<Block> TURBINE_COPPER_COIL = BLOCKS.registerBlock(

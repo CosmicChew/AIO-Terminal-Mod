@@ -142,9 +142,9 @@ public class SteamTurbineControllerBlock extends Block implements EntityBlock, I
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide()) return null;
-        return type == ModBlockEntities.STEAM_TURBINE_CONTROLLER_BLOCK_ENTITY.get()
-                ? (lvl, p, st, be) -> ((SteamTurbineControllerBlockEntity) be).serverTick(lvl, p, st)
-                : null;
+        if (type != ModBlockEntities.STEAM_TURBINE_CONTROLLER_BLOCK_ENTITY.get()) return null;
+        return level.isClientSide()
+                ? (lvl, p, st, be) -> ((SteamTurbineControllerBlockEntity) be).clientTick(lvl, p, st)
+                : (lvl, p, st, be) -> ((SteamTurbineControllerBlockEntity) be).serverTick(lvl, p, st);
     }
 }

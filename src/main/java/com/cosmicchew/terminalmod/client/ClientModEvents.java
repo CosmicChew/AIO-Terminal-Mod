@@ -110,6 +110,8 @@ public class ClientModEvents {
                 com.cosmicchew.terminalmod.client.render.HolographicProjectorPylonRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.AIO_SPACE_ELEVATOR_CONTROLLER_BE.get(),
                 com.cosmicchew.terminalmod.client.render.AioSpaceElevatorRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.STEAM_TURBINE_CONTROLLER_BLOCK_ENTITY.get(),
+                com.cosmicchew.terminalmod.client.render.SteamTurbineRenderer::new);
         event.registerEntityRenderer(ModEntities.RAZOR_SLASH.get(), RazorSlashRenderer::new);
         event.registerEntityRenderer(ModEntities.AIO_CONSTRUCTOR_ROBOT.get(),
                 com.cosmicchew.terminalmod.client.render.AioConstructorRobotRenderer::new);
