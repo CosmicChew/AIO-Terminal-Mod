@@ -98,6 +98,8 @@ public class ServerConfig {
     private static final ModConfigSpec.BooleanValue MEK_FOLLOWER_ALLOW_TERMINAL_RESTOCK;
     private static final ModConfigSpec.IntValue MEK_FOLLOWER_LOW_BATTERY_PERCENT;
     private static final ModConfigSpec.BooleanValue MEK_FOLLOWER_ALLOW_MK3_CHIPS;
+    private static final ModConfigSpec.IntValue MEK_SQUAD_FORMATION_UPDATE_INTERVAL_TICKS;
+    private static final ModConfigSpec.DoubleValue MEK_SQUAD_MAX_FORMATION_RADIUS;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -360,6 +362,12 @@ public class ServerConfig {
         MEK_FOLLOWER_ALLOW_MK3_CHIPS = builder
                 .comment("Allow upgrading Mind-Chips to MK-III at the AIO Workbench")
                 .define("mekFollowerAllowMk3Chips", true);
+        MEK_SQUAD_FORMATION_UPDATE_INTERVAL_TICKS = builder
+                .comment("Tick interval between squad formation slot recalculations for Mek Followers")
+                .defineInRange("mekSquadFormationUpdateIntervalTicks", 10, 5, 40);
+        MEK_SQUAD_MAX_FORMATION_RADIUS = builder
+                .comment("Maximum configurable squad formation spacing/radius in blocks")
+                .defineInRange("mekSquadMaxFormationRadius", 10.0, 4.0, 16.0);
         builder.pop();
 
         SPEC = builder.build();
@@ -876,5 +884,19 @@ public class ServerConfig {
             if (SPEC.isLoaded()) return MEK_FOLLOWER_ALLOW_MK3_CHIPS.get();
         } catch (Exception ignored) {}
         return true;
+    }
+
+    public static int getMekSquadFormationUpdateIntervalTicks() {
+        try {
+            if (SPEC.isLoaded()) return MEK_SQUAD_FORMATION_UPDATE_INTERVAL_TICKS.get();
+        } catch (Exception ignored) {}
+        return 10;
+    }
+
+    public static double getMekSquadMaxFormationRadius() {
+        try {
+            if (SPEC.isLoaded()) return MEK_SQUAD_MAX_FORMATION_RADIUS.get();
+        } catch (Exception ignored) {}
+        return 10.0;
     }
 }

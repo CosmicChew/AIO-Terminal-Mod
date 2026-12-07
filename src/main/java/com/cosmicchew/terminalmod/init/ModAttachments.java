@@ -1,6 +1,7 @@
 package com.cosmicchew.terminalmod.init;
 
 import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.entity.MekSquadManager;
 import com.cosmicchew.terminalmod.radiation.ChunkRadiationSavedData;
 import com.mojang.serialization.Codec;
 import net.neoforged.neoforge.attachment.AttachmentType;
@@ -24,6 +25,14 @@ public final class ModAttachments {
             "chunk_radiation",
             () -> AttachmentType.builder(ChunkRadiationSavedData::new)
                     .serialize(ChunkRadiationSavedData.CODEC.fieldOf("chunks"))
+                    .build()
+    );
+
+    public static final Supplier<AttachmentType<MekSquadManager.SquadData>> MEK_SQUAD_DATA = ATTACHMENTS.register(
+            "mek_squad_data",
+            () -> AttachmentType.builder(() -> MekSquadManager.SquadData.DEFAULT)
+                    .serialize(MekSquadManager.SquadData.CODEC.fieldOf("squad"))
+                    .copyOnDeath()
                     .build()
     );
 }

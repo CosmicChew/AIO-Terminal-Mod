@@ -425,7 +425,8 @@ public record GuidebookChapter(
                         "guidebook.aioterminalmod.chapter.mek_followers.p1",
                         "guidebook.aioterminalmod.chapter.mek_followers.p2",
                         "guidebook.aioterminalmod.chapter.mek_followers.p3",
-                        "guidebook.aioterminalmod.chapter.mek_followers.p4"
+                        "guidebook.aioterminalmod.chapter.mek_followers.p4",
+                        "guidebook.aioterminalmod.chapter.mek_followers.p5"
                 )
         )
     );

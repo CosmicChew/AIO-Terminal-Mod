@@ -35,6 +35,11 @@ public record TerminalToggleLeftPanelPayload(int containerId, int panelOrdinal) 
                 if (next == LeftPanel.ROBOTS && player instanceof net.minecraft.server.level.ServerPlayer sp
                         && menu.getBlockEntity() != null) {
                     TerminalRobotActionPayload.sendSync(sp, menu.containerId, menu.getBlockEntity());
+                } else if (next == LeftPanel.SQUAD && player instanceof net.minecraft.server.level.ServerPlayer sp
+                        && sp.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                    var squad = com.cosmicchew.terminalmod.entity.MekSquadManager.getSquadData(sp);
+                    var owned = com.cosmicchew.terminalmod.entity.MekSquadManager.getOwnedFollowers(sl, sp.getUUID());
+                    TerminalSquadActionPayload.sendSync(sp, sl, squad, owned, false);
                 }
             }
         });

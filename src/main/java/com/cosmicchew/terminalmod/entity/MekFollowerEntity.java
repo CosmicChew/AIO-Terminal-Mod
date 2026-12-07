@@ -144,6 +144,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
     @Nullable private String linkedTerminalDim = null;
     private BlockPos guardAnchor = BlockPos.ZERO;
     @Nullable private BlockPos targetChargerPos = null;
+    @Nullable private net.minecraft.world.phys.Vec3 cachedFormationTarget = null;
     private int actionCooldown = 0;
     private int taskTimer = 0;
     private boolean syncingEquipment = false;
@@ -318,6 +319,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
     public void setOwnerUUID(@Nullable UUID ownerUUID) { this.ownerUUID = ownerUUID; }
     @Nullable public BlockPos getLinkedTerminalPos() { return linkedTerminalPos; }
     @Nullable public String getLinkedTerminalDim() { return linkedTerminalDim; }
+    public BlockPos getGuardAnchor() { return guardAnchor; }
     public void setGuardAnchor(BlockPos anchor) { this.guardAnchor = anchor.immutable(); }
 
     public void setLinkedTerminal(@Nullable BlockPos pos, @Nullable String dim) {
@@ -708,6 +710,25 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
 
         if (commandMode == MekFollowerCommandMode.GUARD) {
             if (guardAnchor.equals(BlockPos.ZERO)) guardAnchor = blockPosition();
+            if (ownerUUID != null) {
+                ServerPlayer owner = level.getServer().getPlayerList().getPlayer(ownerUUID);
+                if (owner != null && owner.level() == level) {
+                    int interval = Math.max(5, ServerConfig.getMekSquadFormationUpdateIntervalTicks());
+                    if (cachedFormationTarget == null || taskTimer % interval == 0) {
+                        var squad = MekSquadManager.getOwnedFollowers(level, ownerUUID);
+                        var squadData = MekSquadManager.getSquadData(owner);
+                        cachedFormationTarget = MekSquadManager.computeFormationTarget(level, owner, this, squad, squadData);
+                    }
+                    if (this.distanceToSqr(cachedFormationTarget) > 3.0) {
+                        getNavigation().moveTo(cachedFormationTarget.x, cachedFormationTarget.y, cachedFormationTarget.z, 1.05);
+                        status = STATUS_FOLLOWING;
+                    } else {
+                        getNavigation().stop();
+                        status = STATUS_IDLE;
+                    }
+                    return;
+                }
+            }
             if (blockPosition().distSqr(guardAnchor) > 196.0) {
                 getNavigation().moveTo(guardAnchor.getX() + 0.5, guardAnchor.getY(), guardAnchor.getZ() + 0.5, 1.05);
                 status = STATUS_FOLLOWING;
@@ -717,7 +738,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
             return;
         }
 
-        // FOLLOW
+        // FOLLOW (Squad Formation Target)
         if (ownerUUID == null) {
             status = STATUS_IDLE;
             return;
@@ -727,13 +748,19 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
             status = STATUS_IDLE;
             return;
         }
+        int interval = Math.max(5, ServerConfig.getMekSquadFormationUpdateIntervalTicks());
+        if (cachedFormationTarget == null || taskTimer % interval == 0) {
+            var squad = MekSquadManager.getOwnedFollowers(level, ownerUUID);
+            var squadData = MekSquadManager.getSquadData(owner);
+            cachedFormationTarget = MekSquadManager.computeFormationTarget(level, owner, this, squad, squadData);
+        }
         double distSq = this.distanceToSqr(owner);
-        if (distSq > 784.0) { // > 28 blocks: teleport near owner safely
-            this.teleportTo(owner.getX() + 1.5, owner.getY(), owner.getZ() + 1.5);
+        if (distSq > 784.0) { // > 28 blocks: teleport near formation target safely
+            this.teleportTo(cachedFormationTarget.x, cachedFormationTarget.y, cachedFormationTarget.z);
             this.getNavigation().stop();
             status = STATUS_FOLLOWING;
-        } else if (distSq > 16.0) { // > 4 blocks
-            this.getNavigation().moveTo(owner, 1.15);
+        } else if (this.distanceToSqr(cachedFormationTarget) > 2.25) {
+            this.getNavigation().moveTo(cachedFormationTarget.x, cachedFormationTarget.y, cachedFormationTarget.z, 1.15);
             status = STATUS_FOLLOWING;
         } else {
             this.getNavigation().stop();

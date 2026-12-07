@@ -62,8 +62,19 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     private int selectedRobotIndex = 0;
     private int robotRefreshTicks = 0;
 
+    @org.jetbrains.annotations.Nullable
+    private static com.cosmicchew.terminalmod.network.TerminalSquadSyncPayload latestSquadSync = null;
+    private int squadScrollOffset = 0;
+
     public static void onLinkedRobotsSync(com.cosmicchew.terminalmod.network.TerminalLinkedRobotsSyncPayload payload) {
         latestRobotsSync = payload;
+    }
+
+    public static void onSquadSync(com.cosmicchew.terminalmod.network.TerminalSquadSyncPayload payload) {
+        latestSquadSync = payload;
+        if (payload.showPreview() && !payload.previewSlots().isEmpty()) {
+            com.cosmicchew.terminalmod.client.render.SquadFormationPreviewRenderer.showPreview(payload.previewSlots());
+        }
     }
     private static final Identifier CONTAINER_TEXTURE =
             Identifier.fromNamespaceAndPath("aioterminalmod", "textures/gui/container/terminal_gui.png");
@@ -439,6 +450,12 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
                 this.robotRefreshTicks = 0;
                 ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalRobotActionPayload(
                         this.menu.containerId, -1, com.cosmicchew.terminalmod.network.TerminalRobotActionPayload.ACTION_REFRESH));
+            }
+        } else if (this.menu.getActiveLeftPanel() == LeftPanel.SQUAD) {
+            if (++this.robotRefreshTicks >= 20) {
+                this.robotRefreshTicks = 0;
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSquadActionPayload(
+                        com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_REQUEST_SYNC, 0, 0));
             }
         }
 
@@ -963,6 +980,77 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             }
         }
 
+        // Squad Command Panel Click Handling
+        if (this.menu.getActiveLeftPanel() == LeftPanel.SQUAD && event.button() == 0) {
+            int panelX = getLeftPanelX();
+            int panelY = this.topPos;
+            double mx = event.x(), my = event.y();
+
+            float curSp = latestSquadSync != null ? latestSquadSync.spacing() : 5.0F;
+            float maxSp = latestSquadSync != null ? latestSquadSync.maxSpacing() : 10.0F;
+            if (insideRect(mx, my, panelX + 178, panelY + 4, 14, 11)) {
+                playButtonSound();
+                int nextVal = Math.round(Math.max(3.0F, curSp - 0.5F) * 10.0F);
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSquadActionPayload(
+                        com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_SET_SPACING, 0, nextVal));
+                return true;
+            }
+            if (insideRect(mx, my, panelX + 196, panelY + 4, 14, 11)) {
+                playButtonSound();
+                int nextVal = Math.round(Math.min(maxSp, curSp + 0.5F) * 10.0F);
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSquadActionPayload(
+                        com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_SET_SPACING, 0, nextVal));
+                return true;
+            }
+
+            for (int i = 0; i < 4; i++) {
+                int bx = panelX + 8 + i * 52;
+                if (insideRect(mx, my, bx, panelY + 18, 48, 13)) {
+                    playButtonSound();
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSquadActionPayload(
+                            com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_SET_FORMATION, 0, i));
+                    return true;
+                }
+            }
+
+            for (int i = 0; i < 5; i++) {
+                int bx = panelX + 8 + i * 41;
+                if (insideRect(mx, my, bx, panelY + 34, 39, 13)) {
+                    playButtonSound();
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSquadActionPayload(
+                            com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_SQUAD_ORDER, 0, i));
+                    return true;
+                }
+            }
+
+            List<com.cosmicchew.terminalmod.network.TerminalSquadSyncPayload.FollowerEntry> followers =
+                    latestSquadSync != null ? latestSquadSync.followers() : List.of();
+            for (int row = 0; row < 3; row++) {
+                int idx = squadScrollOffset + row;
+                if (idx >= followers.size()) break;
+                var f = followers.get(idx);
+                int cy = panelY + 52 + row * 38;
+                if (insideRect(mx, my, panelX + 126, cy + 19, 26, 12)) {
+                    playButtonSound();
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSquadActionPayload(
+                            com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_FOLLOWER_CYCLE_POSTURE, f.entityId(), 0));
+                    return true;
+                }
+                if (insideRect(mx, my, panelX + 154, cy + 19, 26, 12)) {
+                    playButtonSound();
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSquadActionPayload(
+                            com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_FOLLOWER_OPEN_GUI, f.entityId(), 0));
+                    return true;
+                }
+                if (insideRect(mx, my, panelX + 182, cy + 19, 26, 12)) {
+                    playButtonSound();
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSquadActionPayload(
+                            com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_FOLLOWER_PING, f.entityId(), 0));
+                    return true;
+                }
+            }
+        }
+
         // Linked Constructor Robots Panel Click Handling
         if (this.menu.getActiveLeftPanel() == LeftPanel.ROBOTS && !this.menu.isMekSuitTerminal() && event.button() == 0) {
             int panelX = getLeftPanelX();
@@ -1326,6 +1414,14 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         if (event.button() == 0 && !this.menu.isMekSuitTerminal() && insideRobotsButton(event.x(), event.y())) {
             playButtonSound();
             LeftPanel next = (this.menu.getActiveLeftPanel() == LeftPanel.ROBOTS) ? LeftPanel.NONE : LeftPanel.ROBOTS;
+            this.menu.setActiveLeftPanel(next);
+            ClientPacketDistributor.sendToServer(new TerminalToggleLeftPanelPayload(this.menu.containerId, next.ordinal()));
+            return true;
+        }
+
+        if (event.button() == 0 && insideSquadButton(event.x(), event.y())) {
+            playButtonSound();
+            LeftPanel next = (this.menu.getActiveLeftPanel() == LeftPanel.SQUAD) ? LeftPanel.NONE : LeftPanel.SQUAD;
             this.menu.setActiveLeftPanel(next);
             ClientPacketDistributor.sendToServer(new TerminalToggleLeftPanelPayload(this.menu.containerId, next.ordinal()));
             return true;
@@ -1983,6 +2079,12 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         return mouseX >= rbx && mouseX < rbx + 18 && mouseY >= rby && mouseY < rby + 18;
     }
 
+    public boolean insideSquadButton(double mouseX, double mouseY) {
+        int sbx = this.leftPos - 20;
+        int sby = this.topPos + 188;
+        return mouseX >= sbx && mouseX < sbx + 18 && mouseY >= sby && mouseY < sby + 18;
+    }
+
     private static String capitalize(String str) {
         if (str == null || str.isEmpty()) return "";
         return str.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + str.substring(1).toLowerCase(java.util.Locale.ROOT);
@@ -2148,6 +2250,12 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
                 this.robotRefreshTicks = 0;
                 ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalRobotActionPayload(
                         this.menu.containerId, -1, com.cosmicchew.terminalmod.network.TerminalRobotActionPayload.ACTION_REFRESH));
+            }
+        } else if (this.menu.getActiveLeftPanel() == LeftPanel.SQUAD) {
+            if (++this.robotRefreshTicks >= 20) {
+                this.robotRefreshTicks = 0;
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSquadActionPayload(
+                        com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_REQUEST_SYNC, 0, 0));
             }
         }
 
@@ -2346,6 +2454,17 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             graphics.fill(rbx, rby, rbx + 18, rby + 18, (rbHovered || rbSelected) ? 0xFF2A3644 : 0xFF1C2228);
             drawBoxOutline(graphics, rbx, rby, 18, 18, rbSelected ? 0xFF00E5FF : (rbHovered ? 0xFF5A6E82 : 0xFF3A4450));
             graphics.item(new ItemStack(com.cosmicchew.terminalmod.init.ModItems.AIO_CONSTRUCTOR_ROBOT.get()), rbx + 1, rby + 1);
+        }
+
+        // External Left Rail: 7.6 Squad Command Button (x: -20, y: 188, w: 18, h: 18)
+        {
+            int sqx = this.leftPos - 20;
+            int sqy = this.topPos + 188;
+            boolean sqHovered = insideSquadButton(mouseX, mouseY);
+            boolean sqSelected = this.menu.getActiveLeftPanel() == LeftPanel.SQUAD;
+            graphics.fill(sqx, sqy, sqx + 18, sqy + 18, (sqHovered || sqSelected) ? 0xFF2A3644 : 0xFF1C2228);
+            drawBoxOutline(graphics, sqx, sqy, 18, 18, sqSelected ? 0xFF00E5FF : (sqHovered ? 0xFF5A6E82 : 0xFF3A4450));
+            graphics.item(new ItemStack(com.cosmicchew.terminalmod.init.ModItems.MEK_FOLLOWER_CHASSIS.get()), sqx + 1, sqy + 1);
         }
 
         // External Left Rail: 8. AIO Mek Suit Modular Adjustment Rail (exclusively for AIO Mek Suit Terminal)
@@ -3007,6 +3126,71 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             renderSecurityLeftPanel(graphics, panelX, panelY, mouseX, mouseY);
         } else if (panel == LeftPanel.ROBOTS) {
             renderRobotsLeftPanel(graphics, panelX, panelY, mouseX, mouseY);
+        } else if (panel == LeftPanel.SQUAD) {
+            renderSquadLeftPanel(graphics, panelX, panelY, mouseX, mouseY);
+        }
+    }
+
+    private void renderSquadLeftPanel(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        int fIdx = latestSquadSync != null ? latestSquadSync.formationIndex() : 0;
+        float spacing = latestSquadSync != null ? latestSquadSync.spacing() : 5.0F;
+        drawFlatText(graphics, Component.translatable("gui.aioterminalmod.terminal.squad_command").getString(), panelX + 8, panelY + 6, 0xFF00E5FF);
+        drawFlatText(graphics, String.format(java.util.Locale.US, "%.1fm", spacing), panelX + 146, panelY + 6, 0xFF93C5FD);
+
+        drawSmallButton(graphics, panelX + 178, panelY + 4, 14, 11, "-", mouseX, mouseY);
+        drawSmallButton(graphics, panelX + 196, panelY + 4, 14, 11, "+", mouseX, mouseY);
+
+        String[] formLabels = {"FREE", "WEDGE", "RING", "LINE"};
+        for (int i = 0; i < 4; i++) {
+            int bx = panelX + 8 + i * 52;
+            boolean sel = (i == fIdx);
+            boolean hov = insideRect(mouseX, mouseY, bx, panelY + 18, 48, 13);
+            graphics.fill(bx, panelY + 18, bx + 48, panelY + 31, sel ? 0xFF16324A : (hov ? 0xFF1E293B : 0xFF111827));
+            drawBoxOutline(graphics, bx, panelY + 18, 48, 13, sel ? 0xFF00E5FF : (hov ? 0xFF5A6E82 : 0xFF2A3644));
+            drawFlatCenteredText(graphics, formLabels[i], bx + 24, panelY + 21, sel ? 0xFF00E5FF : 0xFFE2E8F0);
+        }
+
+        String[] orderLabels = {"FLW", "HLD", "GRD", "CHG", "RLY"};
+        for (int i = 0; i < 5; i++) {
+            int bx = panelX + 8 + i * 41;
+            boolean hov = insideRect(mouseX, mouseY, bx, panelY + 34, 39, 13);
+            graphics.fill(bx, panelY + 34, bx + 39, panelY + 47, hov ? 0xFF1E3A5F : 0xFF122132);
+            drawBoxOutline(graphics, bx, panelY + 34, 39, 13, hov ? 0xFF38BDF8 : 0xFF2A4A68);
+            drawFlatCenteredText(graphics, orderLabels[i], bx + 19, panelY + 37, 0xFFE2E8F0);
+        }
+
+        List<com.cosmicchew.terminalmod.network.TerminalSquadSyncPayload.FollowerEntry> followers =
+                latestSquadSync != null ? latestSquadSync.followers() : List.of();
+        if (followers.isEmpty()) {
+            drawFlatCenteredText(graphics, Component.translatable("gui.aioterminalmod.terminal.no_followers").getString(),
+                    panelX + 110, panelY + 95, 0xFF94A3B8);
+            return;
+        }
+
+        this.squadScrollOffset = Mth.clamp(this.squadScrollOffset, 0, Math.max(0, followers.size() - 3));
+        for (int row = 0; row < 3; row++) {
+            int idx = squadScrollOffset + row;
+            if (idx >= followers.size()) break;
+            var f = followers.get(idx);
+            int cy = panelY + 52 + row * 38;
+            graphics.fill(panelX + 8, cy, panelX + 212, cy + 35, 0xFF101722);
+            var chipType = com.cosmicchew.terminalmod.item.MindChipType.byIndex(f.chipOrdinal());
+            int accent = chipType != null ? chipType.getGuiColor() : 0xFF475569;
+            drawBoxOutline(graphics, panelX + 8, cy, 204, 35, accent);
+
+            String tierStr = f.chipTier() == 3 ? "III" : (f.chipTier() == 2 ? "II" : "I");
+            String chipShort = chipType != null ? chipType.getId().toUpperCase(java.util.Locale.ROOT) + " " + tierStr : "NO CHIP";
+            drawFlatText(graphics, f.name() + " [" + chipShort + "]", panelX + 12, cy + 3, 0xFFE2E8F0);
+
+            int fePct = f.maxEnergy() > 0 ? Math.round((f.energy() * 100.0F) / f.maxEnergy()) : 0;
+            int hpPct = f.maxHp() > 0 ? Math.round((f.hp() * 100.0F) / f.maxHp()) : 0;
+            drawFlatText(graphics, String.format("HP:%d%% FE:%d%% (%d,%d,%d)",
+                    hpPct, fePct, f.pos().getX(), f.pos().getY(), f.pos().getZ()), panelX + 12, cy + 13, 0xFF94A3B8);
+
+            String postStr = com.cosmicchew.terminalmod.item.MekFollowerCommandMode.byIndex(f.commandMode()).name().substring(0, 3);
+            drawSmallButton(graphics, panelX + 126, cy + 19, 26, 12, postStr, mouseX, mouseY);
+            drawSmallButton(graphics, panelX + 154, cy + 19, 26, 12, "GUI", mouseX, mouseY);
+            drawSmallButton(graphics, panelX + 182, cy + 19, 26, 12, "Ping", mouseX, mouseY);
         }
     }
 
@@ -5548,7 +5732,14 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             return;
         }
 
-        // Linked Constructor Robots Button & Cargo Slot Tooltips
+        // Linked Constructor Robots & Squad Command Buttons
+        if (insideSquadButton(mouseX, mouseY)) {
+            graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                    Component.translatable("gui.aioterminalmod.terminal.squad_command").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                    Component.literal("• Manage Mek Follower formations, squad orders & live roster").withStyle(ChatFormatting.GRAY)
+            ), mouseX, mouseY);
+            return;
+        }
         if (!this.menu.isMekSuitTerminal() && insideRobotsButton(mouseX, mouseY)) {
             graphics.setComponentTooltipForNextFrame(this.font, List.of(
                     Component.translatable("gui.aioterminalmod.terminal.linked_robots").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),

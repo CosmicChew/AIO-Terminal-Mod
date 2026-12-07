@@ -17,6 +17,8 @@ public class KeyBindings {
     public static final String KEY_OPEN_DIMENSIONAL_RIFT = "key.aioterminalmod.aio_open_dimensional_rift";
     public static final String KEY_CYCLE_RIFT_DIM = "key.aioterminalmod.aio_cycle_rift_dimension";
     public static final String KEY_CYCLE_FOLLOWER_MODE = "key.aioterminalmod.cycle_follower_mode";
+    public static final String KEY_CYCLE_SQUAD_FORMATION = "key.aioterminalmod.cycle_squad_formation";
+    public static final String KEY_SQUAD_TACTICAL_ORDER = "key.aioterminalmod.squad_tactical_order";
 
     public static final KeyMapping OPEN_TERMINAL_KEY = new KeyMapping(
             KEY_OPEN_TERMINAL,
@@ -64,6 +66,20 @@ public class KeyBindings {
             KEY_CYCLE_FOLLOWER_MODE,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_H,
+            AIO_TERMINAL_CATEGORY
+    );
+
+    public static final KeyMapping CYCLE_SQUAD_FORMATION_KEY = new KeyMapping(
+            KEY_CYCLE_SQUAD_FORMATION,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_UNKNOWN,
+            AIO_TERMINAL_CATEGORY
+    );
+
+    public static final KeyMapping SQUAD_TACTICAL_ORDER_KEY = new KeyMapping(
+            KEY_SQUAD_TACTICAL_ORDER,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_UNKNOWN,
             AIO_TERMINAL_CATEGORY
     );
 }
