@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "aioterminalmod:steam_turbine_blueprint",
+    "aioterminalmod:blank_blueprint",
+    "#c:dyes/black"
+  ],
+  "result": {
+    "id": "aioterminalmod:steam_turbine_blueprint",
+    "count": 2
+  }
+}

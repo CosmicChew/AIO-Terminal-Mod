@@ -85,5 +85,7 @@ public class StructureBlueprintItem extends Item {
                 .withStyle(ChatFormatting.GRAY));
         tooltipAdder.accept(Component.translatable("tooltip.aioterminalmod.structure_blueprint.robot")
                 .withStyle(ChatFormatting.DARK_AQUA));
+        tooltipAdder.accept(Component.translatable("tooltip.aioterminalmod.structure_blueprint.duplicate")
+                .withStyle(ChatFormatting.DARK_GREEN));
     }
 }

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "aioterminalmod:nuclear_reactor_blueprint",
+    "aioterminalmod:blank_blueprint",
+    "#c:dyes/black"
+  ],
+  "result": {
+    "id": "aioterminalmod:nuclear_reactor_blueprint",
+    "count": 2
+  }
+}

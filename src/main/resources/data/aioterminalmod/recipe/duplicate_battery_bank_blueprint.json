@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "aioterminalmod:battery_bank_blueprint",
+    "aioterminalmod:blank_blueprint",
+    "#c:dyes/black"
+  ],
+  "result": {
+    "id": "aioterminalmod:battery_bank_blueprint",
+    "count": 2
+  }
+}
