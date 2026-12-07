@@ -416,6 +416,16 @@ public record GuidebookChapter(
                         "guidebook.aioterminalmod.chapter.aio_orbital_missions.p3",
                         "guidebook.aioterminalmod.chapter.aio_orbital_missions.p4"
                 )
+        ),
+        new GuidebookChapter(
+                "mek_followers",
+                "guidebook.aioterminalmod.chapter.mek_followers.title",
+                () -> new ItemStack(ModItems.MEK_FOLLOWER_CHASSIS.get()),
+                List.of(
+                        "guidebook.aioterminalmod.chapter.mek_followers.p1",
+                        "guidebook.aioterminalmod.chapter.mek_followers.p2",
+                        "guidebook.aioterminalmod.chapter.mek_followers.p3"
+                )
         )
     );
 }

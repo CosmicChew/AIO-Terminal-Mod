@@ -16,6 +16,7 @@ public class KeyBindings {
     public static final String KEY_TELEMETRY_VISOR = "key.aioterminalmod.telemetry_visor";
     public static final String KEY_OPEN_DIMENSIONAL_RIFT = "key.aioterminalmod.aio_open_dimensional_rift";
     public static final String KEY_CYCLE_RIFT_DIM = "key.aioterminalmod.aio_cycle_rift_dimension";
+    public static final String KEY_CYCLE_FOLLOWER_MODE = "key.aioterminalmod.cycle_follower_mode";
 
     public static final KeyMapping OPEN_TERMINAL_KEY = new KeyMapping(
             KEY_OPEN_TERMINAL,
@@ -56,6 +57,13 @@ public class KeyBindings {
             KEY_CYCLE_RIFT_DIM,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_G,
+            AIO_TERMINAL_CATEGORY
+    );
+
+    public static final KeyMapping CYCLE_FOLLOWER_MODE_KEY = new KeyMapping(
+            KEY_CYCLE_FOLLOWER_MODE,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_H,
             AIO_TERMINAL_CATEGORY
     );
 }

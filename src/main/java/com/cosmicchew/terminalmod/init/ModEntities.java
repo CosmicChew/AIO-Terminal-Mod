@@ -6,6 +6,7 @@ import com.cosmicchew.terminalmod.entity.AioDimensionalRiftEntity;
 import com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity;
 import com.cosmicchew.terminalmod.entity.CargoPodEntity;
 import com.cosmicchew.terminalmod.entity.HologramDecoyEntity;
+import com.cosmicchew.terminalmod.entity.MekFollowerEntity;
 import com.cosmicchew.terminalmod.entity.RazorSlashEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -94,5 +95,18 @@ public class ModEntities {
                             .updateInterval(2)
                             .noLootTable()
                             .build(AIO_DIMENSIONAL_RIFT_KEY)
+            );
+
+    public static final ResourceKey<EntityType<?>> MEK_FOLLOWER_KEY =
+            ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(TerminalMod.MODID, "mek_follower"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<MekFollowerEntity>> MEK_FOLLOWER =
+            ENTITY_TYPES.register("mek_follower", () ->
+                    EntityType.Builder.<MekFollowerEntity>of(MekFollowerEntity::new, MobCategory.MISC)
+                            .sized(0.6F, 1.9F)
+                            .clientTrackingRange(64)
+                            .updateInterval(2)
+                            .noLootTable()
+                            .build(MEK_FOLLOWER_KEY)
             );
 }

@@ -115,8 +115,21 @@ public class ChargeStationPlateBlockEntity extends BlockEntity {
                     serverLevel.getEntitiesOfClass(com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity.class, padBox);
             List<com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity> drones =
                     serverLevel.getEntitiesOfClass(com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity.class, padBox);
+            List<com.cosmicchew.terminalmod.entity.MekFollowerEntity> followers =
+                    serverLevel.getEntitiesOfClass(com.cosmicchew.terminalmod.entity.MekFollowerEntity.class, padBox);
 
             int budget = Math.min(getTransferRate(), this.storedEnergy);
+            for (var follower : followers) {
+                if (budget <= 0 || this.storedEnergy <= 0) break;
+                int intakeCap = Math.max(0, follower.getMaxChargeIntake());
+                if (intakeCap <= 0) continue;
+                int accepted = follower.receiveEnergy(Math.min(intakeCap, Math.min(budget, this.storedEnergy)));
+                if (accepted > 0) {
+                    this.storedEnergy -= accepted;
+                    budget -= accepted;
+                    transferredThisTick += accepted;
+                }
+            }
             for (var drone : drones) {
                 if (budget <= 0 || this.storedEnergy <= 0) break;
                 int intakeCap = Math.max(0, drone.getMaxChargeIntake());

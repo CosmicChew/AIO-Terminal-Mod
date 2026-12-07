@@ -90,6 +90,14 @@ public class ServerConfig {
     private static final ModConfigSpec.DoubleValue ORBITAL_MISSION_DURATION_MULTIPLIER;
     private static final ModConfigSpec.DoubleValue ORBITAL_MISSION_YIELD_MULTIPLIER;
 
+    // [mek_followers]
+    private static final ModConfigSpec.IntValue MAX_ACTIVE_MEK_FOLLOWERS_PER_PLAYER;
+    private static final ModConfigSpec.IntValue MEK_FOLLOWER_BASE_ENERGY_BUFFER;
+    private static final ModConfigSpec.IntValue MEK_FOLLOWER_IDLE_FE_PER_TICK;
+    private static final ModConfigSpec.IntValue MEK_FOLLOWER_ACTION_FE_PER_TICK;
+    private static final ModConfigSpec.BooleanValue MEK_FOLLOWER_ALLOW_TERMINAL_RESTOCK;
+    private static final ModConfigSpec.IntValue MEK_FOLLOWER_LOW_BATTERY_PERCENT;
+
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
@@ -326,6 +334,28 @@ public class ServerConfig {
         ORBITAL_MISSION_YIELD_MULTIPLIER = builder
                 .comment("Scales resource return quantities from Lunar/Asteroid/Synthesis missions")
                 .defineInRange("orbitalMissionYieldMultiplier", 1.0, 0.25, 10.0);
+        builder.pop();
+
+        // [mek_followers]
+        builder.comment("Mind-Chip AIO Mek Follower limits, FE consumption, and logistics settings").push("mek_followers");
+        MAX_ACTIVE_MEK_FOLLOWERS_PER_PLAYER = builder
+                .comment("Maximum number of active deployed Mek Followers allowed per player")
+                .defineInRange("maxActiveMekFollowersPerPlayer", 3, 1, 8);
+        MEK_FOLLOWER_BASE_ENERGY_BUFFER = builder
+                .comment("Base internal Forge Energy (FE) buffer of a Mek Follower chassis")
+                .defineInRange("mekFollowerBaseEnergyBuffer", 500_000, 50_000, 10_000_000);
+        MEK_FOLLOWER_IDLE_FE_PER_TICK = builder
+                .comment("Passive idle FE drain per tick for an active Mek Follower")
+                .defineInRange("mekFollowerIdleFePerTick", 10, 0, 1_000);
+        MEK_FOLLOWER_ACTION_FE_PER_TICK = builder
+                .comment("Active task FE drain per tick (combat, mining, logistics, medic, sentry)")
+                .defineInRange("mekFollowerActionFePerTick", 40, 0, 5_000);
+        MEK_FOLLOWER_ALLOW_TERMINAL_RESTOCK = builder
+                .comment("Allow Logistics Mind-Chip Mek Followers to restock the owner's inventory from a linked AIO Terminal")
+                .define("mekFollowerAllowTerminalRestock", true);
+        MEK_FOLLOWER_LOW_BATTERY_PERCENT = builder
+                .comment("Battery percentage threshold at which a Mek Follower automatically seeks a Charge Station Plate")
+                .defineInRange("mekFollowerLowBatteryPercent", 15, 5, 50);
         builder.pop();
 
         SPEC = builder.build();
@@ -793,5 +823,47 @@ public class ServerConfig {
             if (SPEC.isLoaded()) return ORBITAL_MISSION_YIELD_MULTIPLIER.get();
         } catch (Exception ignored) {}
         return 1.0;
+    }
+
+    public static int getMaxActiveMekFollowersPerPlayer() {
+        try {
+            if (SPEC.isLoaded()) return MAX_ACTIVE_MEK_FOLLOWERS_PER_PLAYER.get();
+        } catch (Exception ignored) {}
+        return 3;
+    }
+
+    public static int getMekFollowerBaseEnergyBuffer() {
+        try {
+            if (SPEC.isLoaded()) return MEK_FOLLOWER_BASE_ENERGY_BUFFER.get();
+        } catch (Exception ignored) {}
+        return 500_000;
+    }
+
+    public static int getMekFollowerIdleFePerTick() {
+        try {
+            if (SPEC.isLoaded()) return MEK_FOLLOWER_IDLE_FE_PER_TICK.get();
+        } catch (Exception ignored) {}
+        return 10;
+    }
+
+    public static int getMekFollowerActionFePerTick() {
+        try {
+            if (SPEC.isLoaded()) return MEK_FOLLOWER_ACTION_FE_PER_TICK.get();
+        } catch (Exception ignored) {}
+        return 40;
+    }
+
+    public static boolean isMekFollowerAllowTerminalRestock() {
+        try {
+            if (SPEC.isLoaded()) return MEK_FOLLOWER_ALLOW_TERMINAL_RESTOCK.get();
+        } catch (Exception ignored) {}
+        return true;
+    }
+
+    public static int getMekFollowerLowBatteryPercent() {
+        try {
+            if (SPEC.isLoaded()) return MEK_FOLLOWER_LOW_BATTERY_PERCENT.get();
+        } catch (Exception ignored) {}
+        return 15;
     }
 }

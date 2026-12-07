@@ -3,6 +3,7 @@ package com.cosmicchew.terminalmod.init;
 import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.item.CargoPodData;
 import com.cosmicchew.terminalmod.item.ConstructorRobotData;
+import com.cosmicchew.terminalmod.item.MekFollowerData;
 import com.cosmicchew.terminalmod.item.MekSuitUpgradeData;
 import com.cosmicchew.terminalmod.item.MekSwordModuleData;
 import com.cosmicchew.terminalmod.item.SecurityDroneData;
@@ -100,5 +101,10 @@ public class ModDataComponents {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<SecurityDroneData>> SECURITY_DRONE_DATA =
             DATA_COMPONENTS.registerComponentType("security_drone_data", builder ->
                     builder.persistent(SecurityDroneData.CODEC).networkSynchronized(SecurityDroneData.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<MekFollowerData>> MEK_FOLLOWER_DATA =
+            DATA_COMPONENTS.registerComponentType("mek_follower_data", builder ->
+                    builder.persistent(MekFollowerData.CODEC).networkSynchronized(MekFollowerData.STREAM_CODEC)
             );
 }

@@ -129,6 +129,8 @@ public class TerminalMod {
                     com.cosmicchew.terminalmod.entity.HologramDecoyEntity.createAttributes().build());
             event.put(ModEntities.AIO_SECURITY_DRONE.get(),
                     com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity.createAttributes().build());
+            event.put(ModEntities.MEK_FOLLOWER.get(),
+                    com.cosmicchew.terminalmod.entity.MekFollowerEntity.createAttributes().build());
         });
 
         // Data Generation
@@ -199,6 +201,7 @@ public class TerminalMod {
             registrar.playToServer(MassDriverLauncherActionPayload.TYPE, MassDriverLauncherActionPayload.STREAM_CODEC, MassDriverLauncherActionPayload::handle);
             registrar.playToServer(HolographicProjectorPylonActionPayload.TYPE, HolographicProjectorPylonActionPayload.STREAM_CODEC, HolographicProjectorPylonActionPayload::handle);
             registrar.playToServer(SecurityDroneActionPayload.TYPE, SecurityDroneActionPayload.STREAM_CODEC, SecurityDroneActionPayload::handle);
+            registrar.playToServer(MekFollowerActionPayload.TYPE, MekFollowerActionPayload.STREAM_CODEC, MekFollowerActionPayload::handle);
             registrar.playToServer(AioSpaceElevatorActionPayload.TYPE, AioSpaceElevatorActionPayload.STREAM_CODEC, AioSpaceElevatorActionPayload::handle);
             registrar.playToServer(AioBlueprintTableActionPayload.TYPE, AioBlueprintTableActionPayload.STREAM_CODEC, AioBlueprintTableActionPayload::handle);
             registrar.playToServer(AioDimensionalRiftActionPayload.TYPE, AioDimensionalRiftActionPayload.STREAM_CODEC, AioDimensionalRiftActionPayload::handle);
@@ -654,6 +657,16 @@ public class TerminalMod {
                     Capabilities.Item.BLOCK,
                     ModBlockEntities.AIO_ORBITAL_MATTER_FABRICATOR_BE.get(),
                     (be, side) -> be.getItemResourceHandler(side)
+            );
+            event.registerEntity(
+                    Capabilities.Energy.ENTITY,
+                    ModEntities.MEK_FOLLOWER.get(),
+                    (entity, ctx) -> entity.getEnergyHandler()
+            );
+            event.registerEntity(
+                    Capabilities.Item.ENTITY,
+                    ModEntities.MEK_FOLLOWER.get(),
+                    (entity, ctx) -> entity.getItemResourceHandler()
             );
         });
 

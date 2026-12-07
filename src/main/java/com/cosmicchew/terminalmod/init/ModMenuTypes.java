@@ -131,4 +131,7 @@ public class ModMenuTypes {
 
     public static final DeferredHolder<MenuType<?>, MenuType<AioBlueprintTableMenu>> AIO_BLUEPRINT_TABLE_MENU =
             registerMenu("aio_blueprint_table_menu", AioBlueprintTableMenu::new);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<MekFollowerMenu>> MEK_FOLLOWER_MENU =
+            registerMenu("mek_follower_menu", MekFollowerMenu::new);
 }

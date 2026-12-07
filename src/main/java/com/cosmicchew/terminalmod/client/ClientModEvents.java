@@ -55,6 +55,7 @@ public class ClientModEvents {
         event.register(ModMenuTypes.MASS_DRIVER_CATCHER_MENU.get(), MassDriverCatcherScreen::new);
         event.register(ModMenuTypes.HOLOGRAPHIC_PYLON_MENU.get(), HolographicProjectorPylonScreen::new);
         event.register(ModMenuTypes.SECURITY_DRONE_MENU.get(), SecurityDroneScreen::new);
+        event.register(ModMenuTypes.MEK_FOLLOWER_MENU.get(), MekFollowerScreen::new);
         event.register(ModMenuTypes.SPACE_ELEVATOR_MENU.get(), AioOrbitalSpaceElevatorScreen::new);
         event.register(ModMenuTypes.AIO_BLUEPRINT_TABLE_MENU.get(), AioBlueprintTableScreen::new);
 
@@ -140,6 +141,8 @@ public class ClientModEvents {
                 com.cosmicchew.terminalmod.client.render.AioSecurityDroneRenderer::new);
         event.registerEntityRenderer(ModEntities.AIO_DIMENSIONAL_RIFT.get(),
                 com.cosmicchew.terminalmod.client.render.AioDimensionalRiftRenderer::new);
+        event.registerEntityRenderer(ModEntities.MEK_FOLLOWER.get(),
+                com.cosmicchew.terminalmod.client.render.MekFollowerRenderer::new);
     }
 
     @SubscribeEvent
@@ -189,6 +192,7 @@ public class ClientModEvents {
         event.register(KeyBindings.TELEMETRY_VISOR_KEY);
         event.register(KeyBindings.OPEN_DIMENSIONAL_RIFT_KEY);
         event.register(KeyBindings.CYCLE_RIFT_DIM_KEY);
+        event.register(KeyBindings.CYCLE_FOLLOWER_MODE_KEY);
     }
 
     @SubscribeEvent
@@ -269,6 +273,13 @@ public class ClientModEvents {
                         ? com.cosmicchew.terminalmod.network.AioDimensionalRiftActionPayload.ACTION_TOGGLE_DURATION
                         : com.cosmicchew.terminalmod.network.AioDimensionalRiftActionPayload.ACTION_CYCLE_DIM;
                 ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.AioDimensionalRiftActionPayload(act));
+            }
+        }
+        while (KeyBindings.CYCLE_FOLLOWER_MODE_KEY.consumeClick()) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen == null && mc.player != null) {
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.MekFollowerActionPayload(
+                        0, com.cosmicchew.terminalmod.network.MekFollowerActionPayload.ACTION_CYCLE_ALL_FOLLOWERS, 0));
             }
         }
     }

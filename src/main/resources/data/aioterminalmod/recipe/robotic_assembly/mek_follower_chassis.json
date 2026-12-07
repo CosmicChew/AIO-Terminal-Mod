@@ -1,0 +1,14 @@
+{
+  "type": "aioterminalmod:robotic_assembly",
+  "ingredients": [
+    { "ingredient": "aioterminalmod:titanium_plate", "count": 8 },
+    { "ingredient": "aioterminalmod:precision_servo_actuator", "count": 4 },
+    { "ingredient": "aioterminalmod:micro_hydraulic_gripper", "count": 2 },
+    { "ingredient": "aioterminalmod:polyethylene_sheet", "count": 4 },
+    { "ingredient": "aioterminalmod:positronic_logic_core", "count": 1 },
+    { "ingredient": "aioterminalmod:high_density_fe_cell", "count": 2 }
+  ],
+  "result": { "id": "aioterminalmod:mek_follower_chassis", "count": 1 },
+  "processing_time": 320,
+  "energy": 90000
+}

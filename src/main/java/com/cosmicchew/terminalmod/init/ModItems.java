@@ -1259,6 +1259,38 @@ public class ModItems {
             p -> p.stacksTo(1)
     );
 
+    // Mind-Chip AIO Mek Follower Chassis & 5 Swappable Mind-Chips
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.MekFollowerItem> MEK_FOLLOWER_CHASSIS = ITEMS.registerItem(
+            "mek_follower_chassis",
+            com.cosmicchew.terminalmod.item.MekFollowerItem::new,
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.MindChipItem> MIND_CHIP_COMBAT = ITEMS.registerItem(
+            "mind_chip_combat",
+            p -> new com.cosmicchew.terminalmod.item.MindChipItem(com.cosmicchew.terminalmod.item.MindChipType.COMBAT, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.MindChipItem> MIND_CHIP_MINER = ITEMS.registerItem(
+            "mind_chip_miner",
+            p -> new com.cosmicchew.terminalmod.item.MindChipItem(com.cosmicchew.terminalmod.item.MindChipType.MINER, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.MindChipItem> MIND_CHIP_LOGISTICS = ITEMS.registerItem(
+            "mind_chip_logistics",
+            p -> new com.cosmicchew.terminalmod.item.MindChipItem(com.cosmicchew.terminalmod.item.MindChipType.LOGISTICS, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.MindChipItem> MIND_CHIP_MEDIC = ITEMS.registerItem(
+            "mind_chip_medic",
+            p -> new com.cosmicchew.terminalmod.item.MindChipItem(com.cosmicchew.terminalmod.item.MindChipType.MEDIC, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.MindChipItem> MIND_CHIP_SENTRY = ITEMS.registerItem(
+            "mind_chip_sentry",
+            p -> new com.cosmicchew.terminalmod.item.MindChipItem(com.cosmicchew.terminalmod.item.MindChipType.SENTRY, p),
+            p -> p.stacksTo(1)
+    );
+
     // AIO Orbital Space Elevator Structural BlockItems
     public static final DeferredItem<BlockItem> AIO_ORBITAL_SPACE_ELEVATOR_CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem(
             "aio_orbital_space_elevator_controller", ModBlocks.AIO_ORBITAL_SPACE_ELEVATOR_CONTROLLER);

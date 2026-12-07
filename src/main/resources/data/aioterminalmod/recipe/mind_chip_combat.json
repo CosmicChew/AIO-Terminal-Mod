@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "T": "#c:plates/titanium",
+    "W": "aioterminalmod:silicon_wafer",
+    "C": "aioterminalmod:advanced_chip",
+    "P": "aioterminalmod:polyethylene_sheet",
+    "R": "aioterminalmod:ruby"
+  },
+  "pattern": [
+    "TPT",
+    "WRW",
+    "TCT"
+  ],
+  "result": { "id": "aioterminalmod:mind_chip_combat", "count": 1 }
+}

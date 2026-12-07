@@ -1,0 +1,145 @@
+package com.cosmicchew.terminalmod.client;
+
+import com.cosmicchew.terminalmod.entity.MekFollowerEntity;
+import com.cosmicchew.terminalmod.item.MekFollowerCommandMode;
+import com.cosmicchew.terminalmod.item.MindChipType;
+import com.cosmicchew.terminalmod.menu.MekFollowerMenu;
+import com.cosmicchew.terminalmod.network.MekFollowerActionPayload;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+
+import java.util.Locale;
+
+/**
+ * Follower Management GUI for {@link MekFollowerEntity}:
+ * 3D entity preview, FE bar, Mind-Chip & Power Cell slots, armor/hand slots, 18-slot cargo pack,
+ * command mode buttons (Follow / Hold / Guard / Charge), PvP Guard toggle, and Terminal link status.
+ */
+public class MekFollowerScreen extends AbstractContainerScreen<MekFollowerMenu> {
+    private final Button[] modeButtons = new Button[4];
+    private Button pvpGuardBtn;
+
+    public MekFollowerScreen(MekFollowerMenu menu, Inventory playerInv, Component title) {
+        super(menu, playerInv, title, 222, 208);
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        this.leftPos = (this.width - this.imageWidth) / 2;
+        this.topPos = (this.height - this.imageHeight) / 2;
+
+        String[] shortLabels = {"Follow", "Hold", "Guard", "Charge"};
+        for (int i = 0; i < 4; i++) {
+            final int modeIdx = i;
+            modeButtons[i] = Button.builder(Component.literal(shortLabels[i]), b ->
+                    ClientPacketDistributor.sendToServer(new MekFollowerActionPayload(
+                            this.menu.getEntityId(), MekFollowerActionPayload.ACTION_SET_MODE, modeIdx))
+            ).bounds(this.leftPos + 105 + i * 28, this.topPos + 82, 26, 14).build();
+            this.addRenderableWidget(modeButtons[i]);
+        }
+
+        this.pvpGuardBtn = Button.builder(Component.literal("PvP: OFF"), b ->
+                ClientPacketDistributor.sendToServer(new MekFollowerActionPayload(
+                        this.menu.getEntityId(), MekFollowerActionPayload.ACTION_TOGGLE_PVP_GUARD, 0))
+        ).bounds(this.leftPos + 162, this.topPos + 8, 52, 14).build();
+        this.addRenderableWidget(this.pvpGuardBtn);
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        int x = this.leftPos, y = this.topPos;
+        graphics.fill(x, y, x + this.imageWidth, y + this.imageHeight, 0xFF141923);
+        drawOutline(graphics, x, y, this.imageWidth, this.imageHeight, 0xFF2D384B);
+
+        int energy = this.menu.getData().get(0);
+        int maxE = Math.max(1, this.menu.getData().get(1));
+        int status = this.menu.getData().get(2);
+        int cmdMode = this.menu.getData().get(3);
+        int chipOrd = this.menu.getData().get(4);
+        boolean pvp = this.menu.getData().get(5) == 1;
+        boolean termLinked = this.menu.getData().get(6) == 1;
+
+        MindChipType chip = MindChipType.byIndex(chipOrd);
+        int accent = chip != null ? chip.getGuiColor() : 0xFF00E5FF;
+        graphics.fill(x + 2, y + 2, x + this.imageWidth - 2, y + 4, accent);
+
+        // 3D Entity Preview Box
+        int px = x + 28, py = y + 26, pw = 48, ph = 70;
+        graphics.fill(px, py, px + pw, py + ph, 0xFF0A0E14);
+        drawOutline(graphics, px, py, pw, ph, 0xFF2A3548);
+        if (this.minecraft != null && this.minecraft.level != null
+                && this.minecraft.level.getEntity(this.menu.getEntityId()) instanceof LivingEntity living) {
+            InventoryScreen.extractEntityInInventoryFollowsMouse(
+                    graphics, px, py, px + pw, py + ph, 26, 0.06F, mouseX, mouseY, living
+            );
+        }
+
+        // Update buttons
+        for (int i = 0; i < 4; i++) {
+            if (modeButtons[i] != null) {
+                modeButtons[i].active = (i != cmdMode);
+            }
+        }
+        if (pvpGuardBtn != null) {
+            pvpGuardBtn.setMessage(Component.literal(pvp ? "PvP: ON" : "PvP: OFF"));
+        }
+
+        // FE Bar & Status
+        int bx = x + 8, by = y + 100, bw = 206, bh = 8;
+        drawOutline(graphics, bx - 1, by - 1, bw + 2, bh + 2, 0xFF2A3548);
+        graphics.fill(bx, by, bx + bw, by + bh, 0xFF0A0D12);
+        float ratio = Mth.clamp((float) energy / (float) maxE, 0.0F, 1.0F);
+        int fill = Math.round(bw * ratio);
+        if (fill > 0) graphics.fill(bx, by, bx + fill, by + bh, accent);
+
+        String info = String.format(Locale.US, "%,d / %,d FE | %s | %s",
+                energy, maxE, statusLabel(status), termLinked ? "Term: Linked" : "Term: None");
+        graphics.text(this.font, info, x + 8, y + 112, 0xFF93C5FD, false);
+
+        // Slot Frames
+        for (int i = 0; i < this.menu.slots.size(); i++) {
+            Slot s = this.menu.slots.get(i);
+            int sx = x + s.x - 1, sy = y + s.y - 1;
+            graphics.fill(sx, sy, sx + 18, sy + 18, 0xFF0E121A);
+            int border = (i == MekFollowerEntity.SLOT_MIND_CHIP) ? accent
+                    : (i == MekFollowerEntity.SLOT_POWER_CELL ? 0xFFF59E0B : 0xFF2A3548);
+            drawOutline(graphics, sx, sy, 18, 18, border);
+        }
+    }
+
+    @Override
+    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        MindChipType chip = MindChipType.byIndex(this.menu.getData().get(4));
+        int accent = chip != null ? chip.getGuiColor() : 0xFF00E5FF;
+        String chipLabel = chip != null ? ("[" + chip.getDisplayName() + "]") : "[No Mind-Chip]";
+        graphics.text(this.font, this.title.getString() + " " + chipLabel, 8, 8, accent, false);
+    }
+
+    private static String statusLabel(int status) {
+        return switch (status) {
+            case MekFollowerEntity.STATUS_ACTIVE -> "Active";
+            case MekFollowerEntity.STATUS_FOLLOWING -> "Moving";
+            case MekFollowerEntity.STATUS_LOW_BATTERY -> "LOW BATTERY - CHARGING";
+            case MekFollowerEntity.STATUS_CHARGING -> "Charging";
+            case MekFollowerEntity.STATUS_DISABLED -> "DISABLED - REBOOT REQUIRED";
+            case MekFollowerEntity.STATUS_NO_MIND_CHIP -> "No Mind-Chip";
+            default -> "Idle";
+        };
+    }
+
+    private static void drawOutline(GuiGraphicsExtractor g, int x, int y, int w, int h, int c) {
+        g.fill(x, y, x + w, y + 1, c);
+        g.fill(x, y + h - 1, x + w, y + h, c);
+        g.fill(x, y + 1, x + 1, y + h - 1, c);
+        g.fill(x + w - 1, y + 1, x + w, y + h - 1, c);
+    }
+}

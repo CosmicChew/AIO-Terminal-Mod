@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > *Note: Mod code, 2D textures, and 3D voxel models were generated with AI assistance based on original mod concepts, mechanics, and feature designs created by CosmicChew.*
 
 ### Added
+- **Mind-Chip AIO Mek Followers (`mek_follower_chassis`, `MekFollowerEntity`, `MekFollowerScreen`, `MekFollowerRenderer`):**
+  - Craftable bipedal armored Mek companion (`Robotic Constructor Workstation`) with `500,000 FE` base buffer (expandable via Power Cell slot), 4 armor slots, mainhand/offhand slots, Mind-Chip slot, 18-slot cargo pack, `Capabilities.Energy.ENTITY` / `Capabilities.Item.ENTITY`, and lossless Sneak-Right-Click pickup via `MekFollowerData`.
+  - **5 Swappable Mind-Chips:** `Combat` (`mind_chip_combat`, Red/Orange visor), `Mining & Gather` (`mind_chip_miner`, Amber visor — harvests `#c:ores` and offloads to linked Terminal), `Logistics & Restock` (`mind_chip_logistics`, Cyan visor — restocks owner supplies from Terminal), `Medic & Support` (`mind_chip_medic`, Emerald visor — nano-stims & debuff purge), and `Recon & Sentry` (`mind_chip_sentry`, Violet visor — perimeter guard & client-safe Sonar Pulse).
+  - **Command Modes, Auto-Charging & Safety:** `FOLLOW`, `HOLD`, `GUARD`, and `CHARGE` modes (GUI & `[H]` keybind), automatic `<15%` Charge Station Plate docking until `95%` + wireless Solar/Nuclear Mek Suit trickle charging, owner/team friendly-fire protection, `DISABLED - REBOOT REQUIRED` downed state, and `[mek_followers]` server config guards.
 - **Decoupled Picture-in-Picture (PiP) Surveillance & Recon Suite:**
   - **Team Body-Cam & Telemetry Visor HUD:** Live offscreen PiP body-cam feed rendering with Night-Vision and Thermal imaging modes.
   - **AIO Security Camera:** Gimbal pan/tilt camera supporting `1x`–`8x` optical zoom, `P1`–`P4` patrol presets, motion-detection cone, and redstone/comparator output.

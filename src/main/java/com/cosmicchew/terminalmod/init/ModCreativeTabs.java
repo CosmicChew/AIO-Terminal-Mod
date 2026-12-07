@@ -87,6 +87,12 @@ public class ModCreativeTabs {
                         output.accept(ModItems.IONOSPHERIC_LIGHTNING_SPIRE_ITEM.get());
                         output.accept(ModItems.HOLOGRAPHIC_PROJECTOR_PYLON_ITEM.get());
                         output.accept(ModItems.AIO_SECURITY_DRONE.get());
+                        output.accept(ModItems.MEK_FOLLOWER_CHASSIS.get());
+                        output.accept(ModItems.MIND_CHIP_COMBAT.get());
+                        output.accept(ModItems.MIND_CHIP_MINER.get());
+                        output.accept(ModItems.MIND_CHIP_LOGISTICS.get());
+                        output.accept(ModItems.MIND_CHIP_MEDIC.get());
+                        output.accept(ModItems.MIND_CHIP_SENTRY.get());
                         output.accept(ModItems.AIO_ORBITAL_SPACE_ELEVATOR_CONTROLLER_ITEM.get());
                         output.accept(ModItems.AIO_REINFORCED_TITANIUM_TRUSS_ITEM.get());
                         output.accept(ModItems.AIO_CARBON_TETHER_CABLE_BLOCK_ITEM.get());

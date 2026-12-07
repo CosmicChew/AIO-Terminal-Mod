@@ -1,0 +1,1035 @@
+package com.cosmicchew.terminalmod.entity;
+
+import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.block.entity.ChargeStationPlateBlockEntity;
+import com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity;
+import com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat;
+import com.cosmicchew.terminalmod.config.ServerConfig;
+import com.cosmicchew.terminalmod.init.ModItems;
+import com.cosmicchew.terminalmod.item.AioMekArmorItem;
+import com.cosmicchew.terminalmod.item.EnergyChargeHelper;
+import com.cosmicchew.terminalmod.item.MekFollowerCommandMode;
+import com.cosmicchew.terminalmod.item.MekFollowerData;
+import com.cosmicchew.terminalmod.item.MekFollowerItem;
+import com.cosmicchew.terminalmod.item.MindChipItem;
+import com.cosmicchew.terminalmod.item.MindChipType;
+import com.cosmicchew.terminalmod.item.RobotPowerCellItem;
+import com.cosmicchew.terminalmod.item.SuitChargeModule;
+import com.cosmicchew.terminalmod.menu.MekFollowerMenu;
+import com.cosmicchew.terminalmod.network.SonarPulseResultPayload;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
+import net.neoforged.neoforge.transfer.transaction.RootCommitJournal;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Mind-Chip AIO Mek Follower:
+ * Bipedal humanoid companion programmable via swappable Mind-Chips (Combat, Miner, Logistics, Medic, Sentry),
+ * equipped with 4 armor slots, mainhand/offhand, Power Cell slot, and 18-slot cargo pack.
+ */
+public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
+    public static final int SLOT_BOOTS = 0;
+    public static final int SLOT_LEGS = 1;
+    public static final int SLOT_CHEST = 2;
+    public static final int SLOT_HEAD = 3;
+    public static final int SLOT_MAINHAND = 4;
+    public static final int SLOT_OFFHAND = 5;
+    public static final int SLOT_MIND_CHIP = 6;
+    public static final int SLOT_POWER_CELL = 7;
+    public static final int CARGO_START = 8;
+    public static final int INVENTORY_SIZE = MekFollowerData.INVENTORY_SIZE; // 26
+
+    public static final int STATUS_IDLE = 0;
+    public static final int STATUS_ACTIVE = 1;
+    public static final int STATUS_FOLLOWING = 2;
+    public static final int STATUS_LOW_BATTERY = 3;
+    public static final int STATUS_CHARGING = 4;
+    public static final int STATUS_DISABLED = 5;
+    public static final int STATUS_NO_MIND_CHIP = 6;
+
+    private static final TagKey<Block> C_ORES_TAG =
+            TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("c", "ores"));
+    private static final DustParticleOptions CYAN_SPARK = new DustParticleOptions(0xFF00E5FF, 0.85F);
+
+    private static final EntityDataAccessor<Integer> DATA_STATUS =
+            SynchedEntityData.defineId(MekFollowerEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_ENERGY =
+            SynchedEntityData.defineId(MekFollowerEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_MAX_ENERGY =
+            SynchedEntityData.defineId(MekFollowerEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_COMMAND_MODE =
+            SynchedEntityData.defineId(MekFollowerEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_MIND_CHIP_TYPE =
+            SynchedEntityData.defineId(MekFollowerEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_PVP_GUARD =
+            SynchedEntityData.defineId(MekFollowerEntity.class, EntityDataSerializers.BOOLEAN);
+
+    private final SimpleContainer inventory = new SimpleContainer(INVENTORY_SIZE) {
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            if (!level().isClientSide()) {
+                syncEquipmentFromInventory();
+                syncDataToClient();
+            }
+        }
+    };
+
+    private int energy = 0;
+    private int status = STATUS_IDLE;
+    private MekFollowerCommandMode commandMode = MekFollowerCommandMode.FOLLOW;
+    private boolean pvpGuard = false;
+    private boolean disabled = false;
+    @Nullable private UUID ownerUUID = null;
+    @Nullable private BlockPos linkedTerminalPos = null;
+    @Nullable private String linkedTerminalDim = null;
+    private BlockPos guardAnchor = BlockPos.ZERO;
+    @Nullable private BlockPos targetChargerPos = null;
+    private int actionCooldown = 0;
+    private int taskTimer = 0;
+    private boolean syncingEquipment = false;
+
+    private final EnergyHandler energyHandler = new EnergyHandler() {
+        @Override
+        public long getAmountAsLong() {
+            return energy;
+        }
+
+        @Override
+        public long getCapacityAsLong() {
+            return getMaxEnergy();
+        }
+
+        @Override
+        public int insert(int amount, TransactionContext transaction) {
+            int maxE = getMaxEnergy();
+            if (amount <= 0 || energy >= maxE) return 0;
+            int toInsert = Math.min(amount, maxE - energy);
+            new RootCommitJournal(() -> receiveEnergy(toInsert)).updateSnapshots(transaction);
+            return toInsert;
+        }
+
+        @Override
+        public int extract(int amount, TransactionContext transaction) {
+            return 0;
+        }
+    };
+
+    private final ResourceHandler<ItemResource> itemResourceHandler = VanillaContainerWrapper.of(inventory);
+
+    private final ContainerData menuData = new ContainerData() {
+        @Override
+        public int get(int index) {
+            return switch (index) {
+                case 0 -> energy;
+                case 1 -> getMaxEnergy();
+                case 2 -> status;
+                case 3 -> commandMode.getIndex();
+                case 4 -> getInstalledChipOrdinal();
+                case 5 -> pvpGuard ? 1 : 0;
+                case 6 -> linkedTerminalPos != null ? 1 : 0;
+                default -> 0;
+            };
+        }
+
+        @Override
+        public void set(int index, int value) {}
+
+        @Override
+        public int getCount() {
+            return 7;
+        }
+    };
+
+    public MekFollowerEntity(EntityType<? extends PathfinderMob> type, Level level) {
+        super(type, level);
+        this.setPersistenceRequired();
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            this.setDropChance(slot, 0.0F);
+        }
+    }
+
+    public static AttributeSupplier.Builder createAttributes() {
+        return PathfinderMob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, 60.0)
+                .add(Attributes.MOVEMENT_SPEED, 0.34)
+                .add(Attributes.ATTACK_DAMAGE, 6.0)
+                .add(Attributes.ARMOR, 8.0)
+                .add(Attributes.FOLLOW_RANGE, 32.0);
+    }
+
+    @Override
+    protected PathNavigation createNavigation(Level level) {
+        GroundPathNavigation nav = new GroundPathNavigation(this, level);
+        nav.setCanOpenDoors(true);
+        nav.setCanFloat(true);
+        return nav;
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_STATUS, STATUS_IDLE);
+        builder.define(DATA_ENERGY, 0);
+        builder.define(DATA_MAX_ENERGY, 500_000);
+        builder.define(DATA_COMMAND_MODE, 0);
+        builder.define(DATA_MIND_CHIP_TYPE, -1);
+        builder.define(DATA_PVP_GUARD, false);
+    }
+
+    // --- Accessors ---
+
+    public SimpleContainer getFollowerInventory() { return inventory; }
+    public ContainerData getMenuData() { return menuData; }
+    public EnergyHandler getEnergyHandler() { return energyHandler; }
+    public ResourceHandler<ItemResource> getItemResourceHandler() { return itemResourceHandler; }
+
+    public int getEnergy() {
+        return level().isClientSide() ? entityData.get(DATA_ENERGY) : energy;
+    }
+
+    public int getMaxEnergy() {
+        if (level().isClientSide()) return Math.max(1, entityData.get(DATA_MAX_ENERGY));
+        int base = ServerConfig.getMekFollowerBaseEnergyBuffer();
+        ItemStack cell = inventory.getItem(SLOT_POWER_CELL);
+        if (RobotPowerCellItem.isPowerCell(cell)) {
+            base += RobotPowerCellItem.getMaxEnergy(cell);
+        }
+        return Math.max(1, base);
+    }
+
+    public int getMaxChargeIntake() {
+        return Math.max(0, getMaxEnergy() - energy);
+    }
+
+    public int getStatus() {
+        return level().isClientSide() ? entityData.get(DATA_STATUS) : status;
+    }
+
+    public MekFollowerCommandMode getCommandMode() {
+        return level().isClientSide()
+                ? MekFollowerCommandMode.byIndex(entityData.get(DATA_COMMAND_MODE))
+                : commandMode;
+    }
+
+    public void setCommandMode(MekFollowerCommandMode mode) {
+        this.commandMode = mode;
+        if (mode == MekFollowerCommandMode.HOLD || mode == MekFollowerCommandMode.GUARD) {
+            this.guardAnchor = this.blockPosition();
+        }
+        if (!level().isClientSide()) {
+            entityData.set(DATA_COMMAND_MODE, mode.getIndex());
+        }
+    }
+
+    public boolean isPvpGuard() {
+        return level().isClientSide() ? entityData.get(DATA_PVP_GUARD) : pvpGuard;
+    }
+
+    public void setPvpGuard(boolean pvpGuard) {
+        this.pvpGuard = pvpGuard;
+        if (!level().isClientSide()) {
+            entityData.set(DATA_PVP_GUARD, pvpGuard);
+        }
+    }
+
+    @Nullable
+    public MindChipType getInstalledMindChip() {
+        if (level().isClientSide()) {
+            return MindChipType.byIndex(entityData.get(DATA_MIND_CHIP_TYPE));
+        }
+        ItemStack chip = inventory.getItem(SLOT_MIND_CHIP);
+        return (!chip.isEmpty() && chip.getItem() instanceof MindChipItem item) ? item.getChipType() : null;
+    }
+
+    public int getInstalledChipOrdinal() {
+        MindChipType type = getInstalledMindChip();
+        return type != null ? type.ordinal() : -1;
+    }
+
+    public boolean isDisabled() { return disabled; }
+    @Nullable public UUID getOwnerUUID() { return ownerUUID; }
+    public void setOwnerUUID(@Nullable UUID ownerUUID) { this.ownerUUID = ownerUUID; }
+    @Nullable public BlockPos getLinkedTerminalPos() { return linkedTerminalPos; }
+    @Nullable public String getLinkedTerminalDim() { return linkedTerminalDim; }
+    public void setGuardAnchor(BlockPos anchor) { this.guardAnchor = anchor.immutable(); }
+
+    public void setLinkedTerminal(@Nullable BlockPos pos, @Nullable String dim) {
+        this.linkedTerminalPos = pos != null ? pos.immutable() : null;
+        this.linkedTerminalDim = dim;
+    }
+
+    public int receiveEnergy(int maxReceive) {
+        int maxE = getMaxEnergy();
+        if (maxReceive <= 0 || energy >= maxE) return 0;
+        int accepted = Math.min(maxReceive, maxE - energy);
+        energy += accepted;
+        if (disabled && energy >= Math.round(maxE * 0.15F)) {
+            disabled = false;
+            this.setHealth(Math.max(10.0F, this.getMaxHealth() * 0.5F));
+        }
+        syncDataToClient();
+        return accepted;
+    }
+
+    private void syncEquipmentFromInventory() {
+        if (syncingEquipment) return;
+        syncingEquipment = true;
+        try {
+            setItemSlot(EquipmentSlot.FEET, inventory.getItem(SLOT_BOOTS).copy());
+            setItemSlot(EquipmentSlot.LEGS, inventory.getItem(SLOT_LEGS).copy());
+            setItemSlot(EquipmentSlot.CHEST, inventory.getItem(SLOT_CHEST).copy());
+            setItemSlot(EquipmentSlot.HEAD, inventory.getItem(SLOT_HEAD).copy());
+            setItemSlot(EquipmentSlot.MAINHAND, inventory.getItem(SLOT_MAINHAND).copy());
+            setItemSlot(EquipmentSlot.OFFHAND, inventory.getItem(SLOT_OFFHAND).copy());
+        } finally {
+            syncingEquipment = false;
+        }
+    }
+
+    private void syncDataToClient() {
+        if (level().isClientSide()) return;
+        entityData.set(DATA_STATUS, status);
+        entityData.set(DATA_ENERGY, energy);
+        entityData.set(DATA_MAX_ENERGY, getMaxEnergy());
+        entityData.set(DATA_COMMAND_MODE, commandMode.getIndex());
+        entityData.set(DATA_MIND_CHIP_TYPE, getInstalledChipOrdinal());
+        entityData.set(DATA_PVP_GUARD, pvpGuard);
+    }
+
+    // --- Item Serialization & Pickup ---
+
+    public MekFollowerData toData() {
+        List<ItemStack> items = new ArrayList<>(INVENTORY_SIZE);
+        for (int i = 0; i < INVENTORY_SIZE; i++) {
+            items.add(inventory.getItem(i).copy());
+        }
+        return new MekFollowerData(
+                energy,
+                commandMode.getIndex(),
+                pvpGuard,
+                Optional.ofNullable(ownerUUID).map(UUID::toString),
+                this.hasCustomName() ? Optional.of(this.getCustomName().getString()) : Optional.empty(),
+                Optional.ofNullable(linkedTerminalPos),
+                Optional.ofNullable(linkedTerminalDim),
+                items
+        );
+    }
+
+    public void loadFromData(MekFollowerData data) {
+        this.commandMode = MekFollowerCommandMode.byIndex(data.commandMode());
+        this.pvpGuard = data.pvpGuard();
+        data.ownerUuid().ifPresent(s -> {
+            try { this.ownerUUID = UUID.fromString(s); } catch (IllegalArgumentException ignored) {}
+        });
+        data.customName().ifPresent(name -> {
+            if (!name.isBlank()) this.setCustomName(Component.literal(name));
+        });
+        this.linkedTerminalPos = data.terminalPos().orElse(null);
+        this.linkedTerminalDim = data.terminalDim().orElse(null);
+        List<ItemStack> items = data.inventory();
+        for (int i = 0; i < INVENTORY_SIZE; i++) {
+            inventory.setItem(i, i < items.size() ? items.get(i).copy() : ItemStack.EMPTY);
+        }
+        this.energy = Math.clamp(data.energy(), 0, getMaxEnergy());
+        syncEquipmentFromInventory();
+        syncDataToClient();
+    }
+
+    public ItemStack createDroppedChassisItem() {
+        ItemStack stack = new ItemStack(ModItems.MEK_FOLLOWER_CHASSIS.get());
+        MekFollowerItem.setFollowerData(stack, toData());
+        if (this.hasCustomName()) {
+            stack.set(DataComponents.CUSTOM_NAME, this.getCustomName());
+        }
+        return stack;
+    }
+
+    // --- Protection, Downed State & Interaction ---
+
+    public boolean isAlliedEntity(@Nullable Entity target) {
+        if (target == null) return false;
+        if (target == this) return true;
+        if (ownerUUID != null && target.getUUID().equals(ownerUUID)) return true;
+        if (target instanceof MekFollowerEntity other) {
+            if (ownerUUID != null && ownerUUID.equals(other.ownerUUID)) return true;
+        }
+        if (target instanceof AioConstructorRobotEntity robot && ownerUUID != null && ownerUUID.equals(robot.getOwnerUUID())) {
+            return true;
+        }
+        if (target instanceof AioSecurityDroneEntity drone && ownerUUID != null && ownerUUID.equals(drone.getOwnerUUID())) {
+            return true;
+        }
+        if (target instanceof Player targetPlayer && ownerUUID != null) {
+            if (level() instanceof ServerLevel sl) {
+                Player owner = sl.getServer().getPlayerList().getPlayer(ownerUUID);
+                if (owner != null && owner.isAlliedTo(targetPlayer)) return true;
+                if (FtbSecurityCompat.isFtbTeamsLoaded() && owner instanceof ServerPlayer sp) {
+                    UUID teamId = FtbSecurityCompat.getPlayerTeamId(sp);
+                    if (teamId != null && FtbSecurityCompat.isPlayerInOrAlliedWithTeam(teamId, targetPlayer.getUUID())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        Entity attacker = source.getEntity();
+        if (isAlliedEntity(attacker)) {
+            return false; // Owner & team friendly-fire protection
+        }
+        if (disabled) {
+            return false; // Already downed; recoverable via pickup or reboot
+        }
+        if (this.getHealth() - amount <= 0.0F) {
+            // Enter DISABLED / REBOOT REQUIRED state instead of deleting gear
+            this.setHealth(1.0F);
+            this.disabled = true;
+            this.status = STATUS_DISABLED;
+            this.getNavigation().stop();
+            this.setTarget(null);
+            syncDataToClient();
+            level.playSound(null, blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.NEUTRAL, 0.9F, 0.7F);
+            if (ownerUUID != null) {
+                ServerPlayer owner = level.getServer().getPlayerList().getPlayer(ownerUUID);
+                if (owner != null) {
+                    owner.sendSystemMessage(Component.translatable("message.aioterminalmod.mek_follower.disabled",
+                            this.getDisplayName().getString()).withStyle(ChatFormatting.RED));
+                }
+            }
+            return false;
+        }
+        return super.hurtServer(level, source, amount);
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        if (!level().isClientSide()) {
+            // Fallback safety: drop recoverable chassis item preserving all gear
+            spawnAtLocation((ServerLevel) level(), createDroppedChassisItem());
+        }
+        super.die(source);
+    }
+
+    @Override
+    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (level().isClientSide()) return InteractionResult.SUCCESS;
+        if (ownerUUID != null && !ownerUUID.equals(player.getUUID()) && !isAlliedEntity(player)) {
+            player.sendOverlayMessage(Component.translatable("message.aioterminalmod.mek_follower.not_owner")
+                    .withStyle(ChatFormatting.RED));
+            return InteractionResult.FAIL;
+        }
+
+        if (player.isShiftKeyDown()) {
+            // Sneak-right-click picks up the Mek Follower into item form with all data preserved
+            ItemStack dropped = createDroppedChassisItem();
+            if (!player.getInventory().add(dropped)) {
+                player.drop(dropped, false);
+            }
+            level().playSound(null, blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.8F, 1.1F);
+            this.discard();
+            return InteractionResult.SUCCESS;
+        }
+
+        if (disabled && player instanceof ServerPlayer sp) {
+            // Reboot if player has > 0 energy or sneak/right-click repair, or restore 15% HP with 10,000 FE
+            if (energy >= 10_000 || player.isCreative()) {
+                if (!player.isCreative()) energy -= 10_000;
+                disabled = false;
+                this.setHealth(this.getMaxHealth() * 0.5F);
+                this.status = STATUS_IDLE;
+                syncDataToClient();
+                level().playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.NEUTRAL, 0.9F, 1.2F);
+                sp.sendOverlayMessage(Component.translatable("message.aioterminalmod.mek_follower.rebooted")
+                        .withStyle(ChatFormatting.GREEN));
+                return InteractionResult.SUCCESS;
+            }
+        }
+
+        if (player instanceof ServerPlayer sp) {
+            sp.openMenu(this, buf -> {
+                net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+                tag.putInt("EntityId", this.getId());
+                buf.writeNbt(tag);
+            });
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    public Component getDisplayName() {
+        return this.hasCustomName()
+                ? this.getCustomName()
+                : Component.translatable("entity.aioterminalmod.mek_follower");
+    }
+
+    @Nullable
+    @Override
+    public AbstractContainerMenu createMenu(int containerId, Inventory playerInv, Player player) {
+        return new MekFollowerMenu(containerId, playerInv, this);
+    }
+
+    // --- Main AI & Energy Tick ---
+
+    @Override
+    public void aiStep() {
+        super.aiStep();
+        if (!(level() instanceof ServerLevel serverLevel)) return;
+
+        if (actionCooldown > 0) actionCooldown--;
+        taskTimer++;
+
+        // 1. Wireless trickle charging from owner's Solar/Nuclear AIO Mek Chestplate within 16 blocks
+        tryWirelessSuitCharge(serverLevel);
+
+        if (disabled) {
+            this.status = STATUS_DISABLED;
+            this.getNavigation().stop();
+            if (taskTimer % 20 == 0) {
+                serverLevel.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 1.1, getZ(), 2, 0.2, 0.2, 0.2, 0.01);
+                syncDataToClient();
+            }
+            return;
+        }
+
+        int maxE = getMaxEnergy();
+        if (energy <= 0) {
+            this.status = STATUS_LOW_BATTERY;
+            this.getNavigation().stop();
+            if (taskTimer % 10 == 0) syncDataToClient();
+            return;
+        }
+
+        // Passive idle drain
+        int idleDrain = ServerConfig.getMekFollowerIdleFePerTick();
+        if (idleDrain > 0) {
+            energy = Math.max(0, energy - idleDrain);
+        }
+
+        // 2. Auto-charging threshold (< 15% -> seek ChargeStationPlate until >= 95%)
+        float lowThreshold = ServerConfig.getMekFollowerLowBatteryPercent() / 100.0F;
+        boolean chargingState = (status == STATUS_CHARGING || status == STATUS_LOW_BATTERY || commandMode == MekFollowerCommandMode.CHARGE);
+        if (energy <= Math.round(maxE * lowThreshold)) {
+            if (commandMode != MekFollowerCommandMode.CHARGE) {
+                status = STATUS_LOW_BATTERY;
+            }
+            handleChargingNavigation(serverLevel, maxE);
+            if (taskTimer % 5 == 0) syncDataToClient();
+            return;
+        } else if (chargingState && energy < Math.round(maxE * 0.95F)) {
+            handleChargingNavigation(serverLevel, maxE);
+            if (taskTimer % 5 == 0) syncDataToClient();
+            return;
+        } else if (commandMode == MekFollowerCommandMode.CHARGE && energy >= Math.round(maxE * 0.95F)) {
+            setCommandMode(MekFollowerCommandMode.FOLLOW);
+            targetChargerPos = null;
+        }
+
+        // 3. Mind-Chip Behavior Execution
+        MindChipType chip = getInstalledMindChip();
+        boolean didWork = false;
+        if (chip == null) {
+            status = STATUS_NO_MIND_CHIP;
+        } else {
+            didWork = switch (chip) {
+                case COMBAT -> runCombatAi(serverLevel);
+                case MINER -> runMinerAi(serverLevel);
+                case LOGISTICS -> runLogisticsAi(serverLevel);
+                case MEDIC -> runMedicAi(serverLevel);
+                case SENTRY -> runSentryAi(serverLevel);
+            };
+        }
+
+        if (didWork) {
+            status = STATUS_ACTIVE;
+            energy = Math.max(0, energy - ServerConfig.getMekFollowerActionFePerTick());
+        } else {
+            handleMovementPosture(serverLevel);
+        }
+
+        if (taskTimer % 5 == 0) syncDataToClient();
+    }
+
+    private void tryWirelessSuitCharge(ServerLevel level) {
+        if (ownerUUID == null || energy >= getMaxEnergy()) return;
+        ServerPlayer owner = level.getServer().getPlayerList().getPlayer(ownerUUID);
+        if (owner == null || owner.level() != level || owner.distanceToSqr(this) > 256.0) return;
+
+        ItemStack chest = owner.getItemBySlot(EquipmentSlot.CHEST);
+        if (!(chest.getItem() instanceof AioMekArmorItem)) return;
+        SuitChargeModule mod = AioMekArmorItem.getChargeModule(chest);
+        if (!mod.supportsInventoryPowerSharing()) return;
+
+        int trickle = Math.min(250, getMaxEnergy() - energy);
+        if (trickle <= 0) return;
+        int pulled = AioMekArmorItem.consumeEnergy(chest, trickle);
+        if (pulled > 0) {
+            receiveEnergy(pulled);
+            if (taskTimer % 10 == 0) {
+                level.sendParticles(CYAN_SPARK, getX(), getY() + 1.2, getZ(), 2, 0.2, 0.2, 0.2, 0.01);
+            }
+        }
+    }
+
+    private void handleChargingNavigation(ServerLevel level, int maxE) {
+        if (targetChargerPos == null || !(level.getBlockEntity(targetChargerPos) instanceof ChargeStationPlateBlockEntity pad)
+                || pad.getStoredEnergy() <= 0) {
+            targetChargerPos = findNearestChargePad(level);
+        }
+        if (targetChargerPos == null) {
+            status = STATUS_LOW_BATTERY;
+            return;
+        }
+        double distSq = this.distanceToSqr(targetChargerPos.getX() + 0.5, targetChargerPos.getY() + 0.1, targetChargerPos.getZ() + 0.5);
+        if (distSq <= 2.25) {
+            this.getNavigation().stop();
+            status = STATUS_CHARGING;
+        } else {
+            status = STATUS_LOW_BATTERY;
+            this.getNavigation().moveTo(targetChargerPos.getX() + 0.5, targetChargerPos.getY() + 0.1, targetChargerPos.getZ() + 0.5, 1.15);
+        }
+    }
+
+    @Nullable
+    private BlockPos findNearestChargePad(ServerLevel level) {
+        int radius = ServerConfig.getRobotChargePadSearchRadius();
+        BlockPos origin = blockPosition();
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        int chunkR = (radius >> 4) + 1;
+        int minCx = (origin.getX() >> 4) - chunkR;
+        int maxCx = (origin.getX() >> 4) + chunkR;
+        int minCz = (origin.getZ() >> 4) - chunkR;
+        int maxCz = (origin.getZ() >> 4) + chunkR;
+        for (int cx = minCx; cx <= maxCx; cx++) {
+            for (int cz = minCz; cz <= maxCz; cz++) {
+                if (!level.hasChunk(cx, cz)) continue;
+                for (BlockEntity be : level.getChunk(cx, cz).getBlockEntities().values()) {
+                    if (be instanceof ChargeStationPlateBlockEntity pad && pad.getStoredEnergy() > 0) {
+                        double d = pad.getBlockPos().distSqr(origin);
+                        if (d <= (double) radius * radius && d < bestDist) {
+                            bestDist = d;
+                            best = pad.getBlockPos();
+                        }
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private void handleMovementPosture(ServerLevel level) {
+        if (commandMode == MekFollowerCommandMode.HOLD) {
+            if (guardAnchor.equals(BlockPos.ZERO)) guardAnchor = blockPosition();
+            if (blockPosition().distSqr(guardAnchor) > 4.0) {
+                getNavigation().moveTo(guardAnchor.getX() + 0.5, guardAnchor.getY(), guardAnchor.getZ() + 0.5, 1.0);
+                status = STATUS_FOLLOWING;
+            } else {
+                getNavigation().stop();
+                status = STATUS_IDLE;
+            }
+            return;
+        }
+
+        if (commandMode == MekFollowerCommandMode.GUARD) {
+            if (guardAnchor.equals(BlockPos.ZERO)) guardAnchor = blockPosition();
+            if (blockPosition().distSqr(guardAnchor) > 196.0) {
+                getNavigation().moveTo(guardAnchor.getX() + 0.5, guardAnchor.getY(), guardAnchor.getZ() + 0.5, 1.05);
+                status = STATUS_FOLLOWING;
+            } else {
+                status = STATUS_IDLE;
+            }
+            return;
+        }
+
+        // FOLLOW
+        if (ownerUUID == null) {
+            status = STATUS_IDLE;
+            return;
+        }
+        ServerPlayer owner = level.getServer().getPlayerList().getPlayer(ownerUUID);
+        if (owner == null || owner.level() != level) {
+            status = STATUS_IDLE;
+            return;
+        }
+        double distSq = this.distanceToSqr(owner);
+        if (distSq > 784.0) { // > 28 blocks: teleport near owner safely
+            this.teleportTo(owner.getX() + 1.5, owner.getY(), owner.getZ() + 1.5);
+            this.getNavigation().stop();
+            status = STATUS_FOLLOWING;
+        } else if (distSq > 16.0) { // > 4 blocks
+            this.getNavigation().moveTo(owner, 1.15);
+            status = STATUS_FOLLOWING;
+        } else {
+            this.getNavigation().stop();
+            status = STATUS_IDLE;
+        }
+    }
+
+    // --- Mind-Chip 1: COMBAT ---
+
+    private boolean runCombatAi(ServerLevel level) {
+        LivingEntity target = findCombatTarget(level);
+        if (target == null) {
+            this.setTarget(null);
+            return false;
+        }
+        this.setTarget(target);
+        this.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        double distSq = this.distanceToSqr(target);
+        if (distSq > 6.25 && commandMode != MekFollowerCommandMode.HOLD) {
+            this.getNavigation().moveTo(target, 1.25);
+        } else if (distSq <= 9.0 && actionCooldown <= 0) {
+            this.getNavigation().stop();
+            this.swing(InteractionHand.MAIN_HAND);
+            float dmg = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
+            target.hurtServer(level, this.damageSources().mobAttack(this), dmg);
+            actionCooldown = 16;
+            level.playSound(null, blockPosition(), SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.NEUTRAL, 0.7F, 1.0F);
+        }
+        return true;
+    }
+
+    @Nullable
+    private LivingEntity findCombatTarget(ServerLevel level) {
+        // Prioritize threats attacking owner
+        if (ownerUUID != null) {
+            ServerPlayer owner = level.getServer().getPlayerList().getPlayer(ownerUUID);
+            if (owner != null && owner.level() == level) {
+                LivingEntity attacker = owner.getLastHurtByMob();
+                if (attacker != null && attacker.isAlive() && !isAlliedEntity(attacker) && this.distanceToSqr(attacker) <= 400.0) {
+                    return attacker;
+                }
+            }
+        }
+        AABB box = this.getBoundingBox().inflate(18.0);
+        List<LivingEntity> candidates = level.getEntitiesOfClass(LivingEntity.class, box, e -> {
+            if (!e.isAlive() || isAlliedEntity(e)) return false;
+            if (e instanceof Monster) return true;
+            return pvpGuard && e instanceof Player;
+        });
+        LivingEntity best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (LivingEntity c : candidates) {
+            double d = this.distanceToSqr(c);
+            if (d < bestDist) {
+                bestDist = d;
+                best = c;
+            }
+        }
+        return best;
+    }
+
+    // --- Mind-Chip 2: MINER & GATHER ---
+
+    private boolean runMinerAi(ServerLevel level) {
+        // 1. Collect nearby item drops into cargo
+        List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class, this.getBoundingBox().inflate(8.0),
+                e -> e.isAlive() && !e.getItem().isEmpty());
+        for (ItemEntity drop : drops) {
+            if (this.distanceToSqr(drop) <= 6.25) {
+                ItemStack rem = insertIntoCargo(drop.getItem().copy());
+                if (rem.isEmpty()) drop.discard();
+                else drop.setItem(rem);
+                return true;
+            } else if (commandMode != MekFollowerCommandMode.HOLD) {
+                this.getNavigation().moveTo(drop, 1.15);
+                return true;
+            }
+        }
+
+        // 2. If cargo is full, offload to linked Terminal
+        if (isCargoFull()) {
+            offloadCargoToTerminal(level);
+            return true;
+        }
+
+        // 3. Scan for nearby #c:ores within 8 blocks
+        BlockPos orePos = findNearestOre(level, 8);
+        if (orePos != null) {
+            double distSq = this.distanceToSqr(orePos.getX() + 0.5, orePos.getY() + 0.5, orePos.getZ() + 0.5);
+            if (distSq <= 9.0) {
+                this.getNavigation().stop();
+                if (actionCooldown <= 0) {
+                    BlockState state = level.getBlockState(orePos);
+                    ItemStack tool = inventory.getItem(SLOT_MAINHAND);
+                    List<ItemStack> minedDrops = Block.getDrops(state, level, orePos, level.getBlockEntity(orePos), this, tool);
+                    level.destroyBlock(orePos, false, this);
+                    for (ItemStack d : minedDrops) {
+                        ItemStack rem = insertIntoCargo(d);
+                        if (!rem.isEmpty()) spawnAtLocation(level, rem);
+                    }
+                    this.swing(InteractionHand.MAIN_HAND);
+                    actionCooldown = 15;
+                }
+            } else if (commandMode != MekFollowerCommandMode.HOLD) {
+                this.getNavigation().moveTo(orePos.getX() + 0.5, orePos.getY(), orePos.getZ() + 0.5, 1.1);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    @Nullable
+    private BlockPos findNearestOre(ServerLevel level, int radius) {
+        BlockPos origin = blockPosition();
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dy = -3; dy <= 4; dy++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    BlockPos p = origin.offset(dx, dy, dz);
+                    if (!level.isLoaded(p)) continue;
+                    if (level.getBlockState(p).is(C_ORES_TAG)) {
+                        double d = p.distSqr(origin);
+                        if (d < bestDist) {
+                            bestDist = d;
+                            best = p;
+                        }
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private ItemStack insertIntoCargo(ItemStack stack) {
+        ItemStack rem = stack.copy();
+        for (int i = CARGO_START; i < INVENTORY_SIZE && !rem.isEmpty(); i++) {
+            ItemStack slot = inventory.getItem(i);
+            if (!slot.isEmpty() && ItemStack.isSameItemSameComponents(slot, rem)) {
+                int space = slot.getMaxStackSize() - slot.getCount();
+                if (space > 0) {
+                    int move = Math.min(space, rem.getCount());
+                    slot.grow(move);
+                    rem.shrink(move);
+                }
+            }
+        }
+        for (int i = CARGO_START; i < INVENTORY_SIZE && !rem.isEmpty(); i++) {
+            if (inventory.getItem(i).isEmpty()) {
+                inventory.setItem(i, rem.copy());
+                return ItemStack.EMPTY;
+            }
+        }
+        return rem;
+    }
+
+    private boolean isCargoFull() {
+        for (int i = CARGO_START; i < INVENTORY_SIZE; i++) {
+            if (inventory.getItem(i).isEmpty()) return false;
+        }
+        return true;
+    }
+
+    private void offloadCargoToTerminal(ServerLevel level) {
+        if (linkedTerminalPos == null || !level.isLoaded(linkedTerminalPos)) return;
+        if (!(level.getBlockEntity(linkedTerminalPos) instanceof TerminalBlockEntity terminal)) return;
+        for (int i = CARGO_START; i < INVENTORY_SIZE; i++) {
+            ItemStack s = inventory.getItem(i);
+            if (s.isEmpty()) continue;
+            int accepted = terminal.insertItemInternal(s.copy(), false, true, null);
+            if (accepted > 0) {
+                s.shrink(accepted);
+                if (s.isEmpty()) inventory.setItem(i, ItemStack.EMPTY);
+            }
+        }
+    }
+
+    // --- Mind-Chip 3: LOGISTICS & RESTOCK ---
+
+    private boolean runLogisticsAi(ServerLevel level) {
+        if (taskTimer % 40 != 0 || !ServerConfig.isMekFollowerAllowTerminalRestock()) return false;
+        if (ownerUUID == null || linkedTerminalPos == null || !level.isLoaded(linkedTerminalPos)) return false;
+        if (!(level.getBlockEntity(linkedTerminalPos) instanceof TerminalBlockEntity terminal)) return false;
+
+        ServerPlayer owner = level.getServer().getPlayerList().getPlayer(ownerUUID);
+        if (owner == null || owner.level() != level || owner.distanceToSqr(this) > 576.0) return false;
+
+        boolean restocked = false;
+        Inventory inv = owner.getInventory();
+        for (int i = 0; i < 36; i++) {
+            ItemStack s = inv.getItem(i);
+            if (s.isEmpty()) continue;
+            boolean isSupply = s.has(DataComponents.FOOD) || s.is(Items.ARROW) || s.is(Items.SPECTRAL_ARROW)
+                    || s.is(Items.TORCH) || s.getMaxStackSize() >= 16;
+            if (isSupply && s.getCount() < Math.min(16, s.getMaxStackSize())) {
+                int needed = Math.min(16, s.getMaxStackSize()) - s.getCount();
+                ItemStack pulled = terminal.extractItemFromDrives(s.copyWithCount(1), needed, false);
+                if (!pulled.isEmpty()) {
+                    s.grow(pulled.getCount());
+                    restocked = true;
+                }
+            }
+        }
+        if (restocked) {
+            level.sendParticles(CYAN_SPARK, owner.getX(), owner.getY() + 1.0, owner.getZ(), 4, 0.3, 0.3, 0.3, 0.01);
+        }
+        return restocked;
+    }
+
+    // --- Mind-Chip 4: MEDIC & SUPPORT ---
+
+    private boolean runMedicAi(ServerLevel level) {
+        if (taskTimer % 20 != 0) return false;
+        List<Player> allies = level.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(16.0),
+                p -> p.isAlive() && isAlliedEntity(p));
+        boolean healed = false;
+        for (Player ally : allies) {
+            boolean lowHp = ally.getHealth() < ally.getMaxHealth() * 0.5F;
+            boolean hasDebuff = ally.hasEffect(MobEffects.POISON) || ally.hasEffect(MobEffects.WITHER)
+                    || ally.hasEffect(MobEffects.WEAKNESS) || ally.hasEffect(MobEffects.SLOWNESS)
+                    || ally.hasEffect(MobEffects.BLINDNESS) || ally.hasEffect(MobEffects.HUNGER);
+            if (lowHp || hasDebuff) {
+                ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1, false, true));
+                ally.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 200, 0, false, true));
+                ally.removeEffect(MobEffects.POISON);
+                ally.removeEffect(MobEffects.WITHER);
+                ally.removeEffect(MobEffects.WEAKNESS);
+                ally.removeEffect(MobEffects.SLOWNESS);
+                ally.removeEffect(MobEffects.BLINDNESS);
+                ally.removeEffect(MobEffects.HUNGER);
+                level.sendParticles(ParticleTypes.HEART, ally.getX(), ally.getY() + 1.4, ally.getZ(), 4, 0.3, 0.3, 0.3, 0.02);
+                healed = true;
+            }
+        }
+        return healed;
+    }
+
+    // --- Mind-Chip 5: RECON & SENTRY ---
+
+    private boolean runSentryAi(ServerLevel level) {
+        // Engage hostiles within 14 blocks while holding perimeter
+        LivingEntity threat = findCombatTarget(level);
+        boolean engaged = false;
+        if (threat != null && this.distanceToSqr(threat) <= 196.0) {
+            this.getLookControl().setLookAt(threat, 30.0F, 30.0F);
+            if (this.distanceToSqr(threat) <= 9.0 && actionCooldown <= 0) {
+                this.swing(InteractionHand.MAIN_HAND);
+                float dmg = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
+                threat.hurtServer(level, this.damageSources().mobAttack(this), dmg);
+                actionCooldown = 18;
+            }
+            engaged = true;
+        }
+
+        // Local client-safe Sonar Pulse highlight sent to owner every 60 ticks (no MobEffects.GLOWING)
+        if (taskTimer % 60 == 0 && ownerUUID != null) {
+            ServerPlayer owner = level.getServer().getPlayerList().getPlayer(ownerUUID);
+            if (owner != null && owner.level() == level && owner.distanceToSqr(this) <= 2304.0) {
+                List<Monster> nearby = level.getEntitiesOfClass(Monster.class, this.getBoundingBox().inflate(24.0));
+                if (!nearby.isEmpty()) {
+                    List<SonarPulseResultPayload.PulsedPlayerTarget> targets = nearby.stream().limit(32)
+                            .map(m -> new SonarPulseResultPayload.PulsedPlayerTarget(m.getId(), m.getX(), m.getY(), m.getZ()))
+                            .toList();
+                    PacketDistributor.sendToPlayer(owner, new SonarPulseResultPayload(
+                            getX(), getY() + 1.0, getZ(), 24.0F, 65, List.of(), targets));
+                    engaged = true;
+                }
+            }
+        }
+        return engaged;
+    }
+
+    // --- Save / Load ---
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putInt("Energy", energy);
+        output.putInt("CommandMode", commandMode.getIndex());
+        output.putBoolean("PvpGuard", pvpGuard);
+        output.putBoolean("Disabled", disabled);
+        if (ownerUUID != null) output.putString("OwnerUUID", ownerUUID.toString());
+        if (linkedTerminalPos != null) output.putLong("TerminalPos", linkedTerminalPos.asLong());
+        if (linkedTerminalDim != null) output.putString("TerminalDim", linkedTerminalDim);
+        output.putLong("GuardAnchor", guardAnchor.asLong());
+        ValueOutput.TypedOutputList<ItemStack> invList = output.list("FollowerInventory", ItemStack.OPTIONAL_CODEC);
+        for (int i = 0; i < INVENTORY_SIZE; i++) {
+            invList.add(inventory.getItem(i));
+        }
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        this.energy = input.getIntOr("Energy", 0);
+        this.commandMode = MekFollowerCommandMode.byIndex(input.getIntOr("CommandMode", 0));
+        this.pvpGuard = input.getBooleanOr("PvpGuard", false);
+        this.disabled = input.getBooleanOr("Disabled", false);
+        input.getString("OwnerUUID").ifPresent(s -> {
+            try { this.ownerUUID = UUID.fromString(s); } catch (IllegalArgumentException ignored) {}
+        });
+        input.getLong("TerminalPos").ifPresent(l -> this.linkedTerminalPos = BlockPos.of(l));
+        input.getString("TerminalDim").ifPresent(d -> this.linkedTerminalDim = d);
+        input.getLong("GuardAnchor").ifPresent(l -> this.guardAnchor = BlockPos.of(l));
+        ValueInput.TypedInputList<ItemStack> invList = input.listOrEmpty("FollowerInventory", ItemStack.OPTIONAL_CODEC);
+        int idx = 0;
+        for (ItemStack s : invList) {
+            if (idx < INVENTORY_SIZE) {
+                inventory.setItem(idx++, s);
+            }
+        }
+        syncEquipmentFromInventory();
+        syncDataToClient();
+    }
+}
