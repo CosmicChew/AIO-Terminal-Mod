@@ -3,7 +3,7 @@ package com.cosmicchew.terminalmod.config;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
- * Common configuration file (terminalmod-common.toml) for Phase 4 AIO Mek Suit balance values.
+ * Common configuration file (aioterminalmod-common.toml) for Phase 4 AIO Mek Suit balance values.
  */
 public class CommonConfig {
     public static final ModConfigSpec SPEC;

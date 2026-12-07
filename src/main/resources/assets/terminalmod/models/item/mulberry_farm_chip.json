@@ -1,4 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": { "layer0": "terminalmod:item/mulberry_farm_chip" }
-}

@@ -1,0 +1,6 @@
+﻿{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [ "IUI", "IUI", "IUI" ],
+  "key": { "I": "minecraft:iron_ingot", "U": "aioterminalmod:reprocessed_uranium_ingot" },
+  "result": { "id": "aioterminalmod:reprocessed_uranium_rod", "count": 1 }
+}

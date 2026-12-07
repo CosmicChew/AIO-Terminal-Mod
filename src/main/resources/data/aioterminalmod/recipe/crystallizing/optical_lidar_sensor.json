@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:crystallizing",
+  "fluid_input": { "ingredient": "#c:heavy_water", "amount": 500 },
+  "item_inputs": [
+    { "ingredient": "aioterminalmod:polycarbonate_plate", "count": 2 },
+    { "ingredient": "#c:gems/sapphire", "count": 2 }
+  ],
+  "result": { "id": "aioterminalmod:optical_lidar_sensor", "count": 1 },
+  "processing_time": 240,
+  "energy": 12000,
+  "min_tier": 1
+}

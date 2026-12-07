@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "H": "aioterminalmod:hydraulic_actuator",
+    "T": "#c:plates/steel",
+    "R": "aioterminalmod:rubber_sheet",
+    "C": "aioterminalmod:basic_chip"
+  },
+  "pattern": [
+    " H ",
+    "RCR",
+    " T "
+  ],
+  "result": {
+    "id": "aioterminalmod:knockback_module_chip",
+    "count": 1
+  }
+}

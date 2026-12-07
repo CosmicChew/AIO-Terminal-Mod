@@ -17,7 +17,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 /**
- * Shared base container menu for all 5 tiered processing machines.
+ * Shared base container menu for all 7 tiered processing machine families.
  * Handles synced FE, progress, tier, and live fluid tank states via ContainerData.
  */
 public abstract class AbstractTieredMachineMenu extends AbstractContainerMenu {

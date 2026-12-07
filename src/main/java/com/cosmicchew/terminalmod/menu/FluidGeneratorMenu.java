@@ -59,12 +59,7 @@ public class FluidGeneratorMenu extends AbstractContainerMenu {
         this.addSlot(new Slot(container, SLOT_CHARGE, 128, 46) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                if (stack.getItem() instanceof TerminalItem) return true;
-                if (!stack.isEmpty()) {
-                    var itemAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack);
-                    return itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM) != null;
-                }
-                return false;
+                return com.cosmicchew.terminalmod.item.EnergyChargeHelper.isValidChargeItem(stack);
             }
         });
 
@@ -195,7 +190,7 @@ public class FluidGeneratorMenu extends AbstractContainerMenu {
                     if (!this.moveItemStackTo(slotStack, SLOT_UPGRADE_1, SLOT_UPGRADE_2 + 1, false)) {
                         return ItemStack.EMPTY;
                     }
-                } else if (slotStack.getItem() instanceof TerminalItem || (!slotStack.isEmpty() && net.neoforged.neoforge.transfer.access.ItemAccess.forStack(slotStack).getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM) != null)) {
+                } else if (com.cosmicchew.terminalmod.item.EnergyChargeHelper.isValidChargeItem(slotStack)) {
                     if (!this.moveItemStackTo(slotStack, SLOT_CHARGE, SLOT_CHARGE + 1, false)) {
                         return ItemStack.EMPTY;
                     }

@@ -32,6 +32,12 @@ public class CreativeTerminalItem extends TerminalItem {
         return super.openTerminal(player, stack);
     }
 
+    public static ItemStack createMaxedCreativeHandheldStack(HolderLookup.Provider registries) {
+        ItemStack stack = new ItemStack(ModItems.CREATIVE_HANDHELD_TERMINAL.get());
+        ensureCreativeDefaults(stack, registries);
+        return stack;
+    }
+
     public static void ensureCreativeDrives(ItemStack terminalStack, HolderLookup.Provider registries) {
         ensureCreativeDefaults(terminalStack, registries);
     }
@@ -148,6 +154,14 @@ public class CreativeTerminalItem extends TerminalItem {
             modified = true;
         }
 
+        // 7.5. Mob Grind Module
+        if (!tag.contains("MobGrindModule")) {
+            CompoundTag mmTag = new CompoundTag();
+            saveItem(mmTag, "Module", new ItemStack(ModItems.MOB_GRIND_MODULE.get()), registries);
+            tag.put("MobGrindModule", mmTag);
+            modified = true;
+        }
+
         // 8. Agriculture Chips (all 30 chips)
         Item[] farmChips = new Item[] {
                 ModItems.WHEAT_FARM_CHIP.get(),
@@ -208,8 +222,8 @@ public class CreativeTerminalItem extends TerminalItem {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltipAdder, TooltipFlag tooltipFlag) {
-        tooltipAdder.accept(Component.translatable("item.terminalmod.creative_handheld_terminal").withStyle(ChatFormatting.LIGHT_PURPLE).withStyle(ChatFormatting.BOLD));
-        tooltipAdder.accept(Component.translatable("tooltip.terminalmod.creative_terminal.desc").withStyle(ChatFormatting.LIGHT_PURPLE));
+        tooltipAdder.accept(Component.translatable("item.aioterminalmod.creative_handheld_terminal").withStyle(ChatFormatting.LIGHT_PURPLE).withStyle(ChatFormatting.BOLD));
+        tooltipAdder.accept(Component.translatable("tooltip.aioterminalmod.creative_terminal.desc").withStyle(ChatFormatting.LIGHT_PURPLE));
         tooltipAdder.accept(Component.literal("Stored Power: ∞ / ∞ FE").withStyle(ChatFormatting.AQUA));
         tooltipAdder.accept(Component.literal("• Pre-equipped with Creative Storage Drives & All Modules").withStyle(ChatFormatting.AQUA));
         tooltipAdder.accept(Component.literal("• Zero Power Cost for All Operations").withStyle(ChatFormatting.GREEN));

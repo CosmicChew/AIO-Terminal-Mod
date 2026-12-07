@@ -2,6 +2,7 @@ package com.cosmicchew.terminalmod.block.entity;
 
 import com.cosmicchew.terminalmod.init.ModBlockEntities;
 import com.cosmicchew.terminalmod.item.AioMekArmorItem;
+import com.cosmicchew.terminalmod.item.AioMekSwordItem;
 import com.cosmicchew.terminalmod.menu.AioWorkbenchMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
@@ -45,7 +46,7 @@ public class AioWorkbenchBlockEntity extends BlockEntity implements MenuProvider
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.terminalmod.aio_workbench");
+        return Component.translatable("block.aioterminalmod.aio_workbench");
     }
 
     @Nullable
@@ -104,7 +105,8 @@ public class AioWorkbenchBlockEntity extends BlockEntity implements MenuProvider
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        return slot == SLOT_SUIT && stack.getItem() instanceof AioMekArmorItem;
+        return slot == SLOT_SUIT
+                && (stack.getItem() instanceof AioMekArmorItem || stack.getItem() instanceof AioMekSwordItem);
     }
 
     @Override

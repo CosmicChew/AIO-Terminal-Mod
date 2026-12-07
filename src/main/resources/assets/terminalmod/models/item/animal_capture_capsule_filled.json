@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "terminalmod:item/animal_capture_capsule_filled"
-  }
-}

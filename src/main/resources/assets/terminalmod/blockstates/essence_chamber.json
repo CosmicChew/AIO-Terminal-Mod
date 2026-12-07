@@ -1,8 +1,0 @@
-{
-  "variants": {
-    "facing=north": { "model": "terminalmod:block/essence_chamber" },
-    "facing=east": { "model": "terminalmod:block/essence_chamber", "y": 90 },
-    "facing=south": { "model": "terminalmod:block/essence_chamber", "y": 180 },
-    "facing=west": { "model": "terminalmod:block/essence_chamber", "y": 270 }
-  }
-}

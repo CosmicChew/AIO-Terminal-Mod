@@ -1,0 +1,47 @@
+{
+  "parent": "aioterminalmod:power/craft_generator",
+  "display": {
+    "icon": {
+      "id": "aioterminalmod:fluid_tank"
+    },
+    "title": {
+      "translate": "advancements.aioterminalmod.multiblock_tank.title"
+    },
+    "description": {
+      "translate": "advancements.aioterminalmod.multiblock_tank.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_tank": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "aioterminalmod:fluid_tank"
+          }
+        ]
+      }
+    },
+    "has_valve": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "aioterminalmod:tank_valve"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_tank",
+      "has_valve"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

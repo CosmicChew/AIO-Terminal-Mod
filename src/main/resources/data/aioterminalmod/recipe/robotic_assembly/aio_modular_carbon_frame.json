@@ -1,0 +1,1 @@
+{ "type": "aioterminalmod:robotic_assembly", "ingredients": [ { "ingredient": "aioterminalmod:aio_smart_titanium_plating", "count": 2 }, { "ingredient": "aioterminalmod:aio_industrial_carbon_cable", "count": 4 } ], "result": { "id": "aioterminalmod:aio_modular_carbon_frame", "count": 2 }, "processing_time": 140, "energy": 18000 }

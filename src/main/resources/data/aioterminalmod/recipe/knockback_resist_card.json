@@ -1,0 +1,19 @@
+{
+    "type":  "minecraft:crafting_shaped",
+    "category":  "equipment",
+    "key":  {
+                "C":  "aioterminalmod:basic_chip",
+                "S":  "minecraft:shield",
+                "T":  "#c:plates/titanium",
+                "A":  "minecraft:anvil"
+            },
+    "pattern":  [
+                    "TAT",
+                    "SCS",
+                    "TAT"
+                ],
+    "result":  {
+                   "id":  "aioterminalmod:knockback_resist_card",
+                   "count":  1
+               }
+}

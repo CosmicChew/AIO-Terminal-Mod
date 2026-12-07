@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public class TerminalSyncTask {
     private static final Set<TerminalMenu> ACTIVE_MENUS = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private static final ScheduledExecutorService SCHEDULER = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread thread = new Thread(r, "TerminalMod-MetadataSanityAuditThread");
+        Thread thread = new Thread(r, "aioterminalmod-MetadataSanityAuditThread");
         thread.setDaemon(true);
         return thread;
     });

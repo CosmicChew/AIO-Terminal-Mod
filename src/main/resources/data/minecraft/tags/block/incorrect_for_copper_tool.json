@@ -1,9 +1,9 @@
 {
   "replace": false,
   "values": [
-    "#terminalmod:needs_netherite_tool",
-    "#terminalmod:needs_titanium_drill",
-    "#terminalmod:needs_tungsten_drill",
-    "#terminalmod:needs_diamond_drill"
+    "#aioterminalmod:needs_netherite_tool",
+    "#aioterminalmod:needs_titanium_drill",
+    "#aioterminalmod:needs_tungsten_drill",
+    "#aioterminalmod:needs_diamond_drill"
   ]
 }

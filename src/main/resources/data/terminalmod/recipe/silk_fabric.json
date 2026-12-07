@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "key": { "#": "terminalmod:silk_thread" },
-  "pattern": [ "##", "##" ],
-  "result": { "id": "terminalmod:silk_fabric", "count": 1 }
-}

@@ -100,7 +100,7 @@ public class TerminalBlock extends Block implements EntityBlock {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof TerminalBlockEntity be) {
             com.cosmicchew.terminalmod.security.AccessRole role = be.getAccessRole(player);
             if (role != com.cosmicchew.terminalmod.security.AccessRole.OWNER && !(player.level().getServer() != null && player.level().getServer().getPlayerList().isOp(player.nameAndId()))) {
-                player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("gui.terminalmod.security.break_denied", be.getOwnerName()).withStyle(net.minecraft.ChatFormatting.RED));
+                player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("gui.aioterminalmod.security.break_denied", be.getOwnerName()).withStyle(net.minecraft.ChatFormatting.RED));
                 return false;
             }
         }

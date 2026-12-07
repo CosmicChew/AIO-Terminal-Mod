@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"building","pattern":["SBS","BTB","SBS"],"key":{"S":"#c:plates/steel","B":"#c:plates/lead","T":"aioterminalmod:basic_chip"},"result":{"id":"aioterminalmod:graphite_moderator","count":2}}

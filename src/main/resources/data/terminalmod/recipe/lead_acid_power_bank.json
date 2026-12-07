@@ -1,1 +1,0 @@
-{"type":"minecraft:crafting_shaped","category":"misc","pattern":["LRL","WCW","LRL"],"key":{"L":"#c:plates/lead","R":"terminalmod:rubber_sheet","W":"terminalmod:copper_wire","C":"terminalmod:transformer_core"},"result":{"id":"terminalmod:lead_acid_power_bank","count":1}}

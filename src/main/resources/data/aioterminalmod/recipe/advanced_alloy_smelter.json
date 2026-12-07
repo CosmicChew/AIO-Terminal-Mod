@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "M": "aioterminalmod:basic_alloy_smelter",
+    "I": "#c:plates/invar",
+    "W": "aioterminalmod:silicon_wafer",
+    "F": "#c:ingots/ferro_copper",
+    "E": "#c:ingots/electrum",
+    "C": "aioterminalmod:fiberglass_sheet",
+    "A": "#c:plates/aluminum",
+    "P": "aioterminalmod:polyethylene_sheet"
+  },
+  "pattern": [
+    "IAI",
+    "WME",
+    "FPC"
+  ],
+  "result": { "id": "aioterminalmod:advanced_alloy_smelter", "count": 1 }
+}

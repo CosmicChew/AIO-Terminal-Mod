@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "R": "#c:gems/ruby",
+    "B": "#c:plates/bronze",
+    "F": "aioterminalmod:ferro_copper_ingot",
+    "C": "aioterminalmod:basic_chip"
+  },
+  "pattern": [
+    " R ",
+    "FCF",
+    " B "
+  ],
+  "result": {
+    "id": "aioterminalmod:fire_aspect_module_chip",
+    "count": 1
+  }
+}

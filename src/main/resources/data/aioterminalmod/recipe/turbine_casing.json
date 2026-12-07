@@ -1,0 +1,17 @@
+﻿{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SLS",
+    "LIL",
+    "SLS"
+  ],
+  "key": {
+    "S": "aioterminalmod:steel_ingot",
+    "L": "aioterminalmod:lead_ingot",
+    "I": "minecraft:iron_block"
+  },
+  "result": {
+    "id": "aioterminalmod:turbine_casing",
+    "count": 4
+  }
+}

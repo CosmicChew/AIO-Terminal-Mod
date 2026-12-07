@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": "aioterminalmod:emerald_disk_drive",
+    "T": "minecraft:diamond"
+  },
+  "pattern": [
+    "TTT",
+    "TDT",
+    "TTT"
+  ],
+  "result": {
+    "id": "aioterminalmod:diamond_disk_drive"
+  }
+}

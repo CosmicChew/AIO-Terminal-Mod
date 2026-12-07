@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#aioterminalmod:has_crude_oil_surface",
+  "features": ["aioterminalmod:crude_oil_surface"],
+  "step": "lakes"
+}

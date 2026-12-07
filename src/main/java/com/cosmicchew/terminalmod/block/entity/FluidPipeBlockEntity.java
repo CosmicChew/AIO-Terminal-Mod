@@ -406,7 +406,7 @@ public class FluidPipeBlockEntity extends BlockEntity implements MenuProvider {
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("gui.terminalmod.fluid_pipe");
+        return Component.translatable("gui.aioterminalmod.fluid_pipe");
     }
 
     @Nullable

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": "minecraft:redstone",
+    "B": "minecraft:blaze_powder",
+    "M": "aioterminalmod:modular_card",
+    "G": "minecraft:gold_ingot"
+  },
+  "pattern": [
+    " R ",
+    "BMB",
+    " G "
+  ],
+  "result": {
+    "id": "aioterminalmod:generator_speed_upgrade"
+  }
+}

@@ -14,12 +14,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -47,11 +49,16 @@ import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.event.entity.living.ArmorHurtEvent;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Event hooks for the AIO Mek Suit:
@@ -82,6 +89,8 @@ public final class MekSuitEventHandler {
             Identifier.fromNamespaceAndPath(TerminalMod.MODID, "mek_suit_waypoint_stealth");
     private static final Identifier MOD_STEP_UP =
             Identifier.fromNamespaceAndPath(TerminalMod.MODID, "mek_suit_step_up");
+    private static final Identifier MOD_LUCK =
+            Identifier.fromNamespaceAndPath(TerminalMod.MODID, "mek_suit_luck");
 
     private MekSuitEventHandler() {}
 
@@ -97,7 +106,6 @@ public final class MekSuitEventHandler {
         gameBus.addListener(MekSuitEventHandler::onLivingChangeTarget);
     }
 
-    /** Fire Resist Card is valid in EITHER Chestplate or Boots. */
     public static boolean isTrueInvisibilityActive(Player player) {
         ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
         if (!(chest.getItem() instanceof AioMekArmorItem)) return false;
@@ -107,13 +115,13 @@ public final class MekSuitEventHandler {
         return player.getAbilities().instabuild || AioMekArmorItem.getTotalSuitEnergy(player) >= cost;
     }
 
-    private static void onLivingVisibility(net.neoforged.neoforge.event.entity.living.LivingEvent.LivingVisibilityEvent event) {
+    private static void onLivingVisibility(LivingEvent.LivingVisibilityEvent event) {
         if (event.getEntity() instanceof Player player && isTrueInvisibilityActive(player)) {
             event.modifyVisibility(0.0);
         }
     }
 
-    private static void onLivingChangeTarget(net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent event) {
+    private static void onLivingChangeTarget(LivingChangeTargetEvent event) {
         if (event.getNewAboutToBeSetTarget() instanceof Player player && isTrueInvisibilityActive(player)) {
             event.setCanceled(true);
         }
@@ -137,7 +145,7 @@ public final class MekSuitEventHandler {
         if (player.level().isClientSide()) return;
         if (event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
 
-        // Fire Resist Card (Chestplate or Boots): completely neutralize fire & lava damage
+        // Fire Resist Card (Chestplate): completely neutralize fire & lava damage
         if (event.getSource().is(DamageTypeTags.IS_FIRE)) {
             if (isFireResistActive(player)) {
                 player.clearFire();
@@ -147,7 +155,7 @@ public final class MekSuitEventHandler {
             // Also protect against surface lava heat while walking on top of lava with Liquid Walking (Boots)
             if (AioMekArmorItem.isUpgradeEnabledInSlot(player, EquipmentSlot.FEET, MekSuitUpgrade.LIQUID_WALKING)
                     && !player.isShiftKeyDown()
-                    && isStandingOnLiquid(player, true)) {
+                    && isStandingOnLava(player)) {
                 player.clearFire();
                 event.setCanceled(true);
             }
@@ -162,7 +170,7 @@ public final class MekSuitEventHandler {
         float damage = event.getNewDamage();
         if (damage <= 0.0F) return;
 
-        // Fire Resist Card safeguard (Chestplate or Boots)
+        // Fire Resist Card safeguard (Chestplate)
         if (event.getSource().is(DamageTypeTags.IS_FIRE) && isFireResistActive(player)) {
             player.clearFire();
             event.setNewDamage(0.0F);
@@ -259,7 +267,7 @@ public final class MekSuitEventHandler {
         if (maxPerTick <= 0) return;
 
         // Collect supplying suit pieces that meet the Solar-or-higher tier gate
-        java.util.List<ItemStack> suppliers = new java.util.ArrayList<>(4);
+        List<ItemStack> suppliers = new ArrayList<>(4);
         long totalSupplierFe = 0L;
         for (EquipmentSlot slot : AioMekArmorItem.ARMOR_SLOTS) {
             ItemStack piece = player.getItemBySlot(slot);
@@ -404,7 +412,7 @@ public final class MekSuitEventHandler {
             tickAutoFeed(player);
         }
 
-        // --- CHESTPLATE or BOOTS: Fire Resist ---
+        // --- CHESTPLATE: Fire Resist ---
         if (isFireResistActive(player)) {
             if (player.isOnFire()) {
                 player.clearFire();
@@ -454,6 +462,25 @@ public final class MekSuitEventHandler {
             }
         }
 
+        // --- HELMET: Luck Module Chip (+10.0 Luck attribute, 40 FE/t) ---
+        boolean luckRequested = AioMekArmorItem.isUpgradeEnabledInSlot(player, EquipmentSlot.HEAD, MekSuitUpgrade.LUCK);
+        boolean luckActive = false;
+        if (luckRequested) {
+            if (player.getAbilities().instabuild) {
+                luckActive = true;
+            } else if (AioMekArmorItem.getTotalSuitEnergy(player) >= 40) {
+                luckActive = AioMekArmorItem.consumeSuitEnergy(player, 40) >= 40;
+            }
+        }
+        syncTransientModifier(player, Attributes.LUCK, MOD_LUCK,
+                luckActive, 10.0, AttributeModifier.Operation.ADD_VALUE);
+
+        // --- HELMET: Telemetry Visor Chip (5 FE/t) ---
+        if (AioMekArmorItem.isUpgradeEnabledInSlot(player, EquipmentSlot.HEAD, MekSuitUpgrade.TELEMETRY_VISOR)
+                && !player.getAbilities().instabuild) {
+            AioMekArmorItem.consumeSuitEnergy(player, 5);
+        }
+
         // --- LEGGINGS: Speed (1x to 10x selectable in Suit Terminal UI) ---
         boolean speedEnabled = AioMekArmorItem.isUpgradeEnabledInSlot(player, EquipmentSlot.LEGS, MekSuitUpgrade.SPEED);
         int speedLevel = AioMekArmorItem.getSuitSpeedLevel(player);
@@ -467,7 +494,7 @@ public final class MekSuitEventHandler {
                 stepUpEnabled, 0.65, AttributeModifier.Operation.ADD_VALUE);
 
         // --- BOOTS: Soul Speed III on Soul Sand / Soul Soil ---
-        boolean onSoulBlock = player.level().getBlockState(player.getBlockPosBelowThatAffectsMyMovement()).is(net.minecraft.tags.BlockTags.SOUL_SPEED_BLOCKS);
+        boolean onSoulBlock = player.level().getBlockState(player.getBlockPosBelowThatAffectsMyMovement()).is(BlockTags.SOUL_SPEED_BLOCKS);
         boolean soulSpeedActive = onSoulBlock && AioMekArmorItem.isUpgradeEnabledInSlot(player, EquipmentSlot.FEET, MekSuitUpgrade.SOUL_SPEED);
         syncTransientModifier(player, Attributes.MOVEMENT_SPEED, MOD_SOUL_SPEED,
                 soulSpeedActive, 0.0615, AttributeModifier.Operation.ADD_VALUE);
@@ -495,7 +522,7 @@ public final class MekSuitEventHandler {
                     trueInvisActive = true;
                     if (player.tickCount % 5 == 0) {
                         AABB scan = player.getBoundingBox().inflate(32.0);
-                        for (net.minecraft.world.entity.Mob mob : player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, scan)) {
+                        for (Mob mob : player.level().getEntitiesOfClass(Mob.class, scan)) {
                             if (mob.getTarget() == player) {
                                 mob.setTarget(null);
                             }
@@ -739,15 +766,13 @@ public final class MekSuitEventHandler {
         }
     }
 
-    private static boolean isStandingOnLiquid(Player player, boolean lavaOnly) {
+    private static boolean isStandingOnLava(Player player) {
         Level level = player.level();
-        BlockPos feet = BlockPos.containing(player.getX(), player.getY() - 0.15, player.getZ());
-        FluidState fluid = level.getFluidState(feet);
+        FluidState fluid = level.getFluidState(BlockPos.containing(player.getX(), player.getY() - 0.15, player.getZ()));
         if (fluid.isEmpty()) {
             fluid = level.getFluidState(player.blockPosition());
         }
-        if (fluid.isEmpty()) return false;
-        return lavaOnly ? fluid.is(FluidTags.LAVA) : (fluid.is(FluidTags.WATER) || fluid.is(FluidTags.LAVA));
+        return fluid.is(FluidTags.LAVA);
     }
 
     private static void onHarvestCheck(PlayerEvent.HarvestCheck event) {

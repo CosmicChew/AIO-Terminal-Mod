@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "aioterminalmod:block/energy_cell_top",
+    "bottom": "aioterminalmod:block/energy_cell_bottom",
+    "side": "aioterminalmod:block/energy_cell_side",
+    "front": "aioterminalmod:block/energy_cell_front_4",
+    "particle": "aioterminalmod:block/energy_cell_side"
+  }
+}

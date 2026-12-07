@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "charging=false": { "model": "aioterminalmod:block/basic_charge_station_plate" },
+    "charging=true":  { "model": "aioterminalmod:block/basic_charge_station_plate_on" }
+  }
+}

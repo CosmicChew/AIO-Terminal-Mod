@@ -1,0 +1,23 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "aioterminalmod:block/charge_plate_top_advanced_on",
+    "top": "aioterminalmod:block/charge_plate_top_advanced_on",
+    "side": "aioterminalmod:block/charge_plate_side_advanced",
+    "bottom": "aioterminalmod:block/machine_top_advanced"
+  },
+  "elements": [
+    {
+      "from": [1, 0, 1],
+      "to": [15, 2, 15],
+      "faces": {
+        "down":  { "texture": "#bottom", "cullface": "down" },
+        "up":    { "texture": "#top" },
+        "north": { "uv": [1, 14, 15, 16], "texture": "#side" },
+        "south": { "uv": [1, 14, 15, 16], "texture": "#side" },
+        "west":  { "uv": [1, 14, 15, 16], "texture": "#side" },
+        "east":  { "uv": [1, 14, 15, 16], "texture": "#side" }
+      }
+    }
+  ]
+}

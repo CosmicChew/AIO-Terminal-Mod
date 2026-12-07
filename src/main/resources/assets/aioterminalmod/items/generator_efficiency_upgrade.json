@@ -1,0 +1,6 @@
+{
+    "model":  {
+                  "model":  "aioterminalmod:item/generator_efficiency_upgrade",
+                  "type":  "minecraft:model"
+              }
+}

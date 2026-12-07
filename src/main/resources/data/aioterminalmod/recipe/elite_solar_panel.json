@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "#c:plates/titanium",
+    "G": "#c:gems/sapphire",
+    "T": "#c:plates/titanium",
+    "M": "aioterminalmod:advanced_solar_panel",
+    "B": "aioterminalmod:polycarbonate_plate",
+    "C": "aioterminalmod:carbon_plate"
+  },
+  "pattern": [
+    "TCT",
+    "GMB",
+    "PCP"
+  ],
+  "result": { "id": "aioterminalmod:elite_solar_panel", "count": 1 }
+}

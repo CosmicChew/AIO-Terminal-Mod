@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "facing=north,lit=false": { "model": "aioterminalmod:block/basic_distillation_refinery" },
+    "facing=east,lit=false":  { "model": "aioterminalmod:block/basic_distillation_refinery", "y": 90 },
+    "facing=south,lit=false": { "model": "aioterminalmod:block/basic_distillation_refinery", "y": 180 },
+    "facing=west,lit=false":  { "model": "aioterminalmod:block/basic_distillation_refinery", "y": 270 },
+    "facing=north,lit=true":  { "model": "aioterminalmod:block/basic_distillation_refinery_on" },
+    "facing=east,lit=true":   { "model": "aioterminalmod:block/basic_distillation_refinery_on", "y": 90 },
+    "facing=south,lit=true":  { "model": "aioterminalmod:block/basic_distillation_refinery_on", "y": 180 },
+    "facing=west,lit=true":   { "model": "aioterminalmod:block/basic_distillation_refinery_on", "y": 270 }
+  }
+}

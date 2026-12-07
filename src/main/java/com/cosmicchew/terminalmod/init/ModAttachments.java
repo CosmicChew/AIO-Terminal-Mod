@@ -1,0 +1,29 @@
+package com.cosmicchew.terminalmod.init;
+
+import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.radiation.ChunkRadiationSavedData;
+import com.mojang.serialization.Codec;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+
+import java.util.function.Supplier;
+
+public final class ModAttachments {
+    private ModAttachments() {}
+
+    public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
+            DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, TerminalMod.MODID);
+
+    public static final Supplier<AttachmentType<Integer>> RADIATION_DOSE = ATTACHMENTS.register(
+            "radiation_dose",
+            () -> AttachmentType.builder(() -> 0).serialize(Codec.INT.fieldOf("dose_msv")).build()
+    );
+
+    public static final Supplier<AttachmentType<ChunkRadiationSavedData>> CHUNK_RADIATION = ATTACHMENTS.register(
+            "chunk_radiation",
+            () -> AttachmentType.builder(ChunkRadiationSavedData::new)
+                    .serialize(ChunkRadiationSavedData.CODEC.fieldOf("chunks"))
+                    .build()
+    );
+}

@@ -18,23 +18,32 @@ public record MachineRecipeInput(
         int machineTierIndex
 ) implements RecipeInput {
 
+    public MachineRecipeInput {
+        items = items != null ? items : List.of();
+        fluids = fluids != null ? fluids : List.of();
+    }
+
     @Override
     public ItemStack getItem(int index) {
-        return index >= 0 && index < items.size() ? items.get(index) : ItemStack.EMPTY;
+        return items != null && index >= 0 && index < items.size() ? items.get(index) : ItemStack.EMPTY;
     }
 
     @Override
     public int size() {
-        return items.size();
+        return items != null ? items.size() : 0;
     }
 
     @Override
     public boolean isEmpty() {
-        for (ItemStack stack : items) {
-            if (!stack.isEmpty()) return false;
+        if (items != null) {
+            for (ItemStack stack : items) {
+                if (!stack.isEmpty()) return false;
+            }
         }
-        for (FluidStack fluid : fluids) {
-            if (!fluid.isEmpty()) return false;
+        if (fluids != null) {
+            for (FluidStack fluid : fluids) {
+                if (!fluid.isEmpty()) return false;
+            }
         }
         return true;
     }

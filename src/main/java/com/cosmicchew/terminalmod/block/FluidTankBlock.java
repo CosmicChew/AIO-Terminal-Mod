@@ -111,13 +111,22 @@ public class FluidTankBlock extends Block implements EntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (level.getBlockEntity(pos) instanceof FluidTankBlockEntity tankBe) {
             if (!level.isClientSide()) {
+                if (tankBe.isCreative() && player.isShiftKeyDown()) {
+                    tankBe.clearCreativeTank();
+                    player.sendSystemMessage(Component.literal("§dCreative Fluid Tank: §7Cleared (Empty)"));
+                    return InteractionResult.SUCCESS;
+                }
+                String fluidName = tankBe.getLockedFluid() == Fluids.EMPTY
+                        ? "Empty"
+                        : BuiltInRegistries.FLUID.getKey(tankBe.getLockedFluid()).getPath();
+                if (tankBe.isCreative()) {
+                    player.sendSystemMessage(Component.literal("§dCreative Fluid Tank: §dCreative (Infinite) §7[§e" + fluidName + "§7]"));
+                    return InteractionResult.SUCCESS;
+                }
                 long bAmount = tankBe.getStoredAmount() / 1000L;
                 long bCap = tankBe.getCapacity() / 1000L;
                 long mBAmount = tankBe.getStoredAmount();
                 long mBCap = tankBe.getCapacity();
-                String fluidName = tankBe.getLockedFluid() == Fluids.EMPTY
-                        ? "Empty"
-                        : BuiltInRegistries.FLUID.getKey(tankBe.getLockedFluid()).getPath();
                 player.sendSystemMessage(Component.literal("§3" + tier.getDisplayName() + " ("
                         + tankBe.getMultiblockWidth() + "x" + tankBe.getMultiblockDepth() + "x" + tankBe.getMultiblockHeight()
                         + "): §b" + String.format(java.util.Locale.US, "%,d", mBAmount) + " §7/ §f"
@@ -131,16 +140,27 @@ public class FluidTankBlock extends Block implements EntityBlock {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
         if (level.getBlockEntity(pos) instanceof FluidTankBlockEntity tankBe) {
+            if (tankBe.isCreative() && com.cosmicchew.terminalmod.security.NetworkSecurityHelper.isWrench(stack)) {
+                if (!level.isClientSide()) {
+                    tankBe.clearCreativeTank();
+                    player.sendSystemMessage(Component.literal("§dCreative Fluid Tank: §7Cleared (Empty)"));
+                }
+                return InteractionResult.SUCCESS;
+            }
             IFluidHandler handler = tankBe.getFluidHandler(hitResult.getDirection());
 
             if (handler != null && net.neoforged.neoforge.fluids.FluidUtil.interactWithFluidHandler(player, hand, handler)) {
                 if (!level.isClientSide()) {
-                    long bAmount = tankBe.getStoredAmount() / 1000L;
-                    long bCap = tankBe.getCapacity() / 1000L;
                     String fluidName = tankBe.getLockedFluid() == Fluids.EMPTY
                             ? "Empty"
                             : BuiltInRegistries.FLUID.getKey(tankBe.getLockedFluid()).getPath();
-                    player.sendSystemMessage(Component.literal("§3" + tier.getDisplayName() + ": §b" + bAmount + " §7/ §f" + bCap + " Buckets §7[§e" + fluidName + "§7]"));
+                    if (tankBe.isCreative()) {
+                        player.sendSystemMessage(Component.literal("§dCreative Fluid Tank: §dCreative (Infinite) §7[§e" + fluidName + "§7]"));
+                    } else {
+                        long bAmount = tankBe.getStoredAmount() / 1000L;
+                        long bCap = tankBe.getCapacity() / 1000L;
+                        player.sendSystemMessage(Component.literal("§3" + tier.getDisplayName() + ": §b" + bAmount + " §7/ §f" + bCap + " Buckets §7[§e" + fluidName + "§7]"));
+                    }
                 }
                 return InteractionResult.SUCCESS;
             }
@@ -148,10 +168,14 @@ public class FluidTankBlock extends Block implements EntityBlock {
             // Inspect tank contents when clicking without a fluid container (container handling is done via FluidUtil above)
             if (handler != null && !player.isShiftKeyDown() && net.neoforged.neoforge.fluids.FluidUtil.getFluidHandler(stack).isEmpty()) {
                 if (!level.isClientSide()) {
-                    long bAmount = tankBe.getStoredAmount() / 1000L;
-                    long bCap = tankBe.getCapacity() / 1000L;
                     String fluidName = tankBe.getLockedFluid() == Fluids.EMPTY ? "Empty" : new FluidStack(tankBe.getLockedFluid(), 1).getHoverName().getString();
-                    player.sendSystemMessage(Component.literal("§3" + tier.getDisplayName() + ": §b" + bAmount + " §7/ §f" + bCap + " Buckets §7[§e" + fluidName + "§7]"));
+                    if (tankBe.isCreative()) {
+                        player.sendSystemMessage(Component.literal("§dCreative Fluid Tank: §dCreative (Infinite) §7[§e" + fluidName + "§7]"));
+                    } else {
+                        long bAmount = tankBe.getStoredAmount() / 1000L;
+                        long bCap = tankBe.getCapacity() / 1000L;
+                        player.sendSystemMessage(Component.literal("§3" + tier.getDisplayName() + ": §b" + bAmount + " §7/ §f" + bCap + " Buckets §7[§e" + fluidName + "§7]"));
+                    }
                 }
                 return InteractionResult.SUCCESS;
             }
@@ -161,7 +185,7 @@ public class FluidTankBlock extends Block implements EntityBlock {
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide()) {
+        if (!level.isClientSide() && !this.tier.isCreative()) {
             FluidTankMultiblock.onTankDestroyed(level, pos, state);
         }
         return super.playerWillDestroy(level, pos, state, player);
@@ -169,7 +193,7 @@ public class FluidTankBlock extends Block implements EntityBlock {
 
     @Override
     public void destroy(LevelAccessor level, BlockPos pos, BlockState state) {
-        if (level instanceof Level lvl && !lvl.isClientSide()) {
+        if (level instanceof Level lvl && !lvl.isClientSide() && !this.tier.isCreative()) {
             FluidTankMultiblock.onTankDestroyed(lvl, pos, state);
         }
         super.destroy(level, pos, state);
@@ -205,7 +229,9 @@ public class FluidTankBlock extends Block implements EntityBlock {
             if (level.getBlockEntity(pos) instanceof FluidTankBlockEntity tankBe) {
                 tankBe.loadFromItem(stack);
             }
-            FluidTankMultiblock.onTankPlaced(level, pos);
+            if (!this.tier.isCreative()) {
+                FluidTankMultiblock.onTankPlaced(level, pos);
+            }
         }
     }
 

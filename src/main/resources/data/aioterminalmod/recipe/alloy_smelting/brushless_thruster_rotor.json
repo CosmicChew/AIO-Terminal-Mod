@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:alloy_smelting",
+  "ingredients": [
+    { "ingredient": "#c:plates/titanium", "count": 2 },
+    { "ingredient": "aioterminalmod:copper_wire", "count": 4 },
+    { "ingredient": "aioterminalmod:rubber_sheet", "count": 2 }
+  ],
+  "result": { "id": "aioterminalmod:brushless_thruster_rotor", "count": 2 },
+  "processing_time": 160,
+  "energy": 6400,
+  "min_tier": 1
+}

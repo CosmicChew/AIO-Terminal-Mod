@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:raw_zinc"
+    "aioterminalmod:raw_zinc"
   ]
 }

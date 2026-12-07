@@ -1,0 +1,17 @@
+﻿{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CPC",
+    "PBP",
+    "CPC"
+  ],
+  "key": {
+    "C": "aioterminalmod:reactor_casing",
+    "P": "aioterminalmod:fluid_pipe",
+    "B": "minecraft:bucket"
+  },
+  "result": {
+    "id": "aioterminalmod:reactor_steam_port",
+    "count": 1
+  }
+}

@@ -1,5 +1,0 @@
-{
-  "parent": "minecraft:block/leaves",
-  "render_type": "minecraft:cutout",
-  "textures": { "all": "terminalmod:block/rubber_leaves" }
-}

@@ -24,7 +24,7 @@ public class CrushingRecipeCategory implements IRecipeCategory<CrushingRecipe> {
     private final Component title;
 
     public CrushingRecipeCategory(IGuiHelper guiHelper) {
-        this.title = Component.translatable("block.terminalmod.basic_crusher");
+        this.title = Component.translatable("block.aioterminalmod.basic_crusher");
         this.icon = guiHelper.createDrawableItemLike(ModItems.BASIC_CRUSHER_BLOCK_ITEM.get());
         this.background = guiHelper.createBlankDrawable(120, 44);
         this.animatedArrow = guiHelper.createAnimatedRecipeArrow(100);

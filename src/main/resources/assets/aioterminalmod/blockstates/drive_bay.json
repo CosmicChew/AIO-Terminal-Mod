@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "aioterminalmod:block/drive_bay"
+    },
+    "facing=east": {
+      "model": "aioterminalmod:block/drive_bay",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "aioterminalmod:block/drive_bay",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "aioterminalmod:block/drive_bay",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,1 @@
+{ "type": "aioterminalmod:slicing", "input": { "ingredient": "aioterminalmod:aio_osmium_ingot", "count": 1 }, "result": { "id": "aioterminalmod:aio_osmium_plate", "count": 1 }, "processing_time": 100, "energy": 2400 }

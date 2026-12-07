@@ -1,7 +1,0 @@
-{
-  "type": "terminalmod:slicing",
-  "input": { "ingredient": "terminalmod:polyethylene_sheet", "count": 2 },
-  "result": { "id": "terminalmod:polycarbonate_plate", "count": 1 },
-  "processing_time": 120,
-  "energy": 2400
-}

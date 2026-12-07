@@ -1,0 +1,47 @@
+{
+  "parent": "aioterminalmod:root",
+  "display": {
+    "icon": {
+      "id": "aioterminalmod:copper_disk_drive"
+    },
+    "title": {
+      "translate": "advancements.aioterminalmod.copper_drive.title"
+    },
+    "description": {
+      "translate": "advancements.aioterminalmod.copper_drive.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_copper_drive": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "aioterminalmod:copper_disk_drive"
+          }
+        ]
+      }
+    },
+    "has_copper_fluid_drive": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "aioterminalmod:copper_fluid_drive"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_copper_drive",
+      "has_copper_fluid_drive"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

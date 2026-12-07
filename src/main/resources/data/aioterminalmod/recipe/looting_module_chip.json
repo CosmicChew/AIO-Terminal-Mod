@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "P": "#c:gems/sapphire",
+    "E": "#c:plates/electrum",
+    "M": "aioterminalmod:micro_servo",
+    "A": "aioterminalmod:basic_chip"
+  },
+  "pattern": [
+    " P ",
+    "MAM",
+    " E "
+  ],
+  "result": {
+    "id": "aioterminalmod:looting_module_chip",
+    "count": 1
+  }
+}

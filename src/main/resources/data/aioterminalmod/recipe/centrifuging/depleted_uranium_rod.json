@@ -1,0 +1,11 @@
+﻿{
+  "type": "aioterminalmod:centrifuging",
+  "item_input": { "ingredient": "aioterminalmod:depleted_uranium_rod", "count": 1 },
+  "item_outputs": [
+    { "item": { "id": "aioterminalmod:reprocessed_uranium_ingot", "count": 1 }, "chance": 0.85 },
+    { "item": { "id": "aioterminalmod:plutonium_pellet", "count": 1 }, "chance": 0.55 },
+    { "item": { "id": "aioterminalmod:lead_dust", "count": 1 }, "chance": 0.80 }
+  ],
+  "processing_time": 180,
+  "energy": 4800
+}

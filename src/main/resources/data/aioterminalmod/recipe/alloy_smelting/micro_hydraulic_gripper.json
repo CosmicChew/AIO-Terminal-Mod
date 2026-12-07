@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:alloy_smelting",
+  "ingredients": [
+    { "ingredient": "aioterminalmod:hydraulic_actuator", "count": 2 },
+    { "ingredient": "#c:plates/titanium", "count": 2 },
+    { "ingredient": "aioterminalmod:rubber_sheet", "count": 2 }
+  ],
+  "result": { "id": "aioterminalmod:micro_hydraulic_gripper", "count": 1 },
+  "processing_time": 180,
+  "energy": 8000,
+  "min_tier": 1
+}

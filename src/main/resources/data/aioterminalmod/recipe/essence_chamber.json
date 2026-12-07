@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "T": "#c:ingots/tin",
+    "I": "minecraft:iron_ingot",
+    "G": "minecraft:glass",
+    "A": "minecraft:amethyst_shard",
+    "B": "aioterminalmod:basic_chip",
+    "S": "minecraft:smooth_stone"
+  },
+  "pattern": [
+    "TGT",
+    "ABA",
+    "SIS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "aioterminalmod:essence_chamber"
+  }
+}

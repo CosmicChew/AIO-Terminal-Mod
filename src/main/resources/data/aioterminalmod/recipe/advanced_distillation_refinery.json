@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IWI",
+    "AMA",
+    "FGA"
+  ],
+  "key": {
+    "I": "#c:plates/invar",
+    "W": "#c:wafers/silicon",
+    "A": "#c:plates/aluminum",
+    "M": "aioterminalmod:basic_distillation_refinery",
+    "F": "#c:ingots/ferro_copper",
+    "G": "#c:sheets/fiberglass"
+  },
+  "result": { "id": "aioterminalmod:advanced_distillation_refinery", "count": 1 }
+}

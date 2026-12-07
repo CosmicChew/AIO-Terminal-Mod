@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "aioterminalmod:item/sharpness_module_chip"
+  }
+}

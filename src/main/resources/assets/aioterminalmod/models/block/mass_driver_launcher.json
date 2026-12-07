@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "aioterminalmod:block/mass_driver_launcher_top",
+    "side": "aioterminalmod:block/mass_driver_side",
+    "front": "aioterminalmod:block/mass_driver_launcher_front"
+  }
+}

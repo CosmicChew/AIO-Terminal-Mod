@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 0.5,
+  "ingredient": "aioterminalmod:zinc_dust",
+  "result": {
+    "count": 1,
+    "id": "aioterminalmod:zinc_ingot"
+  }
+}

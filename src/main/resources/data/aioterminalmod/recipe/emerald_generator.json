@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": "#c:storage_blocks/emerald",
+    "P": "minecraft:ender_pearl",
+    "O": "minecraft:obsidian",
+    "X": "aioterminalmod:gold_generator"
+  },
+  "pattern": [
+    "EPE",
+    "OXO",
+    "EPE"
+  ],
+  "result": {
+    "id": "aioterminalmod:emerald_generator"
+  }
+}

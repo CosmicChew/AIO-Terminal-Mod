@@ -1,0 +1,19 @@
+﻿{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:special",
+        "base": "aioterminalmod:item/creative_fluid_tank",
+        "model": {
+          "type": "aioterminalmod:fluid_tank"
+        }
+      },
+      {
+        "type": "minecraft:model",
+        "model": "aioterminalmod:item/creative_fluid_tank"
+      }
+    ]
+  }
+}
+

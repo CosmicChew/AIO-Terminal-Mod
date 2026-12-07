@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:tin_ore",
-    "terminalmod:deepslate_tin_ore"
+    "aioterminalmod:tin_ore",
+    "aioterminalmod:deepslate_tin_ore"
   ]
 }

@@ -11,7 +11,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 public record TerminalMagnetTogglePayload(int containerId, int mode) implements CustomPacketPayload {
     public static final Type<TerminalMagnetTogglePayload> TYPE =
-            new Type<>(Identifier.fromNamespaceAndPath("terminalmod", "magnet_toggle"));
+            new Type<>(Identifier.fromNamespaceAndPath("aioterminalmod", "magnet_toggle"));
 
     public static final StreamCodec<ByteBuf, TerminalMagnetTogglePayload> STREAM_CODEC =
             StreamCodec.composite(

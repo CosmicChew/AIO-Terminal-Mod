@@ -402,7 +402,8 @@ public class ModItems {
     // Logistics Block Items
     public static final DeferredItem<com.cosmicchew.terminalmod.item.FluidTankItem> FLUID_TANK_ITEM = ITEMS.registerItem(
             "fluid_tank",
-            p -> new com.cosmicchew.terminalmod.item.FluidTankItem(ModBlocks.FLUID_TANK.get(), p)
+            p -> new com.cosmicchew.terminalmod.item.FluidTankItem(ModBlocks.FLUID_TANK.get(), p),
+            Item.Properties::useBlockDescriptionPrefix
     );
 
     public static final DeferredItem<com.cosmicchew.terminalmod.item.FluidTankItem> COPPER_FLUID_TANK_ITEM = ITEMS.registerItem(
@@ -436,6 +437,12 @@ public class ModItems {
             Item.Properties::fireResistant
     );
 
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.FluidTankItem> CREATIVE_FLUID_TANK_ITEM = ITEMS.registerItem(
+            "creative_fluid_tank",
+            p -> new com.cosmicchew.terminalmod.item.FluidTankItem(ModBlocks.CREATIVE_FLUID_TANK.get(), p),
+            p -> p.useBlockDescriptionPrefix().rarity(net.minecraft.world.item.Rarity.EPIC).stacksTo(1).fireResistant()
+    );
+
     public static final DeferredItem<BlockItem> FLUID_PIPE_ITEM = ITEMS.registerSimpleBlockItem(
             "fluid_pipe",
             ModBlocks.FLUID_PIPE
@@ -450,7 +457,7 @@ public class ModItems {
                                             java.util.function.Consumer<net.minecraft.network.chat.Component> tooltipAdder,
                                             net.minecraft.world.item.TooltipFlag flag) {
                     super.appendHoverText(stack, context, display, tooltipAdder, flag);
-                    tooltipAdder.accept(net.minecraft.network.chat.Component.translatable("tooltip.terminalmod.item_pipe.storage_bus")
+                    tooltipAdder.accept(net.minecraft.network.chat.Component.translatable("tooltip.aioterminalmod.item_pipe.storage_bus")
                             .withStyle(net.minecraft.ChatFormatting.AQUA));
                 }
             },
@@ -460,12 +467,14 @@ public class ModItems {
     // Generator Block Items
     public static final DeferredItem<com.cosmicchew.terminalmod.item.GeneratorBlockItem> TERMINAL_GENERATOR_ITEM = ITEMS.registerItem(
             "terminal_generator",
-            p -> new com.cosmicchew.terminalmod.item.GeneratorBlockItem(ModBlocks.TERMINAL_GENERATOR.get(), p)
+            p -> new com.cosmicchew.terminalmod.item.GeneratorBlockItem(ModBlocks.TERMINAL_GENERATOR.get(), p),
+            Item.Properties::useBlockDescriptionPrefix
     );
 
     public static final DeferredItem<com.cosmicchew.terminalmod.item.GeneratorBlockItem> FLUID_GENERATOR_ITEM = ITEMS.registerItem(
             "fluid_generator",
-            p -> new com.cosmicchew.terminalmod.item.GeneratorBlockItem(ModBlocks.FLUID_GENERATOR.get(), p)
+            p -> new com.cosmicchew.terminalmod.item.GeneratorBlockItem(ModBlocks.FLUID_GENERATOR.get(), p),
+            Item.Properties::useBlockDescriptionPrefix
     );
 
     public static final DeferredItem<com.cosmicchew.terminalmod.item.GeneratorBlockItem> COPPER_GENERATOR_ITEM = ITEMS.registerItem(
@@ -519,7 +528,7 @@ public class ModItems {
                                             java.util.function.Consumer<net.minecraft.network.chat.Component> tooltipAdder,
                                             net.minecraft.world.item.TooltipFlag flag) {
                     super.appendHoverText(stack, context, display, tooltipAdder, flag);
-                    tooltipAdder.accept(net.minecraft.network.chat.Component.translatable("tooltip.terminalmod.universal_cable.storage_bus")
+                    tooltipAdder.accept(net.minecraft.network.chat.Component.translatable("tooltip.aioterminalmod.universal_cable.storage_bus")
                             .withStyle(net.minecraft.ChatFormatting.AQUA));
                 }
             },
@@ -632,7 +641,14 @@ public class ModItems {
     // Phase 3: Tiered Powered Drills, Nuclear Fuel Rods, Solar Panels, Nuclear Reactors & Charge Station Plates
     public static final Map<DrillTier, DeferredItem<MiningDrillItem>> MINING_DRILLS = new EnumMap<>(DrillTier.class);
     public static final DeferredItem<Item> URANIUM_FUEL_ROD = ITEMS.registerItem("uranium_fuel_rod", Item::new, p -> p.stacksTo(16));
+    public static final DeferredItem<Item> REPROCESSED_URANIUM_ROD = ITEMS.registerItem("reprocessed_uranium_rod", Item::new, p -> p.stacksTo(16));
+    public static final DeferredItem<Item> MOX_FUEL_ROD = ITEMS.registerItem("mox_fuel_rod", Item::new, p -> p.stacksTo(16));
     public static final DeferredItem<Item> DEPLETED_URANIUM_ROD = ITEMS.registerItem("depleted_uranium_rod", Item::new, p -> p.stacksTo(16));
+    public static final DeferredItem<Item> NUCLEAR_WASTE = ITEMS.registerItem("nuclear_waste", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> PLUTONIUM_PELLET = ITEMS.registerItem("plutonium_pellet", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> REPROCESSED_URANIUM_INGOT = ITEMS.registerItem("reprocessed_uranium_ingot", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> ENRICHED_URANIUM_PELLET = ITEMS.registerItem("enriched_uranium_pellet", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> DEPLETED_URANIUM_INGOT = ITEMS.registerItem("depleted_uranium_ingot", Item::new, p -> p.stacksTo(64));
     public static final Map<MachineTier, DeferredItem<BlockItem>> SOLAR_PANEL_ITEMS = new EnumMap<>(MachineTier.class);
     public static final Map<MachineTier, DeferredItem<BlockItem>> NUCLEAR_REACTOR_ITEMS = new EnumMap<>(MachineTier.class);
     public static final Map<MachineTier, DeferredItem<BlockItem>> CHARGE_STATION_PLATE_ITEMS = new EnumMap<>(MachineTier.class);
@@ -802,11 +818,76 @@ public class ModItems {
             p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.INVISIBILITY, p),
             p -> p.stacksTo(1)
     );
+    public static final DeferredItem<MekSuitUpgradeCardItem> LUCK_MODULE_CHIP = ITEMS.registerItem(
+            "luck_module_chip",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.LUCK, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<MekSuitUpgradeCardItem> TELEMETRY_VISOR_CHIP = ITEMS.registerItem(
+            "telemetry_visor_chip",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.TELEMETRY_VISOR, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<MekSuitUpgradeCardItem> AIO_DIMENSIONAL_RIFT_CHIP = ITEMS.registerItem(
+            "aio_dimensional_rift_chip",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.DIMENSIONAL_RIFT, p),
+            p -> p.stacksTo(1)
+    );
 
     public static final java.util.List<DeferredItem<MekSuitUpgradeCardItem>> ALL_MEK_UPGRADE_CARDS = java.util.List.of(
             NIGHTVISION_CARD, WATERBREATHING_CARD, FIRE_RESIST_CARD,
             AUTO_FEED_CARD, KNOCKBACK_RESIST_CARD, CREATIVE_FLIGHT_CARD,
-            LIQUID_WALKING_CARD, SPEED_CARD, STEP_UP_CARD, SONAR_PULSE_CARD, STRENGTH_CARD, SOUL_SPEED_CARD, INVISIBILITY_CARD
+            LIQUID_WALKING_CARD, SPEED_CARD, STEP_UP_CARD, SONAR_PULSE_CARD, STRENGTH_CARD, SOUL_SPEED_CARD, INVISIBILITY_CARD, LUCK_MODULE_CHIP, TELEMETRY_VISOR_CHIP, AIO_DIMENSIONAL_RIFT_CHIP
+    );
+
+    // AIO Mek Sword & 7 Sword Enchantment Module Chips
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.AioMekSwordItem> AIO_MEK_SWORD = ITEMS.registerItem(
+            "aio_mek_sword",
+            com.cosmicchew.terminalmod.item.AioMekSwordItem::new,
+            p -> p.sword(com.cosmicchew.terminalmod.item.AioMekSwordItem.AIO_MEK_SWORD_MATERIAL, 4.0F, -2.4F)
+                    .fireResistant()
+                    .component(net.minecraft.core.component.DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem> SHARPNESS_MODULE_CHIP = ITEMS.registerItem(
+            "sharpness_module_chip",
+            p -> new com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem(com.cosmicchew.terminalmod.item.SwordEnchantModule.SHARPNESS, p),
+            p -> p.stacksTo(16)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem> SMITE_MODULE_CHIP = ITEMS.registerItem(
+            "smite_module_chip",
+            p -> new com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem(com.cosmicchew.terminalmod.item.SwordEnchantModule.SMITE, p),
+            p -> p.stacksTo(16)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem> BANE_OF_ARTHROPODS_MODULE_CHIP = ITEMS.registerItem(
+            "bane_of_arthropods_module_chip",
+            p -> new com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem(com.cosmicchew.terminalmod.item.SwordEnchantModule.BANE_OF_ARTHROPODS, p),
+            p -> p.stacksTo(16)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem> KNOCKBACK_MODULE_CHIP = ITEMS.registerItem(
+            "knockback_module_chip",
+            p -> new com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem(com.cosmicchew.terminalmod.item.SwordEnchantModule.KNOCKBACK, p),
+            p -> p.stacksTo(16)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem> FIRE_ASPECT_MODULE_CHIP = ITEMS.registerItem(
+            "fire_aspect_module_chip",
+            p -> new com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem(com.cosmicchew.terminalmod.item.SwordEnchantModule.FIRE_ASPECT, p),
+            p -> p.stacksTo(16)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem> LOOTING_MODULE_CHIP = ITEMS.registerItem(
+            "looting_module_chip",
+            p -> new com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem(com.cosmicchew.terminalmod.item.SwordEnchantModule.LOOTING, p),
+            p -> p.stacksTo(16)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem> SWEEPING_EDGE_MODULE_CHIP = ITEMS.registerItem(
+            "sweeping_edge_module_chip",
+            p -> new com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem(com.cosmicchew.terminalmod.item.SwordEnchantModule.SWEEPING_EDGE, p),
+            p -> p.stacksTo(16)
+    );
+
+    public static final java.util.List<DeferredItem<com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem>> ALL_SWORD_MODULE_CHIPS = java.util.List.of(
+            SHARPNESS_MODULE_CHIP, SMITE_MODULE_CHIP, BANE_OF_ARTHROPODS_MODULE_CHIP,
+            KNOCKBACK_MODULE_CHIP, FIRE_ASPECT_MODULE_CHIP, LOOTING_MODULE_CHIP, SWEEPING_EDGE_MODULE_CHIP
     );
 
     static {
@@ -1075,4 +1156,196 @@ public class ModItems {
     public static final DeferredItem<BlockItem> LITHIUM_ION_POWER_BANK_ITEM = ITEMS.registerSimpleBlockItem("lithium_ion_power_bank", ModBlocks.LITHIUM_ION_POWER_BANK);
     public static final DeferredItem<BlockItem> CRYO_SUPERCAP_BANK_ITEM = ITEMS.registerSimpleBlockItem("cryo_supercap_bank", ModBlocks.CRYO_SUPERCAP_BANK);
     public static final DeferredItem<BlockItem> TUNGSTEN_GRID_BANK_ITEM = ITEMS.registerSimpleBlockItem("tungsten_grid_bank", ModBlocks.TUNGSTEN_GRID_BANK);
+
+    // Robotic Sub-Components, Workstation & AIO Constructor Robot
+    public static final DeferredItem<Item> TITANIUM_DRONE_CHASSIS = ITEMS.registerItem("titanium_drone_chassis", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> BRUSHLESS_THRUSTER_ROTOR = ITEMS.registerItem("brushless_thruster_rotor", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> OPTICAL_LIDAR_SENSOR = ITEMS.registerItem("optical_lidar_sensor", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> POSITRONIC_LOGIC_CORE = ITEMS.registerItem("positronic_logic_core", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> PRECISION_SERVO_ACTUATOR = ITEMS.registerItem("precision_servo_actuator", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> MICRO_HYDRAULIC_GRIPPER = ITEMS.registerItem("micro_hydraulic_gripper", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> HIGH_DENSITY_FE_CELL = ITEMS.registerItem("high_density_fe_cell", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.RobotPowerCellItem> HIGH_DENSITY_LI_ION_CELL = ITEMS.registerItem(
+            "high_density_li_ion_cell",
+            p -> new com.cosmicchew.terminalmod.item.RobotPowerCellItem(com.cosmicchew.terminalmod.item.RobotPowerCellTier.LI_ION, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.RobotPowerCellItem> SOLID_STATE_GRAPHENE_CELL = ITEMS.registerItem(
+            "solid_state_graphene_cell",
+            p -> new com.cosmicchew.terminalmod.item.RobotPowerCellItem(com.cosmicchew.terminalmod.item.RobotPowerCellTier.GRAPHENE, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.RobotPowerCellItem> SUPERCAPACITOR_CRYO_CELL = ITEMS.registerItem(
+            "supercapacitor_cryo_cell",
+            p -> new com.cosmicchew.terminalmod.item.RobotPowerCellItem(com.cosmicchew.terminalmod.item.RobotPowerCellTier.CRYO_SUPERCAP, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.AioConstructorRobotItem> AIO_CONSTRUCTOR_ROBOT = ITEMS.registerItem(
+            "aio_constructor_robot",
+            com.cosmicchew.terminalmod.item.AioConstructorRobotItem::new,
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<BlockItem> ROBOTIC_CONSTRUCTOR_WORKSTATION_ITEM = ITEMS.registerSimpleBlockItem(
+            "robotic_constructor_workstation", ModBlocks.ROBOTIC_CONSTRUCTOR_WORKSTATION
+    );
+    public static final DeferredItem<BlockItem> SEISMIC_THUMPER_ITEM = ITEMS.registerSimpleBlockItem(
+            "seismic_thumper", ModBlocks.SEISMIC_THUMPER
+    );
+    public static final DeferredItem<BlockItem> DIRECTIONAL_CORE_DRILL_ITEM = ITEMS.registerSimpleBlockItem(
+            "directional_core_drill", ModBlocks.DIRECTIONAL_CORE_DRILL
+    );
+    public static final DeferredItem<BlockItem> MASS_DRIVER_LAUNCHER_ITEM = ITEMS.registerSimpleBlockItem(
+            "mass_driver_launcher", ModBlocks.MASS_DRIVER_LAUNCHER
+    );
+    public static final DeferredItem<BlockItem> MASS_DRIVER_CATCHER_ITEM = ITEMS.registerSimpleBlockItem(
+            "mass_driver_catcher", ModBlocks.MASS_DRIVER_CATCHER
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.TitaniumCargoPodItem> TITANIUM_CARGO_POD = ITEMS.registerItem(
+            "titanium_cargo_pod",
+            com.cosmicchew.terminalmod.item.TitaniumCargoPodItem::new,
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<BlockItem> IONOSPHERIC_LIGHTNING_SPIRE_ITEM = ITEMS.registerSimpleBlockItem(
+            "ionospheric_lightning_spire", ModBlocks.IONOSPHERIC_LIGHTNING_SPIRE
+    );
+    public static final DeferredItem<BlockItem> HOLOGRAPHIC_PROJECTOR_PYLON_ITEM = ITEMS.registerItem(
+            "holographic_projector_pylon",
+            props -> new BlockItem(ModBlocks.HOLOGRAPHIC_PROJECTOR_PYLON.get(), props) {
+                @Override
+                public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context,
+                                            net.minecraft.world.item.component.TooltipDisplay display,
+                                            java.util.function.Consumer<net.minecraft.network.chat.Component> tooltipAdder,
+                                            net.minecraft.world.item.TooltipFlag flag) {
+                    super.appendHoverText(stack, context, display, tooltipAdder, flag);
+                    tooltipAdder.accept(net.minecraft.network.chat.Component.translatable("tooltip.aioterminalmod.holographic_projector_pylon.line1")
+                            .withStyle(net.minecraft.ChatFormatting.AQUA));
+                    tooltipAdder.accept(net.minecraft.network.chat.Component.translatable("tooltip.aioterminalmod.holographic_projector_pylon.line2")
+                            .withStyle(net.minecraft.ChatFormatting.GRAY));
+                    tooltipAdder.accept(net.minecraft.network.chat.Component.translatable("tooltip.aioterminalmod.holographic_projector_pylon.line3")
+                            .withStyle(net.minecraft.ChatFormatting.DARK_AQUA));
+                }
+            },
+            Item.Properties::useBlockDescriptionPrefix
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.AioSecurityDroneItem> AIO_SECURITY_DRONE = ITEMS.registerItem(
+            "aio_security_drone",
+            com.cosmicchew.terminalmod.item.AioSecurityDroneItem::new,
+            p -> p.stacksTo(1)
+    );
+
+    // AIO Orbital Space Elevator Structural BlockItems
+    public static final DeferredItem<BlockItem> AIO_ORBITAL_SPACE_ELEVATOR_CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem(
+            "aio_orbital_space_elevator_controller", ModBlocks.AIO_ORBITAL_SPACE_ELEVATOR_CONTROLLER);
+    public static final DeferredItem<BlockItem> AIO_REINFORCED_TITANIUM_TRUSS_ITEM = ITEMS.registerSimpleBlockItem(
+            "aio_reinforced_titanium_truss", ModBlocks.AIO_REINFORCED_TITANIUM_TRUSS);
+    public static final DeferredItem<BlockItem> AIO_CARBON_TETHER_CABLE_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(
+            "aio_carbon_tether_cable_block", ModBlocks.AIO_CARBON_TETHER_CABLE_BLOCK);
+    public static final DeferredItem<BlockItem> AIO_SUPERCONDUCTING_TETHER_CORE_ITEM = ITEMS.registerSimpleBlockItem(
+            "aio_superconducting_tether_core", ModBlocks.AIO_SUPERCONDUCTING_TETHER_CORE);
+    public static final DeferredItem<BlockItem> AIO_ELEVATOR_INPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(
+            "aio_elevator_input_port", ModBlocks.AIO_ELEVATOR_INPUT_PORT);
+    public static final DeferredItem<BlockItem> AIO_ELEVATOR_OUTPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(
+            "aio_elevator_output_port", ModBlocks.AIO_ELEVATOR_OUTPUT_PORT);
+
+    // Space-Harvested & Microgravity-Synthesized Resources
+    public static final DeferredItem<Item> AIO_HELIUM_3_CANISTER = ITEMS.registerItem("aio_helium_3_canister", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_LUNAR_ILMENITE_REGOLITH = ITEMS.registerItem("aio_lunar_ilmenite_regolith", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_DEUTERIUM_CRYO_ICE = ITEMS.registerItem("aio_deuterium_cryo_ice", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_IRIDIUM_INGOT = ITEMS.registerItem("aio_iridium_ingot", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_IRIDIUM_PLATE = ITEMS.registerItem("aio_iridium_plate", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_OSMIUM_INGOT = ITEMS.registerItem("aio_osmium_ingot", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_OSMIUM_PLATE = ITEMS.registerItem("aio_osmium_plate", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_PLATINUM_INGOT = ITEMS.registerItem("aio_platinum_ingot", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_PLATINUM_DUST = ITEMS.registerItem("aio_platinum_dust", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_PALLADIUM_INGOT = ITEMS.registerItem("aio_palladium_ingot", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_PALLADIUM_DUST = ITEMS.registerItem("aio_palladium_dust", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_METEORIC_NICKEL_IRON_INGOT = ITEMS.registerItem("aio_meteoric_nickel_iron_ingot", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_ZBLAN_OPTICAL_FIBER = ITEMS.registerItem("aio_zblan_optical_fiber", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_ZERO_G_SUPERALLOY_INGOT = ITEMS.registerItem("aio_zero_g_superalloy_ingot", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_MONOCRYSTALLINE_SILICON_BOULE = ITEMS.registerItem("aio_monocrystalline_silicon_boule", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_AEROGEL_FOAM_INSULATION = ITEMS.registerItem("aio_aerogel_foam_insulation", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<BlockItem> AIO_HEAVY_WATER_COOLING_MANIFOLD_ITEM = ITEMS.registerSimpleBlockItem(
+            "aio_heavy_water_cooling_manifold", ModBlocks.AIO_HEAVY_WATER_COOLING_MANIFOLD);
+
+    // 5-Phase Project Assembly Items
+    public static final DeferredItem<Item> AIO_SMART_TITANIUM_PLATING = ITEMS.registerItem("aio_smart_titanium_plating", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_INDUSTRIAL_CARBON_CABLE = ITEMS.registerItem("aio_industrial_carbon_cable", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_MODULAR_CARBON_FRAME = ITEMS.registerItem("aio_modular_carbon_frame", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_PRECISION_SERVO_ASSEMBLY = ITEMS.registerItem("aio_precision_servo_assembly", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_CRYO_STABILIZED_ENGINE = ITEMS.registerItem("aio_cryo_stabilized_engine", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_POSITRONIC_CONTROL_UNIT = ITEMS.registerItem("aio_positronic_control_unit", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_ASSEMBLY_DIRECTOR_CORE = ITEMS.registerItem("aio_assembly_director_core", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_SUPERCONDUCTING_FIELD_GENERATOR = ITEMS.registerItem("aio_superconducting_field_generator", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_THERMAL_PROPULSION_THRUSTER = ITEMS.registerItem("aio_thermal_propulsion_thruster", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_DENSE_NEUTRONIUM_MATRIX = ITEMS.registerItem("aio_dense_neutronium_matrix", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_QUANTUM_AI_SERVER_RACK = ITEMS.registerItem("aio_quantum_ai_server_rack", Item::new, p -> p.stacksTo(64));
+    public static final DeferredItem<Item> AIO_ALCUBIERRE_WARP_CORE = ITEMS.registerItem("aio_alcubierre_warp_core", Item::new, p -> p.stacksTo(64));
+
+    // Phase 1-5 Permanent Orbital Unlocks
+    public static final DeferredItem<Item> AIO_MK2_OVERCLOCK_MODULE = ITEMS.registerItem("aio_mk2_overclock_module", Item::new, p -> p.stacksTo(16));
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.AioOrbitalDropBeaconItem> AIO_ORBITAL_DROP_BEACON = ITEMS.registerItem(
+            "aio_orbital_drop_beacon", com.cosmicchew.terminalmod.item.AioOrbitalDropBeaconItem::new, p -> p.stacksTo(16));
+    public static final DeferredItem<BlockItem> AIO_ORBITAL_SOLAR_RECEIVER_ITEM = ITEMS.registerSimpleBlockItem(
+            "aio_orbital_solar_receiver", ModBlocks.AIO_ORBITAL_SOLAR_RECEIVER);
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.RobotPowerCellItem> AIO_QUANTUM_CRYO_CELL = ITEMS.registerItem(
+            "aio_quantum_cryo_cell",
+            p -> new com.cosmicchew.terminalmod.item.RobotPowerCellItem(com.cosmicchew.terminalmod.item.RobotPowerCellTier.QUANTUM_CRYO, p),
+            p -> p.stacksTo(1));
+    public static final DeferredItem<BlockItem> AIO_ORBITAL_MATTER_FABRICATOR_ITEM = ITEMS.registerSimpleBlockItem(
+            "aio_orbital_matter_fabricator", ModBlocks.AIO_ORBITAL_MATTER_FABRICATOR);
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.AioBlueprintScannerItem> AIO_BLUEPRINT_SCANNER = ITEMS.registerItem(
+            "aio_blueprint_scanner",
+            com.cosmicchew.terminalmod.item.AioBlueprintScannerItem::new,
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.AioBlueprintItem> AIO_BLUEPRINT = ITEMS.registerItem(
+            "aio_blueprint",
+            com.cosmicchew.terminalmod.item.AioBlueprintItem::new,
+            p -> p.stacksTo(16)
+    );
+    public static final DeferredItem<BlockItem> AIO_BLUEPRINT_TABLE_ITEM = ITEMS.registerSimpleBlockItem("aio_blueprint_table", ModBlocks.AIO_BLUEPRINT_TABLE);
+    public static final DeferredItem<BlockItem> REACTOR_STEAM_PORT_ITEM = ITEMS.registerSimpleBlockItem("reactor_steam_port", ModBlocks.REACTOR_STEAM_PORT);
+    public static final DeferredItem<BlockItem> STEAM_TURBINE_CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem("steam_turbine_controller", ModBlocks.STEAM_TURBINE_CONTROLLER);
+    public static final DeferredItem<BlockItem> STEAM_TURBINE_PORT_ITEM = ITEMS.registerSimpleBlockItem("steam_turbine_port", ModBlocks.STEAM_TURBINE_PORT);
+    public static final DeferredItem<BlockItem> TURBINE_CASING_ITEM = ITEMS.registerSimpleBlockItem("turbine_casing", ModBlocks.TURBINE_CASING);
+    public static final DeferredItem<BlockItem> TURBINE_GLASS_ITEM = ITEMS.registerSimpleBlockItem("turbine_glass", ModBlocks.TURBINE_GLASS);
+    public static final DeferredItem<BlockItem> TURBINE_ROTOR_BLADE_ITEM = ITEMS.registerSimpleBlockItem("turbine_rotor_blade", ModBlocks.TURBINE_ROTOR_BLADE);
+    public static final DeferredItem<MekSuitUpgradeCardItem> RADIATION_SHIELDING_MODULE = ITEMS.registerItem(
+            "radiation_shielding_module",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.RADIATION_SHIELDING, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.GeigerCounterItem> GEIGER_COUNTER = ITEMS.registerItem(
+            "geiger_counter", com.cosmicchew.terminalmod.item.GeigerCounterItem::new, p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.RadAwayInjectorItem> RAD_AWAY_INJECTOR = ITEMS.registerItem(
+            "rad_away_injector", com.cosmicchew.terminalmod.item.RadAwayInjectorItem::new, p -> p.stacksTo(16)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.HazmatArmorItem> HAZMAT_HELMET = ITEMS.registerItem(
+            "hazmat_helmet", com.cosmicchew.terminalmod.item.HazmatArmorItem::new,
+            p -> p.humanoidArmor(com.cosmicchew.terminalmod.item.HazmatArmorItem.HAZMAT_MATERIAL, ArmorType.HELMET)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.HazmatArmorItem> HAZMAT_CHESTPLATE = ITEMS.registerItem(
+            "hazmat_chestplate", com.cosmicchew.terminalmod.item.HazmatArmorItem::new,
+            p -> p.humanoidArmor(com.cosmicchew.terminalmod.item.HazmatArmorItem.HAZMAT_MATERIAL, ArmorType.CHESTPLATE)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.HazmatArmorItem> HAZMAT_LEGGINGS = ITEMS.registerItem(
+            "hazmat_leggings", com.cosmicchew.terminalmod.item.HazmatArmorItem::new,
+            p -> p.humanoidArmor(com.cosmicchew.terminalmod.item.HazmatArmorItem.HAZMAT_MATERIAL, ArmorType.LEGGINGS)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.HazmatArmorItem> HAZMAT_BOOTS = ITEMS.registerItem(
+            "hazmat_boots", com.cosmicchew.terminalmod.item.HazmatArmorItem::new,
+            p -> p.humanoidArmor(com.cosmicchew.terminalmod.item.HazmatArmorItem.HAZMAT_MATERIAL, ArmorType.BOOTS)
+    );
+    public static final DeferredItem<BlockItem> VITRIFIED_WASTE_CANISTER_ITEM = ITEMS.registerSimpleBlockItem(
+            "vitrified_waste_canister", ModBlocks.VITRIFIED_WASTE_CANISTER
+    );
+    public static final DeferredItem<BlockItem> SPENT_FUEL_CASK_ITEM = ITEMS.registerSimpleBlockItem(
+            "spent_fuel_cask", ModBlocks.SPENT_FUEL_CASK
+    );
+    public static final DeferredItem<BlockItem> DECONTAMINATION_SCRUBBER_ITEM = ITEMS.registerSimpleBlockItem(
+            "decontamination_scrubber", ModBlocks.DECONTAMINATION_SCRUBBER
+    );
+    public static final DeferredItem<BlockItem> TURBINE_COPPER_COIL_ITEM = ITEMS.registerSimpleBlockItem("turbine_copper_coil", ModBlocks.TURBINE_COPPER_COIL);
 }

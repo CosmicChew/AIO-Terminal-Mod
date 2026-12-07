@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": "minecraft:emerald",
+    "R": "minecraft:redstone",
+    "G": "minecraft:gold_ingot",
+    "C": "aioterminalmod:modular_card"
+  },
+  "pattern": [
+    " E ",
+    "RCR",
+    " G "
+  ],
+  "result": {
+    "id": "aioterminalmod:trading_hall_upgrade_card",
+    "count": 1
+  }
+}

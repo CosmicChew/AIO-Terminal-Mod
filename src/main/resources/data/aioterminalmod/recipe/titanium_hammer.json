@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "I": "#c:ingots/titanium",
+    "S": "#c:ingots/invar"
+  },
+  "pattern": [
+    "III",
+    "ISI",
+    " S "
+  ],
+  "result": {
+    "count": 1,
+    "id": "aioterminalmod:titanium_hammer"
+  }
+}

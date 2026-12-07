@@ -1,0 +1,21 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "aioterminalmod:block/reactor_control_rod",
+    "tex": "aioterminalmod:block/reactor_control_rod"
+  },
+  "elements": [
+    {
+      "from": [2, 0, 2],
+      "to": [14, 8, 14],
+      "faces": {
+        "down":  { "texture": "#tex" },
+        "up":    { "texture": "#tex" },
+        "north": { "texture": "#tex" },
+        "south": { "texture": "#tex" },
+        "west":  { "texture": "#tex" },
+        "east":  { "texture": "#tex" }
+      }
+    }
+  ]
+}

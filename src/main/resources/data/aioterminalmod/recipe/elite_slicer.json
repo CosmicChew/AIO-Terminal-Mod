@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "aioterminalmod:carbon_plate",
+    "P": "aioterminalmod:polycarbonate_plate",
+    "A": "aioterminalmod:aramid_weave",
+    "M": "aioterminalmod:advanced_slicer",
+    "H": "aioterminalmod:hydraulic_fluid_bucket",
+    "G": "#c:gems/ruby",
+    "T": "#c:plates/titanium"
+  },
+  "pattern": [
+    "TCT",
+    "GMH",
+    "APA"
+  ],
+  "result": { "id": "aioterminalmod:elite_slicer", "count": 1 }
+}

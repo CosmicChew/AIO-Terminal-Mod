@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": { "#": "aioterminalmod:aramid_fiber" },
+  "pattern": [ "##", "##" ],
+  "result": { "id": "aioterminalmod:aramid_weave", "count": 1 }
+}

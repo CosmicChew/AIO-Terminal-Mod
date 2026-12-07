@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "M": "aioterminalmod:basic_nuclear_reactor",
+    "W": "aioterminalmod:silicon_wafer",
+    "F": "#c:ingots/ferro_copper",
+    "P": "aioterminalmod:polyethylene_sheet",
+    "A": "#c:plates/aluminum"
+  },
+  "pattern": [
+    "AFA",
+    "WMW",
+    "APA"
+  ],
+  "result": { "id": "aioterminalmod:advanced_nuclear_reactor", "count": 1 }
+}

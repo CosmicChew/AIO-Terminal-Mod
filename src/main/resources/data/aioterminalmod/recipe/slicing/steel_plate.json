@@ -1,0 +1,7 @@
+{
+  "type": "aioterminalmod:slicing",
+  "input": { "ingredient": "#c:ingots/steel", "count": 1 },
+  "result": { "id": "aioterminalmod:steel_plate", "count": 1 },
+  "processing_time": 80,
+  "energy": 1600
+}

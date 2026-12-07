@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "aioterminalmod:block/tin_block"
+    }
+  }
+}

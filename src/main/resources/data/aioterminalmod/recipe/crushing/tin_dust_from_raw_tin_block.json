@@ -1,0 +1,10 @@
+{
+  "type": "aioterminalmod:crushing",
+  "ingredient": "#c:storage_blocks/raw_tin",
+  "result": {
+    "count": 18,
+    "id": "aioterminalmod:tin_dust"
+  },
+  "processing_time": 200,
+  "pressure_cost": 60
+}

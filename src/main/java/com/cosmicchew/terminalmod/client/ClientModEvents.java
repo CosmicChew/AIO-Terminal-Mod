@@ -3,7 +3,9 @@ package com.cosmicchew.terminalmod.client;
 import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.client.render.FluidGeneratorRenderer;
 import com.cosmicchew.terminalmod.client.render.FluidTankRenderer;
+import com.cosmicchew.terminalmod.client.render.RazorSlashRenderer;
 import com.cosmicchew.terminalmod.init.ModBlockEntities;
+import com.cosmicchew.terminalmod.init.ModEntities;
 import com.cosmicchew.terminalmod.init.ModMenuTypes;
 import com.cosmicchew.terminalmod.network.OpenTerminalPayload;
 import net.minecraft.client.Minecraft;
@@ -43,6 +45,18 @@ public class ClientModEvents {
         event.register(ModMenuTypes.ELECTROLYZER_MENU.get(), ElectrolyzerScreen::new);
         event.register(ModMenuTypes.DISTILLATION_REFINERY_MENU.get(), DistillationRefineryScreen::new);
         event.register(ModMenuTypes.NUCLEAR_REACTOR_MENU.get(), NuclearReactorScreen::new);
+        event.register(ModMenuTypes.STEAM_TURBINE_MENU.get(), SteamTurbineScreen::new);
+        event.register(ModMenuTypes.SPENT_FUEL_CASK_MENU.get(), SpentFuelCaskScreen::new);
+        event.register(ModMenuTypes.ROBOTIC_CONSTRUCTOR_MENU.get(), RoboticConstructorScreen::new);
+        event.register(ModMenuTypes.ROBOT_MENU.get(), ConstructorRobotScreen::new);
+        event.register(ModMenuTypes.SEISMIC_THUMPER_MENU.get(), SeismicThumperScreen::new);
+        event.register(ModMenuTypes.DIRECTIONAL_CORE_DRILL_MENU.get(), DirectionalCoreDrillScreen::new);
+        event.register(ModMenuTypes.MASS_DRIVER_LAUNCHER_MENU.get(), MassDriverLauncherScreen::new);
+        event.register(ModMenuTypes.MASS_DRIVER_CATCHER_MENU.get(), MassDriverCatcherScreen::new);
+        event.register(ModMenuTypes.HOLOGRAPHIC_PYLON_MENU.get(), HolographicProjectorPylonScreen::new);
+        event.register(ModMenuTypes.SECURITY_DRONE_MENU.get(), SecurityDroneScreen::new);
+        event.register(ModMenuTypes.SPACE_ELEVATOR_MENU.get(), AioOrbitalSpaceElevatorScreen::new);
+        event.register(ModMenuTypes.AIO_BLUEPRINT_TABLE_MENU.get(), AioBlueprintTableScreen::new);
 
         // Guidebook opener connection, Mek Suit live keybind tooltip supplier & Sonar Pulse client handler
         com.cosmicchew.terminalmod.item.GuidebookItem.clientOpener = com.cosmicchew.terminalmod.client.gui.GuidebookScreen::open;
@@ -50,12 +64,63 @@ public class ClientModEvents {
                 () -> KeyBindings.OPEN_MEK_TERMINAL_KEY.getTranslatedKeyMessage().getString();
         com.cosmicchew.terminalmod.network.SonarPulseResultPayload.clientHandler =
                 com.cosmicchew.terminalmod.client.render.SonarPulseClientRenderer::onSonarPulseResult;
+        com.cosmicchew.terminalmod.network.ReactorDiagnosticPayload.clientHandler =
+                com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer::onDiagnosticResult;
+        com.cosmicchew.terminalmod.network.ConstructorRobotSyncPayload.clientHandler =
+                ConstructorRobotScreen::onSyncReceived;
+        com.cosmicchew.terminalmod.network.TerminalLinkedRobotsSyncPayload.clientHandler =
+                TerminalScreen::onLinkedRobotsSync;
+        com.cosmicchew.terminalmod.network.SeismicThumperSyncPayload.clientHandler =
+                SeismicThumperScreen::onSyncReceived;
+        com.cosmicchew.terminalmod.network.TelemetryEntitySyncPayload.clientHandler =
+                com.cosmicchew.terminalmod.client.render.TelemetryVisorClientRenderer::onEntityTelemetrySync;
+    }
+
+    @SubscribeEvent
+    public static void registerGuiLayers(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent event) {
+        event.registerAboveAll(
+                net.minecraft.resources.Identifier.fromNamespaceAndPath(TerminalMod.MODID, "aio_hologram_telemetry"),
+                com.cosmicchew.terminalmod.client.render.HologramTelemetryHud::render
+        );
+        event.registerAboveAll(
+                net.minecraft.resources.Identifier.fromNamespaceAndPath(TerminalMod.MODID, "aio_telemetry_visor_hud"),
+                com.cosmicchew.terminalmod.client.render.TelemetryVisorClientRenderer::renderHud
+        );
     }
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ModBlockEntities.FLUID_TANK_BLOCK_ENTITY.get(), FluidTankRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.FLUID_GENERATOR_BLOCK_ENTITY.get(), FluidGeneratorRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.NUCLEAR_REACTOR_BLOCK_ENTITY.get(),
+                com.cosmicchew.terminalmod.client.render.NuclearReactorRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.ROBOTIC_CONSTRUCTOR_BLOCK_ENTITY.get(),
+                com.cosmicchew.terminalmod.client.render.RoboticConstructorRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.SEISMIC_THUMPER_BLOCK_ENTITY.get(),
+                com.cosmicchew.terminalmod.client.render.SeismicThumperRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.DIRECTIONAL_CORE_DRILL_BLOCK_ENTITY.get(),
+                com.cosmicchew.terminalmod.client.render.DirectionalCoreDrillRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.MASS_DRIVER_LAUNCHER_BLOCK_ENTITY.get(),
+                com.cosmicchew.terminalmod.client.render.MassDriverLauncherRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.MASS_DRIVER_CATCHER_BLOCK_ENTITY.get(),
+                com.cosmicchew.terminalmod.client.render.MassDriverCatcherRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.IONOSPHERIC_LIGHTNING_SPIRE_BLOCK_ENTITY.get(),
+                com.cosmicchew.terminalmod.client.render.IonosphericLightningSpireRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.HOLOGRAPHIC_PROJECTOR_PYLON_BLOCK_ENTITY.get(),
+                com.cosmicchew.terminalmod.client.render.HolographicProjectorPylonRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.AIO_SPACE_ELEVATOR_CONTROLLER_BE.get(),
+                com.cosmicchew.terminalmod.client.render.AioSpaceElevatorRenderer::new);
+        event.registerEntityRenderer(ModEntities.RAZOR_SLASH.get(), RazorSlashRenderer::new);
+        event.registerEntityRenderer(ModEntities.AIO_CONSTRUCTOR_ROBOT.get(),
+                com.cosmicchew.terminalmod.client.render.AioConstructorRobotRenderer::new);
+        event.registerEntityRenderer(ModEntities.CARGO_POD.get(),
+                com.cosmicchew.terminalmod.client.render.CargoPodRenderer::new);
+        event.registerEntityRenderer(ModEntities.HOLOGRAM_DECOY.get(),
+                net.minecraft.client.renderer.entity.NoopRenderer::new);
+        event.registerEntityRenderer(ModEntities.AIO_SECURITY_DRONE.get(),
+                com.cosmicchew.terminalmod.client.render.AioSecurityDroneRenderer::new);
+        event.registerEntityRenderer(ModEntities.AIO_DIMENSIONAL_RIFT.get(),
+                com.cosmicchew.terminalmod.client.render.AioDimensionalRiftRenderer::new);
     }
 
     @SubscribeEvent
@@ -63,6 +128,14 @@ public class ClientModEvents {
         event.register(
                 net.minecraft.resources.Identifier.fromNamespaceAndPath(TerminalMod.MODID, "fluid_tank"),
                 com.cosmicchew.terminalmod.client.render.FluidTankItemRenderer.Unbaked.MAP_CODEC
+        );
+    }
+
+    @SubscribeEvent
+    public static void registerPipRenderers(net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent event) {
+        event.register(
+                com.cosmicchew.terminalmod.client.gui.MultiblockPreviewRenderState.class,
+                com.cosmicchew.terminalmod.client.gui.MultiblockPreviewPipRenderer::new
         );
     }
 
@@ -94,6 +167,9 @@ public class ClientModEvents {
         event.register(KeyBindings.OPEN_TERMINAL_KEY);
         event.register(KeyBindings.OPEN_MEK_TERMINAL_KEY);
         event.register(KeyBindings.SONAR_PULSE_KEY);
+        event.register(KeyBindings.TELEMETRY_VISOR_KEY);
+        event.register(KeyBindings.OPEN_DIMENSIONAL_RIFT_KEY);
+        event.register(KeyBindings.CYCLE_RIFT_DIM_KEY);
     }
 
     @SubscribeEvent
@@ -138,6 +214,42 @@ public class ClientModEvents {
                                 .withStyle(net.minecraft.ChatFormatting.YELLOW));
                     }
                 }
+            }
+        }
+        while (KeyBindings.TELEMETRY_VISOR_KEY.consumeClick()) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen == null && mc.player != null) {
+                if (com.cosmicchew.terminalmod.item.AioMekArmorItem.isUpgradeInstalled(
+                        mc.player, com.cosmicchew.terminalmod.item.MekSuitUpgrade.TELEMETRY_VISOR)) {
+                    boolean currentlyEnabled = com.cosmicchew.terminalmod.item.AioMekArmorItem.isUpgradeEnabled(
+                            mc.player, com.cosmicchew.terminalmod.item.MekSuitUpgrade.TELEMETRY_VISOR);
+                    boolean next = !currentlyEnabled;
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.MekSuitUpgradeTogglePayload(
+                            com.cosmicchew.terminalmod.item.MekSuitUpgrade.TELEMETRY_VISOR.ordinal(),
+                            com.cosmicchew.terminalmod.network.MekSuitUpgradeTogglePayload.ACTION_TOGGLE,
+                            next ? 1 : 0));
+                    mc.player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(
+                                    "Telemetry Visor: " + (next ? "ON" : "OFF"))
+                            .withStyle(next ? net.minecraft.ChatFormatting.AQUA : net.minecraft.ChatFormatting.GRAY));
+                }
+            }
+        }
+        while (KeyBindings.OPEN_DIMENSIONAL_RIFT_KEY.consumeClick()) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen == null && mc.player != null) {
+                int act = mc.player.isShiftKeyDown()
+                        ? com.cosmicchew.terminalmod.network.AioDimensionalRiftActionPayload.ACTION_CYCLE_DIM
+                        : com.cosmicchew.terminalmod.network.AioDimensionalRiftActionPayload.ACTION_OPEN_RIFT;
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.AioDimensionalRiftActionPayload(act));
+            }
+        }
+        while (KeyBindings.CYCLE_RIFT_DIM_KEY.consumeClick()) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen == null && mc.player != null) {
+                int act = mc.player.isShiftKeyDown()
+                        ? com.cosmicchew.terminalmod.network.AioDimensionalRiftActionPayload.ACTION_TOGGLE_DURATION
+                        : com.cosmicchew.terminalmod.network.AioDimensionalRiftActionPayload.ACTION_CYCLE_DIM;
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.AioDimensionalRiftActionPayload(act));
             }
         }
     }

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "M": "aioterminalmod:advanced_nuclear_reactor",
+    "C": "aioterminalmod:carbon_plate",
+    "P": "aioterminalmod:polycarbonate_plate",
+    "H": "aioterminalmod:hydraulic_fluid_bucket",
+    "T": "#c:plates/titanium"
+  },
+  "pattern": [
+    "TCT",
+    "PMH",
+    "TCT"
+  ],
+  "result": { "id": "aioterminalmod:elite_nuclear_reactor", "count": 1 }
+}

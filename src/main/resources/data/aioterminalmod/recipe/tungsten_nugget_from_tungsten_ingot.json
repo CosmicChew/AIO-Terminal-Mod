@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#c:ingots/tungsten"
+  ],
+  "result": {
+    "count": 9,
+    "id": "aioterminalmod:tungsten_nugget"
+  }
+}

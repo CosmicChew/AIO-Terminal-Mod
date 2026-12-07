@@ -1,0 +1,8 @@
+﻿{
+  "type": "aioterminalmod:liquid_mixing",
+  "fluid_inputs": [ { "ingredient": "#c:water", "amount": 1000 } ],
+  "item_inputs": [ { "ingredient": "aioterminalmod:uranium_dust", "count": 2 } ],
+  "fluid_output": { "id": "aioterminalmod:uranium_hexafluoride", "amount": 1000 },
+  "processing_time": 120,
+  "energy": 3200
+}

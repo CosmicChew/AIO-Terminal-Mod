@@ -151,22 +151,22 @@ public class AccessCardItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltipAdder, TooltipFlag tooltipFlag) {
         super.appendHoverText(stack, context, display, tooltipAdder, tooltipFlag);
-        tooltipAdder.accept(Component.translatable("item.terminalmod.access_card.tagline").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        tooltipAdder.accept(Component.translatable("item.aioterminalmod.access_card.tagline").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
 
         if (isBound(stack)) {
             String name = getBoundName(stack);
-            tooltipAdder.accept(Component.translatable("item.terminalmod.access_card.bound", name).withStyle(ChatFormatting.GREEN));
+            tooltipAdder.accept(Component.translatable("item.aioterminalmod.access_card.bound", name).withStyle(ChatFormatting.GREEN));
         } else {
-            tooltipAdder.accept(Component.translatable("item.terminalmod.access_card.unbound").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+            tooltipAdder.accept(Component.translatable("item.aioterminalmod.access_card.unbound").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         }
 
         AccessRole role = getRole(stack);
-        tooltipAdder.accept(Component.translatable("item.terminalmod.access_card.role", role.getLabel()).withStyle(role.getColor()));
+        tooltipAdder.accept(Component.translatable("item.aioterminalmod.access_card.role", role.getLabel()).withStyle(role.getColor()));
 
         tooltipAdder.accept(Component.empty());
-        tooltipAdder.accept(Component.translatable("item.terminalmod.access_card.hint_self").withStyle(ChatFormatting.DARK_GRAY));
-        tooltipAdder.accept(Component.translatable("item.terminalmod.access_card.hint_player").withStyle(ChatFormatting.DARK_GRAY));
-        tooltipAdder.accept(Component.translatable("item.terminalmod.access_card.hint_cycle").withStyle(ChatFormatting.DARK_GRAY));
-        tooltipAdder.accept(Component.translatable("item.terminalmod.access_card.hint_terminal").withStyle(ChatFormatting.AQUA));
+        tooltipAdder.accept(Component.translatable("item.aioterminalmod.access_card.hint_self").withStyle(ChatFormatting.DARK_GRAY));
+        tooltipAdder.accept(Component.translatable("item.aioterminalmod.access_card.hint_player").withStyle(ChatFormatting.DARK_GRAY));
+        tooltipAdder.accept(Component.translatable("item.aioterminalmod.access_card.hint_cycle").withStyle(ChatFormatting.DARK_GRAY));
+        tooltipAdder.accept(Component.translatable("item.aioterminalmod.access_card.hint_terminal").withStyle(ChatFormatting.AQUA));
     }
 }

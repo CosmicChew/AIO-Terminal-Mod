@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "L": "aioterminalmod:optical_lidar_sensor",
+    "C": "aioterminalmod:positronic_logic_core",
+    "P": "aioterminalmod:polycarbonate_plate",
+    "T": "#c:plates/titanium",
+    "B": "aioterminalmod:basic_chip"
+  },
+  "pattern": [
+    "PLP",
+    "TCB",
+    "PTP"
+  ],
+  "result": {
+    "id": "aioterminalmod:aio_blueprint_scanner",
+    "count": 1
+  }
+}

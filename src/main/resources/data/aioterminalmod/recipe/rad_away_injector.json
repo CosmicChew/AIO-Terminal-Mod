@@ -1,0 +1,6 @@
+﻿{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [ " G ", "ABA", " I " ],
+  "key": { "G": "minecraft:glass_bottle", "A": "minecraft:golden_apple", "B": "minecraft:kelp", "I": "minecraft:iron_ingot" },
+  "result": { "id": "aioterminalmod:rad_away_injector", "count": 2 }
+}

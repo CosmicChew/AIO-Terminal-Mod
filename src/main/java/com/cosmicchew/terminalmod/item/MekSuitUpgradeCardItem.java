@@ -35,7 +35,16 @@ public class MekSuitUpgradeCardItem extends Item {
             TooltipFlag flag
     ) {
         super.appendHoverText(stack, context, display, tooltipAdder, flag);
-        tooltipAdder.accept(Component.literal(upgrade.getDescription()).withStyle(upgrade.getChatColor()));
+        if (upgrade == MekSuitUpgrade.TELEMETRY_VISOR) {
+            tooltipAdder.accept(Component.translatable("tooltip.aioterminalmod.telemetry_visor_chip.line1")
+                    .withStyle(ChatFormatting.AQUA));
+            tooltipAdder.accept(Component.translatable("tooltip.aioterminalmod.telemetry_visor_chip.line2")
+                    .withStyle(ChatFormatting.GOLD));
+            tooltipAdder.accept(Component.translatable("tooltip.aioterminalmod.telemetry_visor_chip.line3")
+                    .withStyle(ChatFormatting.GRAY));
+        } else {
+            tooltipAdder.accept(Component.literal(upgrade.getDescription()).withStyle(upgrade.getChatColor()));
+        }
         tooltipAdder.accept(Component.literal("Compatible: " + upgrade.getCompatibleArmorSummary())
                 .withStyle(ChatFormatting.AQUA));
         tooltipAdder.accept(Component.literal("Install in AIO Workbench -> Toggle in Mek Suit Terminal")

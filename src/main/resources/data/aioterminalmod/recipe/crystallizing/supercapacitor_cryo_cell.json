@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:crystallizing",
+  "fluid_input": { "ingredient": "#c:heavy_water", "amount": 2000 },
+  "item_inputs": [
+    { "ingredient": "aioterminalmod:solid_state_graphene_cell", "count": 1 },
+    { "ingredient": "aioterminalmod:industrial_diamond", "count": 2 }
+  ],
+  "result": { "id": "aioterminalmod:supercapacitor_cryo_cell", "count": 1 },
+  "processing_time": 400,
+  "energy": 35000,
+  "min_tier": 2
+}

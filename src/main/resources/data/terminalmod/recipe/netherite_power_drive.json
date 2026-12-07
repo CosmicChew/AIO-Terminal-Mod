@@ -1,9 +1,0 @@
-{
-  "type": "minecraft:smithing_transform",
-  "template": "minecraft:netherite_upgrade_smithing_template",
-  "base": "terminalmod:diamond_power_drive",
-  "addition": "#c:ingots/netherite",
-  "result": {
-    "id": "terminalmod:netherite_power_drive"
-  }
-}

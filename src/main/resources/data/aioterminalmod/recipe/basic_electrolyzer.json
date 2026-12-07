@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SBS",
+    "EFE",
+    "SRS"
+  ],
+  "key": {
+    "S": "#c:plates/steel",
+    "B": "#c:plates/bronze",
+    "E": "#c:ingots/ferro_copper",
+    "F": "#c:ingots/solder",
+    "R": "#c:sheets/rubber"
+  },
+  "result": { "id": "aioterminalmod:basic_electrolyzer", "count": 1 }
+}

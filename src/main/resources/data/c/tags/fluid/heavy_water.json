@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:heavy_water",
-    "terminalmod:flowing_heavy_water"
+    "aioterminalmod:heavy_water",
+    "aioterminalmod:flowing_heavy_water"
   ]
 }

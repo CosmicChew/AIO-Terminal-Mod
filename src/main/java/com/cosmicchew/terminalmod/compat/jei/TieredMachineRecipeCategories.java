@@ -33,7 +33,7 @@ import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 import java.util.List;
 
 /**
- * JEI recipe categories for all 5 Phase 2 tiered processing machine families.
+ * JEI recipe categories for all 7 Phase 2 tiered processing machine families.
  */
 public final class TieredMachineRecipeCategories {
     private TieredMachineRecipeCategories() {}
@@ -110,7 +110,7 @@ public final class TieredMachineRecipeCategories {
         }
 
         @Override public IRecipeType<AlloySmeltingRecipe> getRecipeType() { return TerminalJeiPlugin.ALLOY_SMELTING_TYPE; }
-        @Override public Component getTitle() { return Component.translatable("jei.terminalmod.alloy_smelting"); }
+        @Override public Component getTitle() { return Component.translatable("jei.aioterminalmod.alloy_smelting"); }
         @Override public IDrawable getIcon() { return icon; }
         @Override public int getWidth() { return 154; }
         @Override public int getHeight() { return 52; }
@@ -150,7 +150,7 @@ public final class TieredMachineRecipeCategories {
         }
 
         @Override public IRecipeType<LiquidMixingRecipe> getRecipeType() { return TerminalJeiPlugin.LIQUID_MIXING_TYPE; }
-        @Override public Component getTitle() { return Component.translatable("jei.terminalmod.liquid_mixing"); }
+        @Override public Component getTitle() { return Component.translatable("jei.aioterminalmod.liquid_mixing"); }
         @Override public IDrawable getIcon() { return icon; }
         @Override public int getWidth() { return 160; }
         @Override public int getHeight() { return 54; }
@@ -199,7 +199,7 @@ public final class TieredMachineRecipeCategories {
         }
 
         @Override public IRecipeType<CentrifugingRecipe> getRecipeType() { return TerminalJeiPlugin.CENTRIFUGING_TYPE; }
-        @Override public Component getTitle() { return Component.translatable("jei.terminalmod.centrifuging"); }
+        @Override public Component getTitle() { return Component.translatable("jei.aioterminalmod.centrifuging"); }
         @Override public IDrawable getIcon() { return icon; }
         @Override public int getWidth() { return 166; }
         @Override public int getHeight() { return 54; }
@@ -245,7 +245,7 @@ public final class TieredMachineRecipeCategories {
         }
 
         @Override public IRecipeType<CrystallizingRecipe> getRecipeType() { return TerminalJeiPlugin.CRYSTALLIZING_TYPE; }
-        @Override public Component getTitle() { return Component.translatable("jei.terminalmod.crystallizing"); }
+        @Override public Component getTitle() { return Component.translatable("jei.aioterminalmod.crystallizing"); }
         @Override public IDrawable getIcon() { return icon; }
         @Override public int getWidth() { return 142; }
         @Override public int getHeight() { return 54; }
@@ -285,7 +285,7 @@ public final class TieredMachineRecipeCategories {
         }
 
         @Override public IRecipeType<SlicingRecipe> getRecipeType() { return TerminalJeiPlugin.SLICING_TYPE; }
-        @Override public Component getTitle() { return Component.translatable("jei.terminalmod.slicing"); }
+        @Override public Component getTitle() { return Component.translatable("jei.aioterminalmod.slicing"); }
         @Override public IDrawable getIcon() { return icon; }
         @Override public int getWidth() { return 126; }
         @Override public int getHeight() { return 50; }
@@ -321,7 +321,7 @@ public final class TieredMachineRecipeCategories {
         }
 
         @Override public IRecipeType<ElectrolyzingRecipe> getRecipeType() { return TerminalJeiPlugin.ELECTROLYZING_TYPE; }
-        @Override public Component getTitle() { return Component.translatable("jei.terminalmod.electrolyzing"); }
+        @Override public Component getTitle() { return Component.translatable("jei.aioterminalmod.electrolyzing"); }
         @Override public IDrawable getIcon() { return icon; }
         @Override public int getWidth() { return 166; }
         @Override public int getHeight() { return 54; }
@@ -366,7 +366,7 @@ public final class TieredMachineRecipeCategories {
         }
 
         @Override public IRecipeType<DistillingRecipe> getRecipeType() { return TerminalJeiPlugin.DISTILLING_TYPE; }
-        @Override public Component getTitle() { return Component.translatable("jei.terminalmod.distilling"); }
+        @Override public Component getTitle() { return Component.translatable("jei.aioterminalmod.distilling"); }
         @Override public IDrawable getIcon() { return icon; }
         @Override public int getWidth() { return 166; }
         @Override public int getHeight() { return 54; }

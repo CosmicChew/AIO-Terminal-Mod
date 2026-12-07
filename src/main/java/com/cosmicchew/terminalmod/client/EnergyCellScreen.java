@@ -62,9 +62,10 @@ public class EnergyCellScreen extends AbstractContainerScreen<EnergyCellMenu> {
 
         int energy = this.menu.getEnergy();
         int maxEnergy = this.menu.getMaxEnergy();
-        float energyPct = maxEnergy > 0 ? Math.clamp((float) energy / (float) maxEnergy, 0f, 1f) : 0f;
+        boolean isCreative = maxEnergy == Integer.MAX_VALUE;
+        float energyPct = isCreative ? 1f : (maxEnergy > 0 ? Math.clamp((float) energy / (float) maxEnergy, 0f, 1f) : 0f);
         int barH = Math.round(energyPct * (eMeterH - 4));
-        int barColor = (energy <= 0) ? 0xFF444444 : (energyPct < 0.1f ? 0xFFFF3333 : 0xFF00E5FF);
+        int barColor = isCreative ? 0xFFD055FF : ((energy <= 0) ? 0xFF444444 : (energyPct < 0.1f ? 0xFFFF3333 : 0xFF00E5FF));
 
         graphics.fill(eMeterX + 2, eMeterY + 2, eMeterX + eMeterW - 2, eMeterY + eMeterH - 2, 0xFF1E242C);
         if (barH > 0) {
@@ -127,12 +128,21 @@ public class EnergyCellScreen extends AbstractContainerScreen<EnergyCellMenu> {
 
         // 8. Tooltips
         if (energyHover) {
-            graphics.setComponentTooltipForNextFrame(this.font, List.of(
-                    Component.literal("⚡ Energy Cell Buffer").withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD),
-                    Component.literal(String.format(java.util.Locale.US, "%,d / %,d FE (%.1f%%)", energy, maxEnergy, energyPct * 100f)).withStyle(ChatFormatting.WHITE),
-                    Component.literal("Max I/O: 5,000 FE/t").withStyle(ChatFormatting.GRAY),
-                    Component.literal("Retains energy when dismantled or broken").withStyle(ChatFormatting.GOLD)
-            ), mouseX, mouseY);
+            if (isCreative) {
+                graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                        Component.literal("⚡ Creative Energy Cell").withStyle(ChatFormatting.LIGHT_PURPLE).withStyle(ChatFormatting.BOLD),
+                        Component.literal("Stored: Creative (Infinite FE)").withStyle(ChatFormatting.LIGHT_PURPLE),
+                        Component.literal("Max Output: Unlimited FE/t").withStyle(ChatFormatting.AQUA),
+                        Component.literal("Actively pushes energy to adjacent blocks on all 6 faces").withStyle(ChatFormatting.GOLD)
+                ), mouseX, mouseY);
+            } else {
+                graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                        Component.literal("⚡ Energy Cell Buffer").withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD),
+                        Component.literal(String.format(java.util.Locale.US, "%,d / %,d FE (%.1f%%)", energy, maxEnergy, energyPct * 100f)).withStyle(ChatFormatting.WHITE),
+                        Component.literal("Max I/O: 5,000 FE/t").withStyle(ChatFormatting.GRAY),
+                        Component.literal("Retains energy when dismantled or broken").withStyle(ChatFormatting.GOLD)
+                ), mouseX, mouseY);
+            }
         } else if (chargeHover) {
             graphics.setComponentTooltipForNextFrame(this.font, List.of(
                     Component.literal("⚡ Charging Slot").withStyle(ChatFormatting.AQUA).withStyle(ChatFormatting.BOLD),
@@ -163,15 +173,15 @@ public class EnergyCellScreen extends AbstractContainerScreen<EnergyCellMenu> {
         if (this.hoveredSlot != null && !this.hoveredSlot.hasItem() && this.menu.getCarried().isEmpty()) {
             if (this.hoveredSlot.index == EnergyCellMenu.SLOT_CHARGE) {
                 graphics.setComponentTooltipForNextFrame(this.font, List.of(
-                        Component.translatable("gui.terminalmod.energy_cell.charge_slot.title").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
-                        Component.translatable("gui.terminalmod.energy_cell.charge_slot.desc").withStyle(ChatFormatting.GRAY),
-                        Component.translatable("gui.terminalmod.energy_cell.charge_slot.accepts").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC)
+                        Component.translatable("gui.aioterminalmod.energy_cell.charge_slot.title").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                        Component.translatable("gui.aioterminalmod.energy_cell.charge_slot.desc").withStyle(ChatFormatting.GRAY),
+                        Component.translatable("gui.aioterminalmod.energy_cell.charge_slot.accepts").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC)
                 ), mouseX, mouseY);
             } else if (this.hoveredSlot.index == EnergyCellMenu.SLOT_DISCHARGE) {
                 graphics.setComponentTooltipForNextFrame(this.font, List.of(
-                        Component.translatable("gui.terminalmod.energy_cell.drain_slot.title").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                        Component.translatable("gui.terminalmod.energy_cell.drain_slot.desc").withStyle(ChatFormatting.GRAY),
-                        Component.translatable("gui.terminalmod.energy_cell.drain_slot.accepts").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC)
+                        Component.translatable("gui.aioterminalmod.energy_cell.drain_slot.title").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                        Component.translatable("gui.aioterminalmod.energy_cell.drain_slot.desc").withStyle(ChatFormatting.GRAY),
+                        Component.translatable("gui.aioterminalmod.energy_cell.drain_slot.accepts").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC)
                 ), mouseX, mouseY);
             }
         }

@@ -1,9 +1,7 @@
 package com.cosmicchew.terminalmod.block.entity;
 
 import com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat;
-import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.UUID;
 import com.cosmicchew.terminalmod.init.ModBlockEntities;
 import com.cosmicchew.terminalmod.item.FarmChipItem;
@@ -113,10 +111,13 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
         // 1. Storage Drives
         if (driveContainer.getItem(0).isEmpty()) {
-            driveContainer.setItem(0, new ItemStack(com.cosmicchew.terminalmod.init.ModItems.CREATIVE_ITEM_DRIVE.get()));
+            ItemStack creativeDrive = (this.level != null)
+                    ? ItemDiskDriveItem.createStockedCreativeDriveStack(this.level.registryAccess())
+                    : new ItemStack(com.cosmicchew.terminalmod.init.ModItems.CREATIVE_ITEM_DRIVE.get());
+            driveContainer.setItem(0, creativeDrive);
         }
         if (driveContainer.getItem(1).isEmpty()) {
-            driveContainer.setItem(1, new ItemStack(com.cosmicchew.terminalmod.init.ModItems.CREATIVE_FLUID_DRIVE.get()));
+            driveContainer.setItem(1, com.cosmicchew.terminalmod.item.FluidDiskDriveItem.createStockedCreativeFluidDriveStack());
         }
 
         // 2. Core Module & Expansion Cards
@@ -134,6 +135,9 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         }
         if (wirelessSlot.getItem(0).isEmpty()) {
             wirelessSlot.setItem(0, new ItemStack(com.cosmicchew.terminalmod.init.ModItems.WIRELESS_UPGRADE_CARD.get()));
+        }
+        if (mobGrindModuleContainer.getItem(0).isEmpty()) {
+            mobGrindModuleContainer.setItem(0, new ItemStack(com.cosmicchew.terminalmod.init.ModItems.MOB_GRIND_MODULE.get()));
         }
 
         // 3. Workstation & System Upgrades (12 slots)
@@ -623,6 +627,13 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
     private final SimpleContainer driveContainer = new SimpleContainer(2) {
         @Override
         public void setItem(int slot, ItemStack stack) {
+            if (level != null && !level.isClientSide() && !stack.isEmpty()) {
+                if (stack.getItem() instanceof ItemDiskDriveItem drive && drive.getTier().isCreative()) {
+                    ItemDiskDriveItem.ensureStockedCreativeDrive(level.registryAccess(), stack);
+                } else if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.FluidDiskDriveItem fDrive && fDrive.getTier().isCreative()) {
+                    com.cosmicchew.terminalmod.item.FluidDiskDriveItem.ensureStockedCreativeFluidDrive(stack);
+                }
+            }
             ItemStack prev = getItem(slot);
             boolean structureChanged = (prev.isEmpty() != stack.isEmpty()) || (prev.getItem() != stack.getItem());
             super.setItem(slot, stack);
@@ -1001,6 +1012,20 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
             this.whitelist.remove(uuid);
             setChanged();
         }
+    }
+
+    public boolean canAutomatedRobotExtract(@Nullable UUID robotOwner) {
+        if (ownerUuid == null || securityMode == SecurityMode.PUBLIC) {
+            return true;
+        }
+        if (robotOwner != null && ownerUuid.equals(robotOwner)) {
+            return true;
+        }
+        if (securityMode == SecurityMode.WHITELIST && robotOwner != null) {
+            AccessEntry entry = whitelist.get(robotOwner);
+            return entry != null && entry.role() == AccessRole.FULL_ACCESS;
+        }
+        return false;
     }
 
     public AccessRole getAccessRole(@Nullable Player player) {
@@ -4235,9 +4260,9 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
     @Override
     public Component getDisplayName() {
         if (isCreative()) {
-            return Component.translatable("block.terminalmod.creative_terminal");
+            return Component.translatable("block.aioterminalmod.creative_terminal");
         }
-        return Component.translatable("gui.terminalmod.terminal_block");
+        return Component.translatable("gui.aioterminalmod.terminal_block");
     }
 
     @Nullable

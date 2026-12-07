@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "aioterminalmod:block/aio_blueprint_table" },
+    "facing=south": { "model": "aioterminalmod:block/aio_blueprint_table", "y": 180 },
+    "facing=west": { "model": "aioterminalmod:block/aio_blueprint_table", "y": 270 },
+    "facing=east": { "model": "aioterminalmod:block/aio_blueprint_table", "y": 90 }
+  }
+}

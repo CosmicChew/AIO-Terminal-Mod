@@ -38,6 +38,7 @@ import java.util.List;
 public class NuclearReactorBlock extends Block implements EntityBlock {
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
+    public static final BooleanProperty FORMED = BooleanProperty.create("formed");
 
     private final MachineTier tier;
 
@@ -46,7 +47,8 @@ public class NuclearReactorBlock extends Block implements EntityBlock {
         this.tier = tier;
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
-                .setValue(LIT, false));
+                .setValue(LIT, false)
+                .setValue(FORMED, false));
     }
 
     public MachineTier getTier() {
@@ -55,7 +57,7 @@ public class NuclearReactorBlock extends Block implements EntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, LIT);
+        builder.add(FACING, LIT, FORMED);
     }
 
     @Nullable
@@ -63,7 +65,18 @@ public class NuclearReactorBlock extends Block implements EntityBlock {
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return this.defaultBlockState()
                 .setValue(FACING, context.getHorizontalDirection().getOpposite())
-                .setValue(LIT, false);
+                .setValue(LIT, false)
+                .setValue(FORMED, false);
+    }
+
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        if (!level.isClientSide() && state.getBlock() != oldState.getBlock()) {
+            if (level.getBlockEntity(pos) instanceof NuclearReactorBlockEntity reactor) {
+                reactor.revalidateMultiblock();
+            }
+        }
     }
 
     @Override
@@ -74,13 +87,8 @@ public class NuclearReactorBlock extends Block implements EntityBlock {
                     player.sendOverlayMessage(Component.literal("Access Denied: Protected by Terminal Security.").withStyle(ChatFormatting.RED));
                     return InteractionResult.FAIL;
                 }
-                if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.TinSnippersItem) {
-                    var mb = reactor.revalidateMultiblock();
-                    if (mb.valid()) {
-                        player.sendSystemMessage(Component.literal(mb.message() + " | Peak: " + String.format(java.util.Locale.US, "%,d", reactor.getPeakGeneration()) + " FE/t").withStyle(ChatFormatting.GREEN));
-                    } else {
-                        player.sendSystemMessage(Component.literal("Reactor Status: " + mb.message() + " | Base Peak: " + String.format(java.util.Locale.US, "%,d", reactor.getPeakGeneration()) + " FE/t").withStyle(ChatFormatting.YELLOW));
-                    }
+                if (isDiagnosticTool(stack, player)) {
+                    reactor.runDiagnosticScan(player);
                     return InteractionResult.SUCCESS;
                 }
                 if (reactor.tryFillCoolantBucket(player, hand, stack)) {
@@ -101,15 +109,49 @@ public class NuclearReactorBlock extends Block implements EntityBlock {
                 return InteractionResult.FAIL;
             }
             if (level.getBlockEntity(pos) instanceof NuclearReactorBlockEntity reactor) {
-                reactor.openMenu(player);
+                if (player.isShiftKeyDown()) {
+                    reactor.runDiagnosticScan(player);
+                } else {
+                    if (!reactor.isMultiblockFormed()) {
+                        reactor.revalidateMultiblock();
+                    }
+                    if (!reactor.isMultiblockFormed()) {
+                        player.sendOverlayMessage(Component.translatable("aioterminalmod.message.reactor.incomplete")
+                                .withStyle(ChatFormatting.RED));
+                    }
+                    reactor.openMenu(player);
+                }
+            }
+        } else if (player.isShiftKeyDown() || (state.hasProperty(FORMED) && !state.getValue(FORMED))) {
+            boolean shown = com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer.toggleAutoGuideAt(
+                    level, pos, hitResult.getDirection(),
+                    com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer.BlueprintType.NUCLEAR_REACTOR);
+            if (player.isShiftKeyDown()) {
+                if (shown) {
+                    int s = com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer.getSelectedSize();
+                    player.sendSystemMessage(Component.translatable("aioterminalmod.message.reactor.port_silhouette", s, s, s)
+                            .withStyle(ChatFormatting.AQUA));
+                } else {
+                    player.sendSystemMessage(Component.literal("Nuclear Reactor: Build silhouette hidden.")
+                            .withStyle(ChatFormatting.YELLOW));
+                }
             }
         }
         return InteractionResult.SUCCESS;
     }
 
+    private static boolean isDiagnosticTool(ItemStack stack, Player player) {
+        if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.TinSnippersItem) return true;
+        if (!player.isShiftKeyDown()) return false;
+        return stack.isEmpty()
+                || stack.getItem() instanceof com.cosmicchew.terminalmod.item.WrenchItem
+                || stack.getItem() instanceof com.cosmicchew.terminalmod.item.TerminalItem;
+    }
+
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean isMoving) {
         if (level.getBlockEntity(pos) instanceof NuclearReactorBlockEntity reactor) {
+            reactor.unformAll();
             Containers.dropContents(level, pos, reactor);
         }
         super.affectNeighborsAfterRemoval(state, level, pos, isMoving);
@@ -118,6 +160,19 @@ public class NuclearReactorBlock extends Block implements EntityBlock {
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         return List.of(new ItemStack(this));
+    }
+
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+        if (level.getBlockEntity(pos) instanceof NuclearReactorBlockEntity reactor) {
+            return reactor.getComparatorOutput();
+        }
+        return 0;
     }
 
     @Nullable

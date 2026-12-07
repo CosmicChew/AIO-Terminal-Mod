@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "W": "#c:plates/tungsten_carbide",
+    "D": "#c:gems/industrial_diamond",
+    "S": "aioterminalmod:silicon_wafer",
+    "C": "aioterminalmod:basic_chip",
+    "M": "aioterminalmod:micro_servo",
+    "E": "#c:plates/electrum"
+  },
+  "pattern": [
+    "WDW",
+    "SCS",
+    "MEM"
+  ],
+  "result": {
+    "id": "aioterminalmod:luck_module_chip",
+    "count": 1
+  }
+}

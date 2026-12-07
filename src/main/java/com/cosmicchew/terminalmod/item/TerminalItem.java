@@ -178,7 +178,7 @@ public class TerminalItem extends Item {
             if (!level.isClientSide()) {
                 com.cosmicchew.terminalmod.security.AccessRole role = terminalBe.getAccessRole(player);
                 if (role == com.cosmicchew.terminalmod.security.AccessRole.NONE) {
-                    player.sendOverlayMessage(Component.translatable("gui.terminalmod.security.link_denied").withStyle(ChatFormatting.RED));
+                    player.sendOverlayMessage(Component.translatable("gui.aioterminalmod.security.link_denied").withStyle(ChatFormatting.RED));
                     return InteractionResult.FAIL;
                 }
 
@@ -274,7 +274,7 @@ public class TerminalItem extends Item {
             neoforgePlayer.openMenu(
                     new SimpleMenuProvider(
                             (containerId, playerInventory, p) -> new TerminalMenu(containerId, playerInventory, stack),
-                            Component.translatable("gui.terminalmod.terminal")
+                            Component.translatable("gui.aioterminalmod.terminal")
                     ),
                     buffer -> {
                         buffer.writeNbt(syncTag);
@@ -857,7 +857,7 @@ public class TerminalItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltipAdder, TooltipFlag tooltipFlag) {
         super.appendHoverText(stack, context, display, tooltipAdder, tooltipFlag);
 
-        tooltipAdder.accept(Component.literal("Handheld Storage Terminal").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+        tooltipAdder.accept(Component.literal("AIO Handheld Terminal").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
 
         int energy = getEnergy(stack);
         int max = getMaxEnergy(stack);

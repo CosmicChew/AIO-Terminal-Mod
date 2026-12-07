@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": "aioterminalmod:carbon_plate",
+    "R": "aioterminalmod:rubber_sheet",
+    "S": "aioterminalmod:micro_servo",
+    "T": "#c:plates/titanium",
+    "H": "aioterminalmod:hydraulic_actuator",
+    "L": "aioterminalmod:ballistic_liner"
+  },
+  "pattern": [
+    "T T",
+    "HLH",
+    "CSR"
+  ],
+  "result": { "id": "aioterminalmod:aio_mek_boots", "count": 1 }
+}

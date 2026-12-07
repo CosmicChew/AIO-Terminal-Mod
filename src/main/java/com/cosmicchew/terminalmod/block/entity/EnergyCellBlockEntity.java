@@ -49,7 +49,7 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
     private int currentInput = 0;
     private int currentOutput = 0;
     private int lastInputRate = 0;
-    private int lastOutputRate = 0;
+    protected int lastOutputRate = 0;
     private final long[] lastReceivedTick = new long[]{-100L, -100L, -100L, -100L, -100L, -100L};
     private final EnergyHandler[] sidedEnergyHandlers = new EnergyHandler[7];
 
@@ -99,10 +99,11 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
     protected final ContainerData dataAccess = new ContainerData() {
         @Override
         public int get(int index) {
+            int stored = getStoredEnergy();
             int max = getMaxEnergy();
             return switch (index) {
-                case 0 -> storedEnergy & 0xFFFF;
-                case 1 -> (storedEnergy >> 16) & 0xFFFF;
+                case 0 -> stored & 0xFFFF;
+                case 1 -> (stored >> 16) & 0xFFFF;
                 case 2 -> max & 0xFFFF;
                 case 3 -> (max >> 16) & 0xFFFF;
                 case 4 -> lastInputRate & 0xFFFF;
@@ -430,7 +431,7 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.terminalmod.energy_cell");
+        return Component.translatable("block.aioterminalmod.energy_cell");
     }
 
     @Nullable
@@ -449,48 +450,12 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
         return SLOTS_SIDES;
     }
 
-    @SuppressWarnings("deprecation")
     public static boolean isValidChargeItem(ItemStack stack) {
-        if (stack.isEmpty()) return false;
-        if (stack.getItem() instanceof TerminalItem) return true;
-        if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem pb) {
-            return !pb.getTier().isCreative();
-        }
-        var itemAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack);
-        EnergyHandler itemEnergy = itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM);
-        if (itemEnergy == null || itemEnergy.getCapacityAsLong() <= 0) return false;
-        if (itemEnergy.getAmountAsLong() < itemEnergy.getCapacityAsLong()) {
-            TransactionContext parent = net.neoforged.neoforge.transfer.transaction.Transaction.getLifecycle() == net.neoforged.neoforge.transfer.transaction.Transaction.Lifecycle.OPEN
-                    ? net.neoforged.neoforge.transfer.transaction.Transaction.getCurrentOpenedTransaction()
-                    : null;
-            try (net.neoforged.neoforge.transfer.transaction.Transaction tx = net.neoforged.neoforge.transfer.transaction.Transaction.open(parent)) {
-                return itemEnergy.insert(1, tx) > 0;
-            } catch (Throwable ignored) {
-                return false;
-            }
-        }
-        return true;
+        return com.cosmicchew.terminalmod.item.EnergyChargeHelper.isValidChargeItem(stack);
     }
 
-    @SuppressWarnings("deprecation")
     public static boolean isValidDrainItem(ItemStack stack) {
-        if (stack.isEmpty()) return false;
-        if (stack.getItem() instanceof TerminalItem) return true;
-        if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem) return true;
-        var itemAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack);
-        EnergyHandler itemEnergy = itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM);
-        if (itemEnergy == null || itemEnergy.getCapacityAsLong() <= 0) return false;
-        if (itemEnergy.getAmountAsLong() > 0) {
-            TransactionContext parent = net.neoforged.neoforge.transfer.transaction.Transaction.getLifecycle() == net.neoforged.neoforge.transfer.transaction.Transaction.Lifecycle.OPEN
-                    ? net.neoforged.neoforge.transfer.transaction.Transaction.getCurrentOpenedTransaction()
-                    : null;
-            try (net.neoforged.neoforge.transfer.transaction.Transaction tx = net.neoforged.neoforge.transfer.transaction.Transaction.open(parent)) {
-                return itemEnergy.extract(1, tx) > 0;
-            } catch (Throwable ignored) {
-                return false;
-            }
-        }
-        return true;
+        return com.cosmicchew.terminalmod.item.EnergyChargeHelper.isValidDrainItem(stack);
     }
 
     @Override

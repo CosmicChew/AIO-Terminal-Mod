@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "aioterminalmod:block/netherite_generator_top",
+    "bottom": "aioterminalmod:block/netherite_generator_bottom",
+    "side": "aioterminalmod:block/netherite_generator_side",
+    "front": "aioterminalmod:block/netherite_generator_front_lit",
+    "particle": "aioterminalmod:block/netherite_generator_side"
+  }
+}

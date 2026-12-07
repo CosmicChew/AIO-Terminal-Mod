@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#aioterminalmod:hammers/tier_4",
+    "#c:ingots/netherite",
+    "#c:ingots/netherite"
+  ],
+  "result": {
+    "count": 1,
+    "id": "aioterminalmod:netherite_plate"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "P": "aioterminalmod:polycarbonate_plate",
+    "H": "aioterminalmod:hydraulic_actuator",
+    "C": "aioterminalmod:carbon_plate",
+    "T": "#c:plates/titanium"
+  },
+  "pattern": [
+    "TCT",
+    "HPH",
+    "TCT"
+  ],
+  "result": { "id": "aioterminalmod:exoskeleton_frame", "count": 1 }
+}

@@ -54,6 +54,7 @@ public class FluidTankItem extends BlockItem {
             }
         }
 
+        boolean isCreative = (getBlock() instanceof com.cosmicchew.terminalmod.block.FluidTankBlock tb) && tb.getTier().isCreative();
         long max = (getBlock() instanceof com.cosmicchew.terminalmod.block.FluidTankBlock tankBlock)
                 ? tankBlock.getTier().getCapacityPerBlock()
                 : FluidTankBlockEntity.BASE_CAPACITY_MB;
@@ -61,30 +62,49 @@ public class FluidTankItem extends BlockItem {
         if (fluid != Fluids.EMPTY && amount > 0) {
             FluidStack tempStack = new FluidStack(fluid, (int) Math.min(amount, Integer.MAX_VALUE));
             Component fluidName = tempStack.getHoverName();
-            float pct = max > 0 ? ((float) amount / (float) max) * 100f : 0f;
 
             tooltipAdder.accept(Component.literal("💧 Fluid: ")
                     .withStyle(ChatFormatting.GRAY)
                     .append(fluidName.copy().withStyle(ChatFormatting.AQUA)));
 
-            tooltipAdder.accept(Component.literal("Stored: ")
-                    .withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(String.format(Locale.US, "%,d", amount) + " / " + String.format(Locale.US, "%,d", max) + " mB")
-                            .withStyle(ChatFormatting.AQUA))
-                    .append(Component.literal(String.format(Locale.US, " (%.1f%%)", pct))
-                            .withStyle(ChatFormatting.DARK_AQUA)));
+            if (isCreative) {
+                tooltipAdder.accept(Component.literal("Stored: ")
+                        .withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal("Creative (Infinite)")
+                                .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
+            } else {
+                float pct = max > 0 ? ((float) amount / (float) max) * 100f : 0f;
+                tooltipAdder.accept(Component.literal("Stored: ")
+                        .withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal(String.format(Locale.US, "%,d", amount) + " / " + String.format(Locale.US, "%,d", max) + " mB")
+                                .withStyle(ChatFormatting.AQUA))
+                        .append(Component.literal(String.format(Locale.US, " (%.1f%%)", pct))
+                                .withStyle(ChatFormatting.DARK_AQUA)));
+            }
         } else {
             tooltipAdder.accept(Component.literal("💧 Fluid: ")
                     .withStyle(ChatFormatting.GRAY)
                     .append(Component.literal("Empty").withStyle(ChatFormatting.DARK_GRAY)));
 
-            tooltipAdder.accept(Component.literal("Capacity: ")
-                    .withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(String.format(Locale.US, "%,d", max) + " mB")
-                            .withStyle(ChatFormatting.DARK_GRAY)));
+            if (isCreative) {
+                tooltipAdder.accept(Component.literal("Capacity: ")
+                        .withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal("Creative (Infinite)")
+                                .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
+            } else {
+                tooltipAdder.accept(Component.literal("Capacity: ")
+                        .withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal(String.format(Locale.US, "%,d", max) + " mB")
+                                .withStyle(ChatFormatting.DARK_GRAY)));
+            }
         }
 
-        tooltipAdder.accept(Component.literal("Retains contents when broken or dismantled.")
-                .withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.ITALIC));
+        if (isCreative) {
+            tooltipAdder.accept(Component.literal("1-bucket instant fill • Unlimited output • Wrench/Shift+Click to clear")
+                    .withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.ITALIC));
+        } else {
+            tooltipAdder.accept(Component.literal("Retains contents when broken or dismantled.")
+                    .withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.ITALIC));
+        }
     }
 }

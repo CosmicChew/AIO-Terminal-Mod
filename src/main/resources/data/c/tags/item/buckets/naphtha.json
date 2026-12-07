@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:naphtha_bucket"
+    "aioterminalmod:naphtha_bucket"
   ]
 }

@@ -1,0 +1,1 @@
+{ "type": "aioterminalmod:robotic_assembly", "ingredients": [ { "ingredient": "#c:plates/titanium", "count": 6 }, { "ingredient": "#c:plates/steel", "count": 4 }, { "ingredient": "aioterminalmod:polycarbonate_plate", "count": 2 } ], "result": { "id": "aioterminalmod:aio_reinforced_titanium_truss", "count": 4 }, "processing_time": 160, "energy": 24000 }

@@ -1,8 +1,8 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:ruby",
-    "terminalmod:sapphire",
-    "terminalmod:industrial_diamond"
+    "aioterminalmod:ruby",
+    "aioterminalmod:sapphire",
+    "aioterminalmod:industrial_diamond"
   ]
 }

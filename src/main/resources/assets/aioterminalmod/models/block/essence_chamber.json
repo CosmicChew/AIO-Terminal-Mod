@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "aioterminalmod:block/essence_chamber_top",
+    "bottom": "aioterminalmod:block/essence_chamber_bottom",
+    "side": "aioterminalmod:block/essence_chamber_side",
+    "front": "aioterminalmod:block/essence_chamber_front",
+    "particle": "aioterminalmod:block/essence_chamber_front"
+  }
+}

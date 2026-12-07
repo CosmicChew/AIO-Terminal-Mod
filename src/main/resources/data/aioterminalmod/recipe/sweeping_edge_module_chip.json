@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "T": "#c:plates/titanium",
+    "P": "aioterminalmod:carbon_plate",
+    "M": "aioterminalmod:micro_servo",
+    "C": "aioterminalmod:basic_chip"
+  },
+  "pattern": [
+    " T ",
+    "MCM",
+    " P "
+  ],
+  "result": {
+    "id": "aioterminalmod:sweeping_edge_module_chip",
+    "count": 1
+  }
+}

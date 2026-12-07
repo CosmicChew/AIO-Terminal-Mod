@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:aluminum_ore",
-    "terminalmod:deepslate_aluminum_ore"
+    "aioterminalmod:aluminum_ore",
+    "aioterminalmod:deepslate_aluminum_ore"
   ]
 }

@@ -77,7 +77,7 @@ public class WirelessCardItem extends Item {
                 link(context.getItemInHand(), pos, level.dimension());
                 if (context.getPlayer() != null) {
                     context.getPlayer().sendOverlayMessage(
-                            Component.literal("§aUnified Wireless Chip linked to Terminal Block at " +
+                            Component.literal("§aUnified Wireless Chip linked to AIO Terminal at " +
                                     pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + " §7[" + level.dimension().identifier() + "]")
                     );
                 }
@@ -116,7 +116,7 @@ public class WirelessCardItem extends Item {
             tooltipAdder.accept(Component.literal("Status: ")
                     .withStyle(ChatFormatting.GRAY)
                     .append(Component.literal("Unlinked").withStyle(ChatFormatting.RED)));
-            tooltipAdder.accept(Component.literal("Right-click a Terminal Block or place in Terminal wireless slot to link.").withStyle(ChatFormatting.GRAY));
+            tooltipAdder.accept(Component.literal("Right-click an AIO Terminal or place in Terminal wireless slot to link.").withStyle(ChatFormatting.GRAY));
             tooltipAdder.accept(Component.literal("Enables remote storage access & wireless FE charging for Handheld Terminals.").withStyle(ChatFormatting.DARK_AQUA));
         }
     }

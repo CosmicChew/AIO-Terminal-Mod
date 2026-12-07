@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "facing=north,active=false": { "model": "aioterminalmod:block/directional_core_drill" },
+    "facing=east,active=false":  { "model": "aioterminalmod:block/directional_core_drill", "y": 90 },
+    "facing=south,active=false": { "model": "aioterminalmod:block/directional_core_drill", "y": 180 },
+    "facing=west,active=false":  { "model": "aioterminalmod:block/directional_core_drill", "y": 270 },
+    "facing=north,active=true":  { "model": "aioterminalmod:block/directional_core_drill" },
+    "facing=east,active=true":   { "model": "aioterminalmod:block/directional_core_drill", "y": 90 },
+    "facing=south,active=true":  { "model": "aioterminalmod:block/directional_core_drill", "y": 180 },
+    "facing=west,active=true":   { "model": "aioterminalmod:block/directional_core_drill", "y": 270 }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:raw_tin"
+    "aioterminalmod:raw_tin"
   ]
 }

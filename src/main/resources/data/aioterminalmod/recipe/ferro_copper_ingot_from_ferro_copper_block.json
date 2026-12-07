@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#c:storage_blocks/ferro_copper"
+  ],
+  "result": {
+    "count": 9,
+    "id": "aioterminalmod:ferro_copper_ingot"
+  }
+}

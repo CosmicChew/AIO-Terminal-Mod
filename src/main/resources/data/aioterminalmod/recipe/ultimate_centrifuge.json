@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": "#c:gems/industrial_diamond",
+    "A": "aioterminalmod:aramid_weave",
+    "M": "aioterminalmod:elite_centrifuge",
+    "W": "#c:plates/tungsten_carbide",
+    "H": "aioterminalmod:heavy_water_bucket",
+    "U": "#c:ingots/uranium",
+    "S": "aioterminalmod:silk_fabric"
+  },
+  "pattern": [
+    "WDW",
+    "UMH",
+    "SAS"
+  ],
+  "result": { "id": "aioterminalmod:ultimate_centrifuge", "count": 1 }
+}

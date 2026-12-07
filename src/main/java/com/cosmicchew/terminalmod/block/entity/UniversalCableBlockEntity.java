@@ -2122,7 +2122,7 @@ public class UniversalCableBlockEntity extends BlockEntity implements MenuProvid
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.terminalmod.universal_cable");
+        return Component.translatable("block.aioterminalmod.universal_cable");
     }
 
     @Nullable

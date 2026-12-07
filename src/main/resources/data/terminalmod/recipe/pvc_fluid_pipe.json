@@ -1,1 +1,0 @@
-{"type":"minecraft:crafting_shaped","category":"misc","pattern":["RRR","CAC","RRR"],"key":{"R":"terminalmod:rubber_sheet","C":"terminalmod:copper_fluid_pipe","A":"#c:plates/aluminum"},"result":{"id":"terminalmod:pvc_fluid_pipe","count":8}}

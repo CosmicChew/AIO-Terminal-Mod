@@ -10,9 +10,12 @@ public class KeyBindings {
     public static final KeyMapping.Category AIO_TERMINAL_CATEGORY =
             new KeyMapping.Category(Identifier.fromNamespaceAndPath(TerminalMod.MODID, "aio_terminal"));
 
-    public static final String KEY_OPEN_TERMINAL = "key.terminalmod.open";
-    public static final String KEY_OPEN_MEK_TERMINAL = "key.terminalmod.open_mek_terminal";
-    public static final String KEY_SONAR_PULSE = "key.terminalmod.sonar_pulse";
+    public static final String KEY_OPEN_TERMINAL = "key.aioterminalmod.open";
+    public static final String KEY_OPEN_MEK_TERMINAL = "key.aioterminalmod.open_mek_terminal";
+    public static final String KEY_SONAR_PULSE = "key.aioterminalmod.sonar_pulse";
+    public static final String KEY_TELEMETRY_VISOR = "key.aioterminalmod.telemetry_visor";
+    public static final String KEY_OPEN_DIMENSIONAL_RIFT = "key.aioterminalmod.aio_open_dimensional_rift";
+    public static final String KEY_CYCLE_RIFT_DIM = "key.aioterminalmod.aio_cycle_rift_dimension";
 
     public static final KeyMapping OPEN_TERMINAL_KEY = new KeyMapping(
             KEY_OPEN_TERMINAL,
@@ -32,6 +35,27 @@ public class KeyBindings {
             KEY_SONAR_PULSE,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_V,
+            AIO_TERMINAL_CATEGORY
+    );
+
+    public static final KeyMapping TELEMETRY_VISOR_KEY = new KeyMapping(
+            KEY_TELEMETRY_VISOR,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_B,
+            AIO_TERMINAL_CATEGORY
+    );
+
+    public static final KeyMapping OPEN_DIMENSIONAL_RIFT_KEY = new KeyMapping(
+            KEY_OPEN_DIMENSIONAL_RIFT,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_R,
+            AIO_TERMINAL_CATEGORY
+    );
+
+    public static final KeyMapping CYCLE_RIFT_DIM_KEY = new KeyMapping(
+            KEY_CYCLE_RIFT_DIM,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_G,
             AIO_TERMINAL_CATEGORY
     );
 }

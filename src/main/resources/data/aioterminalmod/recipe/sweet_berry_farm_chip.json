@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "B": "minecraft:sweet_berries",
+    "P": "minecraft:paper"
+  },
+  "pattern": [
+    " I ",
+    "RBR",
+    " P "
+  ],
+  "result": {
+    "id": "aioterminalmod:sweet_berry_farm_chip"
+  }
+}

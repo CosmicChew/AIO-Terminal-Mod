@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "aioterminalmod:block/machine_top_ultimate",
+    "front": "aioterminalmod:block/ultimate_electrolyzer_front_on",
+    "side": "aioterminalmod:block/machine_side_ultimate"
+  }
+}

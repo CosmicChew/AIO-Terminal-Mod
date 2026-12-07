@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "key": { "#": "terminalmod:fiberglass_thread" },
-  "pattern": [ "##", "##" ],
-  "result": { "id": "terminalmod:fiberglass_sheet", "count": 1 }
-}

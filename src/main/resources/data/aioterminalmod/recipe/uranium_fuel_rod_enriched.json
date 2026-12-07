@@ -1,0 +1,10 @@
+﻿{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [ "SPS", "PEP", "SPS" ],
+  "key": {
+    "S": "aioterminalmod:steel_plate",
+    "P": "aioterminalmod:titanium_plate",
+    "E": "aioterminalmod:enriched_uranium_pellet"
+  },
+  "result": { "id": "aioterminalmod:uranium_fuel_rod", "count": 2 }
+}

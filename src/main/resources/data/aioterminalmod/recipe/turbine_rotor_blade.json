@@ -1,0 +1,17 @@
+﻿{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    "ITI",
+    "S S"
+  ],
+  "key": {
+    "S": "aioterminalmod:steel_ingot",
+    "I": "minecraft:iron_ingot",
+    "T": "aioterminalmod:titanium_ingot"
+  },
+  "result": {
+    "id": "aioterminalmod:turbine_rotor_blade",
+    "count": 2
+  }
+}

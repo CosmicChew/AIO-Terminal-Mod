@@ -10,8 +10,6 @@ import com.cosmicchew.terminalmod.item.UpgradeType;
 import com.cosmicchew.terminalmod.item.VillagerCapsuleItem;
 import com.cosmicchew.terminalmod.item.AnimalCaptureCapsuleItem;
 import com.cosmicchew.terminalmod.item.RanchAnimalType;
-import com.cosmicchew.terminalmod.item.AnimalCaptureCapsuleItem;
-import com.cosmicchew.terminalmod.item.RanchAnimalType;
 import com.cosmicchew.terminalmod.item.AccessCardItem;
 import com.cosmicchew.terminalmod.security.AccessRole;
 import com.cosmicchew.terminalmod.security.SecurityMode;
@@ -27,7 +25,6 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.EnchantmentNames;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -60,8 +57,16 @@ import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.Item;
 
 public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
+    @org.jetbrains.annotations.Nullable
+    private static com.cosmicchew.terminalmod.network.TerminalLinkedRobotsSyncPayload latestRobotsSync = null;
+    private int selectedRobotIndex = 0;
+    private int robotRefreshTicks = 0;
+
+    public static void onLinkedRobotsSync(com.cosmicchew.terminalmod.network.TerminalLinkedRobotsSyncPayload payload) {
+        latestRobotsSync = payload;
+    }
     private static final Identifier CONTAINER_TEXTURE =
-            Identifier.fromNamespaceAndPath("terminalmod", "textures/gui/container/terminal_gui.png");
+            Identifier.fromNamespaceAndPath("aioterminalmod", "textures/gui/container/terminal_gui.png");
 
     private static final Identifier FURNACE_TEXTURE =
             Identifier.withDefaultNamespace("textures/gui/container/furnace.png");
@@ -297,7 +302,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     public static final int CHASSIS_WIDTH = 180;
     public static final int SIDE_TAB_WIDTH = 22;
     public static final int SIDE_PANEL_WIDTH = 220;
-    public static final int MEK_RAIL_WIDTH = 78;
+    public static final int MEK_RAIL_WIDTH = 108;
 
     public boolean isMekSuitRailVisible() {
         return this.menu.isMekSuitTerminal()
@@ -319,7 +324,11 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         if (count == 0) {
             h = 56;
         } else {
-            h = 18 + count * 20 + (data.isInstalled(com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED) ? 15 : 0) + 5;
+            h = 18 + count * 20
+                    + (data.isInstalled(com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED) ? 15 : 0)
+                    + (data.isInstalled(com.cosmicchew.terminalmod.item.MekSuitUpgrade.CREATIVE_FLIGHT) ? 15 : 0)
+                    + (data.isInstalled(com.cosmicchew.terminalmod.item.MekSuitUpgrade.TELEMETRY_VISOR) ? 15 : 0)
+                    + 5;
         }
         return new Rect2i(railX, railY, MEK_RAIL_WIDTH, h);
     }
@@ -422,6 +431,14 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             String jeiText = com.cosmicchew.terminalmod.compat.jei.TerminalJeiPlugin.getJeiFilterText();
             if (!jeiText.equals(this.searchBox.getValue())) {
                 this.searchBox.setValue(jeiText);
+            }
+        }
+
+        if (this.menu.getActiveLeftPanel() == LeftPanel.ROBOTS && !this.menu.isMekSuitTerminal()) {
+            if (++this.robotRefreshTicks >= 20) {
+                this.robotRefreshTicks = 0;
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalRobotActionPayload(
+                        this.menu.containerId, -1, com.cosmicchew.terminalmod.network.TerminalRobotActionPayload.ACTION_REFRESH));
             }
         }
 
@@ -946,6 +963,39 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             }
         }
 
+        // Linked Constructor Robots Panel Click Handling
+        if (this.menu.getActiveLeftPanel() == LeftPanel.ROBOTS && !this.menu.isMekSuitTerminal() && event.button() == 0) {
+            int panelX = getLeftPanelX();
+            int panelY = this.topPos;
+            List<com.cosmicchew.terminalmod.network.TerminalLinkedRobotsSyncPayload.RobotEntry> robots =
+                    (latestRobotsSync != null && latestRobotsSync.containerId() == this.menu.containerId)
+                            ? latestRobotsSync.robots() : List.of();
+            for (int i = 0; i < Math.min(3, robots.size()); i++) {
+                int ry = panelY + 24 + i * 16;
+                if (insideRect(event.x(), event.y(), panelX + 8, ry, 204, 14)) {
+                    playButtonSound();
+                    this.selectedRobotIndex = i;
+                    return true;
+                }
+            }
+            if (!robots.isEmpty()) {
+                int idx = Mth.clamp(this.selectedRobotIndex, 0, robots.size() - 1);
+                var sel = robots.get(idx);
+                if (insideRect(event.x(), event.y(), panelX + 8, panelY + 148, 98, 15)) {
+                    playButtonSound();
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalRobotActionPayload(
+                            this.menu.containerId, sel.entityId(), com.cosmicchew.terminalmod.network.TerminalRobotActionPayload.ACTION_RETURN_TO_CHARGE_PAD));
+                    return true;
+                }
+                if (insideRect(event.x(), event.y(), panelX + 114, panelY + 148, 98, 15)) {
+                    playButtonSound();
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalRobotActionPayload(
+                            this.menu.containerId, sel.entityId(), com.cosmicchew.terminalmod.network.TerminalRobotActionPayload.ACTION_RECALL_TO_TERMINAL));
+                    return true;
+                }
+            }
+        }
+
         // Security Panel Click Handling
         if (this.menu.getActiveLeftPanel() == LeftPanel.SECURITY && event.button() == 0) {
             int panelX = getLeftPanelX();
@@ -1270,6 +1320,14 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         if (event.button() == 0 && insideHeightButton(event.x(), event.y())) {
             TerminalHeight next = this.menu.getTerminalHeight().next();
             ClientPacketDistributor.sendToServer(new TerminalHeightPayload(this.menu.containerId, next.ordinal()));
+            return true;
+        }
+
+        if (event.button() == 0 && !this.menu.isMekSuitTerminal() && insideRobotsButton(event.x(), event.y())) {
+            playButtonSound();
+            LeftPanel next = (this.menu.getActiveLeftPanel() == LeftPanel.ROBOTS) ? LeftPanel.NONE : LeftPanel.ROBOTS;
+            this.menu.setActiveLeftPanel(next);
+            ClientPacketDistributor.sendToServer(new TerminalToggleLeftPanelPayload(this.menu.containerId, next.ordinal()));
             return true;
         }
 
@@ -1919,6 +1977,12 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         return mouseX >= sbx && mouseX < sbx + 18 && mouseY >= sby && mouseY < sby + 18;
     }
 
+    public boolean insideRobotsButton(double mouseX, double mouseY) {
+        int rbx = this.leftPos - 20;
+        int rby = this.topPos + 168;
+        return mouseX >= rbx && mouseX < rbx + 18 && mouseY >= rby && mouseY < rby + 18;
+    }
+
     private static String capitalize(String str) {
         if (str == null || str.isEmpty()) return "";
         return str.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + str.substring(1).toLowerCase(java.util.Locale.ROOT);
@@ -2079,6 +2143,14 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
 
         // Update entries live if menu revision has advanced
+        if (this.menu.getActiveLeftPanel() == LeftPanel.ROBOTS && !this.menu.isMekSuitTerminal()) {
+            if (++this.robotRefreshTicks >= 20) {
+                this.robotRefreshTicks = 0;
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalRobotActionPayload(
+                        this.menu.containerId, -1, com.cosmicchew.terminalmod.network.TerminalRobotActionPayload.ACTION_REFRESH));
+            }
+        }
+
         if (this.menu.getRevision() != this.lastRevision) {
             onSyncReceived();
             updateFilteredEntries();
@@ -2264,6 +2336,17 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         graphics.fill(jbx, jby, jbx + 18, jby + 14, jHovered ? 0xFF2A3644 : 0xFF1C2228);
         drawBoxOutline(graphics, jbx, jby, 18, 14, jeiSyncMode.getColor());
         drawFlatCenteredText(graphics, jeiSyncMode.getLabel(), jbx + 9, jby + 3, jeiSyncMode.getColor());
+
+        // External Left Rail: 7.5 Linked Constructor Robots Button (x: -20, y: 168, w: 18, h: 18)
+        if (!this.menu.isMekSuitTerminal()) {
+            int rbx = this.leftPos - 20;
+            int rby = this.topPos + 168;
+            boolean rbHovered = insideRobotsButton(mouseX, mouseY);
+            boolean rbSelected = this.menu.getActiveLeftPanel() == LeftPanel.ROBOTS;
+            graphics.fill(rbx, rby, rbx + 18, rby + 18, (rbHovered || rbSelected) ? 0xFF2A3644 : 0xFF1C2228);
+            drawBoxOutline(graphics, rbx, rby, 18, 18, rbSelected ? 0xFF00E5FF : (rbHovered ? 0xFF5A6E82 : 0xFF3A4450));
+            graphics.item(new ItemStack(com.cosmicchew.terminalmod.init.ModItems.AIO_CONSTRUCTOR_ROBOT.get()), rbx + 1, rby + 1);
+        }
 
         // External Left Rail: 8. AIO Mek Suit Modular Adjustment Rail (exclusively for AIO Mek Suit Terminal)
         if (this.menu.isMekSuitTerminal()) {
@@ -2485,7 +2568,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             int gridLeft = this.leftPos + 5;
             int gridRight = gridLeft + (TerminalMenu.COLUMNS * 18);
             graphics.fill(gridLeft, this.topPos + 22, gridRight, this.topPos + 22 + trackH, 0xEE1A2234);
-            drawFlatCenteredText(graphics, Component.translatable("gui.terminalmod.no_drives"), gridLeft + (TerminalMenu.COLUMNS * 18) / 2, this.topPos + 22 + trackH / 2 - 4, 0xFFFF5555);
+            drawFlatCenteredText(graphics, Component.translatable("gui.aioterminalmod.no_drives"), gridLeft + (TerminalMenu.COLUMNS * 18) / 2, this.topPos + 22 + trackH / 2 - 4, 0xFFFF5555);
         }
     }
 
@@ -2922,7 +3005,86 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             renderMobGrinderLeftPanel(graphics, panelX, panelY, mouseX, mouseY);
         } else if (panel == LeftPanel.SECURITY) {
             renderSecurityLeftPanel(graphics, panelX, panelY, mouseX, mouseY);
+        } else if (panel == LeftPanel.ROBOTS) {
+            renderRobotsLeftPanel(graphics, panelX, panelY, mouseX, mouseY);
         }
+    }
+
+    private void renderRobotsLeftPanel(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
+        drawFlatCenteredText(graphics, Component.translatable("gui.aioterminalmod.terminal.linked_robots").getString(), panelX + 110, panelY + 8, 0xFF00E5FF);
+
+        List<com.cosmicchew.terminalmod.network.TerminalLinkedRobotsSyncPayload.RobotEntry> robots =
+                (latestRobotsSync != null && latestRobotsSync.containerId() == this.menu.containerId)
+                        ? latestRobotsSync.robots() : List.of();
+
+        if (robots.isEmpty()) {
+            drawFlatCenteredText(graphics, Component.translatable("gui.aioterminalmod.terminal.no_linked_robots").getString(), panelX + 110, panelY + 76, 0xFF94A3B8);
+            return;
+        }
+
+        this.selectedRobotIndex = Mth.clamp(this.selectedRobotIndex, 0, robots.size() - 1);
+        for (int i = 0; i < Math.min(3, robots.size()); i++) {
+            var r = robots.get(i);
+            int ry = panelY + 24 + i * 16;
+            boolean sel = (i == this.selectedRobotIndex);
+            boolean hov = insideRect(mouseX, mouseY, panelX + 8, ry, 204, 14);
+            graphics.fill(panelX + 8, ry, panelX + 212, ry + 14, sel ? 0xFF16324A : (hov ? 0xFF1E293B : 0xFF111827));
+            drawBoxOutline(graphics, panelX + 8, ry, 204, 14, sel ? 0xFF00E5FF : 0xFF2A3644);
+            int pct = r.maxEnergy() > 0 ? Math.round((r.energy() * 100.0F) / r.maxEnergy()) : 0;
+            String label = String.format("#%d %s (%d%%)", i + 1, robotStatusShort(r.status()), pct);
+            drawFlatText(graphics, label, panelX + 12, ry + 3, sel ? 0xFF00E5FF : 0xFFE2E8F0);
+        }
+
+        var sel = robots.get(this.selectedRobotIndex);
+        int pct = sel.maxEnergy() > 0 ? Math.round((sel.energy() * 100.0F) / sel.maxEnergy()) : 0;
+        drawFlatText(graphics, String.format("Pos: %d, %d, %d | FE: %d%%",
+                sel.pos().getX(), sel.pos().getY(), sel.pos().getZ(), pct), panelX + 10, panelY + 76, 0xFF94A3B8);
+        drawFlatText(graphics, "Cargo Inventory:", panelX + 10, panelY + 88, 0xFF7DD3FC);
+
+        int gridX = panelX + 29;
+        int gridY = panelY + 99;
+        for (int row = 0; row < 2; row++) {
+            for (int col = 0; col < 9; col++) {
+                int slotIdx = row * 9 + col;
+                int sx = gridX + col * 18;
+                int sy = gridY + row * 18;
+                drawTechSlot(graphics, sx, sy);
+                if (slotIdx < sel.cargo().size()) {
+                    ItemStack st = sel.cargo().get(slotIdx);
+                    if (!st.isEmpty()) {
+                        graphics.item(st, sx + 1, sy + 1);
+                        graphics.itemDecorations(this.font, st, sx + 1, sy + 1);
+                    }
+                }
+            }
+        }
+
+        boolean padHov = insideRect(mouseX, mouseY, panelX + 8, panelY + 148, 98, 15);
+        graphics.fill(panelX + 8, panelY + 148, panelX + 106, panelY + 163, padHov ? 0xFF1D4ED8 : 0xFF1E3A8A);
+        drawBoxOutline(graphics, panelX + 8, panelY + 148, 98, 15, padHov ? 0xFF60A5FA : 0xFF3B82F6);
+        drawFlatCenteredText(graphics, Component.translatable("gui.aioterminalmod.terminal.return_pad").getString(), panelX + 57, panelY + 152, 0xFFFFFFFF);
+
+        boolean recHov = insideRect(mouseX, mouseY, panelX + 114, panelY + 148, 98, 15);
+        graphics.fill(panelX + 114, panelY + 148, panelX + 212, panelY + 163, recHov ? 0xFF0E7490 : 0xFF155E75);
+        drawBoxOutline(graphics, panelX + 114, panelY + 148, 98, 15, recHov ? 0xFF22D3EE : 0xFF06B6D4);
+        drawFlatCenteredText(graphics, Component.translatable("gui.aioterminalmod.terminal.recall_bot").getString(), panelX + 163, panelY + 152, 0xFFFFFFFF);
+    }
+
+    private static String robotStatusShort(int status) {
+        return switch (status) {
+            case com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity.STATUS_BUILDING -> "Building";
+            case com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity.STATUS_RESTOCKING -> "Restock";
+            case com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity.STATUS_MISSING_ITEMS -> "Missing";
+            case com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity.STATUS_LOW_BATTERY -> "To Pad";
+            case com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity.STATUS_CHARGING -> "Charging";
+            case com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity.STATUS_RETURNING -> "To Term";
+            case com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity.STATUS_DEPLETED -> "Depleted";
+            case com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity.STATUS_NO_POWER_CELL -> "No Cell";
+            case com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity.STATUS_NO_TERMINAL -> "Unbound";
+            case com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity.STATUS_AT_TERMINAL -> "At Term";
+            case com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity.STATUS_BUILD_COMPLETE_UNLINKED -> "Done";
+            default -> "Idle";
+        };
     }
 
     private void renderMobGrinderLeftPanel(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
@@ -5386,6 +5548,38 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             return;
         }
 
+        // Linked Constructor Robots Button & Cargo Slot Tooltips
+        if (!this.menu.isMekSuitTerminal() && insideRobotsButton(mouseX, mouseY)) {
+            graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                    Component.translatable("gui.aioterminalmod.terminal.linked_robots").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                    Component.literal("• Inspect bound bots, Cargo Inventory & send remote return commands").withStyle(ChatFormatting.GRAY)
+            ), mouseX, mouseY);
+            return;
+        }
+        if (this.menu.getActiveLeftPanel() == LeftPanel.ROBOTS && !this.menu.isMekSuitTerminal()
+                && latestRobotsSync != null && latestRobotsSync.containerId() == this.menu.containerId && !latestRobotsSync.robots().isEmpty()) {
+            int panelX = getLeftPanelX();
+            int panelY = this.topPos;
+            int gridX = panelX + 29;
+            int gridY = panelY + 99;
+            int idx = Mth.clamp(this.selectedRobotIndex, 0, latestRobotsSync.robots().size() - 1);
+            var sel = latestRobotsSync.robots().get(idx);
+            for (int row = 0; row < 2; row++) {
+                for (int col = 0; col < 9; col++) {
+                    int slotIdx = row * 9 + col;
+                    int sx = gridX + col * 18;
+                    int sy = gridY + row * 18;
+                    if (insideRect(mouseX, mouseY, sx, sy, 18, 18) && slotIdx < sel.cargo().size()) {
+                        ItemStack st = sel.cargo().get(slotIdx);
+                        if (!st.isEmpty()) {
+                            graphics.setTooltipForNextFrame(this.font, st, mouseX, mouseY);
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
         // Terminal Security Button Tooltip
         if (insideSecurityButton(mouseX, mouseY)) {
             List<Component> tooltip = new ArrayList<>();
@@ -5899,6 +6093,38 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
 
                 curY += 15;
             }
+
+            // Telemetry Visor Target Mode sub-control (7 filter modes)
+            if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.TELEMETRY_VISOR) {
+                com.cosmicchew.terminalmod.item.TelemetryTargetMode tMode = data.getTelemetryTargetMode();
+                int subY = curY - 1;
+                int subX = rx + 4;
+                int subW = rw - 8;
+                int subH = 13;
+                boolean subHover = insideRect(mouseX, mouseY, subX, subY, subW, subH);
+
+                int subBg = subHover ? 0xFF162A38 : 0xFF0E1822;
+                int subBorder = enabled ? tMode.getColor() : 0xFF3A4856;
+                int subText = enabled ? tMode.getColor() : 0xFF7F8C8D;
+
+                graphics.fill(subX, subY, subX + subW, subY + subH, subBg);
+                drawBoxOutline(graphics, subX, subY, subW, subH, subBorder);
+                String label = Component.translatable(tMode.getLangKey()).getString();
+                int labelW = this.font.width(label);
+                int maxLabelW = subW - 6;
+                if (labelW > maxLabelW && labelW > 0) {
+                    float scale = Math.max(0.65F, (float) maxLabelW / (float) labelW);
+                    graphics.pose().pushMatrix();
+                    graphics.pose().translate((float) (subX + subW / 2), (float) (subY + 3 + (1.0F - scale) * 3.5F));
+                    graphics.pose().scale(scale, scale);
+                    drawFlatCenteredText(graphics, label, 0, 0, subText);
+                    graphics.pose().popMatrix();
+                } else {
+                    drawFlatCenteredText(graphics, label, subX + subW / 2, subY + 3, subText);
+                }
+
+                curY += 15;
+            }
         }
     }
 
@@ -5990,6 +6216,27 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
                 }
                 curY += 15;
             }
+
+            if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.TELEMETRY_VISOR) {
+                int subY = curY - 1;
+                int subX = rx + 4;
+                int subW = rw - 8;
+                int subH = 13;
+                if (insideRect(mouseX, mouseY, subX, subY, subW, subH) && (button == 0 || button == 1)) {
+                    com.cosmicchew.terminalmod.item.TelemetryTargetMode currentMode = data.getTelemetryTargetMode();
+                    com.cosmicchew.terminalmod.item.TelemetryTargetMode nextMode =
+                            (button == 1) ? currentMode.previous() : currentMode.next();
+                    com.cosmicchew.terminalmod.item.AioMekArmorItem.setTelemetryTargetMode(this.minecraft.player, nextMode);
+                    ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.MekSuitUpgradeTogglePayload(
+                            upgrade.ordinal(),
+                            com.cosmicchew.terminalmod.network.MekSuitUpgradeTogglePayload.ACTION_SET_TELEMETRY_TARGET,
+                            nextMode.ordinal()
+                    ));
+                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.1F));
+                    return true;
+                }
+                curY += 15;
+            }
         }
         return true;
     }
@@ -6024,7 +6271,9 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             if (!data.isInstalled(upgrade)) continue;
 
             boolean enabled = data.isEnabled(upgrade);
-            int rowH = (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED || upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.CREATIVE_FLIGHT) ? 35 : 20;
+            int rowH = (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED
+                    || upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.CREATIVE_FLIGHT
+                    || upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.TELEMETRY_VISOR) ? 35 : 20;
             if (insideRect(mouseX, mouseY, rx + 3, curY, rw - 6, rowH)) {
                 List<Component> tip = new ArrayList<>();
                 if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SONAR_PULSE) {
@@ -6056,6 +6305,20 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
                         tip.add(Component.literal("Selected Flight Speed: " + data.flightSpeedLevel() + "x (1x - 10x)")
                                 .withStyle(ChatFormatting.AQUA));
                         tip.add(Component.literal("Click [-] / [+] or speed badge to adjust.")
+                                .withStyle(ChatFormatting.DARK_GRAY));
+                    } else if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.TELEMETRY_VISOR) {
+                        com.cosmicchew.terminalmod.item.TelemetryTargetMode tm = data.getTelemetryTargetMode();
+                        tip.add(Component.translatable(tm.getLangKey())
+                                .withStyle(tm.getChatColor(), ChatFormatting.BOLD));
+                        tip.add(Component.translatable("gui.aioterminalmod.mek_suit.visor_target.tooltip.all")
+                                .withStyle(ChatFormatting.AQUA));
+                        tip.add(Component.translatable("gui.aioterminalmod.mek_suit.visor_target.tooltip.blocks")
+                                .withStyle(ChatFormatting.AQUA));
+                        tip.add(Component.translatable("gui.aioterminalmod.mek_suit.visor_target.tooltip.mobs")
+                                .withStyle(ChatFormatting.GREEN));
+                        tip.add(Component.translatable("gui.aioterminalmod.mek_suit.visor_target.tooltip.players")
+                                .withStyle(ChatFormatting.GOLD));
+                        tip.add(Component.translatable("gui.aioterminalmod.mek_suit.visor_target.tooltip.cycle")
                                 .withStyle(ChatFormatting.DARK_GRAY));
                     } else {
                         tip.add(Component.literal("Click to toggle ON / OFF.").withStyle(ChatFormatting.DARK_GRAY));

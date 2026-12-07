@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:distilling",
+  "fluid_input": { "ingredient": "#c:crude_oil", "amount": 1000 },
+  "fluid_outputs": [
+    { "id": "aioterminalmod:naphtha", "amount": 500 },
+    { "id": "aioterminalmod:ethylene", "amount": 400 },
+    { "id": "aioterminalmod:hydraulic_fluid", "amount": 100 }
+  ],
+  "byproduct": { "item": { "id": "aioterminalmod:graphite_dust", "count": 1 }, "chance": 0.15 },
+  "processing_time": 160,
+  "energy": 3600
+}

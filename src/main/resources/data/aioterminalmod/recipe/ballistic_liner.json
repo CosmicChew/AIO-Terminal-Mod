@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "P": "aioterminalmod:polyethylene_sheet",
+    "A": "aioterminalmod:aramid_weave",
+    "S": "aioterminalmod:silk_fabric",
+    "K": "aioterminalmod:aramid_weave"
+  },
+  "pattern": [
+    "APA",
+    "SKS",
+    "APA"
+  ],
+  "result": { "id": "aioterminalmod:ballistic_liner", "count": 1 }
+}

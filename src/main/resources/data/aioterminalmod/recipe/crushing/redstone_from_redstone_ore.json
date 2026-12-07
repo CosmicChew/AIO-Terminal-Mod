@@ -1,0 +1,10 @@
+{
+  "type": "aioterminalmod:crushing",
+  "ingredient": "#c:ores/redstone",
+  "result": {
+    "count": 10,
+    "id": "minecraft:redstone"
+  },
+  "processing_time": 100,
+  "pressure_cost": 20
+}

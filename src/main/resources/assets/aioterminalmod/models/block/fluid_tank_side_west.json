@@ -1,0 +1,17 @@
+{
+  "render_type": "translucent",
+  "textures": {
+    "particle": "aioterminalmod:block/fluid_tank_side",
+    "side": "aioterminalmod:block/fluid_tank_side"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "west": { "uv": [0, 0, 16, 16], "texture": "#side", "cullface": "west" },
+        "east": { "uv": [16, 0, 0, 16], "texture": "#side" }
+      }
+    }
+  ]
+}

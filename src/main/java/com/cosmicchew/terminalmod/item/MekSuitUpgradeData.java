@@ -10,22 +10,32 @@ import net.minecraft.util.Mth;
 /**
  * Immutable DataComponent payload stored on {@link AioMekArmorItem} stacks tracking
  * which modular upgrade cards are installed, their ON/OFF toggle states,
- * the selected Speed Card multiplier (1x to 10x), and the Sonar Pulse Card mode.
+ * the selected Speed Card multiplier (1x to 10x), the Sonar Pulse Card mode,
+ * Flight Speed multiplier, and Telemetry Visor Target Mode.
  */
-public record MekSuitUpgradeData(int installedMask, int enabledMask, int speedLevel, int sonarMode, int flightSpeedLevel) {
+public record MekSuitUpgradeData(
+        int installedMask,
+        int enabledMask,
+        int speedLevel,
+        int sonarMode,
+        int flightSpeedLevel,
+        int telemetryTargetMode
+) {
     public static final int MIN_SPEED = 1;
     public static final int MAX_SPEED = 10;
     public static final int DEFAULT_SPEED = 2;
     public static final int DEFAULT_FLIGHT_SPEED = 1;
 
-    public static final MekSuitUpgradeData EMPTY = new MekSuitUpgradeData(0, 0, DEFAULT_SPEED, SonarPulseMode.OFF.ordinal(), DEFAULT_FLIGHT_SPEED);
+    public static final MekSuitUpgradeData EMPTY = new MekSuitUpgradeData(
+            0, 0, DEFAULT_SPEED, SonarPulseMode.OFF.ordinal(), DEFAULT_FLIGHT_SPEED, TelemetryTargetMode.ALL.ordinal());
 
     public static final Codec<MekSuitUpgradeData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.optionalFieldOf("installed_mask", 0).forGetter(MekSuitUpgradeData::installedMask),
             Codec.INT.optionalFieldOf("enabled_mask", 0).forGetter(MekSuitUpgradeData::enabledMask),
             Codec.INT.optionalFieldOf("speed_level", DEFAULT_SPEED).forGetter(MekSuitUpgradeData::speedLevel),
             Codec.INT.optionalFieldOf("sonar_mode", SonarPulseMode.OFF.ordinal()).forGetter(MekSuitUpgradeData::sonarMode),
-            Codec.INT.optionalFieldOf("flight_speed_level", DEFAULT_FLIGHT_SPEED).forGetter(MekSuitUpgradeData::flightSpeedLevel)
+            Codec.INT.optionalFieldOf("flight_speed_level", DEFAULT_FLIGHT_SPEED).forGetter(MekSuitUpgradeData::flightSpeedLevel),
+            Codec.INT.optionalFieldOf("telemetry_target_mode", TelemetryTargetMode.ALL.ordinal()).forGetter(MekSuitUpgradeData::telemetryTargetMode)
     ).apply(instance, MekSuitUpgradeData::new));
 
     public static final StreamCodec<ByteBuf, MekSuitUpgradeData> STREAM_CODEC = StreamCodec.composite(
@@ -34,6 +44,7 @@ public record MekSuitUpgradeData(int installedMask, int enabledMask, int speedLe
             ByteBufCodecs.VAR_INT, MekSuitUpgradeData::speedLevel,
             ByteBufCodecs.VAR_INT, MekSuitUpgradeData::sonarMode,
             ByteBufCodecs.VAR_INT, MekSuitUpgradeData::flightSpeedLevel,
+            ByteBufCodecs.VAR_INT, MekSuitUpgradeData::telemetryTargetMode,
             MekSuitUpgradeData::new
     );
 
@@ -48,6 +59,8 @@ public record MekSuitUpgradeData(int installedMask, int enabledMask, int speedLe
         if ((installedMask & MekSuitUpgrade.SONAR_PULSE.bit()) == 0) {
             sonarMode = SonarPulseMode.OFF.ordinal();
         }
+        int maxTelemetry = TelemetryTargetMode.values().length - 1;
+        telemetryTargetMode = Mth.clamp(telemetryTargetMode, 0, maxTelemetry);
     }
 
     public boolean isInstalled(MekSuitUpgrade upgrade) {
@@ -69,6 +82,10 @@ public record MekSuitUpgradeData(int installedMask, int enabledMask, int speedLe
         return SonarPulseMode.fromOrdinal(sonarMode);
     }
 
+    public TelemetryTargetMode getTelemetryTargetMode() {
+        return TelemetryTargetMode.fromOrdinal(telemetryTargetMode);
+    }
+
     public int installedCount() {
         return Integer.bitCount(installedMask);
     }
@@ -85,11 +102,12 @@ public record MekSuitUpgradeData(int installedMask, int enabledMask, int speedLe
             if (upgrade == MekSuitUpgrade.SONAR_PULSE && newSonar == SonarPulseMode.OFF.ordinal()) {
                 newSonar = SonarPulseMode.MOBS.ordinal();
             }
-            return new MekSuitUpgradeData(newInstalled, newEnabled, speedLevel, newSonar, flightSpeedLevel);
+            return new MekSuitUpgradeData(newInstalled, newEnabled, speedLevel, newSonar, flightSpeedLevel, telemetryTargetMode);
         } else {
             int clearBit = ~upgrade.bit();
             int newSonar = (upgrade == MekSuitUpgrade.SONAR_PULSE) ? SonarPulseMode.OFF.ordinal() : sonarMode;
-            return new MekSuitUpgradeData(installedMask & clearBit, enabledMask & clearBit, speedLevel, newSonar, flightSpeedLevel);
+            int newTelemetry = (upgrade == MekSuitUpgrade.TELEMETRY_VISOR) ? TelemetryTargetMode.ALL.ordinal() : telemetryTargetMode;
+            return new MekSuitUpgradeData(installedMask & clearBit, enabledMask & clearBit, speedLevel, newSonar, flightSpeedLevel, newTelemetry);
         }
     }
 
@@ -104,7 +122,7 @@ public record MekSuitUpgradeData(int installedMask, int enabledMask, int speedLe
             return withSonarPulseMode(mode);
         }
         int newEnabled = enabled ? (enabledMask | upgrade.bit()) : (enabledMask & ~upgrade.bit());
-        return new MekSuitUpgradeData(installedMask, newEnabled, speedLevel, sonarMode, flightSpeedLevel);
+        return new MekSuitUpgradeData(installedMask, newEnabled, speedLevel, sonarMode, flightSpeedLevel, telemetryTargetMode);
     }
 
     public MekSuitUpgradeData withToggled(MekSuitUpgrade upgrade) {
@@ -112,11 +130,11 @@ public record MekSuitUpgradeData(int installedMask, int enabledMask, int speedLe
     }
 
     public MekSuitUpgradeData withSpeedLevel(int level) {
-        return new MekSuitUpgradeData(installedMask, enabledMask, Mth.clamp(level, MIN_SPEED, MAX_SPEED), sonarMode, flightSpeedLevel);
+        return new MekSuitUpgradeData(installedMask, enabledMask, Mth.clamp(level, MIN_SPEED, MAX_SPEED), sonarMode, flightSpeedLevel, telemetryTargetMode);
     }
 
     public MekSuitUpgradeData withFlightSpeedLevel(int level) {
-        return new MekSuitUpgradeData(installedMask, enabledMask, speedLevel, sonarMode, Mth.clamp(level, MIN_SPEED, MAX_SPEED));
+        return new MekSuitUpgradeData(installedMask, enabledMask, speedLevel, sonarMode, Mth.clamp(level, MIN_SPEED, MAX_SPEED), telemetryTargetMode);
     }
 
     public MekSuitUpgradeData withSonarPulseMode(SonarPulseMode mode) {
@@ -127,6 +145,14 @@ public record MekSuitUpgradeData(int installedMask, int enabledMask, int speedLe
         int newEnabled = safe != SonarPulseMode.OFF
                 ? (enabledMask | MekSuitUpgrade.SONAR_PULSE.bit())
                 : (enabledMask & ~MekSuitUpgrade.SONAR_PULSE.bit());
-        return new MekSuitUpgradeData(installedMask, newEnabled, speedLevel, safe.ordinal(), flightSpeedLevel);
+        return new MekSuitUpgradeData(installedMask, newEnabled, speedLevel, safe.ordinal(), flightSpeedLevel, telemetryTargetMode);
+    }
+
+    public MekSuitUpgradeData withTelemetryTargetMode(TelemetryTargetMode mode) {
+        if (!isInstalled(MekSuitUpgrade.TELEMETRY_VISOR)) {
+            return this;
+        }
+        TelemetryTargetMode safe = mode != null ? mode : TelemetryTargetMode.ALL;
+        return new MekSuitUpgradeData(installedMask, enabledMask, speedLevel, sonarMode, flightSpeedLevel, safe.ordinal());
     }
 }

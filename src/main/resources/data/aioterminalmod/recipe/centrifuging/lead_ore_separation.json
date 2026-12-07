@@ -1,0 +1,10 @@
+{
+  "type": "aioterminalmod:centrifuging",
+  "item_input": { "ingredient": "#c:raw_materials/lead", "count": 2 },
+  "item_outputs": [
+    { "item": { "id": "aioterminalmod:lead_dust", "count": 2 }, "chance": 1.0 },
+    { "item": { "id": "aioterminalmod:silver_dust", "count": 1 }, "chance": 0.3 }
+  ],
+  "processing_time": 140,
+  "energy": 2800
+}

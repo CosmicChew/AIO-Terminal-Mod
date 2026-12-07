@@ -10,7 +10,7 @@ version = project.mod_version
 group = project.mod_group_id
 
 base {
-    archivesName = project.mod_id
+    archivesName = 'AIOTerminalMod'
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
@@ -83,7 +83,7 @@ tasks.named('processResources', ProcessResources).configure {
 
 tasks.named('jar', Jar).configure {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    archiveFileName = "${project.mod_id}-${project.version}.jar"
+    archiveFileName = "${base.archivesName.get()}-${project.version}.jar"
     manifest {
         attributes([
             'Specification-Title'     : project.mod_id,
@@ -96,7 +96,3 @@ tasks.named('jar', Jar).configure {
         ])
     }
 }
-
-
-// Keep Gradle build output outside Google Drive to prevent file-lock errors
-layout.buildDirectory.set(file("C:/Temp/aio-terminal-build"))

@@ -1,8 +1,8 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:polyethylene_pellet",
-    "terminalmod:polyethylene_sheet",
-    "terminalmod:polycarbonate_plate"
+    "aioterminalmod:polyethylene_pellet",
+    "aioterminalmod:polyethylene_sheet",
+    "aioterminalmod:polycarbonate_plate"
   ]
 }

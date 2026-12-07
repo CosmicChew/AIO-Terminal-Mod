@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#aioterminalmod:hammers/tier_3",
+    "#c:ingots/titanium",
+    "#c:ingots/titanium"
+  ],
+  "result": {
+    "count": 1,
+    "id": "aioterminalmod:titanium_plate"
+  }
+}

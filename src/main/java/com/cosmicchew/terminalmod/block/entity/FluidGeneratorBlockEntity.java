@@ -607,7 +607,7 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.terminalmod." + getTier().getId());
+        return Component.translatable("block.aioterminalmod." + getTier().getId());
     }
 
     @Nullable
@@ -622,13 +622,14 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
     }
 
     @Override
+    public boolean canPlaceItem(int slot, ItemStack stack) {
+        return canPlaceItemThroughFace(slot, stack, null);
+    }
+
+    @Override
     public boolean canPlaceItemThroughFace(int slot, ItemStack stack, @Nullable Direction side) {
         if (slot == SLOT_CHARGE) {
-            if (stack.getItem() instanceof TerminalItem) return true;
-            if (!stack.isEmpty()) {
-                var itemAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack);
-                return itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM) != null;
-            }
+            return com.cosmicchew.terminalmod.item.EnergyChargeHelper.isValidChargeItem(stack);
         }
         return false;
     }

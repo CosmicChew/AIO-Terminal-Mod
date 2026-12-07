@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:robotic_assembly",
+  "ingredients": [
+    { "ingredient": "#c:plates/titanium", "count": 6 },
+    { "ingredient": "aioterminalmod:precision_servo_actuator", "count": 2 },
+    { "ingredient": "aioterminalmod:optical_lidar_sensor", "count": 1 },
+    { "ingredient": "aioterminalmod:rubber_sheet", "count": 4 }
+  ],
+  "result": { "id": "aioterminalmod:seismic_thumper", "count": 1 },
+  "processing_time": 200,
+  "energy": 40000
+}

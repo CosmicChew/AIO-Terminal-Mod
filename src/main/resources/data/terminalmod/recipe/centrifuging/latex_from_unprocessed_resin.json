@@ -1,9 +1,0 @@
-{
-  "type": "terminalmod:centrifuging",
-  "item_input": { "ingredient": "#c:raw_rubber", "count": 1 },
-  "fluid_outputs": [
-    { "id": "terminalmod:latex", "amount": 500 }
-  ],
-  "processing_time": 100,
-  "energy": 2000
-}

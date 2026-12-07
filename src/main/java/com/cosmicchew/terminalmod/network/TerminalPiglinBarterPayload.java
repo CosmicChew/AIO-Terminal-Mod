@@ -11,7 +11,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 public record TerminalPiglinBarterPayload(int containerId, int barterCount) implements CustomPacketPayload {
     public static final Type<TerminalPiglinBarterPayload> TYPE =
-            new Type<>(Identifier.fromNamespaceAndPath("terminalmod", "piglin_barter"));
+            new Type<>(Identifier.fromNamespaceAndPath("aioterminalmod", "piglin_barter"));
 
     public static final StreamCodec<ByteBuf, TerminalPiglinBarterPayload> STREAM_CODEC =
             StreamCodec.composite(

@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:alloy_smelting",
+  "ingredients": [
+    { "ingredient": "aioterminalmod:micro_servo", "count": 2 },
+    { "ingredient": "#c:plates/steel", "count": 2 },
+    { "ingredient": "aioterminalmod:copper_wire", "count": 2 }
+  ],
+  "result": { "id": "aioterminalmod:precision_servo_actuator", "count": 1 },
+  "processing_time": 160,
+  "energy": 6400,
+  "min_tier": 0
+}

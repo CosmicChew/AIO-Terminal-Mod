@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "aioterminalmod:item/brewing_upgrade_card"
+  }
+}

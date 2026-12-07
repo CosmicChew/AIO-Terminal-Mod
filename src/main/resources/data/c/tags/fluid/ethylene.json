@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:ethylene",
-    "terminalmod:flowing_ethylene"
+    "aioterminalmod:ethylene",
+    "aioterminalmod:flowing_ethylene"
   ]
 }

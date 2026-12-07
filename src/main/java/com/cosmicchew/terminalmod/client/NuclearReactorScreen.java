@@ -26,6 +26,8 @@ public class NuclearReactorScreen extends AbstractContainerScreen<NuclearReactor
             Identifier.fromNamespaceAndPath(TerminalMod.MODID, "textures/gui/nuclear_reactor.png");
 
     private Button redstoneBtn;
+    private Button scramModeBtn;
+    private Button scramTriggerBtn;
 
     public NuclearReactorScreen(NuclearReactorMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, 176, 166);
@@ -42,8 +44,24 @@ public class NuclearReactorScreen extends AbstractContainerScreen<NuclearReactor
             if (mc.gameMode != null) {
                 mc.gameMode.handleInventoryButtonClick(this.menu.containerId, 0);
             }
-        }).bounds(this.leftPos + 152, this.topPos + 18, 16, 16).build();
+        }).bounds(this.leftPos + 152, this.topPos + 18, 16, 14).build();
         this.addRenderableWidget(this.redstoneBtn);
+
+        this.scramModeBtn = Button.builder(Component.literal("AS"), btn -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.gameMode != null) {
+                mc.gameMode.handleInventoryButtonClick(this.menu.containerId, 1);
+            }
+        }).bounds(this.leftPos + 152, this.topPos + 34, 16, 14).build();
+        this.addRenderableWidget(this.scramModeBtn);
+
+        this.scramTriggerBtn = Button.builder(Component.literal("SC"), btn -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.gameMode != null) {
+                mc.gameMode.handleInventoryButtonClick(this.menu.containerId, 2);
+            }
+        }).bounds(this.leftPos + 152, this.topPos + 50, 16, 14).build();
+        this.addRenderableWidget(this.scramTriggerBtn);
     }
 
     @Override
@@ -59,6 +77,17 @@ public class NuclearReactorScreen extends AbstractContainerScreen<NuclearReactor
                 default -> "ON";
             };
             this.redstoneBtn.setMessage(Component.literal(label));
+        }
+        if (this.scramModeBtn != null) {
+            String sLabel = switch (this.menu.getScramMode()) {
+                case NuclearReactorBlockEntity.SCRAM_OVERHEAT -> "85";
+                case NuclearReactorBlockEntity.SCRAM_LOW_COOLANT -> "10";
+                default -> "NO";
+            };
+            this.scramModeBtn.setMessage(Component.literal(sLabel));
+        }
+        if (this.scramTriggerBtn != null) {
+            this.scramTriggerBtn.setMessage(Component.literal(this.menu.isScrammed() ? "RST" : "SCR"));
         }
 
         graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y, 0.0F, 0.0F, this.imageWidth, this.imageHeight, 256, 256);
@@ -143,6 +172,8 @@ public class NuclearReactorScreen extends AbstractContainerScreen<NuclearReactor
                     Component.literal("REDSTONE DISABLED").withStyle(ChatFormatting.YELLOW);
             case NuclearReactorBlockEntity.STATUS_OUTPUT_FULL ->
                     Component.literal("DEPLETED SLOT FULL").withStyle(ChatFormatting.GOLD);
+            case NuclearReactorBlockEntity.STATUS_INCOMPLETE ->
+                    Component.translatable("gui.aioterminalmod.reactor.status.incomplete").withStyle(ChatFormatting.RED);
             default -> Component.literal("IDLE").withStyle(ChatFormatting.GRAY);
         };
         int sw = this.font.width(statusComp);

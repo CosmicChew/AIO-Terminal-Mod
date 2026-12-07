@@ -1,8 +1,8 @@
-# AIO Terminal (`terminalmod`)
+# AIO Terminal (`aioterminalmod`)
 
-An all-in-one logistics, storage, fluid, energy, and modular agriculture mod built for **Minecraft 26.1.2** on **NeoForge**.
+An all-in-one logistics, storage, fluid, energy, nuclear/steam, robotics, and orbital tech mod built for **Minecraft 26.1.2** on **NeoForge**.
 
-> **Status:** Tech Demo (v1.0.8) — Actively developed by [CosmicChew](https://github.com/CosmicChew).
+> **Status:** v1.0.9 Release — Actively developed by [CosmicChew](https://github.com/CosmicChew).
 
 ---
 
@@ -43,7 +43,7 @@ An all-in-one logistics, storage, fluid, energy, and modular agriculture mod bui
    ```
 
 3. Built release artifact:
-   - Output JAR: `build/libs/terminalmod-1.0.8.jar`
+   - Output JAR: `build/libs/AIOTerminalMod-1.0.9.jar`
 
 ---
 

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "aioterminalmod:block/aio_blueprint_table_side",
+    "north": "aioterminalmod:block/aio_blueprint_table_front",
+    "south": "aioterminalmod:block/aio_blueprint_table_side",
+    "east": "aioterminalmod:block/aio_blueprint_table_side",
+    "west": "aioterminalmod:block/aio_blueprint_table_side",
+    "up": "aioterminalmod:block/aio_blueprint_table_top",
+    "down": "aioterminalmod:block/aio_blueprint_table_side"
+  }
+}

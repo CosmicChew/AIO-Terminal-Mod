@@ -1,0 +1,47 @@
+{
+  "parent": "aioterminalmod:logistics/craft_wrench",
+  "display": {
+    "icon": {
+      "id": "aioterminalmod:speed_upgrade"
+    },
+    "title": {
+      "translate": "advancements.aioterminalmod.pipe_upgrades.title"
+    },
+    "description": {
+      "translate": "advancements.aioterminalmod.pipe_upgrades.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_speed_upgrade": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "aioterminalmod:speed_upgrade"
+          }
+        ]
+      }
+    },
+    "has_stack_upgrade": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "aioterminalmod:stack_upgrade"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_speed_upgrade",
+      "has_stack_upgrade"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

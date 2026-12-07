@@ -1,12 +1,12 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:tin_ore",
-    "terminalmod:deepslate_tin_ore",
-    "terminalmod:raw_tin_block",
-    "terminalmod:tin_block",
-    "terminalmod:bronze_block",
-    "terminalmod:brass_block",
-    "terminalmod:solder_block"
+    "aioterminalmod:tin_ore",
+    "aioterminalmod:deepslate_tin_ore",
+    "aioterminalmod:raw_tin_block",
+    "aioterminalmod:tin_block",
+    "aioterminalmod:bronze_block",
+    "aioterminalmod:brass_block",
+    "aioterminalmod:solder_block"
   ]
 }

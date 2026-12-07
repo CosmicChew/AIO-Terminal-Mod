@@ -9,9 +9,13 @@ import com.cosmicchew.terminalmod.recipe.CrushingRecipe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.MenuProvider;
@@ -27,23 +31,27 @@ import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper;
 import net.neoforged.neoforge.transfer.transaction.RootCommitJournal;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
 
 public class InductionCrusherBlockEntity extends BlockEntity implements MenuProvider, WorldlyContainer {
-    private static final net.minecraft.tags.TagKey<net.minecraft.world.level.material.Fluid> WATER_TAG = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.FLUID, net.minecraft.resources.Identifier.fromNamespaceAndPath("c", "water"));
+    private static final TagKey<Fluid> WATER_TAG = TagKey.create(Registries.FLUID, Identifier.fromNamespaceAndPath("c", "water"));
 
     public static final int SLOT_INPUT = 0;
     public static final int SLOT_OUTPUT = 1;
@@ -228,7 +236,7 @@ public class InductionCrusherBlockEntity extends BlockEntity implements MenuProv
     }
 
     public void openMenu(Player player) {
-        if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+        if (player instanceof ServerPlayer sp) {
             sp.openMenu(this, buffer -> {
                 CompoundTag tag = new CompoundTag();
                 tag.putLong("BlockPos", getBlockPos().asLong());
@@ -280,10 +288,10 @@ public class InductionCrusherBlockEntity extends BlockEntity implements MenuProv
                         TerminalItem.setEnergy(chargeStack, current - extracted);
                     }
                 } else {
-                    var itemAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(chargeStack);
-                    EnergyHandler itemEnergy = itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM);
+                    ItemAccess itemAccess = ItemAccess.forStack(chargeStack);
+                    EnergyHandler itemEnergy = itemAccess.getCapability(Capabilities.Energy.ITEM);
                     if (itemEnergy != null) {
-                        try (net.neoforged.neoforge.transfer.transaction.Transaction tx = net.neoforged.neoforge.transfer.transaction.Transaction.open(null)) {
+                        try (Transaction tx = Transaction.open(null)) {
                             extracted = itemEnergy.extract(space, tx);
                             if (extracted > 0) {
                                 tx.commit();
@@ -382,8 +390,8 @@ public class InductionCrusherBlockEntity extends BlockEntity implements MenuProv
     public static boolean isEnergyItem(ItemStack stack) {
         if (stack.isEmpty()) return false;
         if (stack.getItem() instanceof TerminalItem) return true;
-        var itemAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack);
-        return itemAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM) != null;
+        ItemAccess itemAccess = ItemAccess.forStack(stack);
+        return itemAccess.getCapability(Capabilities.Energy.ITEM) != null;
     }
 
     // WorldlyContainer Implementation
@@ -472,7 +480,7 @@ public class InductionCrusherBlockEntity extends BlockEntity implements MenuProv
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.terminalmod.induction_crusher");
+        return Component.translatable("block.aioterminalmod.induction_crusher");
     }
 
     @Nullable

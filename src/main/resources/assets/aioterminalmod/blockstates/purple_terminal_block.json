@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "aioterminalmod:block/purple_terminal_block"
+    },
+    "facing=east": {
+      "model": "aioterminalmod:block/purple_terminal_block",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "aioterminalmod:block/purple_terminal_block",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "aioterminalmod:block/purple_terminal_block",
+      "y": 270
+    }
+  }
+}

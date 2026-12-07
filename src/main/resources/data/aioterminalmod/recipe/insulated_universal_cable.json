@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["PFP","RUR","PFP"],"key":{"P":"aioterminalmod:insulated_power_cable","F":"aioterminalmod:copper_fluid_pipe","R":"aioterminalmod:rubber_sheet","U":"aioterminalmod:universal_cable"},"result":{"id":"aioterminalmod:insulated_universal_cable","count":4}}

@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:robotic_assembly",
+  "ingredients": [
+    { "ingredient": "#c:plates/titanium", "count": 4 },
+    { "ingredient": "aioterminalmod:polycarbonate_plate", "count": 2 },
+    { "ingredient": "aioterminalmod:rubber_sheet", "count": 2 },
+    { "ingredient": "aioterminalmod:basic_chip", "count": 1 }
+  ],
+  "result": { "id": "aioterminalmod:titanium_cargo_pod", "count": 1 },
+  "processing_time": 120,
+  "energy": 16000
+}

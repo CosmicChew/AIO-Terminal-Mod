@@ -1,0 +1,6 @@
+﻿{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [ "IPI", "IUI", "IPI" ],
+  "key": { "I": "minecraft:iron_ingot", "U": "aioterminalmod:reprocessed_uranium_ingot", "P": "aioterminalmod:plutonium_pellet" },
+  "result": { "id": "aioterminalmod:mox_fuel_rod", "count": 1 }
+}

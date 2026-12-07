@@ -22,7 +22,7 @@
     "#c:dusts/electrum",
     "#c:dusts/invar",
     "#c:dusts/tungsten_carbide",
-    "terminalmod:graphite_dust",
-    "terminalmod:silicon_dust"
+    "aioterminalmod:graphite_dust",
+    "aioterminalmod:silicon_dust"
   ]
 }

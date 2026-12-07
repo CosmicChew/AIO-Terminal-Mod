@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "terminalmod:item/auto_feed_card"
-  }
-}

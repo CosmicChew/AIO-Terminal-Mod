@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:crude_oil",
-    "terminalmod:flowing_crude_oil"
+    "aioterminalmod:crude_oil",
+    "aioterminalmod:flowing_crude_oil"
   ]
 }

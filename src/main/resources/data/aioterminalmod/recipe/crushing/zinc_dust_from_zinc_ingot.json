@@ -1,0 +1,10 @@
+{
+  "type": "aioterminalmod:crushing",
+  "ingredient": "#c:ingots/zinc",
+  "result": {
+    "count": 1,
+    "id": "aioterminalmod:zinc_dust"
+  },
+  "processing_time": 80,
+  "pressure_cost": 15
+}

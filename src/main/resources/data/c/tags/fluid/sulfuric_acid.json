@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:sulfuric_acid",
-    "terminalmod:flowing_sulfuric_acid"
+    "aioterminalmod:sulfuric_acid",
+    "aioterminalmod:flowing_sulfuric_acid"
   ]
 }

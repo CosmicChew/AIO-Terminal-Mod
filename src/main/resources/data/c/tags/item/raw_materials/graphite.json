@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:raw_graphite"
+    "aioterminalmod:raw_graphite"
   ]
 }

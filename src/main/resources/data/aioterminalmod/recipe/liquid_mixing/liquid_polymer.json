@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:liquid_mixing",
+  "fluid_inputs": [
+    { "ingredient": "#c:ethylene", "amount": 1000 }
+  ],
+  "item_inputs": [
+    { "ingredient": "aioterminalmod:graphite_dust", "count": 1 }
+  ],
+  "fluid_output": { "id": "aioterminalmod:liquid_polymer", "amount": 1000 },
+  "processing_time": 140,
+  "energy": 2800
+}

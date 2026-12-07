@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:zinc_ore",
-    "terminalmod:deepslate_zinc_ore"
+    "aioterminalmod:zinc_ore",
+    "aioterminalmod:deepslate_zinc_ore"
   ]
 }

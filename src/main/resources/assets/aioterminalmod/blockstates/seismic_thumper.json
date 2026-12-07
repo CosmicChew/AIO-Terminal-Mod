@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "facing=north,active=false": { "model": "aioterminalmod:block/seismic_thumper" },
+    "facing=east,active=false":  { "model": "aioterminalmod:block/seismic_thumper", "y": 90 },
+    "facing=south,active=false": { "model": "aioterminalmod:block/seismic_thumper", "y": 180 },
+    "facing=west,active=false":  { "model": "aioterminalmod:block/seismic_thumper", "y": 270 },
+    "facing=north,active=true":  { "model": "aioterminalmod:block/seismic_thumper" },
+    "facing=east,active=true":   { "model": "aioterminalmod:block/seismic_thumper", "y": 90 },
+    "facing=south,active=true":  { "model": "aioterminalmod:block/seismic_thumper", "y": 180 },
+    "facing=west,active=true":   { "model": "aioterminalmod:block/seismic_thumper", "y": 270 }
+  }
+}

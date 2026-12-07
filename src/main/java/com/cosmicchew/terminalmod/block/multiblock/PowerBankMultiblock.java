@@ -3,11 +3,14 @@ package com.cosmicchew.terminalmod.block.multiblock;
 import com.cosmicchew.terminalmod.block.PowerBankBlock;
 import com.cosmicchew.terminalmod.block.PowerBankPortBlock;
 import com.cosmicchew.terminalmod.block.TransformerBushingBlock;
+import com.cosmicchew.terminalmod.block.entity.PowerBankBlockEntity;
 import com.cosmicchew.terminalmod.init.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,18 +26,34 @@ public final class PowerBankMultiblock {
     public static final int MIN_SIZE = 3;
     public static final int MAX_SIZE = 18;
 
+    public record DiagnosticIssue(BlockPos pos, String expected, boolean invalidInterior) {}
+
     public record ValidationResult(
             boolean valid,
+            int minX,
+            int minY,
+            int minZ,
+            int maxX,
+            int maxY,
+            int maxZ,
             int sizeX,
             int sizeY,
             int sizeZ,
             int windingCores,
             int bushings,
             List<BlockPos> portPositions,
+            List<BlockPos> shellPositions,
+            List<DiagnosticIssue> issues,
             String message
     ) {
         public static ValidationResult invalid(String msg) {
-            return new ValidationResult(false, 1, 1, 1, 0, 0, List.of(), msg);
+            return new ValidationResult(false, 0, 0, 0, 0, 0, 0, 1, 1, 1,
+                    0, 0, List.of(), List.of(), List.of(), msg);
+        }
+
+        public static ValidationResult invalid(String msg, List<DiagnosticIssue> issues) {
+            return new ValidationResult(false, 0, 0, 0, 0, 0, 0, 1, 1, 1,
+                    0, 0, List.of(), List.of(), issues, msg);
         }
 
         public long computeCapacity(long baseCapacity) {
@@ -66,43 +85,81 @@ public final class PowerBankMultiblock {
                 || b instanceof TransformerBushingBlock;
     }
 
+    public static void notifyNearbyPowerBanks(Level level, BlockPos changedPos) {
+        if (level == null || level.isClientSide() || changedPos == null) return;
+        int minChunkX = (changedPos.getX() - MAX_SIZE) >> 4;
+        int maxChunkX = (changedPos.getX() + MAX_SIZE) >> 4;
+        int minChunkZ = (changedPos.getZ() - MAX_SIZE) >> 4;
+        int maxChunkZ = (changedPos.getZ() + MAX_SIZE) >> 4;
+
+        for (int cx = minChunkX; cx <= maxChunkX; cx++) {
+            for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
+                if (!level.hasChunk(cx, cz)) continue;
+                LevelChunk chunk = level.getChunk(cx, cz);
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    if (be instanceof PowerBankBlockEntity bank) {
+                        BlockPos bp = bank.getBlockPos();
+                        if (Math.abs(bp.getX() - changedPos.getX()) <= MAX_SIZE
+                                && Math.abs(bp.getY() - changedPos.getY()) <= MAX_SIZE
+                                && Math.abs(bp.getZ() - changedPos.getZ()) <= MAX_SIZE) {
+                            bank.revalidateMultiblock();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     public static ValidationResult validate(Level level, BlockPos controllerPos) {
+        return validateInternal(level, controllerPos, false);
+    }
+
+    public static ValidationResult validateWithDiagnostics(Level level, BlockPos originPos) {
+        return validateInternal(level, originPos, true);
+    }
+
+    private static ValidationResult validateInternal(Level level, BlockPos originPos, boolean collectAllDiagnostics) {
         if (level == null) return ValidationResult.invalid("No level");
 
-        int minX = controllerPos.getX(), maxX = controllerPos.getX();
-        int minY = controllerPos.getY(), maxY = controllerPos.getY();
-        int minZ = controllerPos.getZ(), maxZ = controllerPos.getZ();
+        MultiblockHelper.Bounds bounds = MultiblockHelper.findShellBounds(
+                level, originPos, MAX_SIZE, PowerBankMultiblock::isShellBlock);
+        int minX = bounds.minX(), maxX = bounds.maxX();
+        int minY = bounds.minY(), maxY = bounds.maxY();
+        int minZ = bounds.minZ(), maxZ = bounds.maxZ();
 
-        while (maxX - minX + 1 < MAX_SIZE && isShellBlock(level.getBlockState(new BlockPos(minX - 1, controllerPos.getY(), controllerPos.getZ())))) minX--;
-        while (maxX - minX + 1 < MAX_SIZE && isShellBlock(level.getBlockState(new BlockPos(maxX + 1, controllerPos.getY(), controllerPos.getZ())))) maxX++;
-        while (maxY - minY + 1 < MAX_SIZE && isShellBlock(level.getBlockState(new BlockPos(controllerPos.getX(), minY - 1, controllerPos.getZ())))) minY--;
-        while (maxY - minY + 1 < MAX_SIZE && isShellBlock(level.getBlockState(new BlockPos(controllerPos.getX(), maxY + 1, controllerPos.getZ())))) maxY++;
-        while (maxZ - minZ + 1 < MAX_SIZE && isShellBlock(level.getBlockState(new BlockPos(controllerPos.getX(), controllerPos.getY(), minZ - 1)))) minZ--;
-        while (maxZ - minZ + 1 < MAX_SIZE && isShellBlock(level.getBlockState(new BlockPos(controllerPos.getX(), controllerPos.getY(), maxZ + 1)))) maxZ++;
-
-        if (maxX == minX) {
-            BlockPos probe = new BlockPos(minX, minY, minZ);
-            if (isShellBlock(level.getBlockState(probe.west()))) {
-                while (maxX - minX + 1 < MAX_SIZE && isShellBlock(level.getBlockState(new BlockPos(minX - 1, minY, minZ)))) minX--;
-            } else if (isShellBlock(level.getBlockState(probe.east()))) {
-                while (maxX - minX + 1 < MAX_SIZE && isShellBlock(level.getBlockState(new BlockPos(maxX + 1, minY, minZ)))) maxX++;
-            }
-        }
-        if (maxZ == minZ) {
-            BlockPos probe = new BlockPos(minX, minY, minZ);
-            if (isShellBlock(level.getBlockState(probe.north()))) {
-                while (maxZ - minZ + 1 < MAX_SIZE && isShellBlock(level.getBlockState(new BlockPos(minX, minY, minZ - 1)))) minZ--;
-            } else if (isShellBlock(level.getBlockState(probe.south()))) {
-                while (maxZ - minZ + 1 < MAX_SIZE && isShellBlock(level.getBlockState(new BlockPos(minX, minY, maxZ + 1)))) maxZ++;
-            }
-        }
-
-        int sizeX = maxX - minX + 1;
-        int sizeY = maxY - minY + 1;
-        int sizeZ = maxZ - minZ + 1;
+        int sizeX = bounds.sizeX();
+        int sizeY = bounds.sizeY();
+        int sizeZ = bounds.sizeZ();
 
         if (sizeX < MIN_SIZE || sizeY < MIN_SIZE || sizeZ < MIN_SIZE) {
-            return ValidationResult.invalid("Standalone 1x1x1 bank (build 3x3x3 to 18x18x18 for massive storage)");
+            if (!collectAllDiagnostics) {
+                return ValidationResult.invalid("Standalone 1x1x1 bank (build 3x3x3 to 18x18x18 for massive storage)");
+            }
+            List<DiagnosticIssue> issues = new ArrayList<>();
+            int pMinX = originPos.getX() - 1;
+            int pMaxX = originPos.getX() + 1;
+            int pMinY = originPos.getY();
+            int pMaxY = originPos.getY() + 2;
+            int pMinZ = originPos.getZ() - 1;
+            int pMaxZ = originPos.getZ() + 1;
+            for (int x = pMinX; x <= pMaxX; x++) {
+                for (int y = pMinY; y <= pMaxY; y++) {
+                    for (int z = pMinZ; z <= pMaxZ; z++) {
+                        BlockPos pos = new BlockPos(x, y, z);
+                        BlockState st = level.getBlockState(pos);
+                        boolean onX = (x == pMinX || x == pMaxX);
+                        boolean onY = (y == pMinY || y == pMaxY);
+                        boolean onZ = (z == pMinZ || z == pMaxZ);
+                        int edgeCount = (onX ? 1 : 0) + (onY ? 1 : 0) + (onZ ? 1 : 0);
+                        if (edgeCount >= 2 && !isCasing(st)) {
+                            issues.add(new DiagnosticIssue(pos, "Transformer Casing", false));
+                        } else if (edgeCount == 1 && !isShellBlock(st)) {
+                            issues.add(new DiagnosticIssue(pos, "Transformer Casing / Winding Core / Port", false));
+                        }
+                    }
+                }
+            }
+            return ValidationResult.invalid("Shell smaller than 3x3x3 minimum (build 3x3x3 to 18x18x18)", issues);
         }
         if (sizeX > MAX_SIZE || sizeY > MAX_SIZE || sizeZ > MAX_SIZE) {
             return ValidationResult.invalid("Exceeds max 18x18x18 dimensions");
@@ -112,6 +169,9 @@ public final class PowerBankMultiblock {
         int windingCores = 0;
         int bushings = 0;
         List<BlockPos> ports = new ArrayList<>();
+        List<BlockPos> shellPositions = new ArrayList<>();
+        List<DiagnosticIssue> issues = new ArrayList<>();
+        String firstFailureMsg = null;
 
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int x = minX; x <= maxX; x++) {
@@ -126,16 +186,29 @@ public final class PowerBankMultiblock {
 
                     if (edgeCount >= 2) {
                         if (!isCasing(st)) {
-                            return ValidationResult.invalid("Edge at " + x + "," + y + "," + z + " must be Transformer Casing");
+                            String msg = "Edge at " + x + "," + y + "," + z + " must be Transformer Casing";
+                            if (!collectAllDiagnostics) return ValidationResult.invalid(msg);
+                            if (firstFailureMsg == null) firstFailureMsg = msg;
+                            issues.add(new DiagnosticIssue(cursor.immutable(), "Transformer Casing", false));
+                        } else {
+                            shellPositions.add(cursor.immutable());
                         }
                     } else if (edgeCount == 1) {
                         if (!isShellBlock(st)) {
-                            return ValidationResult.invalid("Shell block at " + x + "," + y + "," + z + " is invalid/air");
+                            String msg = "Shell block at " + x + "," + y + "," + z + " is invalid/air";
+                            if (!collectAllDiagnostics) return ValidationResult.invalid(msg);
+                            if (firstFailureMsg == null) firstFailureMsg = msg;
+                            issues.add(new DiagnosticIssue(cursor.immutable(), "Transformer Casing / Winding Core / Port", false));
+                            continue;
                         }
+                        shellPositions.add(cursor.immutable());
                         if (st.getBlock() instanceof PowerBankBlock) {
                             controllers++;
                             if (controllers > 1) {
-                                return ValidationResult.invalid("Only 1 Power Bank Controller allowed per multiblock");
+                                String msg = "Only 1 Power Bank Controller allowed per multiblock";
+                                if (!collectAllDiagnostics) return ValidationResult.invalid(msg);
+                                if (firstFailureMsg == null) firstFailureMsg = msg;
+                                issues.add(new DiagnosticIssue(cursor.immutable(), "Remove extra Power Bank Controller", false));
                             }
                         } else if (st.getBlock() instanceof PowerBankPortBlock) {
                             ports.add(cursor.immutable());
@@ -155,9 +228,21 @@ public final class PowerBankMultiblock {
             }
         }
 
+        if (controllers == 0) {
+            String msg = "Missing Power Bank Controller on shell";
+            if (!collectAllDiagnostics) return ValidationResult.invalid(msg);
+            if (firstFailureMsg == null) firstFailureMsg = msg;
+            issues.add(new DiagnosticIssue(originPos.immutable(), "Power Bank Controller on shell", false));
+        }
+
+        if (collectAllDiagnostics && !issues.isEmpty()) {
+            return ValidationResult.invalid(firstFailureMsg != null ? firstFailureMsg : "Invalid Power Bank multiblock", issues);
+        }
+
         return new ValidationResult(
-                true, sizeX, sizeY, sizeZ,
-                windingCores, bushings, ports,
+                true, minX, minY, minZ, maxX, maxY, maxZ,
+                sizeX, sizeY, sizeZ,
+                windingCores, bushings, ports, shellPositions, List.of(),
                 String.format("Valid %dx%dx%d Bank (%d Cores, %d Bushings)", sizeX, sizeY, sizeZ, windingCores, bushings)
         );
     }

@@ -1,0 +1,1 @@
+{ "type": "aioterminalmod:robotic_assembly", "ingredients": [ { "ingredient": "aioterminalmod:aio_cryo_stabilized_engine", "count": 1 }, { "ingredient": "aioterminalmod:aio_smart_titanium_plating", "count": 4 } ], "result": { "id": "aioterminalmod:aio_thermal_propulsion_thruster", "count": 1 }, "processing_time": 220, "energy": 45000 }

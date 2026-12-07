@@ -73,6 +73,22 @@ public class FluidTankBlockEntity extends BlockEntity {
         return FluidTankMultiblock.getBaseCapacity();
     }
 
+    public boolean isCreative() {
+        var tier = getTankTier();
+        return tier != null && tier.isCreative();
+    }
+
+    public void clearCreativeTank() {
+        if (!isCreative()) return;
+        this.lockedFluid = Fluids.EMPTY;
+        this.lockedComponents = net.minecraft.core.component.DataComponentPatch.EMPTY;
+        this.storedAmount = 0L;
+        setChanged();
+        if (level != null && !level.isClientSide()) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
+    }
+
     public boolean isController() {
         return controllerPos == null || controllerPos.equals(worldPosition);
     }
@@ -526,6 +542,19 @@ public class FluidTankBlockEntity extends BlockEntity {
                 return 0; // Locked to this fluid type until completely empty
             }
 
+            if (ctrl.isCreative()) {
+                if (action.execute()) {
+                    ctrl.lockedFluid = resource.getFluid();
+                    ctrl.lockedComponents = resource.getComponentsPatch();
+                    ctrl.storedAmount = Integer.MAX_VALUE;
+                    ctrl.setChanged();
+                    if (ctrl.level != null && !ctrl.level.isClientSide()) {
+                        ctrl.level.sendBlockUpdated(ctrl.worldPosition, ctrl.getBlockState(), ctrl.getBlockState(), 3);
+                    }
+                }
+                return resource.getAmount();
+            }
+
             long space = ctrl.getCapacity() - ctrl.storedAmount;
             int toInsert = (int) Math.min(resource.getAmount(), Math.max(0L, space));
             if (toInsert <= 0) return 0;
@@ -566,7 +595,7 @@ public class FluidTankBlockEntity extends BlockEntity {
                 drained.applyComponents(ctrl.lockedComponents);
             }
 
-            if (action.execute()) {
+            if (action.execute() && !ctrl.isCreative()) {
                 ctrl.storedAmount -= toDrain;
                 if (ctrl.storedAmount <= 0) {
                     ctrl.storedAmount = 0;
@@ -641,6 +670,19 @@ public class FluidTankBlockEntity extends BlockEntity {
                 return 0;
             }
 
+            if (ctrl.isCreative()) {
+                new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
+                    ctrl.lockedFluid = resource.getFluid();
+                    ctrl.lockedComponents = resource.getComponentsPatch();
+                    ctrl.storedAmount = Integer.MAX_VALUE;
+                    ctrl.setChanged();
+                    if (ctrl.level != null && !ctrl.level.isClientSide()) {
+                        ctrl.level.sendBlockUpdated(ctrl.worldPosition, ctrl.getBlockState(), ctrl.getBlockState(), 3);
+                    }
+                }).updateSnapshots(transaction);
+                return amount;
+            }
+
             long space = ctrl.getCapacity() - ctrl.storedAmount;
             int toInsert = (int) Math.min(amount, Math.max(0L, space));
             if (toInsert <= 0) return 0;
@@ -676,15 +718,17 @@ public class FluidTankBlockEntity extends BlockEntity {
             if (toDrain <= 0) return 0;
 
             new net.neoforged.neoforge.transfer.transaction.RootCommitJournal(() -> {
-                ctrl.storedAmount -= toDrain;
-                if (ctrl.storedAmount <= 0) {
-                    ctrl.storedAmount = 0;
-                    ctrl.lockedFluid = Fluids.EMPTY;
-                    ctrl.lockedComponents = net.minecraft.core.component.DataComponentPatch.EMPTY;
-                }
-                ctrl.setChanged();
-                if (ctrl.level != null && !ctrl.level.isClientSide()) {
-                    ctrl.level.sendBlockUpdated(ctrl.worldPosition, ctrl.getBlockState(), ctrl.getBlockState(), 3);
+                if (!ctrl.isCreative()) {
+                    ctrl.storedAmount -= toDrain;
+                    if (ctrl.storedAmount <= 0) {
+                        ctrl.storedAmount = 0;
+                        ctrl.lockedFluid = Fluids.EMPTY;
+                        ctrl.lockedComponents = net.minecraft.core.component.DataComponentPatch.EMPTY;
+                    }
+                    ctrl.setChanged();
+                    if (ctrl.level != null && !ctrl.level.isClientSide()) {
+                        ctrl.level.sendBlockUpdated(ctrl.worldPosition, ctrl.getBlockState(), ctrl.getBlockState(), 3);
+                    }
                 }
             }).updateSnapshots(transaction);
             return toDrain;

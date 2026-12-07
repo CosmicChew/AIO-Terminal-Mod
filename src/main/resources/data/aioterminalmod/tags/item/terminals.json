@@ -1,0 +1,23 @@
+{
+  "values": [
+    "aioterminalmod:terminal",
+    "aioterminalmod:white_terminal",
+    "aioterminalmod:orange_terminal",
+    "aioterminalmod:magenta_terminal",
+    "aioterminalmod:light_blue_terminal",
+    "aioterminalmod:yellow_terminal",
+    "aioterminalmod:lime_terminal",
+    "aioterminalmod:pink_terminal",
+    "aioterminalmod:gray_terminal",
+    "aioterminalmod:light_gray_terminal",
+    "aioterminalmod:cyan_terminal",
+    "aioterminalmod:purple_terminal",
+    "aioterminalmod:blue_terminal",
+    "aioterminalmod:brown_terminal",
+    "aioterminalmod:green_terminal",
+    "aioterminalmod:red_terminal",
+    "aioterminalmod:black_terminal",
+    "aioterminalmod:creative_terminal",
+    "aioterminalmod:creative_handheld_terminal"
+  ]
+}

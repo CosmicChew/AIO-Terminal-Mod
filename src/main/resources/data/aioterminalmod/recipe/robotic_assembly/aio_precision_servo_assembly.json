@@ -1,0 +1,1 @@
+{ "type": "aioterminalmod:robotic_assembly", "ingredients": [ { "ingredient": "aioterminalmod:precision_servo_actuator", "count": 2 }, { "ingredient": "aioterminalmod:basic_chip", "count": 2 }, { "ingredient": "aioterminalmod:rubber_sheet", "count": 2 } ], "result": { "id": "aioterminalmod:aio_precision_servo_assembly", "count": 2 }, "processing_time": 140, "energy": 20000 }

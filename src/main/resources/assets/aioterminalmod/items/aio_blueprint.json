@@ -1,0 +1,15 @@
+{
+  "model": {
+    "type": "minecraft:condition",
+    "property": "minecraft:has_component",
+    "component": "aioterminalmod:structure_blueprint",
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "aioterminalmod:item/aio_blueprint_imprinted"
+    },
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "aioterminalmod:item/aio_blueprint"
+    }
+  }
+}

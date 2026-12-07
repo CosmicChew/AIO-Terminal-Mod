@@ -12,7 +12,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 public record TerminalHeightPayload(int containerId, int heightOrdinal) implements CustomPacketPayload {
     public static final Type<TerminalHeightPayload> TYPE =
-            new Type<>(Identifier.fromNamespaceAndPath("terminalmod", "terminal_height"));
+            new Type<>(Identifier.fromNamespaceAndPath("aioterminalmod", "terminal_height"));
 
     public static final StreamCodec<ByteBuf, TerminalHeightPayload> STREAM_CODEC =
             StreamCodec.composite(

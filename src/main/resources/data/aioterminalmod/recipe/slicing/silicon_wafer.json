@@ -1,0 +1,7 @@
+{
+  "type": "aioterminalmod:slicing",
+  "input": { "ingredient": "aioterminalmod:silicon_boule", "count": 1 },
+  "result": { "id": "aioterminalmod:silicon_wafer", "count": 8 },
+  "processing_time": 120,
+  "energy": 2400
+}

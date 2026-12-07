@@ -1,0 +1,1 @@
+{ "type": "aioterminalmod:slicing", "input": { "ingredient": "aioterminalmod:aio_carbon_tether_cable_block", "count": 1 }, "result": { "id": "aioterminalmod:aio_industrial_carbon_cable", "count": 4 }, "processing_time": 100, "energy": 4000 }

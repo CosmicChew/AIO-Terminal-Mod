@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "aioterminalmod:block/electrum_block"
+    }
+  }
+}

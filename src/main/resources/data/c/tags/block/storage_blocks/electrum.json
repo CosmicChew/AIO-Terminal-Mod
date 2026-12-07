@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:electrum_block"
+    "aioterminalmod:electrum_block"
   ]
 }

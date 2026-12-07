@@ -1,0 +1,6 @@
+﻿{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [ "LRL", "CTC", "LRL" ],
+  "key": { "L": "aioterminalmod:lead_ingot", "R": "aioterminalmod:rubber_sheet", "C": "aioterminalmod:copper_wire", "T": "aioterminalmod:titanium_ingot" },
+  "result": { "id": "aioterminalmod:radiation_shielding_module", "count": 1 }
+}

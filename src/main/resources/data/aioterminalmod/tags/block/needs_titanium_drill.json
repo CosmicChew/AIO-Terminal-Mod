@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "aioterminalmod:tungsten_ore",
+    "aioterminalmod:deepslate_tungsten_ore",
+    "aioterminalmod:raw_tungsten_block",
+    "aioterminalmod:tungsten_block",
+    "aioterminalmod:uranium_ore",
+    "aioterminalmod:deepslate_uranium_ore",
+    "aioterminalmod:raw_uranium_block",
+    "aioterminalmod:uranium_block"
+  ]
+}

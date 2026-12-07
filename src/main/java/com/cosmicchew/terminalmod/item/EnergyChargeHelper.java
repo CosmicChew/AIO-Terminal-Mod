@@ -58,6 +58,54 @@ public final class EnergyChargeHelper {
     }
 
     /**
+     * Returns true if {@code stack} exposes a rechargeable {@link Capabilities.Energy#ITEM} capability
+     * (or is a {@link TerminalItem}).
+     */
+    public static boolean isValidChargeItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        if (stack.getItem() instanceof TerminalItem) return true;
+        if (stack.getItem() instanceof PowerBankDriveItem pb) {
+            return !pb.getTier().isCreative();
+        }
+        EnergyHandler itemEnergy = ItemAccess.forStack(stack).getCapability(Capabilities.Energy.ITEM);
+        if (itemEnergy == null || itemEnergy.getCapacityAsLong() <= 0) return false;
+        if (itemEnergy.getAmountAsLong() < itemEnergy.getCapacityAsLong()) {
+            var parent = Transaction.getLifecycle() == Transaction.Lifecycle.OPEN
+                    ? Transaction.getCurrentOpenedTransaction()
+                    : null;
+            try (Transaction tx = Transaction.open(parent)) {
+                return itemEnergy.insert(1, tx) > 0;
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Returns true if {@code stack} exposes a dischargeable {@link Capabilities.Energy#ITEM} capability
+     * (or is a {@link TerminalItem}).
+     */
+    public static boolean isValidDrainItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        if (stack.getItem() instanceof TerminalItem) return true;
+        if (stack.getItem() instanceof PowerBankDriveItem) return true;
+        EnergyHandler itemEnergy = ItemAccess.forStack(stack).getCapability(Capabilities.Energy.ITEM);
+        if (itemEnergy == null || itemEnergy.getCapacityAsLong() <= 0) return false;
+        if (itemEnergy.getAmountAsLong() > 0) {
+            var parent = Transaction.getLifecycle() == Transaction.Lifecycle.OPEN
+                    ? Transaction.getCurrentOpenedTransaction()
+                    : null;
+            try (Transaction tx = Transaction.open(parent)) {
+                return itemEnergy.extract(1, tx) > 0;
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Shared implementation for {@code IItemExtension#shouldCauseReequipAnimation}: only animate when the
      * hotbar slot changed or the item type itself changed — never for energy / component-only updates.
      */

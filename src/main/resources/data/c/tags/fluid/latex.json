@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:latex",
-    "terminalmod:flowing_latex"
+    "aioterminalmod:latex",
+    "aioterminalmod:flowing_latex"
   ]
 }

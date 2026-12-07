@@ -77,7 +77,7 @@ public class DriveBayBlock extends Block implements EntityBlock {
             if (!NetworkSecurityHelper.canBreakNetworkBlock(level, pos, player)) {
                 TerminalBlockEntity terminal = NetworkSecurityHelper.getNetworkTerminal(level, pos);
                 String owner = terminal != null && !terminal.getOwnerName().isEmpty() ? terminal.getOwnerName() : "Owner";
-                player.sendOverlayMessage(Component.translatable("gui.terminalmod.security.break_denied", owner).withStyle(ChatFormatting.RED));
+                player.sendOverlayMessage(Component.translatable("gui.aioterminalmod.security.break_denied", owner).withStyle(ChatFormatting.RED));
                 return false;
             }
         }

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "T": "#c:plates/titanium",
+    "S": "aioterminalmod:precision_servo_actuator",
+    "G": "aioterminalmod:micro_hydraulic_gripper",
+    "C": "aioterminalmod:basic_chip",
+    "P": "aioterminalmod:carbon_plate"
+  },
+  "pattern": [
+    "SGS",
+    "TCT",
+    "PTP"
+  ],
+  "result": {
+    "id": "aioterminalmod:robotic_constructor_workstation",
+    "count": 1
+  }
+}

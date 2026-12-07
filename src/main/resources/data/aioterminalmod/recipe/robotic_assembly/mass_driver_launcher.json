@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:robotic_assembly",
+  "ingredients": [
+    { "ingredient": "#c:plates/titanium", "count": 6 },
+    { "ingredient": "aioterminalmod:precision_servo_actuator", "count": 2 },
+    { "ingredient": "aioterminalmod:copper_wire", "count": 8 },
+    { "ingredient": "aioterminalmod:polycarbonate_plate", "count": 4 }
+  ],
+  "result": { "id": "aioterminalmod:mass_driver_launcher", "count": 1 },
+  "processing_time": 240,
+  "energy": 60000
+}

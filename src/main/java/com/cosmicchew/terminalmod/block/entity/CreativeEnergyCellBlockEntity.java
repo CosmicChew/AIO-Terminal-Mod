@@ -20,7 +20,7 @@ public class CreativeEnergyCellBlockEntity extends EnergyCellBlockEntity {
     private final EnergyHandler creativeEnergyHandler = new EnergyHandler() {
         @Override
         public int insert(int amount, TransactionContext transaction) {
-            return 0; // Infinite creative power source, does not accept input
+            return amount; // Infinite creative power sink/source
         }
 
         @Override
@@ -42,7 +42,7 @@ public class CreativeEnergyCellBlockEntity extends EnergyCellBlockEntity {
     private final IEnergyStorage creativeEnergyStorage = new IEnergyStorage() {
         @Override
         public int receiveEnergy(int maxReceive, boolean simulate) {
-            return 0;
+            return maxReceive;
         }
 
         @Override
@@ -67,7 +67,7 @@ public class CreativeEnergyCellBlockEntity extends EnergyCellBlockEntity {
 
         @Override
         public boolean canReceive() {
-            return false;
+            return true;
         }
     };
 
@@ -107,7 +107,7 @@ public class CreativeEnergyCellBlockEntity extends EnergyCellBlockEntity {
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.terminalmod.creative_energy_cell");
+        return Component.translatable("block.aioterminalmod.creative_energy_cell");
     }
 
     @Override
@@ -146,6 +146,7 @@ public class CreativeEnergyCellBlockEntity extends EnergyCellBlockEntity {
         }
 
         // 2. Actively push unlimited energy to all adjacent energy receivers and conduits every tick
+        long pushedThisTick = 0L;
         for (Direction dir : Direction.values()) {
             BlockPos targetPos = pos.relative(dir);
             Direction targetSide = dir.getOpposite();
@@ -160,10 +161,12 @@ public class CreativeEnergyCellBlockEntity extends EnergyCellBlockEntity {
                     int accepted = neighbor.insert(Integer.MAX_VALUE, tx);
                     if (accepted > 0) {
                         tx.commit();
+                        pushedThisTick += accepted;
                     }
                 }
             }
         }
+        this.lastOutputRate = (int) Math.min(Integer.MAX_VALUE, pushedThisTick);
 
         // 3. Ensure CHARGE_LEVEL blockstate remains at 4 (full)
         if (state.hasProperty(com.cosmicchew.terminalmod.block.EnergyCellBlock.CHARGE_LEVEL)

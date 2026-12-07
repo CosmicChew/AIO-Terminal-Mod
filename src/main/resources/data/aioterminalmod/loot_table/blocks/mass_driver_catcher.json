@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [ { "condition": "minecraft:survives_explosion" } ],
+      "entries": [ { "type": "minecraft:item", "name": "aioterminalmod:mass_driver_catcher" } ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "aioterminalmod:blocks/mass_driver_catcher"
+}

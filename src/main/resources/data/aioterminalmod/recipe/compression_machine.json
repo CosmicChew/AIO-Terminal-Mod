@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "T": "#c:ingots/tin",
+    "I": "minecraft:iron_ingot",
+    "P": "minecraft:piston",
+    "B": "aioterminalmod:basic_chip",
+    "O": "minecraft:obsidian",
+    "S": "minecraft:smooth_stone"
+  },
+  "pattern": [
+    "TPI",
+    "TBI",
+    "OSO"
+  ],
+  "result": {
+    "count": 1,
+    "id": "aioterminalmod:compression_machine"
+  }
+}

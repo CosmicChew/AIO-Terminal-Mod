@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:alloy_smelting",
+  "ingredients": [
+    { "ingredient": "aioterminalmod:silicon_wafer", "count": 4 },
+    { "ingredient": "#c:plates/electrum", "count": 2 },
+    { "ingredient": "aioterminalmod:basic_chip", "count": 2 }
+  ],
+  "result": { "id": "aioterminalmod:positronic_logic_core", "count": 1 },
+  "processing_time": 240,
+  "energy": 16000,
+  "min_tier": 1
+}

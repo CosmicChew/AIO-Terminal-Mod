@@ -29,21 +29,54 @@ import org.jetbrains.annotations.Nullable;
  */
 public class ReactorPortBlock extends Block implements EntityBlock {
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
+    public static final net.minecraft.world.level.block.state.properties.BooleanProperty FORMED =
+            net.minecraft.world.level.block.state.properties.BooleanProperty.create("formed");
 
     public ReactorPortBlock(Properties properties) {
         super(properties);
-        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+        this.registerDefaultState(this.stateDefinition.any()
+                .setValue(FACING, Direction.NORTH)
+                .setValue(FORMED, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING, FORMED);
     }
 
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+        return this.defaultBlockState()
+                .setValue(FACING, context.getHorizontalDirection().getOpposite())
+                .setValue(FORMED, false);
+    }
+
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        if (!level.isClientSide() && state.getBlock() != oldState.getBlock()) {
+            com.cosmicchew.terminalmod.block.multiblock.NuclearReactorMultiblock.notifyNearbyReactors(level, pos);
+        }
+    }
+
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, net.minecraft.server.level.ServerLevel level, BlockPos pos, boolean isMoving) {
+        super.affectNeighborsAfterRemoval(state, level, pos, isMoving);
+        com.cosmicchew.terminalmod.block.multiblock.NuclearReactorMultiblock.notifyNearbyReactors(level, pos);
+    }
+
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+        if (level.getBlockEntity(pos) instanceof ReactorPortBlockEntity port && port.getController() != null) {
+            return port.getController().getComparatorOutput();
+        }
+        return 0;
     }
 
     @Nullable
@@ -62,7 +95,14 @@ public class ReactorPortBlock extends Block implements EntityBlock {
                         player.sendOverlayMessage(Component.literal("Access Denied: Protected by Terminal Security.").withStyle(ChatFormatting.RED));
                         return InteractionResult.FAIL;
                     }
-                    if (ctrl.tryFillCoolantBucket(player, hand, stack)) {
+                    if (player.isShiftKeyDown() && (stack.isEmpty()
+                        || stack.getItem() instanceof com.cosmicchew.terminalmod.item.WrenchItem
+                        || stack.getItem() instanceof com.cosmicchew.terminalmod.item.TerminalItem
+                        || stack.getItem() instanceof com.cosmicchew.terminalmod.item.TinSnippersItem)) {
+                    ctrl.runDiagnosticScan(player);
+                    return InteractionResult.SUCCESS;
+                }
+                if (ctrl.tryFillCoolantBucket(player, hand, stack)) {
                         return InteractionResult.SUCCESS;
                     }
                 } else if (NuclearReactorBlockEntity.isHeavyWaterBucket(stack)) {
@@ -75,17 +115,46 @@ public class ReactorPortBlock extends Block implements EntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
-        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ReactorPortBlockEntity port) {
+        if (level.getBlockEntity(pos) instanceof ReactorPortBlockEntity port) {
             NuclearReactorBlockEntity ctrl = port.getController();
-            if (ctrl != null) {
-                if (!NetworkSecurityHelper.canOpenDriveBay(level, ctrl.getBlockPos(), player)) {
-                    player.sendOverlayMessage(Component.literal("Access Denied: Protected by Terminal Security.").withStyle(ChatFormatting.RED));
-                    return InteractionResult.FAIL;
+            if (!level.isClientSide()) {
+                if (ctrl == null) {
+                    BlockPos ctrlPos = com.cosmicchew.terminalmod.block.multiblock.MultiblockHelper.findConnectedController(
+                            level, pos,
+                            com.cosmicchew.terminalmod.block.multiblock.NuclearReactorMultiblock.MAX_SIZE,
+                            com.cosmicchew.terminalmod.block.multiblock.NuclearReactorMultiblock::isShellBlock,
+                            st -> st.getBlock() instanceof NuclearReactorBlock);
+                    if (ctrlPos != null && level.getBlockEntity(ctrlPos) instanceof NuclearReactorBlockEntity foundCtrl) {
+                        foundCtrl.revalidateMultiblock();
+                        ctrl = foundCtrl;
+                    }
                 }
-                ctrl.openMenu(player);
-            } else {
-                player.sendSystemMessage(Component.literal("Reactor Port: Not linked to a valid Nuclear Reactor multiblock (3x3x3 to 18x18x18).")
-                        .withStyle(ChatFormatting.YELLOW));
+                if (ctrl != null) {
+                    if (!NetworkSecurityHelper.canOpenDriveBay(level, ctrl.getBlockPos(), player)) {
+                        player.sendOverlayMessage(Component.literal("Access Denied: Protected by Terminal Security.").withStyle(ChatFormatting.RED));
+                        return InteractionResult.FAIL;
+                    }
+                    if (player.isShiftKeyDown() || !ctrl.isMultiblockFormed()) {
+                        ctrl.runDiagnosticScan(player);
+                    } else {
+                        ctrl.openMenu(player);
+                    }
+                } else {
+                    var diag = com.cosmicchew.terminalmod.block.multiblock.NuclearReactorMultiblock.validateWithDiagnostics(level, pos);
+                    NuclearReactorBlockEntity.sendDiagnosticToPlayer(level, player, diag);
+                }
+            } else if (ctrl == null || player.isShiftKeyDown()) {
+                boolean shown = com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer.toggleAutoGuideAt(
+                        level, pos, hitResult.getDirection(),
+                        com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer.BlueprintType.NUCLEAR_REACTOR);
+                if (shown) {
+                    int s = com.cosmicchew.terminalmod.client.render.ReactorSilhouetteRenderer.getSelectedSize();
+                    player.sendSystemMessage(Component.translatable("aioterminalmod.message.reactor.port_silhouette", s, s, s)
+                            .withStyle(ChatFormatting.AQUA));
+                } else {
+                    player.sendSystemMessage(Component.literal("Reactor Port: Build silhouette hidden.")
+                            .withStyle(ChatFormatting.YELLOW));
+                }
             }
         }
         return InteractionResult.SUCCESS;

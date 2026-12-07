@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "H": "aioterminalmod:hydraulic_fluid_bucket",
+    "R": "aioterminalmod:rubber_sheet",
+    "S": "#c:plates/steel",
+    "T": "#c:plates/titanium"
+  },
+  "pattern": [
+    "TRT",
+    "SHS",
+    "TRT"
+  ],
+  "result": { "id": "aioterminalmod:hydraulic_actuator", "count": 1 }
+}

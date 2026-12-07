@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "L": "#c:plates/lead",
+    "W": "#c:plates/tungsten_carbide",
+    "D": "#c:gems/industrial_diamond",
+    "H": "aioterminalmod:heavy_water_bucket",
+    "U": "aioterminalmod:uranium_fuel_rod"
+  },
+  "pattern": [
+    "WDW",
+    "LUL",
+    "WHW"
+  ],
+  "result": { "id": "aioterminalmod:mek_nuclear_module", "count": 1 }
+}

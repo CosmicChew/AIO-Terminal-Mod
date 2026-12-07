@@ -1,0 +1,1 @@
+{ "parent": "minecraft:item/generated", "textures": { "layer0": "aioterminalmod:item/aio_orbital_drop_beacon" } }

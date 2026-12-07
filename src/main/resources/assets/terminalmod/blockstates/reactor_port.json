@@ -1,8 +1,0 @@
-{
-  "variants": {
-    "facing=north": { "model": "terminalmod:block/reactor_port" },
-    "facing=south": { "model": "terminalmod:block/reactor_port", "y": 180 },
-    "facing=west":  { "model": "terminalmod:block/reactor_port", "y": 270 },
-    "facing=east":  { "model": "terminalmod:block/reactor_port", "y": 90 }
-  }
-}

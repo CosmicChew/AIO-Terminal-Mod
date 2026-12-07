@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#aioterminalmod:hammers/tier_2",
+    "#c:ingots/electrum",
+    "#c:ingots/electrum"
+  ],
+  "result": {
+    "count": 1,
+    "id": "aioterminalmod:electrum_plate"
+  }
+}

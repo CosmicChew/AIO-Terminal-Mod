@@ -1,0 +1,11 @@
+{
+  "type": "aioterminalmod:alloy_smelting",
+  "ingredients": [
+    { "ingredient": "#c:ingots/iron", "count": 2 },
+{ "ingredient": "#c:ingots/nickel", "count": 1 }
+  ],
+  "result": { "id": "aioterminalmod:invar_ingot", "count": 3 },
+  "processing_time": 180,
+  "energy": 3600,
+  "min_tier": 0
+}

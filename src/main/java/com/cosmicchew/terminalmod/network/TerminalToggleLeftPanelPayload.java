@@ -30,7 +30,12 @@ public record TerminalToggleLeftPanelPayload(int containerId, int panelOrdinal) 
         context.enqueueWork(() -> {
             Player player = context.player();
             if (player.containerMenu instanceof TerminalMenu menu && menu.containerId == payload.containerId()) {
-                menu.toggleLeftPanel(LeftPanel.fromOrdinal(payload.panelOrdinal()));
+                LeftPanel next = LeftPanel.fromOrdinal(payload.panelOrdinal());
+                menu.toggleLeftPanel(next);
+                if (next == LeftPanel.ROBOTS && player instanceof net.minecraft.server.level.ServerPlayer sp
+                        && menu.getBlockEntity() != null) {
+                    TerminalRobotActionPayload.sendSync(sp, menu.containerId, menu.getBlockEntity());
+                }
             }
         });
     }

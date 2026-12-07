@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "terminalmod:item/crimson_fungus_farm_chip"
-  }
-}

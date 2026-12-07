@@ -1,1 +1,0 @@
-{"type":"minecraft:crafting_shaped","category":"misc","pattern":["WHW","TBT","WHW"],"key":{"W":"#c:plates/tungsten_carbide","H":"#c:plates/lithium","T":"#c:plates/titanium","B":"terminalmod:cryo_supercap_bank"},"result":{"id":"terminalmod:tungsten_grid_bank","count":1}}

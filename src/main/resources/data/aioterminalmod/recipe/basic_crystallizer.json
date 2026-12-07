@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": "aioterminalmod:rubber_sheet",
+    "P": "#c:plates/steel",
+    "C": "aioterminalmod:fluid_tank",
+    "A": "#c:plates/brass",
+    "K": "aioterminalmod:basic_chip",
+    "S": "#c:ingots/solder"
+  },
+  "pattern": [
+    "PAP",
+    "SCR",
+    "PKP"
+  ],
+  "result": { "id": "aioterminalmod:basic_crystallizer", "count": 1 }
+}

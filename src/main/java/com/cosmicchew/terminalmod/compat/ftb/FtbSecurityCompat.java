@@ -20,6 +20,24 @@ public class FtbSecurityCompat {
     public static final String FTB_TEAMS_MODID = "ftbteams";
     public static final String FTB_CHUNKS_MODID = "ftbchunks";
 
+    private static volatile boolean teamsResolved = false;
+    @Nullable
+    private static Method teamsApiMethod;
+    @Nullable
+    private static Method teamsGetManagerMethod;
+
+    private static volatile boolean chunksResolved = false;
+    @Nullable
+    private static Method chunksApiMethod;
+    @Nullable
+    private static Method chunksGetManagerMethod;
+    @Nullable
+    private static Class<?> chunkDimPosClass;
+    @Nullable
+    private static Constructor<?> chunkDimPosBlockCtor;
+    @Nullable
+    private static Constructor<?> chunkDimPosChunkCtor;
+
     public static boolean isFtbTeamsLoaded() {
         return ModList.get().isLoaded(FTB_TEAMS_MODID);
     }
@@ -28,15 +46,44 @@ public class FtbSecurityCompat {
         return ModList.get().isLoaded(FTB_CHUNKS_MODID);
     }
 
+    @Nullable
+    private static Object getFtbTeamsManager() {
+        if (!isFtbTeamsLoaded()) return null;
+        if (!teamsResolved) {
+            synchronized (FtbSecurityCompat.class) {
+                if (!teamsResolved) {
+                    try {
+                        Class<?> apiClass = Class.forName("dev.ftb.mods.ftbteams.api.FTBTeamsAPI");
+                        Method apiM = apiClass.getMethod("api");
+                        Object api = apiM.invoke(null);
+                        teamsGetManagerMethod = api.getClass().getMethod("getManager");
+                        teamsApiMethod = apiM;
+                    } catch (Throwable ignored) {
+                        teamsApiMethod = null;
+                        teamsGetManagerMethod = null;
+                    } finally {
+                        teamsResolved = true;
+                    }
+                }
+            }
+        }
+        if (teamsApiMethod == null || teamsGetManagerMethod == null) return null;
+        try {
+            Object api = teamsApiMethod.invoke(null);
+            return api != null ? teamsGetManagerMethod.invoke(api) : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     /**
      * Resolves the FTB Team UUID that the given player belongs to, or null if player is not in a team.
      */
     public static UUID getPlayerTeamId(ServerPlayer player) {
         if (!isFtbTeamsLoaded() || player == null) return null;
         try {
-            Class<?> apiClass = Class.forName("dev.ftb.mods.ftbteams.api.FTBTeamsAPI");
-            Object api = apiClass.getMethod("api").invoke(null);
-            Object manager = api.getClass().getMethod("getManager").invoke(api);
+            Object manager = getFtbTeamsManager();
+            if (manager == null) return null;
             Object teamOpt = manager.getClass().getMethod("getTeamForPlayer", ServerPlayer.class).invoke(manager, player);
             if (teamOpt instanceof Optional<?> opt) {
                 if (opt.isPresent()) {
@@ -278,9 +325,8 @@ public class FtbSecurityCompat {
     @Nullable
     private static Object resolveTeamById(UUID teamId) {
         try {
-            Class<?> apiClass = Class.forName("dev.ftb.mods.ftbteams.api.FTBTeamsAPI");
-            Object api = apiClass.getMethod("api").invoke(null);
-            Object manager = api.getClass().getMethod("getManager").invoke(api);
+            Object manager = getFtbTeamsManager();
+            if (manager == null) return null;
             Object teamOpt = manager.getClass().getMethod("getTeamByID", UUID.class).invoke(manager, teamId);
             return (teamOpt instanceof Optional<?> opt) ? opt.orElse(null) : teamOpt;
         } catch (Throwable ignored) {
@@ -288,35 +334,69 @@ public class FtbSecurityCompat {
         }
     }
 
+    private static void ensureChunksResolved() {
+        if (chunksResolved) return;
+        synchronized (FtbSecurityCompat.class) {
+            if (chunksResolved) return;
+            try {
+                Class<?> apiClass = Class.forName("dev.ftb.mods.ftbchunks.api.FTBChunksAPI");
+                Method apiM = apiClass.getMethod("api");
+                Object api = apiM.invoke(null);
+                chunksGetManagerMethod = api.getClass().getMethod("getManager");
+                chunksApiMethod = apiM;
+
+                try {
+                    Class<?> dimPosCls = Class.forName("dev.ftb.mods.ftblibrary.math.ChunkDimPos");
+                    chunkDimPosClass = dimPosCls;
+                    try {
+                        chunkDimPosBlockCtor = dimPosCls.getConstructor(Level.class, BlockPos.class);
+                    } catch (NoSuchMethodException ignored) {
+                        chunkDimPosBlockCtor = null;
+                    }
+                    try {
+                        chunkDimPosChunkCtor = dimPosCls.getConstructor(ResourceKey.class, ChunkPos.class);
+                    } catch (NoSuchMethodException ignored) {
+                        chunkDimPosChunkCtor = null;
+                    }
+                } catch (Throwable ignored) {
+                    chunkDimPosClass = null;
+                }
+            } catch (Throwable ignored) {
+                chunksApiMethod = null;
+                chunksGetManagerMethod = null;
+            } finally {
+                chunksResolved = true;
+            }
+        }
+    }
+
     @Nullable
     private static Object resolveClaimedChunk(Level level, BlockPos pos) {
+        if (!isFtbChunksLoaded()) return null;
+        ensureChunksResolved();
+        if (chunksApiMethod == null || chunksGetManagerMethod == null) return null;
         try {
-            Class<?> apiClass = Class.forName("dev.ftb.mods.ftbchunks.api.FTBChunksAPI");
-            Object api = apiClass.getMethod("api").invoke(null);
-            Object manager = api.getClass().getMethod("getManager").invoke(api);
+            Object api = chunksApiMethod.invoke(null);
+            Object manager = api != null ? chunksGetManagerMethod.invoke(api) : null;
             if (manager == null) return null;
 
             ChunkPos chunkPos = new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4);
 
             // Preferred FTB Chunks API: ClaimedChunkManager#getChunk(ChunkDimPos)
-            try {
-                Class<?> chunkDimPosClass = Class.forName("dev.ftb.mods.ftblibrary.math.ChunkDimPos");
-                Object chunkDimPos = null;
+            if (chunkDimPosClass != null) {
                 try {
-                    Constructor<?> ctor = chunkDimPosClass.getConstructor(Level.class, BlockPos.class);
-                    chunkDimPos = ctor.newInstance(level, pos);
-                } catch (NoSuchMethodException ignored) {
-                    try {
-                        Constructor<?> ctor = chunkDimPosClass.getConstructor(ResourceKey.class, ChunkPos.class);
-                        chunkDimPos = ctor.newInstance(level.dimension(), chunkPos);
-                    } catch (NoSuchMethodException ignored2) {
+                    Object chunkDimPos = null;
+                    if (chunkDimPosBlockCtor != null) {
+                        chunkDimPos = chunkDimPosBlockCtor.newInstance(level, pos);
+                    } else if (chunkDimPosChunkCtor != null) {
+                        chunkDimPos = chunkDimPosChunkCtor.newInstance(level.dimension(), chunkPos);
                     }
+                    if (chunkDimPos != null) {
+                        Method getChunk = manager.getClass().getMethod("getChunk", chunkDimPosClass);
+                        return getChunk.invoke(manager, chunkDimPos);
+                    }
+                } catch (Throwable ignored) {
                 }
-                if (chunkDimPos != null) {
-                    Method getChunk = manager.getClass().getMethod("getChunk", chunkDimPosClass);
-                    return getChunk.invoke(manager, chunkDimPos);
-                }
-            } catch (Throwable ignored) {
             }
 
             // Fallback: ClaimedChunkManager#getChunk(ChunkPos)

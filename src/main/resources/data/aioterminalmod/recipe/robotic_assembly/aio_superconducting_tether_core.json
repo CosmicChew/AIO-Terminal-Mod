@@ -1,0 +1,1 @@
+{ "type": "aioterminalmod:robotic_assembly", "ingredients": [ { "ingredient": "#c:plates/titanium", "count": 4 }, { "ingredient": "aioterminalmod:industrial_diamond", "count": 2 }, { "ingredient": "aioterminalmod:high_density_fe_cell", "count": 2 } ], "result": { "id": "aioterminalmod:aio_superconducting_tether_core", "count": 2 }, "processing_time": 240, "energy": 60000 }

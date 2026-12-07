@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:naphtha",
-    "terminalmod:flowing_naphtha"
+    "aioterminalmod:naphtha",
+    "aioterminalmod:flowing_naphtha"
   ]
 }

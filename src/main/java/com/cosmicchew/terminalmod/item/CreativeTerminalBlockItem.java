@@ -18,7 +18,7 @@ public class CreativeTerminalBlockItem extends BlockItem {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltipAdder, TooltipFlag tooltipFlag) {
         super.appendHoverText(stack, context, display, tooltipAdder, tooltipFlag);
-        tooltipAdder.accept(Component.translatable("tooltip.terminalmod.creative_terminal.desc")
+        tooltipAdder.accept(Component.translatable("tooltip.aioterminalmod.creative_terminal.desc")
                 .withStyle(ChatFormatting.LIGHT_PURPLE));
         tooltipAdder.accept(Component.literal("Stored Power: ∞ / ∞ FE").withStyle(ChatFormatting.AQUA));
         tooltipAdder.accept(Component.literal("• Pre-equipped with Creative Drives & All Modules").withStyle(ChatFormatting.AQUA));

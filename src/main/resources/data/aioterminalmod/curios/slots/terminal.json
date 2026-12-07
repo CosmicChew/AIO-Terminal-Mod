@@ -1,0 +1,8 @@
+{
+  "order": 220,
+  "size": 1,
+  "icon": "aioterminalmod:slot/empty_terminal_slot",
+  "validators": [
+    "curios:tag"
+  ]
+}

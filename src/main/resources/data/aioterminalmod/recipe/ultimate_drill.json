@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "M": "aioterminalmod:industrial_diamond_drill",
+    "W": "#c:plates/tungsten_carbide",
+    "D": "#c:gems/industrial_diamond",
+    "E": "#c:ingots/electrum",
+    "P": "aioterminalmod:polycarbonate_plate"
+  },
+  "pattern": [
+    "WDW",
+    "EME",
+    "PWP"
+  ],
+  "result": { "id": "aioterminalmod:ultimate_drill", "count": 1 }
+}

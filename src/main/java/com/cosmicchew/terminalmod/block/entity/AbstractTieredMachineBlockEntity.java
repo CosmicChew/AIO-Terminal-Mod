@@ -47,7 +47,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shared base BlockEntity for all 5 Phase 2 tiered processing machines.
+ * Shared base BlockEntity for all 7 Phase 2 tiered processing machine families.
  * Handles tiered FE storage, multi-tank fluid I/O, sided item I/O, bucket clicks,
  * ContainerData sync (energy, progress, and live fluid tanks), and persistence.
  */
@@ -640,7 +640,7 @@ public abstract class AbstractTieredMachineBlockEntity extends BlockEntity imple
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.terminalmod." + machineType.getBlockId(tier));
+        return Component.translatable("block.aioterminalmod." + machineType.getBlockId(tier));
     }
 
     // ==================== Persistence ====================

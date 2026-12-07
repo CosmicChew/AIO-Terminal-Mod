@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#aioterminalmod:hammers/tier_1",
+    "#c:ingots/iron",
+    "#c:ingots/iron"
+  ],
+  "result": {
+    "count": 1,
+    "id": "aioterminalmod:iron_plate"
+  }
+}

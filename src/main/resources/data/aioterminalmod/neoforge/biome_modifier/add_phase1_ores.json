@@ -1,0 +1,19 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": [
+    "aioterminalmod:ore_zinc",
+    "aioterminalmod:ore_lead",
+    "aioterminalmod:ore_aluminum",
+    "aioterminalmod:ore_silver",
+    "aioterminalmod:ore_nickel",
+    "aioterminalmod:ore_lithium",
+    "aioterminalmod:ore_titanium",
+    "aioterminalmod:ore_tungsten",
+    "aioterminalmod:ore_uranium",
+    "aioterminalmod:ore_graphite",
+    "aioterminalmod:ore_corundum",
+    "aioterminalmod:ore_kimberlite"
+  ],
+  "step": "underground_ores"
+}

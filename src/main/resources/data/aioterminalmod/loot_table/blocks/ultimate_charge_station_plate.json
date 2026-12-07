@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [ { "condition": "minecraft:survives_explosion" } ],
+      "entries": [ { "type": "minecraft:item", "name": "aioterminalmod:ultimate_charge_station_plate" } ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "aioterminalmod:blocks/ultimate_charge_station_plate"
+}

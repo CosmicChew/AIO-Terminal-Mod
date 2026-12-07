@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "aioterminalmod:block/copper_generator_top",
+    "bottom": "aioterminalmod:block/copper_generator_bottom",
+    "side": "aioterminalmod:block/copper_generator_side",
+    "front": "aioterminalmod:block/copper_generator_front_lit",
+    "particle": "aioterminalmod:block/copper_generator_side"
+  }
+}

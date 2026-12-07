@@ -60,13 +60,13 @@ public class HammerItem extends Item {
     ) {
         super.appendHoverText(stack, context, display, tooltipAdder, flag);
         int remaining = Math.max(0, stack.getMaxDamage() - stack.getDamageValue());
-        tooltipAdder.accept(Component.translatable("tooltip.terminalmod.hammer.tier", tier.getTierLevel())
+        tooltipAdder.accept(Component.translatable("tooltip.aioterminalmod.hammer.tier", tier.getTierLevel())
                 .withStyle(ChatFormatting.GOLD));
-        tooltipAdder.accept(Component.translatable("tooltip.terminalmod.hammer.durability", remaining, stack.getMaxDamage())
+        tooltipAdder.accept(Component.translatable("tooltip.aioterminalmod.hammer.durability", remaining, stack.getMaxDamage())
                 .withStyle(ChatFormatting.GRAY));
-        tooltipAdder.accept(Component.translatable("tooltip.terminalmod.hammer.usage")
+        tooltipAdder.accept(Component.translatable("tooltip.aioterminalmod.hammer.usage")
                 .withStyle(ChatFormatting.AQUA));
-        tooltipAdder.accept(Component.translatable("tooltip.terminalmod.hammer.metals." + tier.getId())
+        tooltipAdder.accept(Component.translatable("tooltip.aioterminalmod.hammer.metals." + tier.getId())
                 .withStyle(ChatFormatting.DARK_GRAY));
     }
 }

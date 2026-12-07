@@ -1,10 +1,19 @@
 package com.cosmicchew.terminalmod.init;
 
 import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.item.CargoPodData;
+import com.cosmicchew.terminalmod.item.ConstructorRobotData;
+import com.cosmicchew.terminalmod.item.MekSuitUpgradeData;
+import com.cosmicchew.terminalmod.item.MekSwordModuleData;
+import com.cosmicchew.terminalmod.item.SecurityDroneData;
+import com.cosmicchew.terminalmod.item.StructureBlueprintData;
+import com.cosmicchew.terminalmod.item.SuitChargeModule;
 import com.mojang.serialization.Codec;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -22,10 +31,10 @@ public class ModDataComponents {
                     builder.persistent(Codec.LONG).networkSynchronized(ByteBufCodecs.VAR_LONG)
             );
 
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<net.neoforged.neoforge.fluids.FluidStack>> STORED_FLUID =
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<FluidStack>> STORED_FLUID =
             DATA_COMPONENTS.registerComponentType("stored_fluid", builder ->
-                    builder.persistent(net.neoforged.neoforge.fluids.FluidStack.CODEC)
-                            .networkSynchronized(net.neoforged.neoforge.fluids.FluidStack.STREAM_CODEC)
+                    builder.persistent(FluidStack.CODEC)
+                            .networkSynchronized(FluidStack.STREAM_CODEC)
             );
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> CANISTER_DAMAGE =
@@ -38,15 +47,58 @@ public class ModDataComponents {
                     builder.persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL)
             );
 
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.cosmicchew.terminalmod.item.SuitChargeModule>> SUIT_CHARGE_MODULE =
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<SuitChargeModule>> SUIT_CHARGE_MODULE =
             DATA_COMPONENTS.registerComponentType("suit_charge_module", builder ->
-                    builder.persistent(com.cosmicchew.terminalmod.item.SuitChargeModule.CODEC)
-                            .networkSynchronized(com.cosmicchew.terminalmod.item.SuitChargeModule.STREAM_CODEC)
+                    builder.persistent(SuitChargeModule.CODEC)
+                            .networkSynchronized(SuitChargeModule.STREAM_CODEC)
             );
 
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.cosmicchew.terminalmod.item.MekSuitUpgradeData>> MEK_SUIT_UPGRADES =
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<MekSuitUpgradeData>> MEK_SUIT_UPGRADES =
             DATA_COMPONENTS.registerComponentType("mek_suit_upgrades", builder ->
-                    builder.persistent(com.cosmicchew.terminalmod.item.MekSuitUpgradeData.CODEC)
-                            .networkSynchronized(com.cosmicchew.terminalmod.item.MekSuitUpgradeData.STREAM_CODEC)
+                    builder.persistent(MekSuitUpgradeData.CODEC)
+                            .networkSynchronized(MekSuitUpgradeData.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<MekSwordModuleData>> MEK_SWORD_MODULES =
+            DATA_COMPONENTS.registerComponentType("mek_sword_modules", builder ->
+                    builder.persistent(MekSwordModuleData.CODEC)
+                            .networkSynchronized(MekSwordModuleData.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ConstructorRobotData>> CONSTRUCTOR_ROBOT_DATA =
+            DATA_COMPONENTS.registerComponentType("constructor_robot_data", builder ->
+                    builder.persistent(ConstructorRobotData.CODEC)
+                            .networkSynchronized(ConstructorRobotData.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<StructureBlueprintData>> STRUCTURE_BLUEPRINT =
+            DATA_COMPONENTS.registerComponentType("structure_blueprint", builder ->
+                    builder.persistent(StructureBlueprintData.CODEC)
+                            .networkSynchronized(StructureBlueprintData.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<BlockPos>> SCANNER_CORNER_1 =
+            DATA_COMPONENTS.registerComponentType("scanner_corner_1", builder ->
+                    builder.persistent(BlockPos.CODEC).networkSynchronized(BlockPos.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<BlockPos>> SCANNER_CORNER_2 =
+            DATA_COMPONENTS.registerComponentType("scanner_corner_2", builder ->
+                    builder.persistent(BlockPos.CODEC).networkSynchronized(BlockPos.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<CargoPodData>> CARGO_POD_DATA =
+            DATA_COMPONENTS.registerComponentType("cargo_pod_data", builder ->
+                    builder.persistent(CargoPodData.CODEC).networkSynchronized(CargoPodData.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<BlockPos>> LINKED_POS =
+            DATA_COMPONENTS.registerComponentType("linked_pos", builder ->
+                    builder.persistent(BlockPos.CODEC).networkSynchronized(BlockPos.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<SecurityDroneData>> SECURITY_DRONE_DATA =
+            DATA_COMPONENTS.registerComponentType("security_drone_data", builder ->
+                    builder.persistent(SecurityDroneData.CODEC).networkSynchronized(SecurityDroneData.STREAM_CODEC)
             );
 }

@@ -1,1 +1,0 @@
-{"type":"minecraft:crafting_shaped","category":"equipment","pattern":["S S"," T ","R R"],"key":{"S":"#c:plates/steel","T":"#c:plates/tin","R":"terminalmod:rubber_sheet"},"result":{"id":"terminalmod:tin_snippers","count":1}}

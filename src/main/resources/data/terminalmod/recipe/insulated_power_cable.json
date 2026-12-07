@@ -1,1 +1,0 @@
-{"type":"minecraft:crafting_shaped","category":"misc","pattern":["RRR","CBC","RRR"],"key":{"R":"terminalmod:rubber_sheet","C":"terminalmod:power_cable","B":"#c:plates/bronze"},"result":{"id":"terminalmod:insulated_power_cable","count":8}}

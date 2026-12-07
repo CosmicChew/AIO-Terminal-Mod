@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "I": "#c:ingots/steel",
+    "S": "minecraft:stick"
+  },
+  "pattern": [
+    "III",
+    "ISI",
+    " S "
+  ],
+  "result": {
+    "count": 1,
+    "id": "aioterminalmod:steel_hammer"
+  }
+}

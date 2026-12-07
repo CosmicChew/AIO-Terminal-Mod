@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "M": "aioterminalmod:elite_solar_panel",
+    "W": "#c:plates/tungsten_carbide",
+    "D": "#c:gems/industrial_diamond",
+    "R": "#c:gems/ruby",
+    "A": "aioterminalmod:aramid_weave"
+  },
+  "pattern": [
+    "WDW",
+    "RMR",
+    "AWA"
+  ],
+  "result": { "id": "aioterminalmod:ultimate_solar_panel", "count": 1 }
+}

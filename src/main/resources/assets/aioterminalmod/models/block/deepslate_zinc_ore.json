@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "aioterminalmod:block/deepslate_zinc_ore"
+  }
+}

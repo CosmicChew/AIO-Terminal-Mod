@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 300,
+  "experience": 0.2,
+  "ingredient": "aioterminalmod:unprocessed_resin",
+  "result": { "id": "aioterminalmod:rubber_sheet" }
+}

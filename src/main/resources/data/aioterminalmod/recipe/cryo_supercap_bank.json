@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["TST","CBC","TST"],"key":{"T":"#c:plates/titanium","S":"#c:plates/silver","C":"aioterminalmod:transformer_bushing","B":"aioterminalmod:lithium_ion_power_bank"},"result":{"id":"aioterminalmod:cryo_supercap_bank","count":1}}

@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:lead_ore",
-    "terminalmod:deepslate_lead_ore"
+    "aioterminalmod:lead_ore",
+    "aioterminalmod:deepslate_lead_ore"
   ]
 }

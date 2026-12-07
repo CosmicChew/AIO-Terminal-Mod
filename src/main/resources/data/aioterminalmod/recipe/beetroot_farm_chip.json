@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "B": "minecraft:beetroot_seeds",
+    "P": "minecraft:paper"
+  },
+  "pattern": [
+    " I ",
+    "RBR",
+    " P "
+  ],
+  "result": {
+    "id": "aioterminalmod:beetroot_farm_chip"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "parent": "aioterminalmod:logistics/craft_pipe",
+  "display": {
+    "icon": {
+      "id": "aioterminalmod:wrench"
+    },
+    "title": {
+      "translate": "advancements.aioterminalmod.craft_wrench.title"
+    },
+    "description": {
+      "translate": "advancements.aioterminalmod.craft_wrench.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_wrench": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "aioterminalmod:wrench"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_wrench"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "#c:storage_blocks/copper",
+    "G": "minecraft:glass",
+    "T": "aioterminalmod:fluid_tank"
+  },
+  "pattern": [
+    "CGC",
+    "GTG",
+    "CGC"
+  ],
+  "result": {
+    "count": 1,
+    "id": "aioterminalmod:copper_fluid_tank"
+  }
+}

@@ -1,0 +1,12 @@
+﻿{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [ "SFS", "PBP", "SCS" ],
+  "key": {
+    "S": "aioterminalmod:steel_plate",
+    "F": "aioterminalmod:fluid_pipe",
+    "P": "aioterminalmod:fluid_pump",
+    "B": "minecraft:water_bucket",
+    "C": "aioterminalmod:copper_wire"
+  },
+  "result": { "id": "aioterminalmod:decontamination_scrubber", "count": 1 }
+}

@@ -1,0 +1,1 @@
+{ "parent": "minecraft:item/generated", "textures": { "layer0": "aioterminalmod:item/aio_aerogel_foam_insulation" } }

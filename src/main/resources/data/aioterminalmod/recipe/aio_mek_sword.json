@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "W": "#c:plates/tungsten_carbide",
+    "T": "#c:plates/titanium",
+    "K": "aioterminalmod:mek_power_core",
+    "H": "aioterminalmod:hydraulic_actuator",
+    "S": "aioterminalmod:micro_servo",
+    "C": "aioterminalmod:carbon_plate"
+  },
+  "pattern": [
+    " WT",
+    "KHW",
+    "CS "
+  ],
+  "result": {
+    "id": "aioterminalmod:aio_mek_sword",
+    "count": 1
+  }
+}

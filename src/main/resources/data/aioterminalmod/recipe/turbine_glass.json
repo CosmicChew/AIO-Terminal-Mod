@@ -1,0 +1,16 @@
+﻿{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SGS",
+    "GGG",
+    "SGS"
+  ],
+  "key": {
+    "S": "aioterminalmod:steel_ingot",
+    "G": "minecraft:glass"
+  },
+  "result": {
+    "id": "aioterminalmod:turbine_glass",
+    "count": 4
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": "minecraft:netherite_upgrade_smithing_template",
+  "base": "aioterminalmod:diamond_fluid_tank",
+  "addition": "#c:ingots/netherite",
+  "result": {
+    "id": "aioterminalmod:netherite_fluid_tank"
+  }
+}

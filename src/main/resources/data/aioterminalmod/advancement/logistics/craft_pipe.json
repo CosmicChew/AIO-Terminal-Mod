@@ -1,0 +1,69 @@
+{
+  "parent": "aioterminalmod:root",
+  "display": {
+    "icon": {
+      "id": "aioterminalmod:item_pipe"
+    },
+    "title": {
+      "translate": "advancements.aioterminalmod.craft_pipe.title"
+    },
+    "description": {
+      "translate": "advancements.aioterminalmod.craft_pipe.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_item_pipe": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "aioterminalmod:item_pipe"
+          }
+        ]
+      }
+    },
+    "has_fluid_pipe": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "aioterminalmod:fluid_pipe"
+          }
+        ]
+      }
+    },
+    "has_power_cable": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "aioterminalmod:power_cable"
+          }
+        ]
+      }
+    },
+    "has_universal_cable": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "aioterminalmod:universal_cable"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item_pipe",
+      "has_fluid_pipe",
+      "has_power_cable",
+      "has_universal_cable"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

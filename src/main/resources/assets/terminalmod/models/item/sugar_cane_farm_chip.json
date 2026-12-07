@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "terminalmod:item/sugar_cane_farm_chip"
-  }
-}

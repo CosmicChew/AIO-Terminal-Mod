@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:silk_fabric",
-    "terminalmod:aramid_weave"
+    "aioterminalmod:silk_fabric",
+    "aioterminalmod:aramid_weave"
   ]
 }

@@ -1,9 +1,9 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:titanium_drill",
-    "terminalmod:tungsten_carbide_drill",
-    "terminalmod:industrial_diamond_drill",
-    "terminalmod:ultimate_drill"
+    "aioterminalmod:titanium_drill",
+    "aioterminalmod:tungsten_carbide_drill",
+    "aioterminalmod:industrial_diamond_drill",
+    "aioterminalmod:ultimate_drill"
   ]
 }

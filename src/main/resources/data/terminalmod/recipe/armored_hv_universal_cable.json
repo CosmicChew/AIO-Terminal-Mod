@@ -1,1 +1,0 @@
-{"type":"minecraft:crafting_shaped","category":"misc","pattern":["PFP","TUB","PFP"],"key":{"P":"terminalmod:armored_hv_power_cable","F":"terminalmod:silicone_fluid_pipe","T":"#c:plates/titanium","B":"#c:plates/steel","U":"terminalmod:jacketed_universal_cable"},"result":{"id":"terminalmod:armored_hv_universal_cable","count":4}}

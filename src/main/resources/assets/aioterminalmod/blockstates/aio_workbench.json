@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "aioterminalmod:block/aio_workbench"
+    },
+    "facing=east": {
+      "model": "aioterminalmod:block/aio_workbench",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "aioterminalmod:block/aio_workbench",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "aioterminalmod:block/aio_workbench",
+      "y": 270
+    }
+  }
+}

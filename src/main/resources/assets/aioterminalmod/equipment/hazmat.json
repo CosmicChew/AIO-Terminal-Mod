@@ -1,0 +1,6 @@
+﻿{
+  "layers": {
+    "humanoid": [ { "texture": "aioterminalmod:hazmat" } ],
+    "humanoid_leggings": [ { "texture": "aioterminalmod:hazmat" } ]
+  }
+}

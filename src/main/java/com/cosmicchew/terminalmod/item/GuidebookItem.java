@@ -31,9 +31,9 @@ public class GuidebookItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltipAdder, TooltipFlag tooltipFlag) {
         super.appendHoverText(stack, context, display, tooltipAdder, tooltipFlag);
-        tooltipAdder.accept(Component.translatable("item.terminalmod.terminal_guidebook.tooltip")
+        tooltipAdder.accept(Component.translatable("item.aioterminalmod.terminal_guidebook.tooltip")
                 .withStyle(ChatFormatting.GRAY));
-        tooltipAdder.accept(Component.translatable("item.terminalmod.terminal_guidebook.desc")
+        tooltipAdder.accept(Component.translatable("item.aioterminalmod.terminal_guidebook.desc")
                 .withStyle(ChatFormatting.DARK_AQUA));
     }
 }

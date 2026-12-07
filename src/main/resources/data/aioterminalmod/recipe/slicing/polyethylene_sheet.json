@@ -1,0 +1,7 @@
+{
+  "type": "aioterminalmod:slicing",
+  "input": { "ingredient": "aioterminalmod:polyethylene_pellet", "count": 2 },
+  "result": { "id": "aioterminalmod:polyethylene_sheet", "count": 1 },
+  "processing_time": 80,
+  "energy": 1600
+}

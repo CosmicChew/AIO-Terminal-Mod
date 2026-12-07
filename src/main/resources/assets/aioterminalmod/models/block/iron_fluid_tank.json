@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/cube",
+  "render_type": "translucent",
+  "textures": {
+    "particle": "aioterminalmod:block/iron_fluid_tank_side",
+    "up": "aioterminalmod:block/iron_fluid_tank_top",
+    "down": "aioterminalmod:block/iron_fluid_tank_top",
+    "north": "aioterminalmod:block/iron_fluid_tank_side",
+    "south": "aioterminalmod:block/iron_fluid_tank_side",
+    "east": "aioterminalmod:block/iron_fluid_tank_side",
+    "west": "aioterminalmod:block/iron_fluid_tank_side"
+  }
+}

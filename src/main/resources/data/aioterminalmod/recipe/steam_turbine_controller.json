@@ -1,0 +1,18 @@
+﻿{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CRC",
+    "PTP",
+    "CRC"
+  ],
+  "key": {
+    "C": "aioterminalmod:turbine_casing",
+    "R": "aioterminalmod:turbine_copper_coil",
+    "P": "aioterminalmod:turbine_rotor_blade",
+    "T": "aioterminalmod:terminal_block"
+  },
+  "result": {
+    "id": "aioterminalmod:steam_turbine_controller",
+    "count": 1
+  }
+}

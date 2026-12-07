@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "W": "#c:plates/tungsten_carbide",
+    "T": "#c:plates/titanium",
+    "S": "aioterminalmod:silicon_wafer",
+    "C": "aioterminalmod:basic_chip"
+  },
+  "pattern": [
+    " W ",
+    "SCS",
+    " T "
+  ],
+  "result": {
+    "id": "aioterminalmod:sharpness_module_chip",
+    "count": 1
+  }
+}

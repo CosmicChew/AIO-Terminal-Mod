@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:crystallizing",
+  "fluid_input": { "ingredient": "#c:heavy_water", "amount": 1000 },
+  "item_inputs": [
+    { "ingredient": "aioterminalmod:high_density_li_ion_cell", "count": 1 },
+    { "ingredient": "aioterminalmod:graphite_dust", "count": 8 }
+  ],
+  "result": { "id": "aioterminalmod:solid_state_graphene_cell", "count": 1 },
+  "processing_time": 300,
+  "energy": 20000,
+  "min_tier": 1
+}

@@ -1,6 +1,0 @@
-{
-  "variants": {
-    "charging=false": { "model": "terminalmod:block/basic_charge_station_plate" },
-    "charging=true":  { "model": "terminalmod:block/basic_charge_station_plate_on" }
-  }
-}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "L": "#c:plates/silver",
+    "E": "#c:plates/electrum",
+    "S": "aioterminalmod:silicon_wafer",
+    "C": "aioterminalmod:basic_chip"
+  },
+  "pattern": [
+    " L ",
+    "SCS",
+    " E "
+  ],
+  "result": {
+    "id": "aioterminalmod:smite_module_chip",
+    "count": 1
+  }
+}

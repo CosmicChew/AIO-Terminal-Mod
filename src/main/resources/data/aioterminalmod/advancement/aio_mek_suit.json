@@ -1,0 +1,48 @@
+{
+  "parent": "aioterminalmod:storage/netherite_drive",
+  "display": {
+    "icon": {
+      "id": "aioterminalmod:aio_mek_chestplate"
+    },
+    "title": {
+      "translate": "advancements.aioterminalmod.aio_mek_suit.title"
+    },
+    "description": {
+      "translate": "advancements.aioterminalmod.aio_mek_suit.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_full_aio_mek_suit": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "aioterminalmod:aio_mek_helmet"
+          },
+          {
+            "items": "aioterminalmod:aio_mek_chestplate"
+          },
+          {
+            "items": "aioterminalmod:aio_mek_leggings"
+          },
+          {
+            "items": "aioterminalmod:aio_mek_boots"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_full_aio_mek_suit"
+    ]
+  ],
+  "rewards": {
+    "experience": 500
+  },
+  "sends_telemetry_event": true
+}

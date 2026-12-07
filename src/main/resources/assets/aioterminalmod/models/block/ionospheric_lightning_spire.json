@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "aioterminalmod:block/ionospheric_lightning_spire_top",
+    "bottom": "aioterminalmod:block/mass_driver_side",
+    "side": "aioterminalmod:block/ionospheric_lightning_spire_side"
+  }
+}

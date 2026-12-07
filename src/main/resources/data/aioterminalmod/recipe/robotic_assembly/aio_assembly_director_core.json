@@ -1,0 +1,1 @@
+{ "type": "aioterminalmod:robotic_assembly", "ingredients": [ { "ingredient": "aioterminalmod:aio_positronic_control_unit", "count": 2 }, { "ingredient": "aioterminalmod:aio_precision_servo_assembly", "count": 2 } ], "result": { "id": "aioterminalmod:aio_assembly_director_core", "count": 1 }, "processing_time": 220, "energy": 48000 }

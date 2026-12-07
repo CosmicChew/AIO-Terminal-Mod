@@ -1,0 +1,11 @@
+{
+  "type": "aioterminalmod:alloy_smelting",
+  "ingredients": [
+    { "ingredient": "#c:dusts/copper", "count": 3 },
+{ "ingredient": "#c:dusts/tin", "count": 1 }
+  ],
+  "result": { "id": "aioterminalmod:bronze_ingot", "count": 4 },
+  "processing_time": 160,
+  "energy": 3200,
+  "min_tier": 0
+}

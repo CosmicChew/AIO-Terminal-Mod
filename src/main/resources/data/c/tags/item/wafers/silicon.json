@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:silicon_wafer"
+    "aioterminalmod:silicon_wafer"
   ]
 }

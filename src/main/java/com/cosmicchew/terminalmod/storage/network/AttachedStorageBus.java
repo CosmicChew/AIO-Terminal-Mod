@@ -86,8 +86,11 @@ public class AttachedStorageBus {
 
         // Explicit handling for Basic Crusher and Induction Crusher:
         // Terminal network ONLY interacts with the Output slot (read & extract only; reject deposits).
-        if (be instanceof BasicCrusherBlockEntity || be instanceof InductionCrusherBlockEntity) {
-            return new CrusherOutputItemHandler((Container) be, BasicCrusherBlockEntity.SLOT_OUTPUT);
+        if (be instanceof BasicCrusherBlockEntity basic) {
+            return new CrusherOutputItemHandler(basic, BasicCrusherBlockEntity.SLOT_OUTPUT);
+        }
+        if (be instanceof InductionCrusherBlockEntity induction) {
+            return new CrusherOutputItemHandler(induction, InductionCrusherBlockEntity.SLOT_OUTPUT);
         }
 
         ResourceHandler<ItemResource> resHandler = level.getCapability(Capabilities.Item.BLOCK, targetPos, targetSide);
@@ -144,9 +147,15 @@ public class AttachedStorageBus {
         return true;
     }
 
-    public boolean checkAndUpdateHash(Level level) {
+    public boolean isConduitAccessible(@Nullable Level level) {
         IItemConduit c = getConduit(level);
-        if (c != null && (!c.canConductItems() || !c.canConnectItemSide(targetSide.getOpposite()) || !c.canIndexSideAsStorage(targetSide.getOpposite()))) {
+        return c == null || (c.canConductItems()
+                && c.canConnectItemSide(targetSide.getOpposite())
+                && c.canIndexSideAsStorage(targetSide.getOpposite()));
+    }
+
+    public boolean checkAndUpdateHash(Level level) {
+        if (!isConduitAccessible(level)) {
             if (valid) {
                 valid = false;
                 return true;

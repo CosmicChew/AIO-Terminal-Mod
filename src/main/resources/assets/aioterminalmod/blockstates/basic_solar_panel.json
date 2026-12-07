@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "aioterminalmod:block/basic_solar_panel" }
+  }
+}

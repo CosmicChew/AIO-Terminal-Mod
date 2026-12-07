@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": "#c:gems/industrial_diamond",
+    "P": "#c:gems/sapphire",
+    "R": "#c:gems/ruby",
+    "M": "aioterminalmod:tungsten_carbide_drill",
+    "A": "aioterminalmod:aramid_weave",
+    "C": "aioterminalmod:carbon_plate"
+  },
+  "pattern": [
+    "DCD",
+    "RMP",
+    "ACA"
+  ],
+  "result": { "id": "aioterminalmod:industrial_diamond_drill", "count": 1 }
+}

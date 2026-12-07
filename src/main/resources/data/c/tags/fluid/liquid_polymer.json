@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:liquid_polymer",
-    "terminalmod:flowing_liquid_polymer"
+    "aioterminalmod:liquid_polymer",
+    "aioterminalmod:flowing_liquid_polymer"
   ]
 }

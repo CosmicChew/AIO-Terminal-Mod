@@ -1,0 +1,47 @@
+{
+  "parent": "aioterminalmod:root",
+  "display": {
+    "icon": {
+      "id": "aioterminalmod:terminal_generator"
+    },
+    "title": {
+      "translate": "advancements.aioterminalmod.craft_generator.title"
+    },
+    "description": {
+      "translate": "advancements.aioterminalmod.craft_generator.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_solid_gen": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "aioterminalmod:terminal_generator"
+          }
+        ]
+      }
+    },
+    "has_fluid_gen": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "aioterminalmod:fluid_generator"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_solid_gen",
+      "has_fluid_gen"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

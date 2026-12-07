@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#aioterminalmod:has_rubber_trees",
+  "features": ["aioterminalmod:rubber_tree_placed"],
+  "step": "vegetal_decoration"
+}

@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:crafting_shapeless",
-  "category": "building",
-  "group": "planks",
-  "ingredients": ["#terminalmod:rubber_logs"],
-  "result": { "id": "terminalmod:rubber_planks", "count": 4 }
-}

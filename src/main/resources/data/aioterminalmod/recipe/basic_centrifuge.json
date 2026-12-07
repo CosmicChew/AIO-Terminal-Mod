@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": "aioterminalmod:rubber_sheet",
+    "P": "#c:plates/steel",
+    "C": "minecraft:piston",
+    "B": "#c:plates/bronze",
+    "K": "aioterminalmod:basic_chip",
+    "S": "#c:ingots/solder"
+  },
+  "pattern": [
+    "PBP",
+    "SCR",
+    "PKP"
+  ],
+  "result": { "id": "aioterminalmod:basic_centrifuge", "count": 1 }
+}

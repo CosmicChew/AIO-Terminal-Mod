@@ -1,0 +1,11 @@
+{
+  "multipart": [
+    { "apply": { "model": "aioterminalmod:block/jacketed_universal_cable_core" } },
+    { "when": { "north": "true" }, "apply": { "model": "aioterminalmod:block/jacketed_universal_cable_arm" } },
+    { "when": { "south": "true" }, "apply": { "model": "aioterminalmod:block/jacketed_universal_cable_arm", "y": 180 } },
+    { "when": { "west": "true" },  "apply": { "model": "aioterminalmod:block/jacketed_universal_cable_arm", "y": 270 } },
+    { "when": { "east": "true" },  "apply": { "model": "aioterminalmod:block/jacketed_universal_cable_arm", "y": 90 } },
+    { "when": { "up": "true" },    "apply": { "model": "aioterminalmod:block/jacketed_universal_cable_arm", "x": 270 } },
+    { "when": { "down": "true" },  "apply": { "model": "aioterminalmod:block/jacketed_universal_cable_arm", "x": 90 } }
+  ]
+}

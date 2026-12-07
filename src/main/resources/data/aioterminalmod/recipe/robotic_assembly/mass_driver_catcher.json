@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:robotic_assembly",
+  "ingredients": [
+    { "ingredient": "#c:plates/titanium", "count": 6 },
+    { "ingredient": "aioterminalmod:micro_hydraulic_gripper", "count": 2 },
+    { "ingredient": "aioterminalmod:rubber_sheet", "count": 4 },
+    { "ingredient": "aioterminalmod:basic_chip", "count": 2 }
+  ],
+  "result": { "id": "aioterminalmod:mass_driver_catcher", "count": 1 },
+  "processing_time": 200,
+  "energy": 45000
+}

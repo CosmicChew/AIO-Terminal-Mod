@@ -7,7 +7,8 @@ public enum LeftPanel {
     FARM,
     RANCHING,
     MOB_GRINDER,
-    SECURITY;
+    SECURITY,
+    ROBOTS;
 
     public static LeftPanel fromOrdinal(int ordinal) {
         if (ordinal >= 0 && ordinal < values().length) {

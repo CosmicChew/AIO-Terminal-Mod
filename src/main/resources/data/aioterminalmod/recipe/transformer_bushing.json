@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":[" W ","RTR"," S "],"key":{"W":"aioterminalmod:copper_wire","R":"aioterminalmod:rubber_sheet","T":"#c:plates/titanium","S":"aioterminalmod:tin_snippers"},"result":{"id":"aioterminalmod:transformer_bushing","count":2}}

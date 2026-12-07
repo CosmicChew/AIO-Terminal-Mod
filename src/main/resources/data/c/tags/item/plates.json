@@ -23,8 +23,8 @@
     "#c:plates/electrum",
     "#c:plates/invar",
     "#c:plates/tungsten_carbide",
-    "terminalmod:carbon_plate",
-    "terminalmod:fiberglass_sheet",
-    "terminalmod:polycarbonate_plate"
+    "aioterminalmod:carbon_plate",
+    "aioterminalmod:fiberglass_sheet",
+    "aioterminalmod:polycarbonate_plate"
   ]
 }

@@ -1,0 +1,19 @@
+{
+    "type":  "minecraft:crafting_shaped",
+    "category":  "equipment",
+    "key":  {
+                "C":  "aioterminalmod:basic_chip",
+                "T":  "#c:plates/titanium",
+                "P":  "minecraft:pufferfish",
+                "S":  "minecraft:prismarine_crystals"
+            },
+    "pattern":  [
+                    "TST",
+                    "PCP",
+                    "TST"
+                ],
+    "result":  {
+                   "id":  "aioterminalmod:waterbreathing_card",
+                   "count":  1
+               }
+}

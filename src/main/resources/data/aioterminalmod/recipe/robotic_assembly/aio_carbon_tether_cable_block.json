@@ -1,0 +1,1 @@
+{ "type": "aioterminalmod:robotic_assembly", "ingredients": [ { "ingredient": "aioterminalmod:graphite_dust", "count": 8 }, { "ingredient": "aioterminalmod:copper_wire", "count": 8 }, { "ingredient": "aioterminalmod:rubber_sheet", "count": 4 } ], "result": { "id": "aioterminalmod:aio_carbon_tether_cable_block", "count": 4 }, "processing_time": 160, "energy": 28000 }

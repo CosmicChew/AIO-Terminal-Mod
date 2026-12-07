@@ -1,17 +1,31 @@
 package com.cosmicchew.terminalmod.compat.ae2;
 
+import com.cosmicchew.terminalmod.config.ServerConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.fml.ModList;
+import org.jetbrains.annotations.Nullable;
+
+import java.lang.reflect.Method;
 
 public class AE2Compat {
     public static final String MODID = "ae2";
     public static final double AE_TO_FE_RATIO = 2.0; // Standard AE2 conversion: 1 AE = 2 FE
 
+    private static volatile boolean itemBridgeResolved = false;
+    @Nullable
+    private static Class<?> storageIfaceClass;
+    @Nullable
+    private static Object actionableModulate;
+    @Nullable
+    private static Method injectPowerMethod;
+
     public static double getConversionRatio() {
-        return com.cosmicchew.terminalmod.config.ServerConfig.getAe2ConversionRatio();
+        return ServerConfig.getAe2ConversionRatio();
     }
 
     public static boolean isLoaded() {
@@ -46,8 +60,7 @@ public class AE2Compat {
             if (!className.startsWith("appeng.")) continue;
 
             try {
-                // Look for extractAEPower or extractPower methods on AE2 block entities
-                for (var method : neighborBe.getClass().getMethods()) {
+                for (Method method : neighborBe.getClass().getMethods()) {
                     if ((method.getName().equals("extractAEPower") || method.getName().equals("extractPower"))
                             && method.getParameterCount() >= 1) {
                         Class<?>[] params = method.getParameterTypes();
@@ -82,6 +95,30 @@ public class AE2Compat {
         return totalReceivedFE;
     }
 
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void ensureItemBridgeResolved() {
+        if (itemBridgeResolved) return;
+        synchronized (AE2Compat.class) {
+            if (itemBridgeResolved) return;
+            try {
+                Class<?> iface = Class.forName("appeng.api.implementations.items.IAEItemPowerStorage");
+                Class<?> actionableClass = Class.forName("appeng.api.config.Actionable");
+                Object modulate = Enum.valueOf((Class<Enum>) actionableClass, "MODULATE");
+                Method inject = iface.getMethod("injectAEPower", ItemStack.class, double.class, actionableClass);
+
+                storageIfaceClass = iface;
+                actionableModulate = modulate;
+                injectPowerMethod = inject;
+            } catch (Throwable ignored) {
+                storageIfaceClass = null;
+                actionableModulate = null;
+                injectPowerMethod = null;
+            } finally {
+                itemBridgeResolved = true;
+            }
+        }
+    }
+
     /**
      * Charges an Applied Energistics 2 power-storage item (implementing {@code IAEItemPowerStorage})
      * converting Forge Energy at 2 FE = 1 AE. Strictly guarded by {@code ModList.get().isLoaded("ae2")}.
@@ -90,29 +127,22 @@ public class AE2Compat {
      * @param maxFe Maximum FE available to transfer
      * @return Actual FE consumed (0 if item is not an AE2 power storage item or is full)
      */
-    public static int chargeAE2Item(net.minecraft.world.item.ItemStack stack, int maxFe) {
+    public static int chargeAE2Item(ItemStack stack, int maxFe) {
         if (!isLoaded() || stack.isEmpty() || maxFe < 2) {
             return 0;
         }
+        ensureItemBridgeResolved();
+        if (storageIfaceClass == null || actionableModulate == null || injectPowerMethod == null) {
+            return 0;
+        }
         try {
-            net.minecraft.world.item.Item item = stack.getItem();
-            if (!item.getClass().getName().startsWith("appeng.")) {
-                // Still allow addon items implementing IAEItemPowerStorage
-                Class<?> storageIface = Class.forName("appeng.api.implementations.items.IAEItemPowerStorage");
-                if (!storageIface.isInstance(item)) {
-                    return 0;
-                }
-            }
-            Class<?> storageIface = Class.forName("appeng.api.implementations.items.IAEItemPowerStorage");
-            if (!storageIface.isInstance(item)) {
+            Item item = stack.getItem();
+            if (!storageIfaceClass.isInstance(item)) {
                 return 0;
             }
-            Class<?> actionableClass = Class.forName("appeng.api.config.Actionable");
-            Object modulate = Enum.valueOf(actionableClass.asSubclass(Enum.class), "MODULATE");
-            var injectMethod = storageIface.getMethod("injectAEPower", net.minecraft.world.item.ItemStack.class, double.class, actionableClass);
 
             double maxAe = maxFe / AE_TO_FE_RATIO;
-            Object rejectedObj = injectMethod.invoke(item, stack, maxAe, modulate);
+            Object rejectedObj = injectPowerMethod.invoke(item, stack, maxAe, actionableModulate);
             if (rejectedObj instanceof Number rejectedNum) {
                 double acceptedAe = Math.max(0.0, maxAe - rejectedNum.doubleValue());
                 if (acceptedAe > 1e-6) {

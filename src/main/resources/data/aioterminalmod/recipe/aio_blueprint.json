@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "aioterminalmod:polycarbonate_plate",
+    "A": "minecraft:paper",
+    "R": "#c:dusts/redstone",
+    "B": "#c:dyes/blue"
+  },
+  "pattern": [
+    "PBP",
+    "RAR",
+    "PBP"
+  ],
+  "result": {
+    "id": "aioterminalmod:aio_blueprint",
+    "count": 4
+  }
+}

@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:silicon_boule",
-    "terminalmod:silicon_wafer"
+    "aioterminalmod:silicon_boule",
+    "aioterminalmod:silicon_wafer"
   ]
 }

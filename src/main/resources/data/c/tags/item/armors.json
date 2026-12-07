@@ -1,9 +1,9 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:aio_mek_helmet",
-    "terminalmod:aio_mek_chestplate",
-    "terminalmod:aio_mek_leggings",
-    "terminalmod:aio_mek_boots"
+    "aioterminalmod:aio_mek_helmet",
+    "aioterminalmod:aio_mek_chestplate",
+    "aioterminalmod:aio_mek_leggings",
+    "aioterminalmod:aio_mek_boots"
   ]
 }

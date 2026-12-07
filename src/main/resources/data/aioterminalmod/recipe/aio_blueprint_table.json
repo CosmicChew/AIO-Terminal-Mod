@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "aioterminalmod:polycarbonate_plate",
+    "L": "aioterminalmod:optical_lidar_sensor",
+    "C": "aioterminalmod:positronic_logic_core",
+    "T": "#c:plates/titanium"
+  },
+  "pattern": [
+    "PLP",
+    "TCT",
+    "TTT"
+  ],
+  "result": {
+    "id": "aioterminalmod:aio_blueprint_table",
+    "count": 1
+  }
+}

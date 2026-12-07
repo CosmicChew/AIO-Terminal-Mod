@@ -69,7 +69,7 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.terminalmod.disk_workbench");
+        return Component.translatable("block.aioterminalmod.disk_workbench");
     }
 
     @Nullable

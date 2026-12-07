@@ -1,6 +1,7 @@
 package com.cosmicchew.terminalmod.compat.jade;
 
 import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.block.entity.CreativeEnergyCellBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.EnergyCellBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.FluidGeneratorBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.SolidGeneratorBlockEntity;
@@ -95,6 +96,15 @@ public enum EnergyComponentProvider implements IBlockComponentProvider {
                         .append(Component.literal(" | ").withStyle(ChatFormatting.GRAY))
                         .append(Component.literal(eff + " Efficiency").withStyle(ChatFormatting.GREEN)));
             }
+        } else if (be instanceof CreativeEnergyCellBlockEntity creativeCell) {
+            tooltip.add(Component.literal("Stored: ")
+                    .withStyle(ChatFormatting.GRAY)
+                    .append(Component.literal("Creative (Infinite FE)")
+                            .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
+            tooltip.add(Component.literal("Output: ")
+                    .withStyle(ChatFormatting.GRAY)
+                    .append(Component.literal("Unlimited FE/t (-" + formatNumber(creativeCell.getLastOutputRate()) + " FE/t active)")
+                            .withStyle(ChatFormatting.AQUA)));
         } else if (be instanceof EnergyCellBlockEntity cell) {
             int stored = cell.getStoredEnergy();
             int max = cell.getMaxEnergy();

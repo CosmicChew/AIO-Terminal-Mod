@@ -1,0 +1,16 @@
+﻿{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CCC",
+    "CIC",
+    "CCC"
+  ],
+  "key": {
+    "C": "aioterminalmod:copper_wire",
+    "I": "minecraft:copper_block"
+  },
+  "result": {
+    "id": "aioterminalmod:turbine_copper_coil",
+    "count": 2
+  }
+}

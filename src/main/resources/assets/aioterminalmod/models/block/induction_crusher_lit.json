@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "aioterminalmod:block/induction_crusher_top",
+    "bottom": "aioterminalmod:block/induction_crusher_bottom",
+    "side": "aioterminalmod:block/induction_crusher_side",
+    "front": "aioterminalmod:block/induction_crusher_front_lit",
+    "particle": "aioterminalmod:block/induction_crusher_side"
+  }
+}

@@ -49,7 +49,7 @@ import org.jetbrains.annotations.Nullable;
 public class ModCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext) {
-        LiteralArgumentBuilder<CommandSourceStack> terminalMod = buildCommandTree("terminalmod", buildContext);
+        LiteralArgumentBuilder<CommandSourceStack> terminalMod = buildCommandTree("aioterminalmod", buildContext);
         LiteralArgumentBuilder<CommandSourceStack> aioTerminal = buildCommandTree("aioterminal", buildContext);
 
         dispatcher.register(terminalMod);
@@ -149,8 +149,9 @@ public class ModCommands {
             source.sendSuccess(() -> Component.literal("§a[TerminalMod] Filled Fluid Generator energy at " + pos.toShortString() + " to " + max + " FE."), true);
             return 1;
         } else if (be instanceof PowerCableBlockEntity pbe) {
-            pbe.setStoredEnergy(PowerCableBlockEntity.MAX_CAPACITY);
-            source.sendSuccess(() -> Component.literal("§a[TerminalMod] Filled Power Cable energy at " + pos.toShortString() + " to " + PowerCableBlockEntity.MAX_CAPACITY + " FE."), true);
+            int max = pbe.getEffectiveCapacity();
+            pbe.setStoredEnergy(max);
+            source.sendSuccess(() -> Component.literal("§a[TerminalMod] Filled Power Cable energy at " + pos.toShortString() + " to " + max + " FE."), true);
             return 1;
         } else if (be instanceof UniversalCableBlockEntity ube) {
             ube.setStoredEnergy(UniversalCableBlockEntity.MAX_ENERGY);
@@ -398,7 +399,7 @@ public class ModCommands {
 
         if (be instanceof PowerCableBlockEntity pbe) {
             source.sendSuccess(() -> Component.literal("§b=== [Power Cable Inspection: " + pos.toShortString() + "] ==="), false);
-            source.sendSuccess(() -> Component.literal(String.format("§7• Stored Energy: §f%,d §7/ §f%,d FE", pbe.getStoredEnergy(), PowerCableBlockEntity.MAX_CAPACITY)), false);
+            source.sendSuccess(() -> Component.literal(String.format("§7• Stored Energy: §f%,d §7/ §f%,d FE", pbe.getStoredEnergy(), pbe.getEffectiveCapacity())), false);
             return 1;
         }
 

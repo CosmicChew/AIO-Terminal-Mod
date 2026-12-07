@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "aioterminalmod:item/ferro_copper_ingot"
+  }
+}

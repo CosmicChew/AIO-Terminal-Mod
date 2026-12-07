@@ -1,13 +1,13 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:iron_hammer",
-    "terminalmod:steel_hammer",
-    "terminalmod:titanium_hammer",
-    "terminalmod:tungsten_carbide_hammer",
-    "terminalmod:titanium_drill",
-    "terminalmod:tungsten_carbide_drill",
-    "terminalmod:industrial_diamond_drill",
-    "terminalmod:ultimate_drill"
+    "aioterminalmod:iron_hammer",
+    "aioterminalmod:steel_hammer",
+    "aioterminalmod:titanium_hammer",
+    "aioterminalmod:tungsten_carbide_hammer",
+    "aioterminalmod:titanium_drill",
+    "aioterminalmod:tungsten_carbide_drill",
+    "aioterminalmod:industrial_diamond_drill",
+    "aioterminalmod:ultimate_drill"
   ]
 }

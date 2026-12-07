@@ -1,0 +1,19 @@
+{
+    "type":  "minecraft:crafting_shaped",
+    "category":  "equipment",
+    "key":  {
+                "C":  "aioterminalmod:basic_chip",
+                "E":  "minecraft:ender_eye",
+                "T":  "#c:plates/titanium",
+                "G":  "minecraft:golden_carrot"
+            },
+    "pattern":  [
+                    "TGT",
+                    "ECE",
+                    "TGT"
+                ],
+    "result":  {
+                   "id":  "aioterminalmod:invisibility_card",
+                   "count":  1
+               }
+}

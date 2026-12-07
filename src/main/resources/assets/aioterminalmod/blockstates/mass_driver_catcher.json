@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "aioterminalmod:block/mass_driver_catcher" },
+    "facing=east":  { "model": "aioterminalmod:block/mass_driver_catcher", "y": 90 },
+    "facing=south": { "model": "aioterminalmod:block/mass_driver_catcher", "y": 180 },
+    "facing=west":  { "model": "aioterminalmod:block/mass_driver_catcher", "y": 270 }
+  }
+}

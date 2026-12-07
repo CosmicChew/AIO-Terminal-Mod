@@ -4,6 +4,7 @@ import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.item.AioMekArmorItem;
 import com.cosmicchew.terminalmod.item.MekSuitUpgrade;
 import com.cosmicchew.terminalmod.item.SonarPulseMode;
+import com.cosmicchew.terminalmod.item.TelemetryTargetMode;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -21,6 +22,7 @@ public record MekSuitUpgradeTogglePayload(int upgradeOrdinal, int action, int va
     public static final int ACTION_SET_SPEED = 1;
     public static final int ACTION_SET_SONAR_MODE = 2;
     public static final int ACTION_SET_FLIGHT_SPEED = 3;
+    public static final int ACTION_SET_TELEMETRY_TARGET = 4;
 
     public static final Type<MekSuitUpgradeTogglePayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(TerminalMod.MODID, "mek_suit_upgrade_toggle"));
@@ -54,6 +56,8 @@ public record MekSuitUpgradeTogglePayload(int upgradeOrdinal, int action, int va
                 AioMekArmorItem.setSonarPulseMode(player, SonarPulseMode.fromOrdinal(payload.value));
             } else if (payload.action == ACTION_SET_FLIGHT_SPEED) {
                 AioMekArmorItem.setSuitFlightSpeedLevel(player, payload.value);
+            } else if (payload.action == ACTION_SET_TELEMETRY_TARGET) {
+                AioMekArmorItem.setTelemetryTargetMode(player, TelemetryTargetMode.fromOrdinal(payload.value));
             }
         });
     }

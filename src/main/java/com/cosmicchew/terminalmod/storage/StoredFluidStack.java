@@ -15,9 +15,9 @@ public class StoredFluidStack {
 
     public static final net.minecraft.tags.TagKey<Fluid> STORAGE_BLACKLIST = net.minecraft.tags.TagKey.create(
             net.minecraft.core.registries.Registries.FLUID,
-            Identifier.fromNamespaceAndPath("terminalmod", "storage_blacklist"));
+            Identifier.fromNamespaceAndPath("aioterminalmod", "storage_blacklist"));
 
-    /** True if the stack is non-empty, registered, and not in the terminalmod:storage_blacklist tag. */
+    /** True if the stack is non-empty, registered, and not in the aioterminalmod:storage_blacklist tag. */
     public static boolean isStorable(net.neoforged.neoforge.fluids.FluidStack stack) {
         return stack != null && !stack.isEmpty()
                 && BuiltInRegistries.FLUID.getKey(stack.getFluid()) != null

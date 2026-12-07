@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "aioterminalmod:titanium_ore",
+    "aioterminalmod:deepslate_titanium_ore",
+    "aioterminalmod:raw_titanium_block",
+    "aioterminalmod:titanium_block"
+  ]
+}

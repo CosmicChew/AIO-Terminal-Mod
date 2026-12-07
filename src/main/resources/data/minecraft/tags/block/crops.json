@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:industrial_hemp_crop",
-    "terminalmod:mulberry_crop"
+    "aioterminalmod:industrial_hemp_crop",
+    "aioterminalmod:mulberry_crop"
   ]
 }

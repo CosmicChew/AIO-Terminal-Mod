@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "aioterminalmod:block/essence_chamber" },
+    "facing=east": { "model": "aioterminalmod:block/essence_chamber", "y": 90 },
+    "facing=south": { "model": "aioterminalmod:block/essence_chamber", "y": 180 },
+    "facing=west": { "model": "aioterminalmod:block/essence_chamber", "y": 270 }
+  }
+}

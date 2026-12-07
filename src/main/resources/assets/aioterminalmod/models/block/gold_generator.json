@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "aioterminalmod:block/gold_generator_top",
+    "bottom": "aioterminalmod:block/gold_generator_bottom",
+    "side": "aioterminalmod:block/gold_generator_side",
+    "front": "aioterminalmod:block/gold_generator_front",
+    "particle": "aioterminalmod:block/gold_generator_side"
+  }
+}

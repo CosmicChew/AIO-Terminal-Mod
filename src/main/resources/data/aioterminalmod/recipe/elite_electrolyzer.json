@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "TGT",
+    "CMC",
+    "APA"
+  ],
+  "key": {
+    "T": "#c:plates/titanium",
+    "G": "#c:gems/ruby",
+    "C": "#c:plates/carbon",
+    "M": "aioterminalmod:advanced_electrolyzer",
+    "A": "#c:fabrics/aramid",
+    "P": "#c:plates/polycarbonate"
+  },
+  "result": { "id": "aioterminalmod:elite_electrolyzer", "count": 1 }
+}

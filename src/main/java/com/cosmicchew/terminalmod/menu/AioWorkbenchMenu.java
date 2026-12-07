@@ -4,10 +4,14 @@ import com.cosmicchew.terminalmod.block.entity.AioWorkbenchBlockEntity;
 import com.cosmicchew.terminalmod.init.ModItems;
 import com.cosmicchew.terminalmod.init.ModMenuTypes;
 import com.cosmicchew.terminalmod.item.AioMekArmorItem;
+import com.cosmicchew.terminalmod.item.AioMekSwordItem;
 import com.cosmicchew.terminalmod.item.MekSuitUpgrade;
 import com.cosmicchew.terminalmod.item.MekSuitUpgradeCardItem;
 import com.cosmicchew.terminalmod.item.MekSuitUpgradeData;
+import com.cosmicchew.terminalmod.item.MekSwordModuleData;
 import com.cosmicchew.terminalmod.item.SuitChargeModule;
+import com.cosmicchew.terminalmod.item.SwordEnchantModule;
+import com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.SoundEvents;
@@ -26,25 +30,25 @@ import java.util.List;
 
 /**
  * Dynamic per-piece container menu for the AIO Workbench:
- * - Slot 0: Suit Dock (accepts any {@link AioMekArmorItem}: Helmet, Chestplate, Leggings, or Boots)
- * - Slot 1: Charge Tier Upgrade Slot (accepts Solar Charging Module or Nuclear Core Module for any of the 4 suit pieces,
- *           preserving 100% of stored FE, installed modular cards, toggle states, enchantments, and custom names)
- * - Slots 2..5: Up to 4 dynamic module slots active strictly for the docked armor piece:
+ * - Slot 0: Gear Dock (accepts any {@link AioMekArmorItem} or {@link AioMekSwordItem})
+ * - Slot 1: Charge Tier Upgrade Slot (accepts Solar Charging Module or Nuclear Core Module for any of the 4 suit pieces)
+ * - Slots 2..8: Up to 7 dynamic module slots active strictly for the docked item:
  *   - Helmet (4): Nightvision, Auto-Feed, Waterbreathing, Sonar Pulse
- *   - Chestplate (4): Fire Resist, Knockback Resist, Strength, Creative Flight
- *   - Leggings (2): Step-Up, Speed (slots 3-4 hidden/locked)
- *   - Boots (2): Liquid Walking, Fire Resist (slots 3-4 hidden/locked)
- *   - Empty (0): Tier slot & all 4 module slots hidden/locked
- * - Slots 6..41: Player inventory & hotbar
+ *   - Chestplate (5): Fire Resist, Knockback Resist, Strength, Creative Flight, Invisibility
+ *   - Leggings (2): Step-Up, Speed
+ *   - Boots (2): Liquid Walking, Soul Speed
+ *   - AIO Mek Sword (7): Sharpness (V), Smite (V), Bane of Arthropods (V), Knockback (II), Fire Aspect (II), Looting (III), Sweeping Edge (III)
+ *   - Empty (0): Tier slot & all module slots hidden/locked
+ * - Slots 9..44: Player inventory & hotbar
  */
 public class AioWorkbenchMenu extends AbstractContainerMenu {
     public static final int SLOT_SUIT = 0;
     public static final int SLOT_TIER = 1;
-    public static final int MODULE_SLOT_COUNT = MekSuitUpgrade.MAX_SLOTS_PER_PIECE; // 4
+    public static final int MODULE_SLOT_COUNT = 8;
     public static final int UPGRADE_SLOT_START = 2;
-    public static final int UPGRADE_SLOT_END = UPGRADE_SLOT_START + MODULE_SLOT_COUNT; // 6 (exclusive)
-    public static final int PLAYER_INV_START = UPGRADE_SLOT_END; // 6
-    public static final int PLAYER_INV_END = PLAYER_INV_START + 36; // 42
+    public static final int UPGRADE_SLOT_END = UPGRADE_SLOT_START + MODULE_SLOT_COUNT; // 10 (exclusive)
+    public static final int PLAYER_INV_START = UPGRADE_SLOT_END; // 10
+    public static final int PLAYER_INV_END = PLAYER_INV_START + 36; // 46
 
     public static final int IMAGE_WIDTH = 256;
     public static final int IMAGE_HEIGHT = 240;
@@ -55,9 +59,9 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
     public static final int TIER_SLOT_X = 68;
     public static final int TIER_SLOT_Y = 38;
 
-    // 2x2 dynamic module slot grid inside right panel (x: 106..248, y: 23..146)
-    public static final int[] MODULE_SLOT_X = new int[]{124, 169, 214, 146, 192};
-    public static final int[] MODULE_SLOT_Y = new int[]{48, 48, 48, 96, 96};
+    // 8 dynamic module slots inside right panel (4 top, 4 bottom; x: 106..248, y: 23..146)
+    public static final int[] MODULE_SLOT_X = new int[]{116, 147, 178, 209, 116, 147, 178, 209};
+    public static final int[] MODULE_SLOT_Y = new int[]{48, 48, 48, 48, 96, 96, 96, 96};
 
     // Centered player inventory & hotbar
     public static final int INV_X = 47;
@@ -67,6 +71,7 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
     private final Container suitContainer;
     private final SimpleContainer tierMirror;
     private final SimpleContainer upgradeMirror;
+    private final Inventory playerInventory;
     @Nullable
     private final AioWorkbenchBlockEntity blockEntity;
     private boolean syncing = false;
@@ -80,15 +85,16 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
     public AioWorkbenchMenu(int containerId, Inventory playerInventory, @Nullable AioWorkbenchBlockEntity blockEntity) {
         super(ModMenuTypes.AIO_WORKBENCH_MENU.get(), containerId);
         this.blockEntity = blockEntity;
+        this.playerInventory = playerInventory;
         this.suitContainer = blockEntity != null ? blockEntity : new SimpleContainer(1);
         this.tierMirror = new SimpleContainer(1);
         this.upgradeMirror = new SimpleContainer(MODULE_SLOT_COUNT);
 
-        // Slot 0: AIO Mek Suit Dock
+        // Slot 0: AIO Mek Suit / Sword Dock
         this.addSlot(new Slot(this.suitContainer, 0, SUIT_SLOT_X, SUIT_SLOT_Y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return stack.getItem() instanceof AioMekArmorItem;
+                return stack.getItem() instanceof AioMekArmorItem || stack.getItem() instanceof AioMekSwordItem;
             }
 
             @Override
@@ -149,17 +155,26 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
             }
         });
 
-        // Slots 2..5: Dynamic Modular Upgrade Slots matching the docked armor piece
+        // Slots 2..9: Dynamic Modular Upgrade Slots matching the docked armor piece or AIO Mek Sword
         for (int i = 0; i < MODULE_SLOT_COUNT; i++) {
             final int slotIndex = i;
             this.addSlot(new Slot(this.upgradeMirror, slotIndex, MODULE_SLOT_X[slotIndex], MODULE_SLOT_Y[slotIndex]) {
                 @Override
                 public boolean isActive() {
-                    return getUpgradeForSlot(slotIndex) != null;
+                    return isSwordDocked()
+                            ? getSwordModuleForSlot(slotIndex) != null
+                            : getUpgradeForSlot(slotIndex) != null;
                 }
 
                 @Override
                 public boolean mayPlace(ItemStack stack) {
+                    if (isSwordDocked()) {
+                        SwordEnchantModule expected = getSwordModuleForSlot(slotIndex);
+                        if (expected == null || SwordEnchantModule.fromStack(stack) != expected) {
+                            return false;
+                        }
+                        return AioMekSwordItem.getModuleData(getDockedSuit()).canInstall(expected);
+                    }
                     MekSuitUpgrade expected = getUpgradeForSlot(slotIndex);
                     if (expected == null) return false;
                     if (MekSuitUpgrade.fromStack(stack) != expected) return false;
@@ -170,11 +185,24 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
 
                 @Override
                 public boolean mayPickup(Player p) {
-                    return getUpgradeForSlot(slotIndex) != null;
+                    return isActive();
                 }
 
                 @Override
                 public int getMaxStackSize() {
+                    if (isSwordDocked()) {
+                        SwordEnchantModule expected = getSwordModuleForSlot(slotIndex);
+                        return expected != null ? expected.getMaxLevel() : 1;
+                    }
+                    return 1;
+                }
+
+                @Override
+                public int getMaxStackSize(ItemStack stack) {
+                    if (isSwordDocked()) {
+                        SwordEnchantModule expected = getSwordModuleForSlot(slotIndex);
+                        return expected != null ? expected.getMaxLevel() : 1;
+                    }
                     return 1;
                 }
 
@@ -250,6 +278,19 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
         return (suit.getItem() instanceof AioMekArmorItem armor) ? armor.getArmorType() : null;
     }
 
+    public boolean isSwordDocked() {
+        ItemStack docked = getDockedSuit();
+        return !docked.isEmpty() && docked.getItem() instanceof AioMekSwordItem;
+    }
+
+    @Nullable
+    public SwordEnchantModule getSwordModuleForSlot(int moduleIndex) {
+        if (!isSwordDocked()) return null;
+        return (moduleIndex >= 0 && moduleIndex < SwordEnchantModule.ALL.size())
+                ? SwordEnchantModule.ALL.get(moduleIndex)
+                : null;
+    }
+
     public List<MekSuitUpgrade> getAllowedUpgradesForDockedSuit() {
         return MekSuitUpgrade.getAllowedUpgrades(getDockedArmorType());
     }
@@ -265,23 +306,37 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
         syncing = true;
         try {
             ItemStack suit = getDockedSuit();
-            boolean hasSuit = !suit.isEmpty() && suit.getItem() instanceof AioMekArmorItem;
+            boolean hasArmor = !suit.isEmpty() && suit.getItem() instanceof AioMekArmorItem;
+            boolean hasSword = !suit.isEmpty() && suit.getItem() instanceof AioMekSwordItem;
 
             // Sync Tier Upgrade Slot
-            if (hasSuit) {
+            if (hasArmor) {
                 this.tierMirror.setItem(0, tierItemFromModule(AioMekArmorItem.getChargeModule(suit)));
             } else {
                 this.tierMirror.setItem(0, ItemStack.EMPTY);
             }
 
             // Sync Modular Upgrade Card Slots
-            List<MekSuitUpgrade> allowed = getAllowedUpgradesForDockedSuit();
-            MekSuitUpgradeData data = hasSuit ? AioMekArmorItem.getUpgradeData(suit) : MekSuitUpgradeData.EMPTY;
-            for (int i = 0; i < MODULE_SLOT_COUNT; i++) {
-                if (i < allowed.size() && data.isInstalled(allowed.get(i))) {
-                    this.upgradeMirror.setItem(i, allowed.get(i).createStack());
-                } else {
-                    this.upgradeMirror.setItem(i, ItemStack.EMPTY);
+            if (hasSword) {
+                MekSwordModuleData swordData = AioMekSwordItem.getModuleData(suit);
+                for (int i = 0; i < MODULE_SLOT_COUNT; i++) {
+                    if (i < SwordEnchantModule.ALL.size()) {
+                        SwordEnchantModule mod = SwordEnchantModule.ALL.get(i);
+                        int lvl = swordData.getLevel(mod);
+                        this.upgradeMirror.setItem(i, lvl > 0 ? mod.createStack(lvl) : ItemStack.EMPTY);
+                    } else {
+                        this.upgradeMirror.setItem(i, ItemStack.EMPTY);
+                    }
+                }
+            } else {
+                List<MekSuitUpgrade> allowed = getAllowedUpgradesForDockedSuit();
+                MekSuitUpgradeData data = hasArmor ? AioMekArmorItem.getUpgradeData(suit) : MekSuitUpgradeData.EMPTY;
+                for (int i = 0; i < MODULE_SLOT_COUNT; i++) {
+                    if (i < allowed.size() && data.isInstalled(allowed.get(i))) {
+                        this.upgradeMirror.setItem(i, allowed.get(i).createStack());
+                    } else {
+                        this.upgradeMirror.setItem(i, ItemStack.EMPTY);
+                    }
                 }
             }
         } finally {
@@ -316,7 +371,33 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
 
     private void applySlotChangeToSuit(int moduleIndex, ItemStack slotStack) {
         ItemStack suit = getDockedSuit();
-        if (suit.isEmpty() || !(suit.getItem() instanceof AioMekArmorItem)) {
+        if (suit.isEmpty()) {
+            return;
+        }
+        if (suit.getItem() instanceof AioMekSwordItem) {
+            SwordEnchantModule mod = getSwordModuleForSlot(moduleIndex);
+            if (mod == null) return;
+            int nextLevel = (!slotStack.isEmpty() && SwordEnchantModule.fromStack(slotStack) == mod)
+                    ? Math.min(slotStack.getCount(), mod.getMaxLevel())
+                    : 0;
+            MekSwordModuleData current = AioMekSwordItem.getModuleData(suit);
+            if (current.getLevel(mod) != nextLevel) {
+                AioMekSwordItem.setModuleData(suit, current.withLevel(mod, nextLevel), this.playerInventory.player.registryAccess());
+                this.suitContainer.setChanged();
+                if (this.blockEntity != null && this.blockEntity.getLevel() != null && !this.blockEntity.getLevel().isClientSide()) {
+                    this.blockEntity.getLevel().playSound(
+                            null,
+                            this.blockEntity.getBlockPos(),
+                            nextLevel > 0 ? SoundEvents.UI_STONECUTTER_TAKE_RESULT : SoundEvents.ITEM_PICKUP,
+                            SoundSource.BLOCKS,
+                            0.45F,
+                            nextLevel > 0 ? 1.4F : 0.9F
+                    );
+                }
+            }
+            return;
+        }
+        if (!(suit.getItem() instanceof AioMekArmorItem)) {
             return;
         }
         MekSuitUpgrade upgrade = getUpgradeForSlot(moduleIndex);
@@ -371,7 +452,7 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
             }
         } else {
             // Moving from player inventory into workbench
-            if (stack.getItem() instanceof AioMekArmorItem) {
+            if (stack.getItem() instanceof AioMekArmorItem || stack.getItem() instanceof AioMekSwordItem) {
                 if (!this.moveItemStackTo(stack, SLOT_SUIT, SLOT_SUIT + 1, false)) {
                     return ItemStack.EMPTY;
                 }
@@ -381,6 +462,22 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
                     return ItemStack.EMPTY;
                 }
                 if (!this.moveItemStackTo(stack, SLOT_TIER, SLOT_TIER + 1, false)) {
+                    return ItemStack.EMPTY;
+                }
+            } else if (stack.getItem() instanceof SwordEnchantModuleCardItem swordCard) {
+                if (!isSwordDocked()) {
+                    return ItemStack.EMPTY;
+                }
+                int moduleIndex = SwordEnchantModule.ALL.indexOf(swordCard.getModule());
+                if (moduleIndex < 0) {
+                    return ItemStack.EMPTY;
+                }
+                int targetSlotIndex = UPGRADE_SLOT_START + moduleIndex;
+                Slot targetSlot = this.slots.get(targetSlotIndex);
+                if (!targetSlot.isActive() || !targetSlot.mayPlace(stack)) {
+                    return ItemStack.EMPTY;
+                }
+                if (!this.moveItemStackTo(stack, targetSlotIndex, targetSlotIndex + 1, false)) {
                     return ItemStack.EMPTY;
                 }
             } else if (stack.getItem() instanceof MekSuitUpgradeCardItem cardItem) {

@@ -1,0 +1,5 @@
+{
+  "parent": "minecraft:block/crop",
+  "render_type": "minecraft:cutout",
+  "textures": { "crop": "aioterminalmod:block/industrial_hemp_crop_stage1" }
+}

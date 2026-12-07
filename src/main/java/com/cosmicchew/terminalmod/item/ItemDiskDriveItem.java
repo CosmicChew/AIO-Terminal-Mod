@@ -1,5 +1,7 @@
 package com.cosmicchew.terminalmod.item;
 
+import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.init.ModItems;
 import com.cosmicchew.terminalmod.storage.StoredItemStack;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
@@ -15,6 +17,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.TooltipDisplay;
@@ -119,6 +122,47 @@ public class ItemDiskDriveItem extends Item {
         });
 
         return items;
+    }
+
+    /**
+     * Builds a Creative Item Storage Drive pre-stocked with 64 of every non-creative
+     * {@code aioterminalmod} item/block.
+     */
+    public static ItemStack createStockedCreativeDriveStack(HolderLookup.Provider registries) {
+        ItemStack stack = new ItemStack(ModItems.CREATIVE_ITEM_DRIVE.get());
+        ensureStockedCreativeDrive(registries, stack);
+        return stack;
+    }
+
+    /**
+     * Populates an empty Creative Item Storage Drive with 64 of every non-creative
+     * {@code aioterminalmod} item/block if it does not already contain stored items.
+     */
+    public static void ensureStockedCreativeDrive(HolderLookup.Provider registries, ItemStack driveStack) {
+        if (driveStack.isEmpty() || !(driveStack.getItem() instanceof ItemDiskDriveItem drive) || !drive.getTier().isCreative()) {
+            return;
+        }
+        CustomData customData = driveStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag existingTag = customData.copyTag();
+        if (existingTag.contains("DriveItems")) {
+            ListTag existingList = existingTag.getList("DriveItems").orElse(new ListTag());
+            if (!existingList.isEmpty()) {
+                return;
+            }
+        }
+
+        List<StoredItemStack> stocked = new ArrayList<>();
+        int slotIdx = 0;
+        for (var entry : BuiltInRegistries.ITEM.entrySet()) {
+            Identifier id = entry.getKey().identifier();
+            if (!TerminalMod.MODID.equals(id.getNamespace())) continue;
+            Item item = entry.getValue();
+            if (item == Items.AIR) continue;
+            String path = id.getPath().toLowerCase(java.util.Locale.ROOT);
+            if (path.startsWith("creative_") || path.contains("creative")) continue;
+            stocked.add(new StoredItemStack(slotIdx++, new ItemStack(item), 10_000L));
+        }
+        saveItems(registries, driveStack, stocked);
     }
 
     public static void saveItems(HolderLookup.Provider registries, ItemStack driveStack, List<StoredItemStack> items) {
@@ -344,13 +388,13 @@ public class ItemDiskDriveItem extends Item {
     }
 
     public static final TagKey<Item> STORAGE_BLACKLIST = TagKey.create(Registries.ITEM,
-            Identifier.fromNamespaceAndPath("terminalmod", "storage_blacklist"));
+            Identifier.fromNamespaceAndPath("aioterminalmod", "storage_blacklist"));
 
     public static boolean canAcceptItem(ItemStack driveStack, ItemStack incoming) {
         if (incoming.isEmpty()) return true;
         if (driveStack.isEmpty() || !(driveStack.getItem() instanceof ItemDiskDriveItem)) return false;
 
-        // Modpack-configurable global blacklist (#terminalmod:storage_blacklist)
+        // Modpack-configurable global blacklist (#aioterminalmod:storage_blacklist)
         if (incoming.is(STORAGE_BLACKLIST)) return false;
         // Prevent AIO drives being stored inside the same drive (recursion exploit)
         if (incoming.getItem() == driveStack.getItem() && getOrCreateUUID(incoming) != null

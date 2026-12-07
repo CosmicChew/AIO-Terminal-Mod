@@ -1,9 +1,9 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:iron_hammer",
-    "terminalmod:steel_hammer",
-    "terminalmod:titanium_hammer",
-    "terminalmod:tungsten_carbide_hammer"
+    "aioterminalmod:iron_hammer",
+    "aioterminalmod:steel_hammer",
+    "aioterminalmod:titanium_hammer",
+    "aioterminalmod:tungsten_carbide_hammer"
   ]
 }

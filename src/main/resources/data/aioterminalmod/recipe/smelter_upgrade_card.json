@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "B": "minecraft:furnace",
+    "P": "minecraft:paper"
+  },
+  "pattern": [
+    " I ",
+    "RBR",
+    " P "
+  ],
+  "result": {
+    "id": "aioterminalmod:smelter_upgrade_card"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#c:storage_blocks/tungsten_carbide"
+  ],
+  "result": {
+    "count": 9,
+    "id": "aioterminalmod:tungsten_carbide_ingot"
+  }
+}

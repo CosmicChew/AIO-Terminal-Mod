@@ -1,0 +1,14 @@
+{
+  "type": "aioterminalmod:liquid_mixing",
+  "fluid_inputs": [
+    { "ingredient": "#c:sulfuric_acid", "amount": 1000 }
+  ],
+  "item_inputs": [
+    { "ingredient": "#c:ingots/lithium", "count": 4 },
+    { "ingredient": "#c:plates/electrum", "count": 2 }
+  ],
+  "item_output": { "id": "aioterminalmod:high_density_fe_cell", "count": 1 },
+  "processing_time": 200,
+  "energy": 10000,
+  "min_tier": 1
+}

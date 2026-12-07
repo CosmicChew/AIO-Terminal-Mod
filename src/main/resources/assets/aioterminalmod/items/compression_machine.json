@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "aioterminalmod:block/compression_machine"
+  }
+}

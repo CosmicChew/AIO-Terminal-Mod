@@ -1,0 +1,7 @@
+{
+  "type": "aioterminalmod:slicing",
+  "input": { "ingredient": "aioterminalmod:carbon_mesh", "count": 1 },
+  "result": { "id": "aioterminalmod:carbon_plate", "count": 2 },
+  "processing_time": 120,
+  "energy": 2400
+}

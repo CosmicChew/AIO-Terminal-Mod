@@ -1,1 +1,0 @@
-{"type":"minecraft:crafting_shaped","category":"misc","pattern":["TRT","CSC","TRT"],"key":{"T":"#c:plates/titanium","R":"terminalmod:rubber_sheet","C":"terminalmod:pvc_fluid_pipe","S":"#c:plates/silver"},"result":{"id":"terminalmod:silicone_fluid_pipe","count":8}}

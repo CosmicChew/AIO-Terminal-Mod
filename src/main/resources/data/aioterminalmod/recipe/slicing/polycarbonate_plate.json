@@ -1,0 +1,7 @@
+{
+  "type": "aioterminalmod:slicing",
+  "input": { "ingredient": "aioterminalmod:polyethylene_sheet", "count": 2 },
+  "result": { "id": "aioterminalmod:polycarbonate_plate", "count": 1 },
+  "processing_time": 120,
+  "energy": 2400
+}

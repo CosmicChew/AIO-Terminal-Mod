@@ -11,7 +11,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 public record TerminalCraftMultiplierPayload(int containerId, int multiplier) implements CustomPacketPayload {
     public static final Type<TerminalCraftMultiplierPayload> TYPE =
-            new Type<>(Identifier.fromNamespaceAndPath("terminalmod", "craft_multiplier"));
+            new Type<>(Identifier.fromNamespaceAndPath("aioterminalmod", "craft_multiplier"));
 
     public static final StreamCodec<ByteBuf, TerminalCraftMultiplierPayload> STREAM_CODEC =
             StreamCodec.composite(

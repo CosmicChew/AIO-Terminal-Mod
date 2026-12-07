@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": [
+    "aioterminalmod:ore_tin_upper",
+    "aioterminalmod:ore_tin_middle",
+    "aioterminalmod:ore_tin_small"
+  ],
+  "step": "underground_ores"
+}

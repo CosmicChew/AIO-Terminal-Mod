@@ -1,4 +1,0 @@
-{
-  "parent": "minecraft:block/cube_all",
-  "textures": { "all": "terminalmod:block/tungsten_grid_bank" }
-}

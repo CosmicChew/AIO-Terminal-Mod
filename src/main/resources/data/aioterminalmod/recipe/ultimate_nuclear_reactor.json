@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "aioterminalmod:aramid_weave",
+    "M": "aioterminalmod:elite_nuclear_reactor",
+    "W": "#c:plates/tungsten_carbide",
+    "D": "#c:gems/industrial_diamond",
+    "U": "#c:ingots/uranium"
+  },
+  "pattern": [
+    "WDW",
+    "UMU",
+    "AWA"
+  ],
+  "result": { "id": "aioterminalmod:ultimate_nuclear_reactor", "count": 1 }
+}

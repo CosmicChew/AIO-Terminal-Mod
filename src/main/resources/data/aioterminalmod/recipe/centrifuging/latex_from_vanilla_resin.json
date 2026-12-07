@@ -1,0 +1,9 @@
+{
+  "type": "aioterminalmod:centrifuging",
+  "item_input": { "ingredient": "minecraft:resin_clump", "count": 1 },
+  "fluid_outputs": [
+    { "id": "aioterminalmod:latex", "amount": 250 }
+  ],
+  "processing_time": 100,
+  "energy": 2000
+}

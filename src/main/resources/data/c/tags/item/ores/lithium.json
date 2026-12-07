@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:lithium_ore",
-    "terminalmod:deepslate_lithium_ore"
+    "aioterminalmod:lithium_ore",
+    "aioterminalmod:deepslate_lithium_ore"
   ]
 }

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "aioterminalmod:block/machine_top_advanced",
+    "side": "aioterminalmod:block/machine_side_advanced",
+    "front": "aioterminalmod:block/advanced_nuclear_reactor_front_on"
+  }
+}

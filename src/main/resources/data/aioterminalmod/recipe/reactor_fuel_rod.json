@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["TWT","TUI","TWT"],"key":{"T":"#c:plates/titanium","W":"aioterminalmod:copper_wire","U":"aioterminalmod:uranium_fuel_rod","I":"#c:plates/steel"},"result":{"id":"aioterminalmod:reactor_fuel_rod","count":2}}

@@ -1,39 +1,65 @@
 package com.cosmicchew.terminalmod;
 
+import com.cosmicchew.terminalmod.autocraft.AutocraftEngine;
+import com.cosmicchew.terminalmod.block.TerminalBlock;
+import com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity;
+import com.cosmicchew.terminalmod.command.ModCommands;
+import com.cosmicchew.terminalmod.config.ClientConfig;
+import com.cosmicchew.terminalmod.config.CommonConfig;
+import com.cosmicchew.terminalmod.config.ServerConfig;
+import com.cosmicchew.terminalmod.init.ModAttachments;
 import com.cosmicchew.terminalmod.init.ModBlockEntities;
 import com.cosmicchew.terminalmod.init.ModBlocks;
 import com.cosmicchew.terminalmod.init.ModCreativeTabs;
+import com.cosmicchew.terminalmod.init.ModDataComponents;
+import com.cosmicchew.terminalmod.init.ModEffects;
+import com.cosmicchew.terminalmod.init.ModEntities;
+import com.cosmicchew.terminalmod.init.ModFluids;
 import com.cosmicchew.terminalmod.init.ModItems;
+import com.cosmicchew.terminalmod.init.ModLootModifiers;
 import com.cosmicchew.terminalmod.init.ModMenuTypes;
-import com.cosmicchew.terminalmod.network.OpenTerminalPayload;
-import com.cosmicchew.terminalmod.network.TerminalAnvilNamePayload;
-import com.cosmicchew.terminalmod.network.TerminalAutocraftCountPayload;
-import com.cosmicchew.terminalmod.network.TerminalAutocraftPayload;
-import com.cosmicchew.terminalmod.network.TerminalAutocraftSelectPayload;
-import com.cosmicchew.terminalmod.network.TerminalClearGridPayload;
-import com.cosmicchew.terminalmod.network.TerminalCraftMultiplierPayload;
-import com.cosmicchew.terminalmod.network.TerminalEnchantPayload;
-import com.cosmicchew.terminalmod.network.TerminalHeightPayload;
-import com.cosmicchew.terminalmod.network.TerminalMagnetTogglePayload;
-import com.cosmicchew.terminalmod.network.TerminalModulePayload;
-import com.cosmicchew.terminalmod.network.TerminalScrollPayload;
-import com.cosmicchew.terminalmod.network.TerminalSlotClickPayload;
-import com.cosmicchew.terminalmod.network.TerminalStonecutterSelectPayload;
-import com.cosmicchew.terminalmod.network.TerminalSyncPayload;
-import com.cosmicchew.terminalmod.network.TerminalToggleLeftPanelPayload;
-import com.cosmicchew.terminalmod.network.TerminalTradePayload;
-import com.cosmicchew.terminalmod.network.TerminalExtractVillagerPayload;
-import com.cosmicchew.terminalmod.network.TerminalPiglinBarterPayload;
-import com.cosmicchew.terminalmod.network.TerminalSelectStallPayload;
-import com.cosmicchew.terminalmod.sync.TerminalSyncTask;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.ItemStack;
+import com.cosmicchew.terminalmod.init.ModRecipeSerializers;
+import com.cosmicchew.terminalmod.init.ModRecipeTypes;
+import com.cosmicchew.terminalmod.init.ModRecipes;
+import com.cosmicchew.terminalmod.item.MekSuitEventHandler;
+import com.cosmicchew.terminalmod.item.MiningDrillItem;
 import com.cosmicchew.terminalmod.item.TerminalItem;
 import com.cosmicchew.terminalmod.menu.TerminalMenu;
+import com.cosmicchew.terminalmod.network.*;
+import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
+import com.cosmicchew.terminalmod.sync.TerminalSyncTask;
+import com.cosmicchew.terminalmod.wireless.WirelessChargingManager;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
+import net.neoforged.neoforge.event.OnDatapackSyncEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -41,45 +67,97 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Mod(TerminalMod.MODID)
 public class TerminalMod {
-    public static final String MODID = "terminalmod";
+    public static final String MODID = "aioterminalmod";
     public static final Logger LOGGER = LoggerFactory.getLogger(TerminalMod.class);
 
-    public TerminalMod(IEventBus modEventBus, net.neoforged.fml.ModContainer container) {
+    public TerminalMod(IEventBus modEventBus, ModContainer container) {
         LOGGER.info("Initializing Terminal Mod with handheld terminal, 3x3 integrated crafting grid, infinite item & fluid drives, and metadata sanity synchronization...");
 
         // Enable real NeoForge milk fluid (neoforge:milk / NeoForgeMod.MILK)
-        net.neoforged.neoforge.common.NeoForgeMod.enableMilkFluid();
+        NeoForgeMod.enableMilkFluid();
 
         // Register Server, Client & Common Configurations
-        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, com.cosmicchew.terminalmod.config.ServerConfig.SPEC, "terminalmod-server.toml");
-        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, com.cosmicchew.terminalmod.config.ClientConfig.SPEC, "terminalmod-client.toml");
-        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, com.cosmicchew.terminalmod.config.CommonConfig.SPEC, "terminalmod-common.toml");
+        container.registerConfig(ModConfig.Type.SERVER, ServerConfig.SPEC, "aioterminalmod-server.toml");
+        container.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC, "aioterminalmod-client.toml");
+        container.registerConfig(ModConfig.Type.COMMON, CommonConfig.SPEC, "aioterminalmod-common.toml");
 
         // Register Deferred Registers
-        com.cosmicchew.terminalmod.init.ModFluids.FLUID_TYPES.register(modEventBus);
-        com.cosmicchew.terminalmod.init.ModFluids.FLUIDS.register(modEventBus);
+        ModFluids.FLUID_TYPES.register(modEventBus);
+        ModFluids.FLUIDS.register(modEventBus);
         ModBlocks.BLOCKS.register(modEventBus);
         ModBlockEntities.BLOCK_ENTITIES.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
         ModMenuTypes.MENUS.register(modEventBus);
         ModCreativeTabs.CREATIVE_MODE_TABS.register(modEventBus);
-        com.cosmicchew.terminalmod.init.ModDataComponents.DATA_COMPONENTS.register(modEventBus);
-        com.cosmicchew.terminalmod.init.ModLootModifiers.LOOT_MODIFIERS.register(modEventBus);
-        com.cosmicchew.terminalmod.init.ModRecipeTypes.RECIPE_TYPES.register(modEventBus);
-        com.cosmicchew.terminalmod.init.ModRecipeSerializers.RECIPE_SERIALIZERS.register(modEventBus);
+        ModDataComponents.DATA_COMPONENTS.register(modEventBus);
+        ModAttachments.ATTACHMENTS.register(modEventBus);
+        ModEffects.MOB_EFFECTS.register(modEventBus);
+        ModEntities.ENTITY_TYPES.register(modEventBus);
+        ModLootModifiers.LOOT_MODIFIERS.register(modEventBus);
+        ModRecipeTypes.RECIPE_TYPES.register(modEventBus);
+        ModRecipeSerializers.RECIPE_SERIALIZERS.register(modEventBus);
+
+        // Backwards-compatible world save remapping: terminalmod:* -> aioterminalmod:*
+        modEventBus.addListener(net.neoforged.neoforge.registries.RegisterEvent.class, event -> {
+            var key = event.getRegistryKey();
+            if (key.equals(net.minecraft.core.registries.Registries.BLOCK)) {
+                addLegacyAliases(event, ModBlocks.BLOCKS.getEntries());
+            } else if (key.equals(net.minecraft.core.registries.Registries.ITEM)) {
+                addLegacyAliases(event, ModItems.ITEMS.getEntries());
+            } else if (key.equals(net.minecraft.core.registries.Registries.FLUID)) {
+                addLegacyAliases(event, ModFluids.FLUIDS.getEntries());
+            } else if (key.equals(net.minecraft.core.registries.Registries.BLOCK_ENTITY_TYPE)) {
+                addLegacyAliases(event, ModBlockEntities.BLOCK_ENTITIES.getEntries());
+            } else if (key.equals(net.minecraft.core.registries.Registries.ENTITY_TYPE)) {
+                addLegacyAliases(event, ModEntities.ENTITY_TYPES.getEntries());
+            } else if (key.equals(net.minecraft.core.registries.Registries.DATA_COMPONENT_TYPE)) {
+                addLegacyAliases(event, ModDataComponents.DATA_COMPONENTS.getEntries());
+            }
+        });
+
+        // Register Entity Attributes
+        modEventBus.addListener(net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent.class, event -> {
+            event.put(ModEntities.AIO_CONSTRUCTOR_ROBOT.get(),
+                    com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity.createAttributes().build());
+            event.put(ModEntities.HOLOGRAM_DECOY.get(),
+                    com.cosmicchew.terminalmod.entity.HologramDecoyEntity.createAttributes().build());
+            event.put(ModEntities.AIO_SECURITY_DRONE.get(),
+                    com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity.createAttributes().build());
+        });
 
         // Data Generation
-        modEventBus.addListener(net.neoforged.neoforge.data.event.GatherDataEvent.Client.class, com.cosmicchew.terminalmod.init.ModRecipes::onGatherData);
+        modEventBus.addListener(GatherDataEvent.Client.class, ModRecipes::onGatherData);
+
+        // Read-only legacy 'terminalmod' JAR detection on startup
+        modEventBus.addListener(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent.class, event -> {
+            String legacyJar = detectLegacyTerminalModJar();
+            if (legacyJar != null) {
+                LOGGER.error("[AIO Terminal] Legacy 'terminalmod' JAR detected ({}). Close Minecraft and remove the legacy JAR from your mods folder to avoid duplicate blocks/items.", legacyJar);
+            }
+        });
+
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.class, event -> {
+            if (event.getEntity() instanceof ServerPlayer sp) {
+                String legacyJar = detectLegacyTerminalModJar();
+                if (legacyJar != null) {
+                    sp.sendSystemMessage(Component.translatable("aioterminalmod.message.legacy_mod_detected", legacyJar)
+                            .withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+                }
+            }
+        });
 
         // Register network payloads
         modEventBus.addListener(RegisterPayloadHandlersEvent.class, event -> {
             PayloadRegistrar registrar = event.registrar(MODID);
             registrar.playToServer(OpenTerminalPayload.TYPE, OpenTerminalPayload.STREAM_CODEC, OpenTerminalPayload::handle);
-            registrar.playToServer(com.cosmicchew.terminalmod.network.OpenMekTerminalPayload.TYPE, com.cosmicchew.terminalmod.network.OpenMekTerminalPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.OpenMekTerminalPayload::handle);
-            registrar.playToServer(com.cosmicchew.terminalmod.network.MekSuitUpgradeTogglePayload.TYPE, com.cosmicchew.terminalmod.network.MekSuitUpgradeTogglePayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.MekSuitUpgradeTogglePayload::handle);
-            registrar.playToServer(com.cosmicchew.terminalmod.network.TriggerSonarPulsePayload.TYPE, com.cosmicchew.terminalmod.network.TriggerSonarPulsePayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.TriggerSonarPulsePayload::handle);
+            registrar.playToServer(OpenMekTerminalPayload.TYPE, OpenMekTerminalPayload.STREAM_CODEC, OpenMekTerminalPayload::handle);
+            registrar.playToServer(MekSuitUpgradeTogglePayload.TYPE, MekSuitUpgradeTogglePayload.STREAM_CODEC, MekSuitUpgradeTogglePayload::handle);
+            registrar.playToServer(TriggerSonarPulsePayload.TYPE, TriggerSonarPulsePayload.STREAM_CODEC, TriggerSonarPulsePayload::handle);
             registrar.playToServer(TerminalScrollPayload.TYPE, TerminalScrollPayload.STREAM_CODEC, TerminalScrollPayload::handle);
             registrar.playToServer(TerminalSlotClickPayload.TYPE, TerminalSlotClickPayload.STREAM_CODEC, TerminalSlotClickPayload::handle);
             registrar.playToServer(TerminalModulePayload.TYPE, TerminalModulePayload.STREAM_CODEC, TerminalModulePayload::handle);
@@ -98,59 +176,76 @@ public class TerminalMod {
             registrar.playToServer(TerminalExtractVillagerPayload.TYPE, TerminalExtractVillagerPayload.STREAM_CODEC, TerminalExtractVillagerPayload::handle);
             registrar.playToServer(TerminalSelectStallPayload.TYPE, TerminalSelectStallPayload.STREAM_CODEC, TerminalSelectStallPayload::handle);
             registrar.playToServer(TerminalPiglinBarterPayload.TYPE, TerminalPiglinBarterPayload.STREAM_CODEC, TerminalPiglinBarterPayload::handle);
-            registrar.playToServer(com.cosmicchew.terminalmod.network.TerminalSelectFarmPayload.TYPE, com.cosmicchew.terminalmod.network.TerminalSelectFarmPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.TerminalSelectFarmPayload::handle);
-            registrar.playToServer(com.cosmicchew.terminalmod.network.TerminalExtractChipPayload.TYPE, com.cosmicchew.terminalmod.network.TerminalExtractChipPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.TerminalExtractChipPayload::handle);
-            registrar.playToServer(com.cosmicchew.terminalmod.network.PipeConfigPayload.TYPE, com.cosmicchew.terminalmod.network.PipeConfigPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.PipeConfigPayload::handle);
-            registrar.playToServer(com.cosmicchew.terminalmod.network.UniversalCableConfigPayload.TYPE, com.cosmicchew.terminalmod.network.UniversalCableConfigPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.UniversalCableConfigPayload::handle);
-            registrar.playToServer(com.cosmicchew.terminalmod.network.DiskWorkbenchActionPayload.TYPE, com.cosmicchew.terminalmod.network.DiskWorkbenchActionPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.DiskWorkbenchActionPayload::handle);
-            registrar.playToServer(com.cosmicchew.terminalmod.network.TerminalGlobalTagBlockPayload.TYPE, com.cosmicchew.terminalmod.network.TerminalGlobalTagBlockPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.TerminalGlobalTagBlockPayload::handle);
-            registrar.playToServer(com.cosmicchew.terminalmod.network.DriveBayPriorityPayload.TYPE, com.cosmicchew.terminalmod.network.DriveBayPriorityPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.DriveBayPriorityPayload::handle);
-            registrar.playToServer(com.cosmicchew.terminalmod.network.TerminalSecurityActionPayload.TYPE, com.cosmicchew.terminalmod.network.TerminalSecurityActionPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.TerminalSecurityActionPayload::handle);
-            registrar.playToServer(com.cosmicchew.terminalmod.network.EssenceChamberCraftPayload.TYPE, com.cosmicchew.terminalmod.network.EssenceChamberCraftPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.EssenceChamberCraftPayload::handle);
+            registrar.playToServer(TerminalSelectFarmPayload.TYPE, TerminalSelectFarmPayload.STREAM_CODEC, TerminalSelectFarmPayload::handle);
+            registrar.playToServer(TerminalExtractChipPayload.TYPE, TerminalExtractChipPayload.STREAM_CODEC, TerminalExtractChipPayload::handle);
+            registrar.playToServer(PipeConfigPayload.TYPE, PipeConfigPayload.STREAM_CODEC, PipeConfigPayload::handle);
+            registrar.playToServer(UniversalCableConfigPayload.TYPE, UniversalCableConfigPayload.STREAM_CODEC, UniversalCableConfigPayload::handle);
+            registrar.playToServer(DiskWorkbenchActionPayload.TYPE, DiskWorkbenchActionPayload.STREAM_CODEC, DiskWorkbenchActionPayload::handle);
+            registrar.playToServer(TerminalGlobalTagBlockPayload.TYPE, TerminalGlobalTagBlockPayload.STREAM_CODEC, TerminalGlobalTagBlockPayload::handle);
+            registrar.playToServer(DriveBayPriorityPayload.TYPE, DriveBayPriorityPayload.STREAM_CODEC, DriveBayPriorityPayload::handle);
+            registrar.playToServer(TerminalSecurityActionPayload.TYPE, TerminalSecurityActionPayload.STREAM_CODEC, TerminalSecurityActionPayload::handle);
+            registrar.playToServer(EssenceChamberCraftPayload.TYPE, EssenceChamberCraftPayload.STREAM_CODEC, EssenceChamberCraftPayload::handle);
+            registrar.playToServer(ConstructorRobotActionPayload.TYPE, ConstructorRobotActionPayload.STREAM_CODEC, ConstructorRobotActionPayload::handle);
             registrar.playToClient(TerminalSyncPayload.TYPE, TerminalSyncPayload.STREAM_CODEC, TerminalSyncPayload::handle);
-            registrar.playToClient(com.cosmicchew.terminalmod.network.SonarPulseResultPayload.TYPE, com.cosmicchew.terminalmod.network.SonarPulseResultPayload.STREAM_CODEC, com.cosmicchew.terminalmod.network.SonarPulseResultPayload::handle);
+            registrar.playToClient(SonarPulseResultPayload.TYPE, SonarPulseResultPayload.STREAM_CODEC, SonarPulseResultPayload::handle);
+            registrar.playToClient(ReactorDiagnosticPayload.TYPE, ReactorDiagnosticPayload.STREAM_CODEC, ReactorDiagnosticPayload::handle);
+            registrar.playToClient(ConstructorRobotSyncPayload.TYPE, ConstructorRobotSyncPayload.STREAM_CODEC, ConstructorRobotSyncPayload::handle);
+            registrar.playToClient(TerminalLinkedRobotsSyncPayload.TYPE, TerminalLinkedRobotsSyncPayload.STREAM_CODEC, TerminalLinkedRobotsSyncPayload::handle);
+            registrar.playToServer(TerminalRobotActionPayload.TYPE, TerminalRobotActionPayload.STREAM_CODEC, TerminalRobotActionPayload::handle);
+            registrar.playToClient(SeismicThumperSyncPayload.TYPE, SeismicThumperSyncPayload.STREAM_CODEC, SeismicThumperSyncPayload::handle);
+            registrar.playToServer(SeismicThumperActionPayload.TYPE, SeismicThumperActionPayload.STREAM_CODEC, SeismicThumperActionPayload::handle);
+            registrar.playToServer(DirectionalCoreDrillActionPayload.TYPE, DirectionalCoreDrillActionPayload.STREAM_CODEC, DirectionalCoreDrillActionPayload::handle);
+            registrar.playToServer(MassDriverLauncherActionPayload.TYPE, MassDriverLauncherActionPayload.STREAM_CODEC, MassDriverLauncherActionPayload::handle);
+            registrar.playToServer(HolographicProjectorPylonActionPayload.TYPE, HolographicProjectorPylonActionPayload.STREAM_CODEC, HolographicProjectorPylonActionPayload::handle);
+            registrar.playToServer(SecurityDroneActionPayload.TYPE, SecurityDroneActionPayload.STREAM_CODEC, SecurityDroneActionPayload::handle);
+            registrar.playToServer(AioSpaceElevatorActionPayload.TYPE, AioSpaceElevatorActionPayload.STREAM_CODEC, AioSpaceElevatorActionPayload::handle);
+            registrar.playToServer(AioBlueprintTableActionPayload.TYPE, AioBlueprintTableActionPayload.STREAM_CODEC, AioBlueprintTableActionPayload::handle);
+            registrar.playToServer(AioDimensionalRiftActionPayload.TYPE, AioDimensionalRiftActionPayload.STREAM_CODEC, AioDimensionalRiftActionPayload::handle);
+            registrar.playToServer(TelemetryEntityRequestPayload.TYPE, TelemetryEntityRequestPayload.STREAM_CODEC, TelemetryEntityRequestPayload::handle);
+            registrar.playToClient(TelemetryEntitySyncPayload.TYPE, TelemetryEntitySyncPayload.STREAM_CODEC, TelemetryEntitySyncPayload::handle);
+            registrar.playToClient(RadiationSyncPayload.TYPE, RadiationSyncPayload.STREAM_CODEC, RadiationSyncPayload::handle);
         });
 
         // Register capabilities
-        modEventBus.addListener(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent.class, event -> {
+        modEventBus.addListener(RegisterCapabilitiesEvent.class, event -> {
             // Terminal Block Capabilities (Energy, Fluid, Item)
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    Capabilities.Energy.BLOCK,
                     ModBlockEntities.TERMINAL_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,
+                    Capabilities.Fluid.BLOCK,
                     ModBlockEntities.TERMINAL_BLOCK_ENTITY.get(),
                     (be, side) -> be.getFluidResourceHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
+                    Capabilities.Item.BLOCK,
                     ModBlockEntities.TERMINAL_BLOCK_ENTITY.get(),
                     (be, side) -> be.getItemResourceHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
+                    Capabilities.Item.BLOCK,
                     ModBlockEntities.DRIVE_BAY_BLOCK_ENTITY.get(),
                     (be, side) -> null
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    Capabilities.Energy.BLOCK,
                     ModBlockEntities.DRIVE_BAY_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
             );
 
             // Handheld Terminal Energy Capability
-            java.util.List<net.minecraft.world.item.Item> terminalItems = new java.util.ArrayList<>();
+            List<Item> terminalItems = new ArrayList<>();
             terminalItems.add(ModItems.TERMINAL.get());
             terminalItems.add(ModItems.CREATIVE_HANDHELD_TERMINAL.get());
             for (var colTerm : ModItems.COLORED_TERMINALS.values()) {
                 terminalItems.add(colTerm.get());
             }
 
-            for (net.minecraft.world.item.Item item : terminalItems) {
+            for (Item item : terminalItems) {
                 event.registerItem(
-                        net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM,
+                        Capabilities.Energy.ITEM,
                         (stack, ctx) -> item instanceof TerminalItem term ? term.getEnergyHandler(ctx) : null,
                         item
                 );
@@ -159,7 +254,7 @@ public class TerminalMod {
             // Power Bank Drive Energy Capability
             for (var powerDrive : ModItems.ALL_POWER_DRIVES) {
                 event.registerItem(
-                        net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM,
+                        Capabilities.Energy.ITEM,
                         (stack, ctx) -> powerDrive.get().getEnergyHandler(ctx),
                         powerDrive.get()
                 );
@@ -168,7 +263,7 @@ public class TerminalMod {
             // Tiered Powered Mining Drills Energy Capability
             for (var drill : ModItems.MINING_DRILLS.values()) {
                 event.registerItem(
-                        net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM,
+                        Capabilities.Energy.ITEM,
                         (stack, ctx) -> drill.get().getEnergyHandler(ctx),
                         drill.get()
                 );
@@ -177,132 +272,157 @@ public class TerminalMod {
             // Phase 4 AIO Mek Suit Energy Capability
             for (var mekArmor : ModItems.ALL_MEK_ARMOR) {
                 event.registerItem(
-                        net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM,
+                        Capabilities.Energy.ITEM,
                         (stack, ctx) -> mekArmor.get().getEnergyHandler(ctx),
                         mekArmor.get()
                 );
             }
+            event.registerItem(
+                    Capabilities.Energy.ITEM,
+                    (stack, ctx) -> ModItems.AIO_MEK_SWORD.get().getEnergyHandler(ctx),
+                    ModItems.AIO_MEK_SWORD.get()
+            );
+
+            // Robot Power Cells Energy Capability
+            for (var cell : java.util.List.of(
+                    ModItems.HIGH_DENSITY_LI_ION_CELL,
+                    ModItems.SOLID_STATE_GRAPHENE_CELL,
+                    ModItems.SUPERCAPACITOR_CRYO_CELL,
+                    ModItems.AIO_QUANTUM_CRYO_CELL)) {
+                event.registerItem(
+                        Capabilities.Energy.ITEM,
+                        (stack, ctx) -> cell.get().getEnergyHandler(ctx),
+                        cell.get()
+                );
+            }
+
+            // Creative Energy Cell Item Energy Capability
+            event.registerItem(
+                    Capabilities.Energy.ITEM,
+                    (stack, ctx) -> ModItems.CREATIVE_ENERGY_CELL_ITEM.get().getEnergyHandler(),
+                    ModItems.CREATIVE_ENERGY_CELL_ITEM.get()
+            );
 
             // Logistics Block Capabilities
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,
+                    Capabilities.Fluid.BLOCK,
                     ModBlockEntities.FLUID_TANK_BLOCK_ENTITY.get(),
                     (be, side) -> be.getFluidResourceHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,
+                    Capabilities.Fluid.BLOCK,
                     ModBlockEntities.FLUID_PIPE_BLOCK_ENTITY.get(),
                     (be, side) -> be.getFluidResourceHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
+                    Capabilities.Item.BLOCK,
                     ModBlockEntities.ITEM_PIPE_BLOCK_ENTITY.get(),
                     (be, side) -> be.getItemResourceHandler(side)
             );
 
             // Solid-Fuel Generator Capabilities
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    Capabilities.Energy.BLOCK,
                     ModBlockEntities.SOLID_GENERATOR_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
+                    Capabilities.Item.BLOCK,
                     ModBlockEntities.SOLID_GENERATOR_BLOCK_ENTITY.get(),
                     (be, side) -> be.getItemResourceHandler(side)
             );
 
             // Fluid Generator Capabilities
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    Capabilities.Energy.BLOCK,
                     ModBlockEntities.FLUID_GENERATOR_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,
+                    Capabilities.Fluid.BLOCK,
                     ModBlockEntities.FLUID_GENERATOR_BLOCK_ENTITY.get(),
                     (be, side) -> be.getFluidResourceHandler(side)
             );
 
             // Power Cable Capabilities
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    Capabilities.Energy.BLOCK,
                     ModBlockEntities.POWER_CABLE_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
             );
 
             // Universal Cable Capabilities (Energy, Fluid, Item)
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    Capabilities.Energy.BLOCK,
                     ModBlockEntities.UNIVERSAL_CABLE_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,
+                    Capabilities.Fluid.BLOCK,
                     ModBlockEntities.UNIVERSAL_CABLE_BLOCK_ENTITY.get(),
                     (be, side) -> be.getFluidResourceHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
+                    Capabilities.Item.BLOCK,
                     ModBlockEntities.UNIVERSAL_CABLE_BLOCK_ENTITY.get(),
                     (be, side) -> be.getItemResourceHandler(side)
             );
 
             // Energy Cell Capabilities
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    Capabilities.Energy.BLOCK,
                     ModBlockEntities.ENERGY_CELL_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    Capabilities.Energy.BLOCK,
                     ModBlockEntities.CREATIVE_ENERGY_CELL_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
             );
 
             // Tank Valve Capabilities
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,
+                    Capabilities.Fluid.BLOCK,
                     ModBlockEntities.TANK_VALVE_BLOCK_ENTITY.get(),
                     (be, side) -> be.getFluidResourceHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    Capabilities.Energy.BLOCK,
                     ModBlockEntities.TANK_VALVE_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
             );
 
             // Basic Crusher Capabilities (Item, Fluid)
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
+                    Capabilities.Item.BLOCK,
                     ModBlockEntities.BASIC_CRUSHER_BLOCK_ENTITY.get(),
                     (be, side) -> be.getItemResourceHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,
+                    Capabilities.Fluid.BLOCK,
                     ModBlockEntities.BASIC_CRUSHER_BLOCK_ENTITY.get(),
                     (be, side) -> be.getFluidResourceHandler(side)
             );
 
             // Induction Crusher Capabilities (Energy, Fluid, Item)
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    Capabilities.Energy.BLOCK,
                     ModBlockEntities.INDUCTION_CRUSHER_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,
+                    Capabilities.Fluid.BLOCK,
                     ModBlockEntities.INDUCTION_CRUSHER_BLOCK_ENTITY.get(),
                     (be, side) -> be.getFluidResourceHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
+                    Capabilities.Item.BLOCK,
                     ModBlockEntities.INDUCTION_CRUSHER_BLOCK_ENTITY.get(),
                     (be, side) -> be.getItemResourceHandler(side)
             );
 
             // Tiered Processing Machine Capabilities (Energy, Item, Fluid)
-            for (var machineBeType : java.util.List.of(
+            for (var machineBeType : List.of(
                     ModBlockEntities.ALLOY_SMELTER_BLOCK_ENTITY.get(),
                     ModBlockEntities.LIQUID_MIXER_BLOCK_ENTITY.get(),
                     ModBlockEntities.CENTRIFUGE_BLOCK_ENTITY.get(),
@@ -312,17 +432,17 @@ public class TerminalMod {
                     ModBlockEntities.DISTILLATION_REFINERY_BLOCK_ENTITY.get()
             )) {
                 event.registerBlockEntity(
-                        net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                        Capabilities.Energy.BLOCK,
                         machineBeType,
                         (be, side) -> be.getEnergyHandler(side)
                 );
                 event.registerBlockEntity(
-                        net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
+                        Capabilities.Item.BLOCK,
                         machineBeType,
                         (be, side) -> be.getItemResourceHandler(side)
                 );
                 event.registerBlockEntity(
-                        net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,
+                        Capabilities.Fluid.BLOCK,
                         machineBeType,
                         (be, side) -> be.getFluidResourceHandler(side)
                 );
@@ -330,54 +450,219 @@ public class TerminalMod {
 
             // Phase 3 Power Blocks Capabilities (Solar Panels, Nuclear Reactors, Charge Station Plates)
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    Capabilities.Energy.BLOCK,
                     ModBlockEntities.SOLAR_PANEL_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    Capabilities.Energy.BLOCK,
                     ModBlockEntities.NUCLEAR_REACTOR_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,
+                    Capabilities.Fluid.BLOCK,
                     ModBlockEntities.NUCLEAR_REACTOR_BLOCK_ENTITY.get(),
                     (be, side) -> be.getFluidResourceHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
+                    Capabilities.Item.BLOCK,
                     ModBlockEntities.NUCLEAR_REACTOR_BLOCK_ENTITY.get(),
                     (be, side) -> be.getItemResourceHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    Capabilities.Energy.BLOCK,
                     ModBlockEntities.CHARGE_STATION_PLATE_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    Capabilities.Energy.BLOCK,
                     ModBlockEntities.REACTOR_PORT_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,
+                    Capabilities.Fluid.BLOCK,
                     ModBlockEntities.REACTOR_PORT_BLOCK_ENTITY.get(),
                     (be, side) -> be.getFluidResourceHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
+                    Capabilities.Item.BLOCK,
                     ModBlockEntities.REACTOR_PORT_BLOCK_ENTITY.get(),
                     (be, side) -> be.getItemResourceHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    Capabilities.Fluid.BLOCK,
+                    ModBlockEntities.REACTOR_STEAM_PORT_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getFluidResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Energy.BLOCK,
+                    ModBlockEntities.STEAM_TURBINE_CONTROLLER_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Fluid.BLOCK,
+                    ModBlockEntities.STEAM_TURBINE_CONTROLLER_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getFluidResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Energy.BLOCK,
+                    ModBlockEntities.STEAM_TURBINE_PORT_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Fluid.BLOCK,
+                    ModBlockEntities.STEAM_TURBINE_PORT_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getFluidResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Item.BLOCK,
+                    ModBlockEntities.SPENT_FUEL_CASK_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getItemResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Energy.BLOCK,
+                    ModBlockEntities.DECONTAMINATION_SCRUBBER_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Fluid.BLOCK,
+                    ModBlockEntities.DECONTAMINATION_SCRUBBER_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getFluidResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Energy.BLOCK,
                     ModBlockEntities.POWER_BANK_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
             );
             event.registerBlockEntity(
-                    net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                    Capabilities.Energy.BLOCK,
                     ModBlockEntities.POWER_BANK_PORT_BLOCK_ENTITY.get(),
                     (be, side) -> be.getEnergyHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Energy.BLOCK,
+                    ModBlockEntities.ROBOTIC_CONSTRUCTOR_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Item.BLOCK,
+                    ModBlockEntities.ROBOTIC_CONSTRUCTOR_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getItemResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Energy.BLOCK,
+                    ModBlockEntities.SEISMIC_THUMPER_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Energy.BLOCK,
+                    ModBlockEntities.DIRECTIONAL_CORE_DRILL_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Fluid.BLOCK,
+                    ModBlockEntities.DIRECTIONAL_CORE_DRILL_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getFluidResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Item.BLOCK,
+                    ModBlockEntities.DIRECTIONAL_CORE_DRILL_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getItemResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Energy.BLOCK,
+                    ModBlockEntities.MASS_DRIVER_LAUNCHER_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Fluid.BLOCK,
+                    ModBlockEntities.MASS_DRIVER_LAUNCHER_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getFluidResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Item.BLOCK,
+                    ModBlockEntities.MASS_DRIVER_LAUNCHER_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getItemResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Fluid.BLOCK,
+                    ModBlockEntities.MASS_DRIVER_CATCHER_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getFluidResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Item.BLOCK,
+                    ModBlockEntities.MASS_DRIVER_CATCHER_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getItemResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Energy.BLOCK,
+                    ModBlockEntities.IONOSPHERIC_LIGHTNING_SPIRE_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Fluid.BLOCK,
+                    ModBlockEntities.IONOSPHERIC_LIGHTNING_SPIRE_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getFluidResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Energy.BLOCK,
+                    ModBlockEntities.HOLOGRAPHIC_PROJECTOR_PYLON_BLOCK_ENTITY.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Energy.BLOCK,
+                    ModBlockEntities.AIO_SPACE_ELEVATOR_CONTROLLER_BE.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Fluid.BLOCK,
+                    ModBlockEntities.AIO_SPACE_ELEVATOR_CONTROLLER_BE.get(),
+                    (be, side) -> be.getFluidResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Item.BLOCK,
+                    ModBlockEntities.AIO_SPACE_ELEVATOR_CONTROLLER_BE.get(),
+                    (be, side) -> be.getItemResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Energy.BLOCK,
+                    ModBlockEntities.AIO_ELEVATOR_PORT_BE.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Fluid.BLOCK,
+                    ModBlockEntities.AIO_ELEVATOR_PORT_BE.get(),
+                    (be, side) -> be.getFluidResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Item.BLOCK,
+                    ModBlockEntities.AIO_ELEVATOR_PORT_BE.get(),
+                    (be, side) -> be.getItemResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Fluid.BLOCK,
+                    ModBlockEntities.AIO_ELEVATOR_OUTPUT_PORT_BE.get(),
+                    (be, side) -> be.getFluidResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Item.BLOCK,
+                    ModBlockEntities.AIO_ELEVATOR_OUTPUT_PORT_BE.get(),
+                    (be, side) -> be.getItemResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Energy.BLOCK,
+                    ModBlockEntities.AIO_ORBITAL_SOLAR_RECEIVER_BE.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Energy.BLOCK,
+                    ModBlockEntities.AIO_ORBITAL_MATTER_FABRICATOR_BE.get(),
+                    (be, side) -> be.getEnergyHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Item.BLOCK,
+                    ModBlockEntities.AIO_ORBITAL_MATTER_FABRICATOR_BE.get(),
+                    (be, side) -> be.getItemResourceHandler(side)
             );
         });
 
@@ -385,7 +670,7 @@ public class TerminalMod {
         NeoForge.EVENT_BUS.addListener(PlayerTickEvent.Post.class, event -> {
             if (event.getEntity() instanceof ServerPlayer player) {
                 // Background wireless FE charging to equipped and inventory items
-                com.cosmicchew.terminalmod.wireless.WirelessChargingManager.tickPlayer(player);
+                WirelessChargingManager.tickPlayer(player);
 
                 for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
                     ItemStack stack = player.getInventory().getItem(i);
@@ -400,54 +685,53 @@ public class TerminalMod {
             }
         });
 
-        // Register Brigadier Admin & Diagnostic Command Tree (/terminalmod and /aioterminal)
-        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.RegisterCommandsEvent.class, event -> {
-            com.cosmicchew.terminalmod.command.ModCommands.register(event.getDispatcher(), event.getBuildContext());
-        });
+        // Register Brigadier Admin & Diagnostic Command Tree (/aioterminalmod and /aioterminal)
+        NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, event ->
+                ModCommands.register(event.getDispatcher(), event.getBuildContext())
+        );
 
         // Network-wide security enforcement + Uncharged Drill block-break guard
-        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.level.block.BreakBlockEvent.class, event -> {
-            if (event.getLevel() instanceof net.minecraft.world.level.Level level && !level.isClientSide()) {
-                net.minecraft.core.BlockPos pos = event.getPos();
-                net.minecraft.world.entity.player.Player player = event.getPlayer();
-                net.minecraft.world.level.block.state.BlockState state = event.getState();
+        NeoForge.EVENT_BUS.addListener(BreakBlockEvent.class, event -> {
+            if (event.getLevel() instanceof Level level && !level.isClientSide()) {
+                BlockPos pos = event.getPos();
+                Player player = event.getPlayer();
+                BlockState state = event.getState();
                 if (player != null && !player.getAbilities().instabuild) {
                     ItemStack held = player.getMainHandItem();
-                    if (held.getItem() instanceof com.cosmicchew.terminalmod.item.MiningDrillItem
-                            && !com.cosmicchew.terminalmod.item.MiningDrillItem.hasPowerToMine(held)) {
+                    if (held.getItem() instanceof MiningDrillItem && !MiningDrillItem.hasPowerToMine(held)) {
                         event.setCanceled(true);
-                        player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("Drill out of power! Recharge on a Charge Station Plate.").withStyle(net.minecraft.ChatFormatting.RED));
+                        player.sendOverlayMessage(Component.literal("Drill out of power! Recharge on a Charge Station Plate.").withStyle(ChatFormatting.RED));
                         return;
                     }
                 }
-                if (player != null && com.cosmicchew.terminalmod.security.NetworkSecurityHelper.isTerminalNetworkBlock(state.getBlock())) {
-                    if (!com.cosmicchew.terminalmod.security.NetworkSecurityHelper.canBreakNetworkBlock(level, pos, player)) {
+                if (player != null && NetworkSecurityHelper.isTerminalNetworkBlock(state.getBlock())) {
+                    if (!NetworkSecurityHelper.canBreakNetworkBlock(level, pos, player)) {
                         event.setCanceled(true);
-                        com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity terminal = com.cosmicchew.terminalmod.security.NetworkSecurityHelper.getNetworkTerminal(level, pos);
+                        TerminalBlockEntity terminal = NetworkSecurityHelper.getNetworkTerminal(level, pos);
                         String owner = terminal != null && !terminal.getOwnerName().isEmpty() ? terminal.getOwnerName() : "Owner";
-                        player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("gui.terminalmod.security.break_denied", owner).withStyle(net.minecraft.ChatFormatting.RED));
+                        player.sendOverlayMessage(Component.translatable("gui.aioterminalmod.security.break_denied", owner).withStyle(ChatFormatting.RED));
                     }
                 }
             }
         });
 
         // Network-wide security enforcement: prevent unauthorized attachment of automation blocks (hoppers, pipes, etc.) to protected Terminal networks
-        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent.class, event -> {
-            if (event.getLevel() instanceof net.minecraft.world.level.Level level && !level.isClientSide()) {
-                if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
-                    net.minecraft.core.BlockPos pos = event.getPos();
-                    net.minecraft.world.level.block.state.BlockState placedState = event.getPlacedBlock();
-                    if (com.cosmicchew.terminalmod.security.NetworkSecurityHelper.isAutomationBlock(level, pos, placedState)) {
-                        for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.values()) {
-                            net.minecraft.core.BlockPos neighborPos = pos.relative(dir);
-                            net.minecraft.world.level.block.state.BlockState neighborState = level.getBlockState(neighborPos);
+        NeoForge.EVENT_BUS.addListener(BlockEvent.EntityPlaceEvent.class, event -> {
+            if (event.getLevel() instanceof Level level && !level.isClientSide()) {
+                if (event.getEntity() instanceof ServerPlayer player) {
+                    BlockPos pos = event.getPos();
+                    BlockState placedState = event.getPlacedBlock();
+                    if (NetworkSecurityHelper.isAutomationBlock(level, pos, placedState)) {
+                        for (Direction dir : Direction.values()) {
+                            BlockPos neighborPos = pos.relative(dir);
+                            BlockState neighborState = level.getBlockState(neighborPos);
                             if (neighborState.isAir()) continue;
 
-                            if (com.cosmicchew.terminalmod.security.NetworkSecurityHelper.isConduitOrNetworkDevice(level, neighborPos, neighborState.getBlock())
-                                     || neighborState.getBlock() instanceof com.cosmicchew.terminalmod.block.TerminalBlock) {
-                                if (!com.cosmicchew.terminalmod.security.NetworkSecurityHelper.canAttachAutomation(level, neighborPos, player)) {
+                            if (NetworkSecurityHelper.isConduitOrNetworkDevice(level, neighborPos, neighborState.getBlock())
+                                    || neighborState.getBlock() instanceof TerminalBlock) {
+                                if (!NetworkSecurityHelper.canAttachAutomation(level, neighborPos, player)) {
                                     event.setCanceled(true);
-                                    player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("Access Denied: Cannot attach automation to a protected Terminal network.").withStyle(net.minecraft.ChatFormatting.RED));
+                                    player.sendOverlayMessage(Component.literal("Access Denied: Cannot attach automation to a protected Terminal network.").withStyle(ChatFormatting.RED));
                                     break;
                                 }
                             }
@@ -458,28 +742,28 @@ public class TerminalMod {
         });
 
         // Network-wide security enforcement: prevent unauthorized dismantling or rotating with third-party or modded wrenches
-        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock.class, event -> {
-            net.minecraft.world.level.Level level = event.getLevel();
-            net.minecraft.core.BlockPos pos = event.getPos();
-            net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
-            net.minecraft.world.level.block.Block block = state.getBlock();
-            net.minecraft.world.entity.player.Player player = event.getEntity();
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, PlayerInteractEvent.RightClickBlock.class, event -> {
+            Level level = event.getLevel();
+            BlockPos pos = event.getPos();
+            BlockState state = level.getBlockState(pos);
+            Block block = state.getBlock();
+            Player player = event.getEntity();
             if (player == null) return;
 
-            boolean isTerminalBlock = block instanceof com.cosmicchew.terminalmod.block.TerminalBlock;
-            boolean isNetworkDevice = com.cosmicchew.terminalmod.security.NetworkSecurityHelper.isTerminalNetworkBlock(block)
-                    || com.cosmicchew.terminalmod.security.NetworkSecurityHelper.isConduitOrNetworkDevice(level, pos, block);
+            boolean isTerminalBlock = block instanceof TerminalBlock;
+            boolean isNetworkDevice = NetworkSecurityHelper.isTerminalNetworkBlock(block)
+                    || NetworkSecurityHelper.isConduitOrNetworkDevice(level, pos, block);
 
             if (isTerminalBlock || isNetworkDevice) {
-                net.minecraft.world.item.ItemStack held = event.getItemStack();
-                boolean isWrench = com.cosmicchew.terminalmod.security.NetworkSecurityHelper.isWrench(held)
-                        || (player.isSecondaryUseActive() && !held.isEmpty() && !(held.getItem() instanceof net.minecraft.world.item.BlockItem) && !(held.getItem() instanceof net.minecraft.world.item.BucketItem));
+                ItemStack held = event.getItemStack();
+                boolean isWrench = NetworkSecurityHelper.isWrench(held)
+                        || (player.isSecondaryUseActive() && !held.isEmpty() && !(held.getItem() instanceof BlockItem) && !(held.getItem() instanceof BucketItem));
                 if (isWrench) {
-                    if (!com.cosmicchew.terminalmod.security.NetworkSecurityHelper.canDismantleOrRotate(level, pos, player)) {
+                    if (!NetworkSecurityHelper.canDismantleOrRotate(level, pos, player)) {
                         event.setCanceled(true);
-                        event.setCancellationResult(net.minecraft.world.InteractionResult.FAIL);
+                        event.setCancellationResult(InteractionResult.FAIL);
                         if (!level.isClientSide()) {
-                            player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("Access Denied: Protected by Terminal Security.").withStyle(net.minecraft.ChatFormatting.RED));
+                            player.sendOverlayMessage(Component.literal("Access Denied: Protected by Terminal Security.").withStyle(ChatFormatting.RED));
                         }
                     }
                 }
@@ -487,31 +771,67 @@ public class TerminalMod {
         });
 
         // Register Phase 4 AIO Mek Suit Event Hooks (Damage Shielding, Modular Charging, Breaking Power)
-        com.cosmicchew.terminalmod.item.MekSuitEventHandler.register(NeoForge.EVENT_BUS);
+        MekSuitEventHandler.register(NeoForge.EVENT_BUS);
 
         // Start background metadata sanity synchronization engine
         TerminalSyncTask.start();
         NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, event -> {
             TerminalSyncTask.shutdown();
-            com.cosmicchew.terminalmod.network.TriggerSonarPulsePayload.clearCooldowns();
+            TriggerSonarPulsePayload.clearCooldowns();
         });
 
         // Invalidate cached recipe indices on datapack reload and player datapack sync
-        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.AddServerReloadListenersEvent.class, event -> {
-            com.cosmicchew.terminalmod.autocraft.AutocraftEngine.invalidateRecipeIndex();
-        });
-        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.OnDatapackSyncEvent.class, event -> {
-            event.sendRecipes(com.cosmicchew.terminalmod.init.ModRecipeTypes.CRUSHING.get());
-            event.sendRecipes(com.cosmicchew.terminalmod.init.ModRecipeTypes.ALLOY_SMELTING.get());
-            event.sendRecipes(com.cosmicchew.terminalmod.init.ModRecipeTypes.LIQUID_MIXING.get());
-            event.sendRecipes(com.cosmicchew.terminalmod.init.ModRecipeTypes.CENTRIFUGING.get());
-            event.sendRecipes(com.cosmicchew.terminalmod.init.ModRecipeTypes.CRYSTALLIZING.get());
-            event.sendRecipes(com.cosmicchew.terminalmod.init.ModRecipeTypes.SLICING.get());
-            event.sendRecipes(com.cosmicchew.terminalmod.init.ModRecipeTypes.ELECTROLYZING.get());
-            event.sendRecipes(com.cosmicchew.terminalmod.init.ModRecipeTypes.DISTILLING.get());
-            com.cosmicchew.terminalmod.autocraft.AutocraftEngine.invalidateRecipeIndex();
+        NeoForge.EVENT_BUS.addListener(AddServerReloadListenersEvent.class, event ->
+                AutocraftEngine.invalidateRecipeIndex()
+        );
+        NeoForge.EVENT_BUS.addListener(OnDatapackSyncEvent.class, event -> {
+            event.sendRecipes(ModRecipeTypes.CRUSHING.get());
+            event.sendRecipes(ModRecipeTypes.ALLOY_SMELTING.get());
+            event.sendRecipes(ModRecipeTypes.LIQUID_MIXING.get());
+            event.sendRecipes(ModRecipeTypes.CENTRIFUGING.get());
+            event.sendRecipes(ModRecipeTypes.CRYSTALLIZING.get());
+            event.sendRecipes(ModRecipeTypes.SLICING.get());
+            event.sendRecipes(ModRecipeTypes.ELECTROLYZING.get());
+            event.sendRecipes(ModRecipeTypes.DISTILLING.get());
+            AutocraftEngine.invalidateRecipeIndex();
         });
 
         LOGGER.info("Terminal Mod initialized successfully.");
+    }
+
+    @org.jetbrains.annotations.Nullable
+    private static String detectLegacyTerminalModJar() {
+        var opt = net.neoforged.fml.ModList.get().getModContainerById("terminalmod");
+        if (opt.isEmpty()) return null;
+        var info = opt.get().getModInfo();
+        var ver = info.getVersion();
+        boolean inLegacyRange = ver.getMajorVersion() == 1
+                && ver.getMinorVersion() == 0
+                && ver.getIncrementalVersion() >= 0
+                && ver.getIncrementalVersion() <= 9;
+        if (!inLegacyRange) {
+            return null;
+        }
+        try {
+            var owning = info.getOwningFile();
+            if (owning != null && owning.getFile() != null && owning.getFile().getFileName() != null) {
+                return owning.getFile().getFileName();
+            }
+        } catch (Throwable ignored) {}
+        return "terminalmod-" + ver + ".jar";
+    }
+
+    private static <T> void addLegacyAliases(
+            net.neoforged.neoforge.registries.RegisterEvent event,
+            java.util.Collection<? extends net.neoforged.neoforge.registries.DeferredHolder<T, ? extends T>> entries
+    ) {
+        var reg = event.getRegistry();
+        for (var entry : entries) {
+            String path = entry.getId().getPath();
+            reg.addAlias(
+                    net.minecraft.resources.Identifier.fromNamespaceAndPath("terminalmod", path),
+                    net.minecraft.resources.Identifier.fromNamespaceAndPath(MODID, path)
+            );
+        }
     }
 }

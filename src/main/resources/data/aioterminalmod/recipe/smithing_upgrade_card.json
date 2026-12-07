@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "T": "minecraft:smithing_table",
+    "C": "aioterminalmod:modular_card"
+  },
+  "pattern": [
+    " I ",
+    "RTR",
+    " C "
+  ],
+  "result": {
+    "id": "aioterminalmod:smithing_upgrade_card",
+    "count": 1
+  }
+}

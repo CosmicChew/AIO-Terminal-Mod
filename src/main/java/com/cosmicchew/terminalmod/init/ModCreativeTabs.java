@@ -4,6 +4,7 @@ import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.block.MachineTier;
 import com.cosmicchew.terminalmod.block.MachineType;
 import com.cosmicchew.terminalmod.item.AioMekArmorItem;
+import com.cosmicchew.terminalmod.item.AioMekSwordItem;
 import com.cosmicchew.terminalmod.item.DrillTier;
 import com.cosmicchew.terminalmod.item.MiningDrillItem;
 import com.cosmicchew.terminalmod.item.SuitChargeModule;
@@ -40,8 +41,7 @@ public class ModCreativeTabs {
                         // Handheld Devices
                         output.accept(ModItems.TERMINAL_GUIDEBOOK.get());
                         output.accept(ModItems.TERMINAL.get());
-                        ItemStack creativeHandheld = new ItemStack(ModItems.CREATIVE_HANDHELD_TERMINAL.get());
-                        com.cosmicchew.terminalmod.item.CreativeTerminalItem.ensureCreativeDefaults(creativeHandheld, parameters.holders());
+                        ItemStack creativeHandheld = com.cosmicchew.terminalmod.item.CreativeTerminalItem.createMaxedCreativeHandheldStack(parameters.holders());
                         output.accept(creativeHandheld);
 
                         // 16 Colored Terminals
@@ -56,7 +56,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.EMERALD_ITEM_DRIVE.get());
                         output.accept(ModItems.DIAMOND_ITEM_DRIVE.get());
                         output.accept(ModItems.NETHERITE_ITEM_DRIVE.get());
-                        output.accept(ModItems.CREATIVE_ITEM_DRIVE.get());
+                        output.accept(com.cosmicchew.terminalmod.item.ItemDiskDriveItem.createStockedCreativeDriveStack(parameters.holders()));
 
                         // Fluid Storage Drives
                         output.accept(ModItems.COPPER_FLUID_DRIVE.get());
@@ -65,7 +65,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.EMERALD_FLUID_DRIVE.get());
                         output.accept(ModItems.DIAMOND_FLUID_DRIVE.get());
                         output.accept(ModItems.NETHERITE_FLUID_DRIVE.get());
-                        output.accept(ModItems.CREATIVE_FLUID_DRIVE.get());
+                        output.accept(com.cosmicchew.terminalmod.item.FluidDiskDriveItem.createStockedCreativeFluidDriveStack());
 
                         // Power Bank Drives
                         output.accept(ModItems.COPPER_POWER_DRIVE.get());
@@ -78,6 +78,72 @@ public class ModCreativeTabs {
 
                         output.accept(ModItems.DISK_WORKBENCH.get());
                         output.accept(ModItems.DRIVE_BAY.get());
+                        output.accept(ModItems.ROBOTIC_CONSTRUCTOR_WORKSTATION_ITEM.get());
+                        output.accept(ModItems.SEISMIC_THUMPER_ITEM.get());
+                        output.accept(ModItems.DIRECTIONAL_CORE_DRILL_ITEM.get());
+                        output.accept(ModItems.MASS_DRIVER_LAUNCHER_ITEM.get());
+                        output.accept(ModItems.MASS_DRIVER_CATCHER_ITEM.get());
+                        output.accept(ModItems.TITANIUM_CARGO_POD.get());
+                        output.accept(ModItems.IONOSPHERIC_LIGHTNING_SPIRE_ITEM.get());
+                        output.accept(ModItems.HOLOGRAPHIC_PROJECTOR_PYLON_ITEM.get());
+                        output.accept(ModItems.AIO_SECURITY_DRONE.get());
+                        output.accept(ModItems.AIO_ORBITAL_SPACE_ELEVATOR_CONTROLLER_ITEM.get());
+                        output.accept(ModItems.AIO_REINFORCED_TITANIUM_TRUSS_ITEM.get());
+                        output.accept(ModItems.AIO_CARBON_TETHER_CABLE_BLOCK_ITEM.get());
+                        output.accept(ModItems.AIO_SUPERCONDUCTING_TETHER_CORE_ITEM.get());
+                        output.accept(ModItems.AIO_ELEVATOR_INPUT_PORT_ITEM.get());
+                        output.accept(ModItems.AIO_ELEVATOR_OUTPUT_PORT_ITEM.get());
+                        output.accept(ModItems.AIO_HELIUM_3_CANISTER.get());
+                        output.accept(ModItems.AIO_LUNAR_ILMENITE_REGOLITH.get());
+                        output.accept(ModItems.AIO_DEUTERIUM_CRYO_ICE.get());
+                        output.accept(ModItems.AIO_IRIDIUM_INGOT.get());
+                        output.accept(ModItems.AIO_IRIDIUM_PLATE.get());
+                        output.accept(ModItems.AIO_OSMIUM_INGOT.get());
+                        output.accept(ModItems.AIO_OSMIUM_PLATE.get());
+                        output.accept(ModItems.AIO_PLATINUM_INGOT.get());
+                        output.accept(ModItems.AIO_PLATINUM_DUST.get());
+                        output.accept(ModItems.AIO_PALLADIUM_INGOT.get());
+                        output.accept(ModItems.AIO_PALLADIUM_DUST.get());
+                        output.accept(ModItems.AIO_METEORIC_NICKEL_IRON_INGOT.get());
+                        output.accept(ModItems.AIO_ZBLAN_OPTICAL_FIBER.get());
+                        output.accept(ModItems.AIO_ZERO_G_SUPERALLOY_INGOT.get());
+                        output.accept(ModItems.AIO_MONOCRYSTALLINE_SILICON_BOULE.get());
+                        output.accept(ModItems.AIO_AEROGEL_FOAM_INSULATION.get());
+                        output.accept(ModItems.AIO_HEAVY_WATER_COOLING_MANIFOLD_ITEM.get());
+                        output.accept(ModItems.AIO_SMART_TITANIUM_PLATING.get());
+                        output.accept(ModItems.AIO_INDUSTRIAL_CARBON_CABLE.get());
+                        output.accept(ModItems.AIO_MODULAR_CARBON_FRAME.get());
+                        output.accept(ModItems.AIO_PRECISION_SERVO_ASSEMBLY.get());
+                        output.accept(ModItems.AIO_CRYO_STABILIZED_ENGINE.get());
+                        output.accept(ModItems.AIO_POSITRONIC_CONTROL_UNIT.get());
+                        output.accept(ModItems.AIO_ASSEMBLY_DIRECTOR_CORE.get());
+                        output.accept(ModItems.AIO_SUPERCONDUCTING_FIELD_GENERATOR.get());
+                        output.accept(ModItems.AIO_THERMAL_PROPULSION_THRUSTER.get());
+                        output.accept(ModItems.AIO_DENSE_NEUTRONIUM_MATRIX.get());
+                        output.accept(ModItems.AIO_QUANTUM_AI_SERVER_RACK.get());
+                        output.accept(ModItems.AIO_ALCUBIERRE_WARP_CORE.get());
+                        output.accept(ModItems.AIO_MK2_OVERCLOCK_MODULE.get());
+                        output.accept(ModItems.AIO_ORBITAL_DROP_BEACON.get());
+                        output.accept(ModItems.AIO_ORBITAL_SOLAR_RECEIVER_ITEM.get());
+                        output.accept(com.cosmicchew.terminalmod.item.RobotPowerCellItem.createChargedCell(ModItems.AIO_QUANTUM_CRYO_CELL.get()));
+                        output.accept(ModItems.AIO_ORBITAL_MATTER_FABRICATOR_ITEM.get());
+                        output.accept(ModItems.AIO_CONSTRUCTOR_ROBOT.get());
+                        output.accept(ModItems.AIO_BLUEPRINT_SCANNER.get());
+                        output.accept(ModItems.AIO_BLUEPRINT.get());
+                        output.accept(ModItems.AIO_BLUEPRINT_TABLE_ITEM.get());
+                        output.accept(ModItems.TITANIUM_DRONE_CHASSIS.get());
+                        output.accept(ModItems.BRUSHLESS_THRUSTER_ROTOR.get());
+                        output.accept(ModItems.OPTICAL_LIDAR_SENSOR.get());
+                        output.accept(ModItems.POSITRONIC_LOGIC_CORE.get());
+                        output.accept(ModItems.PRECISION_SERVO_ACTUATOR.get());
+                        output.accept(ModItems.MICRO_HYDRAULIC_GRIPPER.get());
+                        output.accept(ModItems.HIGH_DENSITY_FE_CELL.get());
+                        output.accept(ModItems.HIGH_DENSITY_LI_ION_CELL.get());
+                        output.accept(com.cosmicchew.terminalmod.item.RobotPowerCellItem.createChargedCell(ModItems.HIGH_DENSITY_LI_ION_CELL.get()));
+                        output.accept(ModItems.SOLID_STATE_GRAPHENE_CELL.get());
+                        output.accept(com.cosmicchew.terminalmod.item.RobotPowerCellItem.createChargedCell(ModItems.SOLID_STATE_GRAPHENE_CELL.get()));
+                        output.accept(ModItems.SUPERCAPACITOR_CRYO_CELL.get());
+                        output.accept(com.cosmicchew.terminalmod.item.RobotPowerCellItem.createChargedCell(ModItems.SUPERCAPACITOR_CRYO_CELL.get()));
 
                         // Upgrade Cards
                         output.accept(ModItems.SMELTER_UPGRADE_CARD.get());
@@ -189,13 +255,36 @@ public class ModCreativeTabs {
                         output.accept(AioMekArmorItem.createChargedStack(ModItems.AIO_MEK_CHESTPLATE.get(), SuitChargeModule.NUCLEAR));
                         output.accept(AioMekArmorItem.createChargedStack(ModItems.AIO_MEK_LEGGINGS.get(), SuitChargeModule.STANDARD));
                         output.accept(AioMekArmorItem.createChargedStack(ModItems.AIO_MEK_BOOTS.get(), SuitChargeModule.STANDARD));
+                        output.accept(ModItems.AIO_MEK_SWORD.get());
+                        output.accept(AioMekSwordItem.createChargedStack(ModItems.AIO_MEK_SWORD.get()));
                         output.accept(ModItems.AIO_WORKBENCH.get());
                         for (var suitCard : ModItems.ALL_MEK_UPGRADE_CARDS) {
                             output.accept(suitCard.get());
                         }
+                        for (var swordChip : ModItems.ALL_SWORD_MODULE_CHIPS) {
+                            output.accept(swordChip.get());
+                        }
 
                         // Nuclear Fuel Rods
                         output.accept(ModItems.URANIUM_FUEL_ROD.get());
+                        output.accept(ModItems.REPROCESSED_URANIUM_ROD.get());
+                        output.accept(ModItems.MOX_FUEL_ROD.get());
+                        output.accept(ModItems.DEPLETED_URANIUM_ROD.get());
+                        output.accept(ModItems.NUCLEAR_WASTE.get());
+                        output.accept(ModItems.PLUTONIUM_PELLET.get());
+                        output.accept(ModItems.REPROCESSED_URANIUM_INGOT.get());
+                        output.accept(ModItems.ENRICHED_URANIUM_PELLET.get());
+                        output.accept(ModItems.DEPLETED_URANIUM_INGOT.get());
+                        output.accept(ModItems.VITRIFIED_WASTE_CANISTER_ITEM.get());
+                        output.accept(ModItems.SPENT_FUEL_CASK_ITEM.get());
+                        output.accept(ModItems.DECONTAMINATION_SCRUBBER_ITEM.get());
+                        output.accept(ModItems.GEIGER_COUNTER.get());
+                        output.accept(ModItems.RAD_AWAY_INJECTOR.get());
+                        output.accept(ModItems.RADIATION_SHIELDING_MODULE.get());
+                        output.accept(ModItems.HAZMAT_HELMET.get());
+                        output.accept(ModItems.HAZMAT_CHESTPLATE.get());
+                        output.accept(ModItems.HAZMAT_LEGGINGS.get());
+                        output.accept(ModItems.HAZMAT_BOOTS.get());
                         output.accept(ModItems.DEPLETED_URANIUM_ROD.get());
 
                         // Tiered Solar Panels, Nuclear Reactors & Charge Station Plates
@@ -288,6 +377,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.EMERALD_FLUID_TANK_ITEM.get());
                         output.accept(ModItems.DIAMOND_FLUID_TANK_ITEM.get());
                         output.accept(ModItems.NETHERITE_FLUID_TANK_ITEM.get());
+                        output.accept(ModItems.CREATIVE_FLUID_TANK_ITEM.get());
                         output.accept(ModItems.TANK_VALVE_ITEM.get());
                         output.accept(ModItems.FLUID_PIPE_ITEM.get());
                         output.accept(ModItems.ITEM_PIPE_ITEM.get());
@@ -314,6 +404,13 @@ public class ModCreativeTabs {
                         output.accept(ModItems.REACTOR_GLASS_ITEM.get());
                         output.accept(ModItems.GRAPHITE_MODERATOR_ITEM.get());
                         output.accept(ModItems.REACTOR_PORT_ITEM.get());
+                        output.accept(ModItems.REACTOR_STEAM_PORT_ITEM.get());
+                        output.accept(ModItems.STEAM_TURBINE_CONTROLLER_ITEM.get());
+                        output.accept(ModItems.STEAM_TURBINE_PORT_ITEM.get());
+                        output.accept(ModItems.TURBINE_CASING_ITEM.get());
+                        output.accept(ModItems.TURBINE_GLASS_ITEM.get());
+                        output.accept(ModItems.TURBINE_ROTOR_BLADE_ITEM.get());
+                        output.accept(ModItems.TURBINE_COPPER_COIL_ITEM.get());
                         output.accept(ModItems.REACTOR_FUEL_ROD_ITEM.get());
                         output.accept(ModItems.REACTOR_CONTROL_ROD_ITEM.get());
                         output.accept(ModItems.REACTOR_COPPER_BUSBAR_ITEM.get());

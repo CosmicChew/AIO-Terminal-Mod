@@ -1,0 +1,10 @@
+{
+  "type": "aioterminalmod:crushing",
+  "ingredient": "#c:raw_materials/copper",
+  "result": {
+    "count": 2,
+    "id": "aioterminalmod:copper_dust"
+  },
+  "processing_time": 100,
+  "pressure_cost": 20
+}

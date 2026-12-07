@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "facing=north,formed=false": { "model": "aioterminalmod:block/reactor_port" },
+    "facing=south,formed=false": { "model": "aioterminalmod:block/reactor_port", "y": 180 },
+    "facing=west,formed=false":  { "model": "aioterminalmod:block/reactor_port", "y": 270 },
+    "facing=east,formed=false":  { "model": "aioterminalmod:block/reactor_port", "y": 90 },
+    "facing=north,formed=true":  { "model": "aioterminalmod:block/reactor_port_formed" },
+    "facing=south,formed=true":  { "model": "aioterminalmod:block/reactor_port_formed", "y": 180 },
+    "facing=west,formed=true":   { "model": "aioterminalmod:block/reactor_port_formed", "y": 270 },
+    "facing=east,formed=true":   { "model": "aioterminalmod:block/reactor_port_formed", "y": 90 }
+  }
+}

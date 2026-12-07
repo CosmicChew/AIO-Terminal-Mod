@@ -1,0 +1,1 @@
+{ "type": "aioterminalmod:alloy_smelting", "ingredients": [ { "ingredient": "aioterminalmod:aio_palladium_dust", "count": 1 }, { "ingredient": "aioterminalmod:graphite_dust", "count": 1 } ], "result": { "id": "aioterminalmod:aio_palladium_ingot", "count": 1 }, "processing_time": 120, "energy": 3200, "min_tier": 1 }

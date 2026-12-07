@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "#aioterminalmod:needs_tungsten_drill",
+    "#aioterminalmod:needs_diamond_drill"
+  ]
+}

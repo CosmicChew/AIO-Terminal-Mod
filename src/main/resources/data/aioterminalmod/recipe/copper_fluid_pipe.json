@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["PPP","CBC","PPP"],"key":{"P":"#c:plates/bronze","C":"aioterminalmod:fluid_pipe","B":"#c:plates/brass"},"result":{"id":"aioterminalmod:copper_fluid_pipe","count":8}}

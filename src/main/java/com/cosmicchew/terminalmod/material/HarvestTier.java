@@ -12,10 +12,10 @@ public enum HarvestTier {
     STONE("minecraft", "needs_stone_tool"),
     IRON("minecraft", "needs_iron_tool"),
     DIAMOND("minecraft", "needs_diamond_tool"),
-    NETHERITE("terminalmod", "needs_netherite_tool"),
-    TITANIUM_DRILL("terminalmod", "needs_titanium_drill"),
-    TUNGSTEN_DRILL("terminalmod", "needs_tungsten_drill"),
-    DIAMOND_DRILL("terminalmod", "needs_diamond_drill");
+    NETHERITE("aioterminalmod", "needs_netherite_tool"),
+    TITANIUM_DRILL("aioterminalmod", "needs_titanium_drill"),
+    TUNGSTEN_DRILL("aioterminalmod", "needs_tungsten_drill"),
+    DIAMOND_DRILL("aioterminalmod", "needs_diamond_drill");
 
     private final String namespace;
     private final String path;

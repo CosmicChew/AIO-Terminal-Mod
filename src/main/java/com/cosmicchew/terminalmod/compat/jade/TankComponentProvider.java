@@ -43,22 +43,36 @@ public enum TankComponentProvider implements IBlockComponentProvider {
             String fluidName = fluidId != null ? fluidId.getPath().replace('_', ' ') : "Fluid";
             fluidName = capitalize(fluidName);
 
-            int pct = capacity > 0 ? (int) Math.min(100, (amount * 100L) / capacity) : 0;
             tooltip.add(Component.literal("Fluid: ")
                     .withStyle(ChatFormatting.GRAY)
                     .append(Component.literal(fluidName).withStyle(ChatFormatting.AQUA)));
 
-            tooltip.add(Component.literal("Stored: ")
-                    .withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(formatNumber(amount) + " / " + formatNumber(capacity) + " mB (" + pct + "%)")
-                            .withStyle(ChatFormatting.WHITE)));
+            if (ctrl.isCreative()) {
+                tooltip.add(Component.literal("Stored: ")
+                        .withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal("Creative (Infinite)")
+                                .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
+            } else {
+                int pct = capacity > 0 ? (int) Math.min(100, (amount * 100L) / capacity) : 0;
+                tooltip.add(Component.literal("Stored: ")
+                        .withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal(formatNumber(amount) + " / " + formatNumber(capacity) + " mB (" + pct + "%)")
+                                .withStyle(ChatFormatting.WHITE)));
+            }
         } else {
             tooltip.add(Component.literal("Fluid: ")
                     .withStyle(ChatFormatting.GRAY)
                     .append(Component.literal("Empty").withStyle(ChatFormatting.DARK_GRAY)));
-            tooltip.add(Component.literal("Capacity: ")
-                    .withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(formatNumber(capacity) + " mB").withStyle(ChatFormatting.WHITE)));
+            if (ctrl.isCreative()) {
+                tooltip.add(Component.literal("Capacity: ")
+                        .withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal("Creative (Infinite)")
+                                .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
+            } else {
+                tooltip.add(Component.literal("Capacity: ")
+                        .withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal(formatNumber(capacity) + " mB").withStyle(ChatFormatting.WHITE)));
+            }
         }
 
         int w = ctrl.getMultiblockWidth();

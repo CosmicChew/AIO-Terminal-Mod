@@ -1,0 +1,19 @@
+{
+    "type":  "minecraft:crafting_shaped",
+    "category":  "equipment",
+    "key":  {
+                "C":  "aioterminalmod:basic_chip",
+                "T":  "#c:plates/titanium",
+                "S":  "aioterminalmod:micro_servo",
+                "R":  "minecraft:sugar"
+            },
+    "pattern":  [
+                    "TRT",
+                    "SCS",
+                    "TRT"
+                ],
+    "result":  {
+                   "id":  "aioterminalmod:speed_card",
+                   "count":  1
+               }
+}

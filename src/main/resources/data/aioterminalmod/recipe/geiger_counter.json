@@ -1,0 +1,6 @@
+﻿{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [ "IGI", "IRI", "CCC" ],
+  "key": { "I": "aioterminalmod:steel_ingot", "G": "minecraft:glass_pane", "R": "minecraft:redstone", "C": "aioterminalmod:copper_wire" },
+  "result": { "id": "aioterminalmod:geiger_counter", "count": 1 }
+}

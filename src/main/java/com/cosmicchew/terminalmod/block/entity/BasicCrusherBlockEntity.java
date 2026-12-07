@@ -8,10 +8,14 @@ import com.cosmicchew.terminalmod.recipe.CrushingRecipe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.MenuProvider;
@@ -29,6 +33,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.FuelValues;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -43,7 +48,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Optional;
 
 public class BasicCrusherBlockEntity extends BlockEntity implements MenuProvider, WorldlyContainer {
-    private static final net.minecraft.tags.TagKey<net.minecraft.world.level.material.Fluid> WATER_TAG = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.FLUID, net.minecraft.resources.Identifier.fromNamespaceAndPath("c", "water"));
+    private static final TagKey<Fluid> WATER_TAG = TagKey.create(Registries.FLUID, Identifier.fromNamespaceAndPath("c", "water"));
 
     public static final int SLOT_INPUT = 0;
     public static final int SLOT_OUTPUT = 1;
@@ -152,7 +157,7 @@ public class BasicCrusherBlockEntity extends BlockEntity implements MenuProvider
     }
 
     public void openMenu(Player player) {
-        if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+        if (player instanceof ServerPlayer sp) {
             sp.openMenu(this, buffer -> {
                 CompoundTag tag = new CompoundTag();
                 tag.putLong("BlockPos", getBlockPos().asLong());
@@ -437,7 +442,7 @@ public class BasicCrusherBlockEntity extends BlockEntity implements MenuProvider
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.terminalmod.basic_crusher");
+        return Component.translatable("block.aioterminalmod.basic_crusher");
     }
 
     @Nullable

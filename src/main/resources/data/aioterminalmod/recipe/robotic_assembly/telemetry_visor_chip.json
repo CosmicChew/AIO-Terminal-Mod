@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:robotic_assembly",
+  "ingredients": [
+    { "ingredient": "aioterminalmod:optical_lidar_sensor", "count": 1 },
+    { "ingredient": "aioterminalmod:positronic_logic_core", "count": 1 },
+    { "ingredient": "aioterminalmod:basic_chip", "count": 2 },
+    { "ingredient": "#c:gems/sapphire", "count": 2 }
+  ],
+  "result": { "id": "aioterminalmod:telemetry_visor_chip", "count": 1 },
+  "processing_time": 180,
+  "energy": 30000
+}

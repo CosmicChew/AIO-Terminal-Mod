@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "minecraft:stone",
+    "E": "#c:storage_blocks/redstone",
+    "I": "#c:ingots/iron",
+    "T": "#c:gems/emerald",
+    "R": "#c:dusts/redstone",
+    "C": "minecraft:clay_ball",
+    "L": "minecraft:leather"
+  },
+  "pattern": [
+    "SES",
+    "ITR",
+    "CLC"
+  ],
+  "result": {
+    "id": "aioterminalmod:emerald_power_drive"
+  }
+}

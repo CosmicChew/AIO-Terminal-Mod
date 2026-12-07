@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:liquid_mixing",
+  "fluid_inputs": [
+    { "ingredient": "#c:water", "amount": 1000 }
+  ],
+  "item_inputs": [
+    { "ingredient": "#aioterminalmod:sulfur_sources", "count": 2 }
+  ],
+  "fluid_output": { "id": "aioterminalmod:sulfuric_acid", "amount": 1000 },
+  "processing_time": 120,
+  "energy": 2400
+}

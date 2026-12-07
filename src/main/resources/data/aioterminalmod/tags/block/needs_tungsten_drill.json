@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "aioterminalmod:corundum_ore",
+    "aioterminalmod:deepslate_corundum_ore",
+    "aioterminalmod:kimberlite_ore",
+    "aioterminalmod:deepslate_kimberlite_ore"
+  ]
+}

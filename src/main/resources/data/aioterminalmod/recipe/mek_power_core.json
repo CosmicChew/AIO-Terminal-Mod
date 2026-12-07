@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "E": "#c:ingots/electrum",
+    "W": "#c:plates/tungsten_carbide",
+    "S": "aioterminalmod:silicon_wafer",
+    "D": "#c:gems/industrial_diamond"
+  },
+  "pattern": [
+    "WEW",
+    "SDS",
+    "WEW"
+  ],
+  "result": { "id": "aioterminalmod:mek_power_core", "count": 1 }
+}

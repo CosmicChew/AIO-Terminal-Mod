@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "#c:storage_blocks/gold",
+    "B": "minecraft:blaze_rod",
+    "C": "minecraft:comparator",
+    "L": "minecraft:glowstone",
+    "X": "aioterminalmod:iron_generator"
+  },
+  "pattern": [
+    "GBG",
+    "CXC",
+    "GLG"
+  ],
+  "result": {
+    "id": "aioterminalmod:gold_generator"
+  }
+}

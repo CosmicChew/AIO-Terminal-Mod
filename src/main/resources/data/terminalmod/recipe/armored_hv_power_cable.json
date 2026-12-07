@@ -1,1 +1,0 @@
-{"type":"minecraft:crafting_shaped","category":"misc","pattern":["STS","CGC","STS"],"key":{"S":"#c:plates/steel","T":"#c:plates/titanium","C":"terminalmod:jacketed_power_cable","G":"#c:plates/silver"},"result":{"id":"terminalmod:armored_hv_power_cable","count":8}}

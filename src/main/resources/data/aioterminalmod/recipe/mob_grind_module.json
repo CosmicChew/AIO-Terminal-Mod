@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "aioterminalmod:basic_chip",
+    "C": "aioterminalmod:empty_canister",
+    "R": "minecraft:redstone",
+    "T": "#c:ingots/tin",
+    "D": "minecraft:diamond"
+  },
+  "pattern": [
+    "RTR",
+    "CBD",
+    "RTR"
+  ],
+  "result": {
+    "count": 1,
+    "id": "aioterminalmod:mob_grind_module"
+  }
+}

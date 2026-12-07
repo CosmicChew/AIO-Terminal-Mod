@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "facing=north,lit=false": { "model": "aioterminalmod:block/gold_generator" },
+    "facing=east,lit=false":  { "model": "aioterminalmod:block/gold_generator", "y": 90 },
+    "facing=south,lit=false": { "model": "aioterminalmod:block/gold_generator", "y": 180 },
+    "facing=west,lit=false":  { "model": "aioterminalmod:block/gold_generator", "y": 270 },
+    "facing=north,lit=true":  { "model": "aioterminalmod:block/gold_generator_on" },
+    "facing=east,lit=true":   { "model": "aioterminalmod:block/gold_generator_on", "y": 90 },
+    "facing=south,lit=true":  { "model": "aioterminalmod:block/gold_generator_on", "y": 180 },
+    "facing=west,lit=true":   { "model": "aioterminalmod:block/gold_generator_on", "y": 270 }
+  }
+}

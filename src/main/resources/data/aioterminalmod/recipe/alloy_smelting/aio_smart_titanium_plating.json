@@ -1,0 +1,1 @@
+{ "type": "aioterminalmod:alloy_smelting", "ingredients": [ { "ingredient": "#c:plates/titanium", "count": 2 }, { "ingredient": "aioterminalmod:polycarbonate_plate", "count": 1 } ], "result": { "id": "aioterminalmod:aio_smart_titanium_plating", "count": 2 }, "processing_time": 140, "energy": 6000, "min_tier": 1 }

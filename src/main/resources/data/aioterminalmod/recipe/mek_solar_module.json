@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "M": "aioterminalmod:elite_solar_panel",
+    "E": "#c:ingots/electrum",
+    "W": "aioterminalmod:silicon_wafer",
+    "P": "aioterminalmod:polycarbonate_plate"
+  },
+  "pattern": [
+    "PWP",
+    "EME",
+    "PWP"
+  ],
+  "result": { "id": "aioterminalmod:mek_solar_module", "count": 1 }
+}

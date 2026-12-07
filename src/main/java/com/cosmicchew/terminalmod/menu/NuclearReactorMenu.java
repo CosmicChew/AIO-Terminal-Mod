@@ -20,8 +20,9 @@ import org.jetbrains.annotations.Nullable;
 public class NuclearReactorMenu extends AbstractContainerMenu {
     public static final int SLOT_FUEL = 0;
     public static final int SLOT_DEPLETED = 1;
-    public static final int INV_START = 2;
-    public static final int INV_END = 38;
+    public static final int SLOT_WASTE = 2;
+    public static final int INV_START = 3;
+    public static final int INV_END = 39;
 
     private final Container container;
     private final ContainerData data;
@@ -60,10 +61,16 @@ public class NuclearReactorMenu extends AbstractContainerMenu {
         this.addSlot(new Slot(container, SLOT_FUEL, 54, 35) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return stack.is(ModItems.URANIUM_FUEL_ROD.get());
+                return NuclearReactorBlockEntity.isValidFuelRod(stack);
             }
         });
-        this.addSlot(new Slot(container, SLOT_DEPLETED, 116, 35) {
+        this.addSlot(new Slot(container, SLOT_DEPLETED, 112, 35) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return false;
+            }
+        });
+        this.addSlot(new Slot(container, SLOT_WASTE, 132, 35) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return false;
@@ -86,6 +93,14 @@ public class NuclearReactorMenu extends AbstractContainerMenu {
     public boolean clickMenuButton(Player player, int id) {
         if (id == 0 && serverReactor != null) {
             serverReactor.cycleRedstoneMode();
+            return true;
+        }
+        if (id == 1 && serverReactor != null) {
+            serverReactor.cycleScramMode();
+            return true;
+        }
+        if (id == 2 && serverReactor != null) {
+            serverReactor.toggleScram();
             return true;
         }
         return false;
@@ -111,6 +126,8 @@ public class NuclearReactorMenu extends AbstractContainerMenu {
 
     public int getStatus() { return data.get(10); }
     public int getRedstoneMode() { return data.get(11); }
+    public int getScramMode() { return data.get(15); }
+    public boolean isScrammed() { return data.get(16) != 0; }
     public MachineTier getTier() { return MachineTier.byIndex(data.get(12)); }
 
     @Override

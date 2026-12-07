@@ -1,0 +1,1 @@
+{ "parent": "minecraft:block/cube_all", "textures": { "all": "aioterminalmod:block/aio_orbital_space_elevator_controller" } }

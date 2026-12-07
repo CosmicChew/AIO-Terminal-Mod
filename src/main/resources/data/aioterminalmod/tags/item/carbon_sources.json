@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "aioterminalmod:graphite_dust",
+    "minecraft:coal",
+    {
+      "id": "#c:dusts/coal",
+      "required": false
+    }
+  ]
+}

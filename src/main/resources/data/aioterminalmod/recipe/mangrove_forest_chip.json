@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "minecraft:mangrove_propagule",
+    "D": "minecraft:diamond_axe",
+    "A": "minecraft:shears",
+    "P": "minecraft:paper",
+    "C": "aioterminalmod:basic_chip"
+  },
+  "pattern": [
+    "SDA",
+    "PCP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "aioterminalmod:mangrove_forest_chip"
+  }
+}

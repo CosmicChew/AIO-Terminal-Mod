@@ -1,0 +1,14 @@
+﻿{
+  "parent": "minecraft:block/cube",
+  "render_type": "translucent",
+  "textures": {
+    "particle": "aioterminalmod:block/creative_fluid_tank_side",
+    "up": "aioterminalmod:block/creative_fluid_tank_top",
+    "down": "aioterminalmod:block/creative_fluid_tank_top",
+    "north": "aioterminalmod:block/creative_fluid_tank_side",
+    "south": "aioterminalmod:block/creative_fluid_tank_side",
+    "east": "aioterminalmod:block/creative_fluid_tank_side",
+    "west": "aioterminalmod:block/creative_fluid_tank_side"
+  }
+}
+

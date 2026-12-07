@@ -1,0 +1,12 @@
+﻿{
+  "variants": {
+    "facing=north,formed=false": { "model": "aioterminalmod:block/steam_turbine_port" },
+    "facing=east,formed=false":  { "model": "aioterminalmod:block/steam_turbine_port", "y": 90 },
+    "facing=south,formed=false": { "model": "aioterminalmod:block/steam_turbine_port", "y": 180 },
+    "facing=west,formed=false":  { "model": "aioterminalmod:block/steam_turbine_port", "y": 270 },
+    "facing=north,formed=true":  { "model": "aioterminalmod:block/steam_turbine_port_formed" },
+    "facing=east,formed=true":   { "model": "aioterminalmod:block/steam_turbine_port_formed", "y": 90 },
+    "facing=south,formed=true":  { "model": "aioterminalmod:block/steam_turbine_port_formed", "y": 180 },
+    "facing=west,formed=true":   { "model": "aioterminalmod:block/steam_turbine_port_formed", "y": 270 }
+  }
+}

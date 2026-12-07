@@ -1,0 +1,9 @@
+{
+  "type": "aioterminalmod:centrifuging",
+  "item_input": { "ingredient": "aioterminalmod:raw_silk", "count": 2 },
+  "item_outputs": [
+    { "item": { "id": "aioterminalmod:silk_thread", "count": 4 }, "chance": 1.0 }
+  ],
+  "processing_time": 100,
+  "energy": 2000
+}

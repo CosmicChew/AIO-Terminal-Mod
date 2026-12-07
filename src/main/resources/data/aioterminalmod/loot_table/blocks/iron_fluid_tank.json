@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "functions": [
+            {
+              "function": "minecraft:copy_components",
+              "include": [
+                "aioterminalmod:stored_fluid",
+                "minecraft:custom_data"
+              ],
+              "source": "block_entity"
+            }
+          ],
+          "name": "aioterminalmod:iron_fluid_tank"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "aioterminalmod:blocks/iron_fluid_tank"
+}

@@ -25,7 +25,9 @@ import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 /**
  * 4-piece FE-powered AIO Mek Suit armor item.
@@ -136,10 +138,14 @@ public class AioMekArmorItem extends Item {
         int sonar = (filteredInstalled & MekSuitUpgrade.SONAR_PULSE.bit()) != 0
                 ? raw.sonarMode()
                 : SonarPulseMode.OFF.ordinal();
-        if (filteredInstalled == raw.installedMask() && filteredEnabled == raw.enabledMask() && sonar == raw.sonarMode()) {
+        int telemetryMode = (filteredInstalled & MekSuitUpgrade.TELEMETRY_VISOR.bit()) != 0
+                ? raw.telemetryTargetMode()
+                : TelemetryTargetMode.ALL.ordinal();
+        if (filteredInstalled == raw.installedMask() && filteredEnabled == raw.enabledMask()
+                && sonar == raw.sonarMode() && telemetryMode == raw.telemetryTargetMode()) {
             return raw;
         }
-        return new MekSuitUpgradeData(filteredInstalled, filteredEnabled, raw.speedLevel(), sonar, raw.flightSpeedLevel());
+        return new MekSuitUpgradeData(filteredInstalled, filteredEnabled, raw.speedLevel(), sonar, raw.flightSpeedLevel(), telemetryMode);
     }
 
     public static void setUpgradeData(ItemStack stack, MekSuitUpgradeData data) {
@@ -154,8 +160,11 @@ public class AioMekArmorItem extends Item {
         int sonar = (filteredInstalled & MekSuitUpgrade.SONAR_PULSE.bit()) != 0
                 ? data.sonarMode()
                 : SonarPulseMode.OFF.ordinal();
+        int telemetryMode = (filteredInstalled & MekSuitUpgrade.TELEMETRY_VISOR.bit()) != 0
+                ? data.telemetryTargetMode()
+                : TelemetryTargetMode.ALL.ordinal();
         stack.set(ModDataComponents.MEK_SUIT_UPGRADES.get(),
-                new MekSuitUpgradeData(filteredInstalled, filteredEnabled, data.speedLevel(), sonar, data.flightSpeedLevel()));
+                new MekSuitUpgradeData(filteredInstalled, filteredEnabled, data.speedLevel(), sonar, data.flightSpeedLevel(), telemetryMode));
     }
 
     /**
@@ -170,6 +179,8 @@ public class AioMekArmorItem extends Item {
         boolean foundSonar = false;
         int flightSpeedLevel = MekSuitUpgradeData.DEFAULT_FLIGHT_SPEED;
         boolean foundFlightSpeed = false;
+        int telemetryTargetMode = TelemetryTargetMode.ALL.ordinal();
+        boolean foundTelemetry = false;
         for (EquipmentSlot slot : ARMOR_SLOTS) {
             ItemStack stack = player.getItemBySlot(slot);
             if (stack.getItem() instanceof AioMekArmorItem) {
@@ -188,19 +199,45 @@ public class AioMekArmorItem extends Item {
                     flightSpeedLevel = data.flightSpeedLevel();
                     foundFlightSpeed = true;
                 }
+                if (!foundTelemetry && data.isInstalled(MekSuitUpgrade.TELEMETRY_VISOR)) {
+                    telemetryTargetMode = data.telemetryTargetMode();
+                    foundTelemetry = true;
+                }
             }
         }
-        return new MekSuitUpgradeData(installed, enabled, speedLevel, sonarMode, flightSpeedLevel);
+        return new MekSuitUpgradeData(installed, enabled, speedLevel, sonarMode, flightSpeedLevel, telemetryTargetMode);
+    }
+
+    private static <T> T findInstalledUpgradeValue(Player player, MekSuitUpgrade upgrade, T defaultValue, Function<MekSuitUpgradeData, T> extractor) {
+        for (EquipmentSlot slot : ARMOR_SLOTS) {
+            ItemStack stack = player.getItemBySlot(slot);
+            if (stack.getItem() instanceof AioMekArmorItem) {
+                MekSuitUpgradeData data = getUpgradeData(stack);
+                if (data.isInstalled(upgrade)) {
+                    return extractor.apply(data);
+                }
+            }
+        }
+        return defaultValue;
+    }
+
+    private static boolean updateInstalledUpgrade(Player player, MekSuitUpgrade upgrade, UnaryOperator<MekSuitUpgradeData> updater) {
+        boolean updated = false;
+        for (EquipmentSlot slot : ARMOR_SLOTS) {
+            ItemStack stack = player.getItemBySlot(slot);
+            if (stack.getItem() instanceof AioMekArmorItem) {
+                MekSuitUpgradeData data = getUpgradeData(stack);
+                if (data.isInstalled(upgrade)) {
+                    setUpgradeData(stack, updater.apply(data));
+                    updated = true;
+                }
+            }
+        }
+        return updated;
     }
 
     public static boolean isUpgradeInstalled(Player player, MekSuitUpgrade upgrade) {
-        for (EquipmentSlot slot : ARMOR_SLOTS) {
-            ItemStack stack = player.getItemBySlot(slot);
-            if (stack.getItem() instanceof AioMekArmorItem && getUpgradeData(stack).isInstalled(upgrade)) {
-                return true;
-            }
-        }
-        return false;
+        return findInstalledUpgradeValue(player, upgrade, false, data -> true);
     }
 
     public static boolean isUpgradeEnabledInSlot(Player player, EquipmentSlot slot, MekSuitUpgrade upgrade) {
@@ -209,114 +246,44 @@ public class AioMekArmorItem extends Item {
     }
 
     public static boolean isUpgradeEnabled(Player player, MekSuitUpgrade upgrade) {
-        for (EquipmentSlot slot : ARMOR_SLOTS) {
-            ItemStack stack = player.getItemBySlot(slot);
-            if (stack.getItem() instanceof AioMekArmorItem && getUpgradeData(stack).isEnabled(upgrade)) {
-                return true;
-            }
-        }
-        return false;
+        return findInstalledUpgradeValue(player, upgrade, false, data -> data.isEnabled(upgrade));
     }
 
     public static int getSuitSpeedLevel(Player player) {
-        for (EquipmentSlot slot : ARMOR_SLOTS) {
-            ItemStack stack = player.getItemBySlot(slot);
-            if (stack.getItem() instanceof AioMekArmorItem) {
-                MekSuitUpgradeData data = getUpgradeData(stack);
-                if (data.isInstalled(MekSuitUpgrade.SPEED)) {
-                    return data.speedLevel();
-                }
-            }
-        }
-        return MekSuitUpgradeData.DEFAULT_SPEED;
+        return findInstalledUpgradeValue(player, MekSuitUpgrade.SPEED, MekSuitUpgradeData.DEFAULT_SPEED, MekSuitUpgradeData::speedLevel);
     }
 
     public static boolean toggleSuitUpgrade(Player player, MekSuitUpgrade upgrade) {
-        boolean currentlyEnabled = isUpgradeEnabled(player, upgrade);
-        boolean nextEnabled = !currentlyEnabled;
-        boolean updated = false;
-        for (EquipmentSlot slot : ARMOR_SLOTS) {
-            ItemStack stack = player.getItemBySlot(slot);
-            if (stack.getItem() instanceof AioMekArmorItem) {
-                MekSuitUpgradeData data = getUpgradeData(stack);
-                if (data.isInstalled(upgrade)) {
-                    setUpgradeData(stack, data.withEnabled(upgrade, nextEnabled));
-                    updated = true;
-                }
-            }
-        }
-        return updated;
+        boolean nextEnabled = !isUpgradeEnabled(player, upgrade);
+        return updateInstalledUpgrade(player, upgrade, data -> data.withEnabled(upgrade, nextEnabled));
     }
 
     public static boolean setSuitSpeedLevel(Player player, int level) {
-        boolean updated = false;
-        for (EquipmentSlot slot : ARMOR_SLOTS) {
-            ItemStack stack = player.getItemBySlot(slot);
-            if (stack.getItem() instanceof AioMekArmorItem) {
-                MekSuitUpgradeData data = getUpgradeData(stack);
-                if (data.isInstalled(MekSuitUpgrade.SPEED)) {
-                    setUpgradeData(stack, data.withSpeedLevel(level));
-                    updated = true;
-                }
-            }
-        }
-        return updated;
+        return updateInstalledUpgrade(player, MekSuitUpgrade.SPEED, data -> data.withSpeedLevel(level));
     }
 
     public static int getSuitFlightSpeedLevel(Player player) {
-        for (EquipmentSlot slot : ARMOR_SLOTS) {
-            ItemStack stack = player.getItemBySlot(slot);
-            if (stack.getItem() instanceof AioMekArmorItem) {
-                MekSuitUpgradeData data = getUpgradeData(stack);
-                if (data.isInstalled(MekSuitUpgrade.CREATIVE_FLIGHT)) {
-                    return data.flightSpeedLevel();
-                }
-            }
-        }
-        return MekSuitUpgradeData.DEFAULT_FLIGHT_SPEED;
+        return findInstalledUpgradeValue(player, MekSuitUpgrade.CREATIVE_FLIGHT, MekSuitUpgradeData.DEFAULT_FLIGHT_SPEED, MekSuitUpgradeData::flightSpeedLevel);
     }
 
     public static boolean setSuitFlightSpeedLevel(Player player, int level) {
-        boolean updated = false;
-        for (EquipmentSlot slot : ARMOR_SLOTS) {
-            ItemStack stack = player.getItemBySlot(slot);
-            if (stack.getItem() instanceof AioMekArmorItem) {
-                MekSuitUpgradeData data = getUpgradeData(stack);
-                if (data.isInstalled(MekSuitUpgrade.CREATIVE_FLIGHT)) {
-                    setUpgradeData(stack, data.withFlightSpeedLevel(level));
-                    updated = true;
-                }
-            }
-        }
-        return updated;
+        return updateInstalledUpgrade(player, MekSuitUpgrade.CREATIVE_FLIGHT, data -> data.withFlightSpeedLevel(level));
     }
 
     public static SonarPulseMode getSonarPulseMode(Player player) {
-        for (EquipmentSlot slot : ARMOR_SLOTS) {
-            ItemStack stack = player.getItemBySlot(slot);
-            if (stack.getItem() instanceof AioMekArmorItem) {
-                MekSuitUpgradeData data = getUpgradeData(stack);
-                if (data.isInstalled(MekSuitUpgrade.SONAR_PULSE)) {
-                    return data.getSonarPulseMode();
-                }
-            }
-        }
-        return SonarPulseMode.OFF;
+        return findInstalledUpgradeValue(player, MekSuitUpgrade.SONAR_PULSE, SonarPulseMode.OFF, MekSuitUpgradeData::getSonarPulseMode);
     }
 
     public static boolean setSonarPulseMode(Player player, SonarPulseMode mode) {
-        boolean updated = false;
-        for (EquipmentSlot slot : ARMOR_SLOTS) {
-            ItemStack stack = player.getItemBySlot(slot);
-            if (stack.getItem() instanceof AioMekArmorItem) {
-                MekSuitUpgradeData data = getUpgradeData(stack);
-                if (data.isInstalled(MekSuitUpgrade.SONAR_PULSE)) {
-                    setUpgradeData(stack, data.withSonarPulseMode(mode));
-                    updated = true;
-                }
-            }
-        }
-        return updated;
+        return updateInstalledUpgrade(player, MekSuitUpgrade.SONAR_PULSE, data -> data.withSonarPulseMode(mode));
+    }
+
+    public static TelemetryTargetMode getTelemetryTargetMode(Player player) {
+        return findInstalledUpgradeValue(player, MekSuitUpgrade.TELEMETRY_VISOR, TelemetryTargetMode.ALL, MekSuitUpgradeData::getTelemetryTargetMode);
+    }
+
+    public static boolean setTelemetryTargetMode(Player player, TelemetryTargetMode mode) {
+        return updateInstalledUpgrade(player, MekSuitUpgrade.TELEMETRY_VISOR, data -> data.withTelemetryTargetMode(mode));
     }
 
     public static ItemStack createChargedStack(AioMekArmorItem item, SuitChargeModule module) {
@@ -346,6 +313,44 @@ public class AioMekArmorItem extends Item {
             }
         }
         return total;
+    }
+
+    /**
+     * Returns the percentage (0..100) of total FE across equipped AIO Mek Suit armor pieces,
+     * or -1 if the player is not wearing any AIO Mek Suit armor pieces.
+     */
+    public static int getSuitEnergyPercent(Player player) {
+        long total = 0L;
+        long maxTotal = 0L;
+        int pieces = 0;
+        for (EquipmentSlot slot : ARMOR_SLOTS) {
+            ItemStack stack = player.getItemBySlot(slot);
+            if (stack.getItem() instanceof AioMekArmorItem) {
+                total += getStoredEnergy(stack);
+                maxTotal += MAX_ENERGY;
+                pieces++;
+            }
+        }
+        if (pieces == 0 || maxTotal <= 0L) return -1;
+        return (int) Math.min(100L, (total * 100L) / maxTotal);
+    }
+
+    public static String resolveCrosshairTargetName(Player player, net.minecraft.world.level.Level level) {
+        if (player == null || level == null) return "";
+        net.minecraft.world.phys.HitResult hit = net.minecraft.world.entity.projectile.ProjectileUtil.getHitResultOnViewVector(
+                player, e -> !e.isSpectator() && e.isPickable(), 6.0
+        );
+        if (hit instanceof net.minecraft.world.phys.EntityHitResult ehr) {
+            return ehr.getEntity().getName().getString();
+        }
+        if (hit instanceof net.minecraft.world.phys.BlockHitResult bhr
+                && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            net.minecraft.world.level.block.state.BlockState st = level.getBlockState(bhr.getBlockPos());
+            if (!st.isAir()) {
+                return st.getBlock().getName().getString();
+            }
+        }
+        return "";
     }
 
     public static boolean isWearingFullPoweredSuit(Player player) {

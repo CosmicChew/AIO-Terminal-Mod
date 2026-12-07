@@ -1,1 +1,0 @@
-{"type":"minecraft:crafting_shaped","category":"misc","pattern":["PWP","LUL","PWP"],"key":{"P":"terminalmod:shielded_ehv_power_cable","W":"#c:plates/tungsten_carbide","L":"#c:plates/lithium","U":"terminalmod:armored_hv_universal_cable"},"result":{"id":"terminalmod:shielded_ehv_universal_cable","count":4}}

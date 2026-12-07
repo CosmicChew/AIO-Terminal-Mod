@@ -140,6 +140,15 @@ public class ModBlocks {
                     .noOcclusion()
     );
 
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.FluidTankBlock> CREATIVE_FLUID_TANK = BLOCKS.registerBlock(
+            "creative_fluid_tank",
+            p -> new com.cosmicchew.terminalmod.block.FluidTankBlock(p, com.cosmicchew.terminalmod.block.TankTier.CREATIVE),
+            p -> p.mapColor(MapColor.COLOR_MAGENTA)
+                    .strength(1.5F, 3600000.0F)
+                    .sound(SoundType.GLASS)
+                    .noOcclusion()
+    );
+
     public static final DeferredBlock<com.cosmicchew.terminalmod.block.FluidPipeBlock> FLUID_PIPE = BLOCKS.registerBlock(
             "fluid_pipe",
             com.cosmicchew.terminalmod.block.FluidPipeBlock::new,
@@ -654,21 +663,62 @@ public class ModBlocks {
     // Backwards-compatible aliases for Tin blocks (unified under MetalType.TIN)
         // Multiblock Nuclear Reactor Structural & Custom-Metric Components (3x3x3 to 18x18x18, fast-break, no tool req)
     public static final DeferredBlock<Block> REACTOR_CASING = BLOCKS.registerBlock(
-            "reactor_casing", Block::new,
+            "reactor_casing", com.cosmicchew.terminalmod.block.ReactorCasingBlock::new,
             p -> p.mapColor(MapColor.COLOR_GRAY).strength(1.0F, 24.0F).sound(SoundType.NETHERITE_BLOCK)
     );
     public static final DeferredBlock<Block> REACTOR_GLASS = BLOCKS.registerBlock(
-            "reactor_glass", Block::new,
+            "reactor_glass", com.cosmicchew.terminalmod.block.ReactorComponentBlock::new,
             p -> p.mapColor(MapColor.COLOR_LIGHT_GRAY).strength(1.0F, 16.0F).sound(SoundType.GLASS).noOcclusion()
     );
     public static final DeferredBlock<Block> GRAPHITE_MODERATOR = BLOCKS.registerBlock(
-            "graphite_moderator", Block::new,
+            "graphite_moderator", com.cosmicchew.terminalmod.block.ReactorComponentBlock::new,
             p -> p.mapColor(MapColor.COLOR_BLACK).strength(1.0F, 12.0F).sound(SoundType.STONE)
     );
     public static final DeferredBlock<com.cosmicchew.terminalmod.block.ReactorPortBlock> REACTOR_PORT = BLOCKS.registerBlock(
             "reactor_port", com.cosmicchew.terminalmod.block.ReactorPortBlock::new,
             p -> p.mapColor(MapColor.METAL).strength(1.0F, 24.0F).sound(SoundType.NETHERITE_BLOCK)
     );
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.ReactorSteamPortBlock> REACTOR_STEAM_PORT = BLOCKS.registerBlock(
+            "reactor_steam_port", com.cosmicchew.terminalmod.block.ReactorSteamPortBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(1.0F, 24.0F).sound(SoundType.NETHERITE_BLOCK)
+    );
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.SteamTurbineControllerBlock> STEAM_TURBINE_CONTROLLER = BLOCKS.registerBlock(
+            "steam_turbine_controller", com.cosmicchew.terminalmod.block.SteamTurbineControllerBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(1.0F, 24.0F).sound(SoundType.NETHERITE_BLOCK)
+    );
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.SteamTurbinePortBlock> STEAM_TURBINE_PORT = BLOCKS.registerBlock(
+            "steam_turbine_port", com.cosmicchew.terminalmod.block.SteamTurbinePortBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(1.0F, 24.0F).sound(SoundType.NETHERITE_BLOCK)
+    );
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.TurbineCasingBlock> TURBINE_CASING = BLOCKS.registerBlock(
+            "turbine_casing", com.cosmicchew.terminalmod.block.TurbineCasingBlock::new,
+            p -> p.mapColor(MapColor.COLOR_GRAY).strength(1.0F, 24.0F).sound(SoundType.NETHERITE_BLOCK)
+    );
+    public static final DeferredBlock<Block> TURBINE_GLASS = BLOCKS.registerBlock(
+            "turbine_glass", com.cosmicchew.terminalmod.block.TurbineComponentBlock::new,
+            p -> p.mapColor(MapColor.COLOR_LIGHT_GRAY).strength(1.0F, 16.0F).sound(SoundType.GLASS).noOcclusion()
+    );
+    public static final DeferredBlock<Block> TURBINE_ROTOR_BLADE = BLOCKS.registerBlock(
+            "turbine_rotor_blade", com.cosmicchew.terminalmod.block.TurbineComponentBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(1.0F, 16.0F).sound(SoundType.METAL).noOcclusion()
+    );
+    public static final DeferredBlock<Block> TURBINE_COPPER_COIL = BLOCKS.registerBlock(
+            "turbine_copper_coil", com.cosmicchew.terminalmod.block.TurbineComponentBlock::new,
+            p -> p.mapColor(MapColor.COLOR_ORANGE).strength(1.0F, 16.0F).sound(SoundType.COPPER)
+    );
+    public static final DeferredBlock<Block> VITRIFIED_WASTE_CANISTER = BLOCKS.registerBlock(
+            "vitrified_waste_canister", Block::new,
+            p -> p.mapColor(MapColor.COLOR_BLACK).strength(2.0F, 30.0F).sound(SoundType.NETHERITE_BLOCK)
+    );
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.SpentFuelCaskBlock> SPENT_FUEL_CASK = BLOCKS.registerBlock(
+            "spent_fuel_cask", com.cosmicchew.terminalmod.block.SpentFuelCaskBlock::new,
+            p -> p.mapColor(MapColor.COLOR_GRAY).strength(2.5F, 30.0F).sound(SoundType.NETHERITE_BLOCK)
+    );
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.DecontaminationScrubberBlock> DECONTAMINATION_SCRUBBER = BLOCKS.registerBlock(
+            "decontamination_scrubber", com.cosmicchew.terminalmod.block.DecontaminationScrubberBlock::new,
+            p -> p.mapColor(MapColor.COLOR_LIGHT_BLUE).strength(2.0F, 24.0F).sound(SoundType.METAL)
+    );
+
     public static final DeferredBlock<com.cosmicchew.terminalmod.block.ReactorFuelRodBlock> REACTOR_FUEL_ROD = BLOCKS.registerBlock(
             "reactor_fuel_rod", com.cosmicchew.terminalmod.block.ReactorFuelRodBlock::new,
             p -> p.mapColor(MapColor.COLOR_LIGHT_GREEN).strength(1.0F, 12.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 9)
@@ -683,11 +733,11 @@ public class ModBlocks {
     );
     // Multi-Tier Multiblock Capacitor & Transformer Bank (3x3x3 to 18x18x18, fast-break, no tool req)
     public static final DeferredBlock<Block> TRANSFORMER_CASING = BLOCKS.registerBlock(
-            "transformer_casing", Block::new,
+            "transformer_casing", p -> new com.cosmicchew.terminalmod.block.TransformerShellBlock(p),
             p -> p.mapColor(MapColor.METAL).strength(1.0F, 24.0F).sound(SoundType.NETHERITE_BLOCK)
     );
     public static final DeferredBlock<Block> TRANSFORMER_CORE = BLOCKS.registerBlock(
-            "transformer_core", Block::new,
+            "transformer_core", p -> new com.cosmicchew.terminalmod.block.TransformerShellBlock(p),
             p -> p.mapColor(MapColor.COLOR_ORANGE).strength(1.0F, 24.0F).sound(SoundType.COPPER)
     );
     public static final DeferredBlock<com.cosmicchew.terminalmod.block.TransformerBushingBlock> TRANSFORMER_BUSHING = BLOCKS.registerBlock(
@@ -718,4 +768,95 @@ public static final DeferredBlock<Block> TIN_ORE = METAL_ORES.get(MetalType.TIN)
     public static final DeferredBlock<Block> DEEPSLATE_TIN_ORE = DEEPSLATE_METAL_ORES.get(MetalType.TIN);
     public static final DeferredBlock<Block> RAW_TIN_BLOCK = RAW_METAL_BLOCKS.get(MetalType.TIN);
     public static final DeferredBlock<Block> TIN_BLOCK = METAL_BLOCKS.get(MetalType.TIN);
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.RoboticConstructorBlock> ROBOTIC_CONSTRUCTOR_WORKSTATION = BLOCKS.registerBlock(
+            "robotic_constructor_workstation",
+            com.cosmicchew.terminalmod.block.RoboticConstructorBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(2.5F, 24.0F).sound(SoundType.NETHERITE_BLOCK).noOcclusion()
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.SeismicThumperBlock> SEISMIC_THUMPER = BLOCKS.registerBlock(
+            "seismic_thumper",
+            com.cosmicchew.terminalmod.block.SeismicThumperBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(3.0F, 24.0F).sound(SoundType.NETHERITE_BLOCK).noOcclusion()
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.DirectionalCoreDrillBlock> DIRECTIONAL_CORE_DRILL = BLOCKS.registerBlock(
+            "directional_core_drill",
+            com.cosmicchew.terminalmod.block.DirectionalCoreDrillBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(3.0F, 24.0F).sound(SoundType.NETHERITE_BLOCK).noOcclusion()
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.MassDriverLauncherBlock> MASS_DRIVER_LAUNCHER = BLOCKS.registerBlock(
+            "mass_driver_launcher",
+            com.cosmicchew.terminalmod.block.MassDriverLauncherBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(3.0F, 24.0F).sound(SoundType.NETHERITE_BLOCK).noOcclusion()
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.MassDriverCatcherBlock> MASS_DRIVER_CATCHER = BLOCKS.registerBlock(
+            "mass_driver_catcher",
+            com.cosmicchew.terminalmod.block.MassDriverCatcherBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(3.0F, 24.0F).sound(SoundType.NETHERITE_BLOCK).noOcclusion()
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.IonosphericLightningSpireBlock> IONOSPHERIC_LIGHTNING_SPIRE = BLOCKS.registerBlock(
+            "ionospheric_lightning_spire",
+            com.cosmicchew.terminalmod.block.IonosphericLightningSpireBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(3.0F, 24.0F).sound(SoundType.COPPER).noOcclusion()
+    );
+
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.HolographicProjectorPylonBlock> HOLOGRAPHIC_PROJECTOR_PYLON = BLOCKS.registerBlock(
+            "holographic_projector_pylon",
+            com.cosmicchew.terminalmod.block.HolographicProjectorPylonBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(3.0F, 24.0F).sound(SoundType.NETHERITE_BLOCK).noOcclusion()
+    );
+
+    // AIO Orbital Space Elevator Multiblock & Orbital Unlock Blocks
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.AioSpaceElevatorControllerBlock> AIO_ORBITAL_SPACE_ELEVATOR_CONTROLLER = BLOCKS.registerBlock(
+            "aio_orbital_space_elevator_controller",
+            com.cosmicchew.terminalmod.block.AioSpaceElevatorControllerBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(4.0F, 48.0F).sound(SoundType.NETHERITE_BLOCK).noOcclusion()
+    );
+    public static final DeferredBlock<Block> AIO_REINFORCED_TITANIUM_TRUSS = BLOCKS.registerSimpleBlock(
+            "aio_reinforced_titanium_truss",
+            p -> p.mapColor(MapColor.METAL).strength(4.0F, 48.0F).sound(SoundType.NETHERITE_BLOCK)
+    );
+    public static final DeferredBlock<Block> AIO_CARBON_TETHER_CABLE_BLOCK = BLOCKS.registerSimpleBlock(
+            "aio_carbon_tether_cable_block",
+            p -> p.mapColor(MapColor.COLOR_BLACK).strength(4.0F, 48.0F).sound(SoundType.NETHERITE_BLOCK)
+    );
+    public static final DeferredBlock<Block> AIO_SUPERCONDUCTING_TETHER_CORE = BLOCKS.registerSimpleBlock(
+            "aio_superconducting_tether_core",
+            p -> p.mapColor(MapColor.COLOR_CYAN).strength(4.0F, 48.0F).sound(SoundType.NETHERITE_BLOCK).lightLevel(s -> 12)
+    );
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.AioElevatorPortBlock> AIO_ELEVATOR_INPUT_PORT = BLOCKS.registerBlock(
+            "aio_elevator_input_port",
+            com.cosmicchew.terminalmod.block.AioElevatorPortBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(4.0F, 48.0F).sound(SoundType.NETHERITE_BLOCK)
+    );
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.AioElevatorOutputPortBlock> AIO_ELEVATOR_OUTPUT_PORT = BLOCKS.registerBlock(
+            "aio_elevator_output_port",
+            com.cosmicchew.terminalmod.block.AioElevatorOutputPortBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(4.0F, 48.0F).sound(SoundType.NETHERITE_BLOCK)
+    );
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.AioElevatorPortBlock> AIO_HEAVY_WATER_COOLING_MANIFOLD = BLOCKS.registerBlock(
+            "aio_heavy_water_cooling_manifold",
+            com.cosmicchew.terminalmod.block.AioElevatorPortBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(4.0F, 48.0F).sound(SoundType.NETHERITE_BLOCK)
+    );
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.AioOrbitalSolarReceiverBlock> AIO_ORBITAL_SOLAR_RECEIVER = BLOCKS.registerBlock(
+            "aio_orbital_solar_receiver",
+            com.cosmicchew.terminalmod.block.AioOrbitalSolarReceiverBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(3.5F, 32.0F).sound(SoundType.NETHERITE_BLOCK).lightLevel(s -> 10)
+    );
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.AioOrbitalMatterFabricatorBlock> AIO_ORBITAL_MATTER_FABRICATOR = BLOCKS.registerBlock(
+            "aio_orbital_matter_fabricator",
+            com.cosmicchew.terminalmod.block.AioOrbitalMatterFabricatorBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(4.0F, 48.0F).sound(SoundType.NETHERITE_BLOCK).lightLevel(s -> 12)
+    );
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.AioBlueprintTableBlock> AIO_BLUEPRINT_TABLE = BLOCKS.registerBlock(
+            "aio_blueprint_table",
+            com.cosmicchew.terminalmod.block.AioBlueprintTableBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(3.0F, 24.0F).sound(SoundType.NETHERITE_BLOCK)
+    );
 }

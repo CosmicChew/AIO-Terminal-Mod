@@ -74,6 +74,17 @@ public class GuidebookScreen extends Screen {
     private boolean isDraggingScrollbar = false;
     private ItemStack bookIcon = ItemStack.EMPTY;
 
+    // 3D Multiblock Visualizer State
+    private static final int[] PREVIEW_SIZES = {3, 5, 7, 9, 11, 13, 15, 17, 18};
+    private int previewSizeIndex = 1; // Default 5x5x5
+    private int previewLayerFilter = 0; // 0 = All Layers, 1..size = Y layer
+    private float previewYaw = 35.0F;
+    private float previewPitch = 24.0F;
+    private float previewZoom = 1.0F;
+    private boolean isDragging3DPreview = false;
+    private int previewVpX, previewVpY, previewVpW, previewVpH;
+    private int previewCtrlY;
+
     // Recipes Chapter UI State
     private EditBox searchBox;
     private final List<ItemStack> allModItems = new ArrayList<>();
@@ -89,7 +100,7 @@ public class GuidebookScreen extends Screen {
     }
 
     public GuidebookScreen(@org.jspecify.annotations.Nullable Screen parentScreen) {
-        super(Component.translatable("gui.terminalmod.guidebook.title"));
+        super(Component.translatable("gui.aioterminalmod.guidebook.title"));
         this.parentScreen = parentScreen;
     }
 
@@ -141,7 +152,7 @@ public class GuidebookScreen extends Screen {
         int searchW = this.panelW - 16;
         int searchH = 14;
 
-        this.searchBox = new EditBox(this.font, searchX + 4, searchY + 3, searchW - 8, 10, Component.translatable("gui.terminalmod.guidebook.recipes.search_hint"));
+        this.searchBox = new EditBox(this.font, searchX + 4, searchY + 3, searchW - 8, 10, Component.translatable("gui.aioterminalmod.guidebook.recipes.search_hint"));
         this.searchBox.setBordered(false);
         this.searchBox.setTextColor(0xFF00E5FF);
         this.searchBox.setTextColorUneditable(0xFF7F8C8D);
@@ -165,7 +176,7 @@ public class GuidebookScreen extends Screen {
         this.allModItems.clear();
         for (Item item : BuiltInRegistries.ITEM) {
             Identifier id = BuiltInRegistries.ITEM.getKey(item);
-            if ("terminalmod".equals(id.getNamespace())) {
+            if ("aioterminalmod".equals(id.getNamespace())) {
                 this.allModItems.add(new ItemStack(item));
             }
         }
@@ -220,7 +231,7 @@ public class GuidebookScreen extends Screen {
 
         // Header book icon and title
         graphics.item(this.bookIcon, this.guiLeft + 6, this.guiTop + 5);
-        graphics.text(this.font, Component.translatable("gui.terminalmod.guidebook.title"), this.guiLeft + 26, this.guiTop + 9, 0xFF00E5FF, false);
+        graphics.text(this.font, Component.translatable("gui.aioterminalmod.guidebook.title"), this.guiLeft + 26, this.guiTop + 9, 0xFF00E5FF, false);
 
         // Close button '✕'
         int closeX = this.guiLeft + this.guiW - 20;
@@ -233,7 +244,7 @@ public class GuidebookScreen extends Screen {
         // 3. Left Sidebar (Chapter list with vertical scrolling support)
         graphics.fill(this.sideX, this.sideY, this.sideX + this.sideW, this.sideY + this.sideH, 0xFF11151D);
         drawOutline(graphics, this.sideX, this.sideY, this.sideW, this.sideH, 0xFF2A3446);
-        graphics.text(this.font, Component.translatable("gui.terminalmod.guidebook.chapters"), this.sideX + 8, this.sideY + 6, 0xFF7A8B9E, false);
+        graphics.text(this.font, Component.translatable("gui.aioterminalmod.guidebook.chapters"), this.sideX + 8, this.sideY + 6, 0xFF7A8B9E, false);
         graphics.fill(this.sideX + 4, this.sideY + 18, this.sideX + this.sideW - 4, this.sideY + 19, 0xFF222A38);
 
         int sideContentY = this.sideY + 22;
@@ -313,8 +324,10 @@ public class GuidebookScreen extends Screen {
     }
 
     private void renderTextChapter(GuiGraphicsExtractor graphics, GuidebookChapter activeChapter, int mouseX, int mouseY) {
+        boolean is3DChapter = isMultiblock3DChapter();
+
         // Calculate total content height for scrollbar
-        int totalHeight = 0;
+        int totalHeight = is3DChapter ? 156 : 0;
         for (String pKey : activeChapter.contentKeys()) {
             Component comp = Component.translatable(pKey);
             List<FormattedCharSequence> lines = this.font.split(comp, this.viewW);
@@ -327,6 +340,9 @@ public class GuidebookScreen extends Screen {
         graphics.enableScissor(this.viewX, this.viewY, this.viewX + this.viewW, this.viewY + this.viewH);
 
         int curY = this.viewY - (int) this.scrollAmount;
+        if (is3DChapter) {
+            curY = renderMultiblock3DWidget(graphics, curY, mouseX, mouseY, getActive3DMode());
+        }
         for (String pKey : activeChapter.contentKeys()) {
             Component comp = Component.translatable(pKey);
             List<FormattedCharSequence> lines = this.font.split(comp, this.viewW);
@@ -374,7 +390,7 @@ public class GuidebookScreen extends Screen {
 
         // Draw Search Icon or Placeholder
         if (this.searchBox != null && this.searchBox.getValue().isEmpty()) {
-            graphics.text(this.font, Component.translatable("gui.terminalmod.guidebook.recipes.search_hint"), searchX + 6, searchY + 3, 0xFF5D6D7E, false);
+            graphics.text(this.font, Component.translatable("gui.aioterminalmod.guidebook.recipes.search_hint"), searchX + 6, searchY + 3, 0xFF5D6D7E, false);
         }
 
         // Grid Viewport
@@ -384,7 +400,7 @@ public class GuidebookScreen extends Screen {
         int gridH = this.panelH - 52;
 
         if (this.filteredModItems.isEmpty()) {
-            graphics.centeredText(this.font, Component.translatable("gui.terminalmod.guidebook.recipes.no_matches"), gridX + gridW / 2, gridY + gridH / 2 - 4, 0xFF7A8B9E);
+            graphics.centeredText(this.font, Component.translatable("gui.aioterminalmod.guidebook.recipes.no_matches"), gridX + gridW / 2, gridY + gridH / 2 - 4, 0xFF7A8B9E);
             return null;
         }
 
@@ -448,7 +464,7 @@ public class GuidebookScreen extends Screen {
         boolean backHovered = insideRect(mouseX, mouseY, backX, backY, backW, backH);
         graphics.fill(backX, backY, backX + backW, backY + backH, backHovered ? 0xFF222C38 : 0xFF141922);
         drawOutline(graphics, backX, backY, backW, backH, backHovered ? 0xFF00E5FF : 0xFF3A4659);
-        graphics.text(this.font, Component.translatable("gui.terminalmod.guidebook.recipes.back"), backX + 6, backY + 3, backHovered ? 0xFF00E5FF : 0xFFB0BAC6, false);
+        graphics.text(this.font, Component.translatable("gui.aioterminalmod.guidebook.recipes.back"), backX + 6, backY + 3, backHovered ? 0xFF00E5FF : 0xFFB0BAC6, false);
 
         // Display Selected Item Title
         String title = this.selectedRecipeItem.getHoverName().getString();
@@ -544,7 +560,7 @@ public class GuidebookScreen extends Screen {
 
         // Crafting Type Label
         int labelY = gridStartY + 3 * slotPitch + 12;
-        String typeLabel = recipe.isShapeless() ? "gui.terminalmod.guidebook.recipes.shapeless" : "gui.terminalmod.guidebook.recipes.shaped";
+        String typeLabel = recipe.isShapeless() ? "gui.aioterminalmod.guidebook.recipes.shapeless" : "gui.aioterminalmod.guidebook.recipes.shaped";
         graphics.centeredText(this.font, Component.translatable(typeLabel), this.panelX + this.panelW / 2, labelY, 0xFF00E5FF);
 
         // Subtitle Tip
@@ -566,7 +582,7 @@ public class GuidebookScreen extends Screen {
         graphics.item(this.selectedRecipeItem, cardX + cardW / 2 - 8, cardY + 10);
 
         // Header
-        graphics.centeredText(this.font, Component.translatable("gui.terminalmod.guidebook.recipes.special_acquisition"), cardX + cardW / 2, cardY + 32, 0xFFFFA000);
+        graphics.centeredText(this.font, Component.translatable("gui.aioterminalmod.guidebook.recipes.special_acquisition"), cardX + cardW / 2, cardY + 32, 0xFFFFA000);
         graphics.fill(cardX + 16, cardY + 44, cardX + cardW - 16, cardY + 45, 0xFF2A3446);
 
         // Note description
@@ -600,6 +616,12 @@ public class GuidebookScreen extends Screen {
                     return true;
                 }
             }
+        }
+
+        // 3D Multiblock Visualizer scroll zoom
+        if (isMultiblock3DChapter() && insideRect(mouseX, mouseY, this.previewVpX, this.previewVpY, this.previewVpW, this.previewVpH)) {
+            this.previewZoom = Mth.clamp(this.previewZoom + (float) scrollY * 0.12F, 0.55F, 2.4F);
+            return true;
         }
 
         // Text chapter scrolling
@@ -702,6 +724,13 @@ public class GuidebookScreen extends Screen {
                 }
             }
 
+            // 3D Multiblock Visualizer interactions
+            if (isMultiblock3DChapter()) {
+                if (handleMultiblock3DClick(mx, my, doubleClick)) {
+                    return true;
+                }
+            }
+
             // Scrollbar track click for text chapter
             if (!isRecipesChapter() && this.maxScroll > 0 && insideRect(mx, my, this.sbX - 2, this.sbY, this.sbW + 4, this.sbH)) {
                 this.isDraggingScrollbar = true;
@@ -770,12 +799,18 @@ public class GuidebookScreen extends Screen {
     public boolean mouseReleased(MouseButtonEvent event) {
         if (event.button() == 0) {
             this.isDraggingScrollbar = false;
+            this.isDragging3DPreview = false;
         }
         return super.mouseReleased(event);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (this.isDragging3DPreview) {
+            this.previewYaw += (float) dx * 1.15F;
+            this.previewPitch = Mth.clamp(this.previewPitch + (float) dy * 1.15F, -85.0F, 85.0F);
+            return true;
+        }
         if (this.isDraggingScrollbar) {
             updateScrollFromMouse(event.y());
             return true;
@@ -803,5 +838,279 @@ public class GuidebookScreen extends Screen {
 
     private boolean insideRect(double x, double y, int rx, int ry, int rw, int rh) {
         return x >= rx && x < rx + rw && y >= ry && y < ry + rh;
+    }
+
+    private boolean isMultiblock3DChapter() {
+        if (this.selectedChapterIndex < 0 || this.selectedChapterIndex >= GuidebookChapter.CHAPTERS.size()) return false;
+        String id = GuidebookChapter.CHAPTERS.get(this.selectedChapterIndex).id();
+        return "multiblock_structure_index".equals(id)
+                || "power_bank_multiblock".equals(id)
+                || "aio_orbital_space_elevator".equals(id);
+    }
+
+    private int getActive3DMode() {
+        String id = GuidebookChapter.CHAPTERS.get(this.selectedChapterIndex).id();
+        if ("power_bank_multiblock".equals(id)) return 1;
+        if ("aio_orbital_space_elevator".equals(id)) return 2;
+        return 0;
+    }
+
+    private void reset3DView() {
+        this.previewYaw = 35.0F;
+        this.previewPitch = 24.0F;
+        this.previewZoom = 1.0F;
+    }
+
+    private int renderMultiblock3DWidget(GuiGraphicsExtractor graphics, int curY, int mouseX, int mouseY, int mode) {
+        int size = (mode == 2) ? 11 : PREVIEW_SIZES[this.previewSizeIndex];
+        int maxLayer = (mode == 2) ? 9 : size;
+        this.previewLayerFilter = Mth.clamp(this.previewLayerFilter, 0, maxLayer);
+
+        this.previewVpX = this.viewX;
+        this.previewVpY = curY;
+        this.previewVpW = this.viewW - 2;
+        this.previewVpH = 104;
+
+        graphics.fill(this.previewVpX, this.previewVpY, this.previewVpX + this.previewVpW, this.previewVpY + this.previewVpH, 0xFF0A0E14);
+        boolean vpHovered = insideRect(mouseX, mouseY, this.previewVpX, this.previewVpY, this.previewVpW, this.previewVpH);
+        drawOutline(graphics, this.previewVpX, this.previewVpY, this.previewVpW, this.previewVpH,
+                (vpHovered || this.isDragging3DPreview) ? 0xFF00E5FF : 0xFF253042);
+
+        graphics.submitPictureInPictureRenderState(new MultiblockPreviewRenderState(
+                mode,
+                size,
+                this.previewLayerFilter,
+                this.previewYaw,
+                this.previewPitch,
+                this.previewZoom,
+                this.previewVpX + 1,
+                this.previewVpY + 1,
+                this.previewVpX + this.previewVpW - 1,
+                this.previewVpY + this.previewVpH - 1,
+                graphics.peekScissorStack()
+        ));
+
+        // Hint overlay in top-left of viewport
+        graphics.text(this.font, Component.translatable("gui.aioterminalmod.guidebook.3d.hint"),
+                this.previewVpX + 4, this.previewVpY + 3, 0x997DD3FC, false);
+
+        // Hover block raycast/projection tooltip inside viewport
+        if (vpHovered && !this.isDragging3DPreview) {
+            MultiblockPreviewPipRenderer.BlockRole hoveredRole = pickHovered3DBlock(
+                    mode, size, this.previewLayerFilter, mouseX, mouseY);
+            if (hoveredRole != null && hoveredRole != MultiblockPreviewPipRenderer.BlockRole.AIR) {
+                String blockKey = (mode == 2)
+                        ? switch (hoveredRole) {
+                            case CASING -> "block.aioterminalmod.aio_reinforced_titanium_truss";
+                            case GRAPHITE -> "block.aioterminalmod.aio_carbon_tether_cable_block";
+                            case FUEL_ROD -> "block.aioterminalmod.aio_superconducting_tether_core";
+                            case PORT -> "block.aioterminalmod.aio_elevator_input_port";
+                            case CONTROLLER -> "block.aioterminalmod.aio_orbital_space_elevator_controller";
+                            case CONTROL_ROD -> "block.aioterminalmod.aio_heavy_water_cooling_manifold";
+                            default -> "";
+                        }
+                        : (mode == 1)
+                        ? switch (hoveredRole) {
+                            case CASING -> "block.aioterminalmod.transformer_casing";
+                            case GRAPHITE -> "block.aioterminalmod.transformer_core";
+                            case PORT -> "block.aioterminalmod.power_bank_port";
+                            case CONTROLLER -> "block.aioterminalmod.lead_acid_power_bank";
+                            case CONTROL_ROD -> "block.aioterminalmod.transformer_bushing";
+                            default -> "";
+                        }
+                        : switch (hoveredRole) {
+                            case CASING -> "block.aioterminalmod.reactor_casing";
+                            case GLASS -> "block.aioterminalmod.reactor_glass";
+                            case PORT -> "block.aioterminalmod.reactor_port";
+                            case CONTROLLER -> "block.aioterminalmod.basic_nuclear_reactor";
+                            case FUEL_ROD -> "block.aioterminalmod.reactor_fuel_rod";
+                            case GRAPHITE -> "block.aioterminalmod.graphite_moderator";
+                            case CONTROL_ROD -> "block.aioterminalmod.reactor_control_rod";
+                            case BUSBAR -> "block.aioterminalmod.reactor_copper_busbar";
+                            default -> "";
+                        };
+                if (!blockKey.isEmpty()) {
+                    graphics.setTooltipForNextFrame(this.font, List.of(Component.translatable(blockKey)),
+                            java.util.Optional.empty(), ItemStack.EMPTY, mouseX, mouseY);
+                }
+            }
+        }
+
+        curY += this.previewVpH + 3;
+        this.previewCtrlY = curY;
+
+        // Controls row: [Min] [-] 5x5x5 [+] [Max] | [All] [-] L:All [+] | [Rst]
+        int bx = this.viewX;
+        drawMiniBtn(graphics, bx, curY, 22, 13, "Min", mouseX, mouseY, this.previewSizeIndex > 0);
+        bx += 24;
+        drawMiniBtn(graphics, bx, curY, 13, 13, "-", mouseX, mouseY, this.previewSizeIndex > 0);
+        bx += 15;
+        String sizeLabel = size + "x" + size + "x" + size;
+        graphics.centeredText(this.font, sizeLabel, bx + 18, curY + 3, 0xFF00E5FF);
+        bx += 38;
+        drawMiniBtn(graphics, bx, curY, 13, 13, "+", mouseX, mouseY, this.previewSizeIndex < PREVIEW_SIZES.length - 1);
+        bx += 15;
+        drawMiniBtn(graphics, bx, curY, 22, 13, "Max", mouseX, mouseY, this.previewSizeIndex < PREVIEW_SIZES.length - 1);
+        bx += 25;
+
+        drawMiniBtn(graphics, bx, curY, 20, 13, "All", mouseX, mouseY, this.previewLayerFilter != 0);
+        bx += 22;
+        drawMiniBtn(graphics, bx, curY, 13, 13, "-", mouseX, mouseY, this.previewLayerFilter > 0);
+        bx += 15;
+        String layerLabel = (this.previewLayerFilter == 0) ? "L:All" : ("L:" + this.previewLayerFilter + "/" + size);
+        graphics.centeredText(this.font, layerLabel, bx + 15, curY + 3, 0xFFFDE047);
+        bx += 32;
+        drawMiniBtn(graphics, bx, curY, 13, 13, "+", mouseX, mouseY, this.previewLayerFilter < size);
+        bx += 16;
+        drawMiniBtn(graphics, bx, curY, 22, 13, "Rst", mouseX, mouseY, true);
+
+        curY += 16;
+
+        // Required block count summary
+        int[] counts = countBlueprintBlocks(mode, size, this.previewLayerFilter);
+        String summary = (mode == 1)
+                ? String.format("Casing:%d  Core:%d  Bushing:%d  Port:%d  Ctrl:1",
+                        counts[0], counts[3], counts[4], counts[5])
+                : String.format("Casing:%d  Glass:%d  Fuel:%d  Graphite:%d  Cap:%d  Port:%d",
+                        counts[0], counts[1], counts[2], counts[3], counts[4], counts[5]);
+        graphics.text(this.font, Component.literal(summary), this.viewX + 2, curY, 0xFF94A3B8, false);
+        curY += 14;
+
+        // Legend line
+        graphics.fill(this.viewX, curY, this.viewX + this.viewW, curY + 1, 0xFF252E3D);
+        curY += 5;
+        return curY;
+    }
+
+    private void drawMiniBtn(GuiGraphicsExtractor graphics, int x, int y, int w, int h, String label, int mouseX, int mouseY, boolean enabled) {
+        boolean hovered = enabled && insideRect(mouseX, mouseY, x, y, w, h);
+        graphics.fill(x, y, x + w, y + h, hovered ? 0xFF1E293B : 0xFF121722);
+        drawOutline(graphics, x, y, w, h, hovered ? 0xFF00E5FF : (enabled ? 0xFF334155 : 0xFF1E2430));
+        graphics.centeredText(this.font, label, x + w / 2, y + 3, enabled ? (hovered ? 0xFFFFFFFF : 0xFFE2E8F0) : 0xFF475569);
+    }
+
+    private boolean handleMultiblock3DClick(double mx, double my, boolean doubleClick) {
+        if (insideRect(mx, my, this.previewVpX, this.previewVpY, this.previewVpW, this.previewVpH)) {
+            if (doubleClick) {
+                reset3DView();
+                playClickSound();
+                return true;
+            }
+            this.isDragging3DPreview = true;
+            return true;
+        }
+        int size = PREVIEW_SIZES[this.previewSizeIndex];
+        int cy = this.previewCtrlY;
+        int bx = this.viewX;
+        if (insideRect(mx, my, bx, cy, 22, 13)) {
+            this.previewSizeIndex = 0;
+            this.previewLayerFilter = 0;
+            playClickSound();
+            return true;
+        }
+        bx += 24;
+        if (insideRect(mx, my, bx, cy, 13, 13)) {
+            this.previewSizeIndex = Math.max(0, this.previewSizeIndex - 1);
+            this.previewLayerFilter = Mth.clamp(this.previewLayerFilter, 0, PREVIEW_SIZES[this.previewSizeIndex]);
+            playClickSound();
+            return true;
+        }
+        bx += 15 + 38;
+        if (insideRect(mx, my, bx, cy, 13, 13)) {
+            this.previewSizeIndex = Math.min(PREVIEW_SIZES.length - 1, this.previewSizeIndex + 1);
+            this.previewLayerFilter = Mth.clamp(this.previewLayerFilter, 0, PREVIEW_SIZES[this.previewSizeIndex]);
+            playClickSound();
+            return true;
+        }
+        bx += 15;
+        if (insideRect(mx, my, bx, cy, 22, 13)) {
+            this.previewSizeIndex = PREVIEW_SIZES.length - 1;
+            this.previewLayerFilter = 0;
+            playClickSound();
+            return true;
+        }
+        bx += 25;
+        if (insideRect(mx, my, bx, cy, 20, 13)) {
+            this.previewLayerFilter = 0;
+            playClickSound();
+            return true;
+        }
+        bx += 22;
+        if (insideRect(mx, my, bx, cy, 13, 13)) {
+            this.previewLayerFilter = Math.max(0, this.previewLayerFilter - 1);
+            playClickSound();
+            return true;
+        }
+        bx += 15 + 32;
+        if (insideRect(mx, my, bx, cy, 13, 13)) {
+            this.previewLayerFilter = Math.min(size, this.previewLayerFilter + 1);
+            playClickSound();
+            return true;
+        }
+        bx += 16;
+        if (insideRect(mx, my, bx, cy, 22, 13)) {
+            reset3DView();
+            playClickSound();
+            return true;
+        }
+        return false;
+    }
+
+    private static void playClickSound() {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+    }
+
+    private static int[] countBlueprintBlocks(int mode, int size, int layerFilter) {
+        return com.cosmicchew.terminalmod.block.multiblock.MultiblockBlueprintRegistry
+                .computeGuidebookCounts(mode, size, layerFilter);
+    }
+
+    private MultiblockPreviewPipRenderer.@org.jspecify.annotations.Nullable BlockRole pickHovered3DBlock(int mode, int size, int layerFilter, int mouseX, int mouseY) {
+        int vpW = Math.max(1, this.previewVpW - 2);
+        int vpH = Math.max(1, this.previewVpH - 2);
+        float baseScale = (Math.min(vpW, vpH) * 0.56F / size) * this.previewZoom;
+        float cx = this.previewVpX + 1 + vpW * 0.5F;
+        float cy = this.previewVpY + 1 + vpH * 0.5F;
+        float centerOffset = (size - 1) * 0.5F;
+
+        double radYaw = Math.toRadians(this.previewYaw);
+        double radPitch = Math.toRadians(this.previewPitch);
+        double cosY = Math.cos(radYaw), sinY = Math.sin(radYaw);
+        double cosP = Math.cos(radPitch), sinP = Math.sin(radPitch);
+
+        int mid = size / 2;
+        double hitRadiusSq = Math.pow(Math.max(5.0F, baseScale * 0.55F), 2);
+        double bestDepth = Double.NEGATIVE_INFINITY;
+        MultiblockPreviewPipRenderer.BlockRole bestRole = null;
+
+        for (int y = 0; y < size; y++) {
+            if (layerFilter > 0 && (y + 1) != layerFilter) continue;
+            for (int x = 0; x < size; x++) {
+                for (int z = 0; z < size; z++) {
+                    var role = MultiblockPreviewPipRenderer.classifyBlock(mode, x, y, z, size, mid);
+                    if (role == MultiblockPreviewPipRenderer.BlockRole.AIR) continue;
+
+                    double lx = x - centerOffset;
+                    double ly = y - centerOffset;
+                    double lz = z - centerOffset;
+
+                    // Rotate Y (yaw), then X (pitch) matching PoseStack order
+                    double rx1 = lx * cosY + lz * sinY;
+                    double rz1 = -lx * sinY + lz * cosY;
+                    double ry2 = ly * cosP - rz1 * sinP;
+                    double rz2 = ly * sinP + rz1 * cosP;
+
+                    double sx = cx + rx1 * baseScale;
+                    double sy = cy - ry2 * baseScale;
+                    double dx = mouseX - sx;
+                    double dy = mouseY - sy;
+                    if (dx * dx + dy * dy <= hitRadiusSq && rz2 > bestDepth) {
+                        bestDepth = rz2;
+                        bestRole = role;
+                    }
+                }
+            }
+        }
+        return bestRole;
     }
 }

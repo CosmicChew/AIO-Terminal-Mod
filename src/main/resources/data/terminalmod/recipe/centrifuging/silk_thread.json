@@ -1,9 +1,0 @@
-{
-  "type": "terminalmod:centrifuging",
-  "item_input": { "ingredient": "terminalmod:raw_silk", "count": 2 },
-  "item_outputs": [
-    { "item": { "id": "terminalmod:silk_thread", "count": 4 }, "chance": 1.0 }
-  ],
-  "processing_time": 100,
-  "energy": 2000
-}

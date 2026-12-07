@@ -2,6 +2,7 @@ package com.cosmicchew.terminalmod.block.entity;
 
 import com.cosmicchew.terminalmod.block.CableSideMode;
 import com.cosmicchew.terminalmod.block.PowerCableBlock;
+import com.cosmicchew.terminalmod.block.PowerCableTier;
 import com.cosmicchew.terminalmod.init.ModBlockEntities;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -30,30 +31,23 @@ import java.util.EnumSet;
 import java.util.List;
 
 public class PowerCableBlockEntity extends BlockEntity {
-    public static final int MAX_CAPACITY = 10_000;
-    public static final int MAX_TRANSFER = 2_000;
-
-    public static int getMaxTransfer() {
-        return com.cosmicchew.terminalmod.config.ServerConfig.getPowerCableTransferRate();
-    }
-
     private int storedEnergy = 0;
     private final CableSideMode[] sideModes = new CableSideMode[6];
     private final long[] lastReceivedTick = new long[]{-100L, -100L, -100L, -100L, -100L, -100L};
     private final long[] lastPushedToTick = new long[]{-100L, -100L, -100L, -100L, -100L, -100L};
 
-    public com.cosmicchew.terminalmod.block.PowerCableTier getTier() {
+    public PowerCableTier getTier() {
         if (getBlockState().getBlock() instanceof PowerCableBlock b) {
             return b.getTier();
         }
-        return com.cosmicchew.terminalmod.block.PowerCableTier.BASIC;
+        return PowerCableTier.BASIC;
     }
 
     public int getTierMaxTransfer() {
         return getTier().getTransferRate();
     }
 
-    private int getEffectiveCapacity() {
+    public int getEffectiveCapacity() {
         return getTier().getCapacity();
     }
 

@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:alloy_smelting",
+  "ingredients": [
+    { "ingredient": "#c:plates/titanium", "count": 4 },
+    { "ingredient": "aioterminalmod:carbon_plate", "count": 2 },
+    { "ingredient": "#c:plates/steel", "count": 2 }
+  ],
+  "result": { "id": "aioterminalmod:titanium_drone_chassis", "count": 1 },
+  "processing_time": 200,
+  "energy": 8000,
+  "min_tier": 1
+}

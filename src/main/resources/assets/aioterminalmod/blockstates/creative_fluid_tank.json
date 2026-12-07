@@ -1,0 +1,53 @@
+﻿{
+  "multipart": [
+    {
+      "when": {
+        "north": "false"
+      },
+      "apply": {
+        "model": "aioterminalmod:block/creative_fluid_tank_side_north"
+      }
+    },
+    {
+      "when": {
+        "south": "false"
+      },
+      "apply": {
+        "model": "aioterminalmod:block/creative_fluid_tank_side_south"
+      }
+    },
+    {
+      "when": {
+        "west": "false"
+      },
+      "apply": {
+        "model": "aioterminalmod:block/creative_fluid_tank_side_west"
+      }
+    },
+    {
+      "when": {
+        "east": "false"
+      },
+      "apply": {
+        "model": "aioterminalmod:block/creative_fluid_tank_side_east"
+      }
+    },
+    {
+      "when": {
+        "up": "false"
+      },
+      "apply": {
+        "model": "aioterminalmod:block/creative_fluid_tank_top"
+      }
+    },
+    {
+      "when": {
+        "down": "false"
+      },
+      "apply": {
+        "model": "aioterminalmod:block/creative_fluid_tank_bottom"
+      }
+    }
+  ]
+}
+

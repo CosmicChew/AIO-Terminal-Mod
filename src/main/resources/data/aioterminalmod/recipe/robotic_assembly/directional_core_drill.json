@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:robotic_assembly",
+  "ingredients": [
+    { "ingredient": "#c:plates/titanium", "count": 6 },
+    { "ingredient": "aioterminalmod:micro_hydraulic_gripper", "count": 2 },
+    { "ingredient": "aioterminalmod:polycarbonate_plate", "count": 4 },
+    { "ingredient": "aioterminalmod:positronic_logic_core", "count": 1 }
+  ],
+  "result": { "id": "aioterminalmod:directional_core_drill", "count": 1 },
+  "processing_time": 220,
+  "energy": 45000
+}

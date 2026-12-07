@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"building","pattern":["LGL","GCG","LGL"],"key":{"L":"#c:plates/lead","G":"#c:glass_blocks","C":"aioterminalmod:reactor_casing"},"result":{"id":"aioterminalmod:reactor_glass","count":4}}

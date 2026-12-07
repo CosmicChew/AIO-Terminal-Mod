@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:graphite_ore",
-    "terminalmod:deepslate_graphite_ore"
+    "aioterminalmod:graphite_ore",
+    "aioterminalmod:deepslate_graphite_ore"
   ]
 }

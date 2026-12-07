@@ -16,7 +16,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import java.util.List;
 
 /**
- * Shared base screen for all 5 tiered processing machines.
+ * Shared base screen for all 7 tiered processing machine families.
  * Renders the machine GUI texture, tier accent trim, FE energy bar, live animated fluid tanks,
  * animated progress arrow, and rich hover tooltips.
  */

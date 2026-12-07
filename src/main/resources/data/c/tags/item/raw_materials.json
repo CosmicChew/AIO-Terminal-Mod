@@ -11,6 +11,6 @@
     "#c:raw_materials/titanium",
     "#c:raw_materials/tungsten",
     "#c:raw_materials/uranium",
-    "terminalmod:raw_graphite"
+    "aioterminalmod:raw_graphite"
   ]
 }

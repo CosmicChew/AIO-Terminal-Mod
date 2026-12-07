@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:liquid_mixing",
+  "fluid_inputs": [
+    { "ingredient": "#c:water", "amount": 1000 }
+  ],
+  "item_inputs": [
+    { "ingredient": "#c:fibers/hemp", "count": 4 }
+  ],
+  "fluid_output": { "id": "aioterminalmod:ethylene", "amount": 500 },
+  "processing_time": 140,
+  "energy": 2800
+}

@@ -6,11 +6,19 @@ import com.cosmicchew.terminalmod.block.entity.AbstractTieredMachineBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.ChargeStationPlateBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.NuclearReactorBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.SolarPanelBlockEntity;
+import com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import snownee.jade.api.EntityAccessor;
+import snownee.jade.api.IEntityComponentProvider;
+import snownee.jade.api.ITooltip;
 import snownee.jade.api.IWailaClientRegistration;
 import snownee.jade.api.IWailaCommonRegistration;
 import snownee.jade.api.IWailaPlugin;
+import snownee.jade.api.JadeIds;
 import snownee.jade.api.WailaPlugin;
+import snownee.jade.api.config.IPluginConfig;
 
 @WailaPlugin(TerminalMod.MODID)
 public class TerminalJadePlugin implements IWailaPlugin {
@@ -54,5 +62,50 @@ public class TerminalJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(PowerComponentProvider.INSTANCE, SolarPanelBlock.class);
         registration.registerBlockComponent(PowerComponentProvider.INSTANCE, NuclearReactorBlock.class);
         registration.registerBlockComponent(PowerComponentProvider.INSTANCE, ChargeStationPlateBlock.class);
+
+        // AIO Constructor Robot: suppress vanilla entity health bar and display status, speed, and stored FE
+        registration.addTooltipCollectedCallback((tooltip, accessor) -> {
+            if (accessor instanceof EntityAccessor entityAccessor
+                    && entityAccessor.getEntity() instanceof AioConstructorRobotEntity) {
+                tooltip.getTooltip().remove(JadeIds.MC_ENTITY_HEALTH);
+            }
+        });
+        registration.registerEntityComponent(new IEntityComponentProvider() {
+            private static final Identifier UID = Identifier.fromNamespaceAndPath(TerminalMod.MODID, "constructor_robot");
+
+            @Override
+            public Identifier getUid() {
+                return UID;
+            }
+
+            @Override
+            public void appendTooltip(ITooltip tooltip, EntityAccessor accessor, IPluginConfig config) {
+                if (!(accessor.getEntity() instanceof AioConstructorRobotEntity robot)) return;
+                int status = robot.getStatus();
+                String statusText = switch (status) {
+                    case AioConstructorRobotEntity.STATUS_BUILDING -> "Building";
+                    case AioConstructorRobotEntity.STATUS_RESTOCKING -> "Restocking";
+                    case AioConstructorRobotEntity.STATUS_MISSING_ITEMS -> "Missing Items";
+                    case AioConstructorRobotEntity.STATUS_LOW_BATTERY -> "Low Battery";
+                    case AioConstructorRobotEntity.STATUS_CHARGING -> "Charging";
+                    case AioConstructorRobotEntity.STATUS_RETURNING -> "Returning";
+                    case AioConstructorRobotEntity.STATUS_DEPLETED -> "Depleted";
+                    case AioConstructorRobotEntity.STATUS_NO_POWER_CELL -> "No Power Cell";
+                    case AioConstructorRobotEntity.STATUS_NO_TERMINAL -> "No Terminal Bound";
+                    default -> "Idle";
+                };
+                tooltip.add(Component.literal("Status: ").withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal(statusText).withStyle(ChatFormatting.AQUA)));
+                tooltip.add(Component.literal("Speed: ").withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal(String.format(java.util.Locale.US, "%.2fx", robot.getFlightSpeedMultiplier()))
+                                .withStyle(ChatFormatting.YELLOW)));
+                int e = robot.getEnergy();
+                int maxE = robot.getMaxEnergy();
+                int pct = maxE > 0 ? Math.round((e * 100.0F) / maxE) : 0;
+                tooltip.add(Component.literal("Stored FE: ").withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal(String.format(java.util.Locale.US, "%,d / %,d FE (%d%%)", e, maxE, pct))
+                                .withStyle(pct <= 3 ? ChatFormatting.RED : ChatFormatting.GREEN)));
+            }
+        }, AioConstructorRobotEntity.class);
     }
 }

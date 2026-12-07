@@ -109,10 +109,45 @@ public class ChargeStationPlateBlockEntity extends BlockEntity {
         int transferredThisTick = 0;
 
         if (this.storedEnergy > 0) {
-            AABB padBox = new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1.0, pos.getY() + 1.25, pos.getZ() + 1.0);
+            AABB padBox = new AABB(pos.getX() - 0.25, pos.getY(), pos.getZ() - 0.25, pos.getX() + 1.25, pos.getY() + 1.5, pos.getZ() + 1.25);
             List<ServerPlayer> players = serverLevel.getEntitiesOfClass(ServerPlayer.class, padBox);
+            List<com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity> robots =
+                    serverLevel.getEntitiesOfClass(com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity.class, padBox);
+            List<com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity> drones =
+                    serverLevel.getEntitiesOfClass(com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity.class, padBox);
 
             int budget = Math.min(getTransferRate(), this.storedEnergy);
+            for (var drone : drones) {
+                if (budget <= 0 || this.storedEnergy <= 0) break;
+                int intakeCap = Math.max(0, drone.getMaxChargeIntake());
+                if (intakeCap <= 0) continue;
+                int accepted = drone.receiveEnergy(Math.min(intakeCap, Math.min(budget, this.storedEnergy)));
+                if (accepted > 0) {
+                    this.storedEnergy -= accepted;
+                    budget -= accepted;
+                    transferredThisTick += accepted;
+                }
+            }
+            for (var robot : robots) {
+                if (budget <= 0 || this.storedEnergy <= 0) break;
+                int intakeCap = Math.max(0, robot.getMaxChargeIntake());
+                if (intakeCap <= 0) continue;
+                int accepted = robot.receiveEnergy(Math.min(intakeCap, Math.min(budget, this.storedEnergy)));
+                if (accepted > 0) {
+                    this.storedEnergy -= accepted;
+                    budget -= accepted;
+                    transferredThisTick += accepted;
+                    if (serverLevel.getGameTime() % 4 == 0) {
+                        serverLevel.sendParticles(
+                                new net.minecraft.core.particles.DustParticleOptions(0xFF00E5FF, 0.9F),
+                                pos.getX() + 0.5 + (serverLevel.getRandom().nextDouble() - 0.5) * 0.7,
+                                pos.getY() + 0.28,
+                                pos.getZ() + 0.5 + (serverLevel.getRandom().nextDouble() - 0.5) * 0.7,
+                                2, 0.05, 0.05, 0.05, 0.01
+                        );
+                    }
+                }
+            }
             for (ServerPlayer player : players) {
                 if (budget <= 0 || this.storedEnergy <= 0) break;
                 if (player.isCreative()) continue;

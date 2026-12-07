@@ -1,18 +1,18 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:tin_ore",
-    "terminalmod:zinc_ore",
-    "terminalmod:lead_ore",
-    "terminalmod:aluminum_ore",
-    "terminalmod:silver_ore",
-    "terminalmod:nickel_ore",
-    "terminalmod:lithium_ore",
-    "terminalmod:titanium_ore",
-    "terminalmod:tungsten_ore",
-    "terminalmod:uranium_ore",
-    "terminalmod:graphite_ore",
-    "terminalmod:corundum_ore",
-    "terminalmod:kimberlite_ore"
+    "aioterminalmod:tin_ore",
+    "aioterminalmod:zinc_ore",
+    "aioterminalmod:lead_ore",
+    "aioterminalmod:aluminum_ore",
+    "aioterminalmod:silver_ore",
+    "aioterminalmod:nickel_ore",
+    "aioterminalmod:lithium_ore",
+    "aioterminalmod:titanium_ore",
+    "aioterminalmod:tungsten_ore",
+    "aioterminalmod:uranium_ore",
+    "aioterminalmod:graphite_ore",
+    "aioterminalmod:corundum_ore",
+    "aioterminalmod:kimberlite_ore"
   ]
 }

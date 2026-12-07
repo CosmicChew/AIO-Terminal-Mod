@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "L": "#c:plates/lead",
+    "R": "aioterminalmod:rubber_sheet",
+    "I": "#c:plates/invar",
+    "S": "#c:plates/steel",
+    "K": "#c:ingots/solder"
+  },
+  "pattern": [
+    "LIL",
+    "SKS",
+    "LRL"
+  ],
+  "result": { "id": "aioterminalmod:basic_nuclear_reactor", "count": 1 }
+}

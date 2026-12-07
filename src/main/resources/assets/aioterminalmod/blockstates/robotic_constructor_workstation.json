@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "facing=north,lit=false": { "model": "aioterminalmod:block/robotic_constructor_workstation" },
+    "facing=east,lit=false":  { "model": "aioterminalmod:block/robotic_constructor_workstation", "y": 90 },
+    "facing=south,lit=false": { "model": "aioterminalmod:block/robotic_constructor_workstation", "y": 180 },
+    "facing=west,lit=false":  { "model": "aioterminalmod:block/robotic_constructor_workstation", "y": 270 },
+    "facing=north,lit=true":  { "model": "aioterminalmod:block/robotic_constructor_workstation_on" },
+    "facing=east,lit=true":   { "model": "aioterminalmod:block/robotic_constructor_workstation_on", "y": 90 },
+    "facing=south,lit=true":  { "model": "aioterminalmod:block/robotic_constructor_workstation_on", "y": 180 },
+    "facing=west,lit=true":   { "model": "aioterminalmod:block/robotic_constructor_workstation_on", "y": 270 }
+  }
+}

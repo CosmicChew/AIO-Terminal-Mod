@@ -7,10 +7,38 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.block.Block;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 import java.util.function.Consumer;
 
 public class CreativeEnergyCellItem extends BlockItem {
+    private static final EnergyHandler CREATIVE_ITEM_ENERGY_HANDLER = new EnergyHandler() {
+        @Override
+        public int insert(int amount, TransactionContext transaction) {
+            return amount;
+        }
+
+        @Override
+        public int extract(int amount, TransactionContext transaction) {
+            return amount;
+        }
+
+        @Override
+        public long getAmountAsLong() {
+            return Long.MAX_VALUE;
+        }
+
+        @Override
+        public long getCapacityAsLong() {
+            return Long.MAX_VALUE;
+        }
+    };
+
+    public EnergyHandler getEnergyHandler() {
+        return CREATIVE_ITEM_ENERGY_HANDLER;
+    }
+
     public CreativeEnergyCellItem(Block block, Properties properties) {
         super(block, properties);
     }
@@ -21,7 +49,7 @@ public class CreativeEnergyCellItem extends BlockItem {
 
         tooltipAdder.accept(Component.literal("⚡ Stored: ")
                 .withStyle(ChatFormatting.GRAY)
-                .append(Component.literal("Infinite FE")
+                .append(Component.literal("Creative (Infinite FE)")
                         .withStyle(ChatFormatting.LIGHT_PURPLE).withStyle(ChatFormatting.BOLD)));
 
         tooltipAdder.accept(Component.literal("Max Output: Unlimited FE/t")

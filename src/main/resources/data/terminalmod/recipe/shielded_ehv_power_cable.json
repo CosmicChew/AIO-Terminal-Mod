@@ -1,1 +1,0 @@
-{"type":"minecraft:crafting_shaped","category":"misc","pattern":["WTW","CGC","WTW"],"key":{"W":"#c:plates/tungsten_carbide","T":"#c:plates/titanium","C":"terminalmod:armored_hv_power_cable","G":"#c:plates/lithium"},"result":{"id":"terminalmod:shielded_ehv_power_cable","count":8}}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "T": "#c:plates/titanium",
+    "E": "#c:plates/electrum",
+    "W": "#c:wafers/silicon",
+    "S": "#c:gems/sapphire",
+    "M": "aioterminalmod:micro_servo",
+    "C": "aioterminalmod:basic_chip"
+  },
+  "pattern": [
+    "TST",
+    "WCW",
+    "EME"
+  ],
+  "result": {
+    "id": "aioterminalmod:sonar_pulse_card",
+    "count": 1
+  }
+}

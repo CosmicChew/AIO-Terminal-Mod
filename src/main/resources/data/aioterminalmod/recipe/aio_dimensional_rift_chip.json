@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "W": "aioterminalmod:aio_alcubierre_warp_core",
+    "Z": "aioterminalmod:aio_zblan_optical_fiber",
+    "S": "aioterminalmod:aio_zero_g_superalloy_ingot",
+    "P": "aioterminalmod:aio_positronic_control_unit"
+  },
+  "pattern": [
+    "SZS",
+    "PWP",
+    "SZS"
+  ],
+  "result": {
+    "id": "aioterminalmod:aio_dimensional_rift_chip",
+    "count": 1
+  }
+}

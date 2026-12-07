@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "aioterminalmod:iron_hammer",
+    "aioterminalmod:steel_hammer",
+    "aioterminalmod:titanium_hammer",
+    "aioterminalmod:tungsten_carbide_hammer"
+  ]
+}

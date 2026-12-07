@@ -1,0 +1,99 @@
+package com.cosmicchew.terminalmod.network;
+
+import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.block.entity.AioBlueprintTableBlockEntity;
+import com.cosmicchew.terminalmod.entity.RobotBlueprintHelper;
+import com.cosmicchew.terminalmod.item.StructureBlueprintData;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+public record AioBlueprintTableActionPayload(
+        BlockPos pos,
+        int action,
+        int arg0,
+        int arg1,
+        String text
+) implements CustomPacketPayload {
+
+    public static final int ACTION_IMPRINT_BUILTIN = 0;
+    public static final int ACTION_COPY_BLUEPRINT = 1;
+    public static final int ACTION_RENAME_BLUEPRINT = 2;
+
+    public static final Type<AioBlueprintTableActionPayload> TYPE =
+            new Type<>(Identifier.fromNamespaceAndPath(TerminalMod.MODID, "aio_blueprint_table_action"));
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, AioBlueprintTableActionPayload> STREAM_CODEC = StreamCodec.composite(
+            BlockPos.STREAM_CODEC, AioBlueprintTableActionPayload::pos,
+            ByteBufCodecs.VAR_INT, AioBlueprintTableActionPayload::action,
+            ByteBufCodecs.VAR_INT, AioBlueprintTableActionPayload::arg0,
+            ByteBufCodecs.VAR_INT, AioBlueprintTableActionPayload::arg1,
+            ByteBufCodecs.STRING_UTF8, AioBlueprintTableActionPayload::text,
+            AioBlueprintTableActionPayload::new
+    );
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    public static void handle(AioBlueprintTableActionPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer sp)) return;
+            if (!(sp.level() instanceof ServerLevel level)) return;
+            if (sp.distanceToSqr(payload.pos().getX() + 0.5, payload.pos().getY() + 0.5, payload.pos().getZ() + 0.5) > 64.0) return;
+            if (!(level.getBlockEntity(payload.pos()) instanceof AioBlueprintTableBlockEntity be)) return;
+
+            switch (payload.action()) {
+                case ACTION_IMPRINT_BUILTIN -> {
+                    int type = payload.arg0();
+                    int size = Math.clamp(payload.arg1(), 3, 9);
+                    StructureBlueprintData bp = RobotBlueprintHelper.buildBuiltinBlueprint(type, size);
+                    if (!payload.text().isBlank()) {
+                        bp = bp.withName(payload.text());
+                    }
+                    if (be.imprintOntoTarget(sp, bp)) {
+                        sp.sendOverlayMessage(Component.literal("Imprinted: " + bp.name())
+                                .withStyle(ChatFormatting.AQUA));
+                    } else {
+                        sp.sendOverlayMessage(Component.literal("Place an AIO Blueprint in the Target slot.")
+                                .withStyle(ChatFormatting.YELLOW));
+                    }
+                }
+                case ACTION_COPY_BLUEPRINT -> {
+                    StructureBlueprintData master = be.getMasterBlueprint();
+                    if (master == null) {
+                        sp.sendOverlayMessage(Component.literal("Place a filled AIO Blueprint or Scanner in the Master slot.")
+                                .withStyle(ChatFormatting.YELLOW));
+                        return;
+                    }
+                    if (!payload.text().isBlank()) {
+                        master = master.withName(payload.text());
+                    }
+                    if (be.imprintOntoTarget(sp, master)) {
+                        sp.sendOverlayMessage(Component.literal("Copied blueprint: " + master.name())
+                                .withStyle(ChatFormatting.AQUA));
+                    } else {
+                        sp.sendOverlayMessage(Component.literal("Place an AIO Blueprint in the Target slot.")
+                                .withStyle(ChatFormatting.YELLOW));
+                    }
+                }
+                case ACTION_RENAME_BLUEPRINT -> {
+                    if (be.renameBlueprint(payload.text())) {
+                        sp.sendOverlayMessage(Component.literal("Renamed blueprint to: " + payload.text().trim())
+                                .withStyle(ChatFormatting.GREEN));
+                    }
+                }
+                default -> {}
+            }
+        });
+    }
+}

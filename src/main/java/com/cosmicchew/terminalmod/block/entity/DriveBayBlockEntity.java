@@ -235,7 +235,7 @@ public class DriveBayBlockEntity extends BlockEntity implements MenuProvider, Wo
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.terminalmod.drive_bay");
+        return Component.translatable("block.aioterminalmod.drive_bay");
     }
 
     @Nullable
@@ -298,6 +298,13 @@ public class DriveBayBlockEntity extends BlockEntity implements MenuProvider, Wo
     @Override
     public void setItem(int slot, ItemStack stack) {
         if (slot >= 0 && slot < TOTAL_SLOTS) {
+            if (level != null && !level.isClientSide() && !stack.isEmpty()) {
+                if (stack.getItem() instanceof ItemDiskDriveItem drive && drive.getTier().isCreative()) {
+                    ItemDiskDriveItem.ensureStockedCreativeDrive(level.registryAccess(), stack);
+                } else if (stack.getItem() instanceof FluidDiskDriveItem fDrive && fDrive.getTier().isCreative()) {
+                    FluidDiskDriveItem.ensureStockedCreativeFluidDrive(stack);
+                }
+            }
             ItemStack prev = this.items.get(slot);
             boolean structureChanged = (prev.isEmpty() != stack.isEmpty()) || (prev.getItem() != stack.getItem());
             this.items.set(slot, stack);

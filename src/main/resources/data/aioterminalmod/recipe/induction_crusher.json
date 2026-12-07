@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "T": "#c:ingots/tin",
+    "G": "minecraft:gold_ingot",
+    "R": "minecraft:redstone",
+    "B": "aioterminalmod:basic_crusher"
+  },
+  "pattern": [
+    "TGT",
+    "RBR",
+    "TGT"
+  ],
+  "result": {
+    "count": 1,
+    "id": "aioterminalmod:induction_crusher"
+  }
+}

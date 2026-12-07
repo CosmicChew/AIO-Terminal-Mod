@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "terminalmod:item/modular_harvest_card"
-  }
-}

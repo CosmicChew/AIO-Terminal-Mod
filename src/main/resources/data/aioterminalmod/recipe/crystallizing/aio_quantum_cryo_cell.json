@@ -1,0 +1,12 @@
+{
+  "type": "aioterminalmod:crystallizing",
+  "fluid_input": { "ingredient": "#c:heavy_water", "amount": 2000 },
+  "item_inputs": [
+    { "ingredient": "aioterminalmod:supercapacitor_cryo_cell", "count": 1 },
+    { "ingredient": "aioterminalmod:aio_helium_3_canister", "count": 2 }
+  ],
+  "result": { "id": "aioterminalmod:aio_quantum_cryo_cell", "count": 1 },
+  "processing_time": 480,
+  "energy": 80000,
+  "min_tier": 3
+}

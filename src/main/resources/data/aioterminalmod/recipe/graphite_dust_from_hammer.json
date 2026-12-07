@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#aioterminalmod:hammers/tier_1",
+    "#c:raw_materials/graphite"
+  ],
+  "result": {
+    "count": 1,
+    "id": "aioterminalmod:graphite_dust"
+  }
+}

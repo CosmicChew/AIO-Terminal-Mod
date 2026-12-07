@@ -1,0 +1,11 @@
+{
+  "type": "aioterminalmod:alloy_smelting",
+  "ingredients": [
+    { "ingredient": "#c:dusts/copper", "count": 3 },
+{ "ingredient": "#c:dusts/iron", "count": 1 }
+  ],
+  "result": { "id": "aioterminalmod:ferro_copper_ingot", "count": 4 },
+  "processing_time": 200,
+  "energy": 4800,
+  "min_tier": 0
+}

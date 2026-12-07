@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": "minecraft:redstone",
+    "S": "minecraft:sugar",
+    "M": "aioterminalmod:modular_card",
+    "G": "minecraft:gold_ingot"
+  },
+  "pattern": [
+    " R ",
+    "SMS",
+    " G "
+  ],
+  "result": {
+    "id": "aioterminalmod:speed_upgrade"
+  }
+}

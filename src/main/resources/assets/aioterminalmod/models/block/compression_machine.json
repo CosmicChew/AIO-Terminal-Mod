@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "aioterminalmod:block/compression_machine_top",
+    "bottom": "aioterminalmod:block/compression_machine_bottom",
+    "side": "aioterminalmod:block/compression_machine_side",
+    "front": "aioterminalmod:block/compression_machine_front",
+    "particle": "aioterminalmod:block/compression_machine_front"
+  }
+}

@@ -1,0 +1,11 @@
+﻿{
+  "type": "aioterminalmod:alloy_smelting",
+  "ingredients": [
+    { "ingredient": "aioterminalmod:nuclear_waste", "count": 2 },
+    { "ingredient": "minecraft:glass", "count": 4 }
+  ],
+  "result": { "id": "aioterminalmod:vitrified_waste_canister", "count": 1 },
+  "processing_time": 120,
+  "energy": 3200,
+  "min_tier": 1
+}

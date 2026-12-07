@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_block",
+    "T": "aioterminalmod:light_gray_terminal",
+    "C": "minecraft:comparator",
+    "S": "minecraft:smooth_stone"
+  },
+  "pattern": [
+    "ITI",
+    "ICI",
+    "SSS"
+  ],
+  "result": {
+    "id": "aioterminalmod:light_gray_terminal_block"
+  }
+}

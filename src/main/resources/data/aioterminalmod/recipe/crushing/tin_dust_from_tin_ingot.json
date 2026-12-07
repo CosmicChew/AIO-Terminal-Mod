@@ -1,0 +1,10 @@
+{
+  "type": "aioterminalmod:crushing",
+  "ingredient": "#c:ingots/tin",
+  "result": {
+    "count": 1,
+    "id": "aioterminalmod:tin_dust"
+  },
+  "processing_time": 80,
+  "pressure_cost": 15
+}

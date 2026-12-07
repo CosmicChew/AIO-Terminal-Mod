@@ -146,19 +146,59 @@ public enum MekSuitUpgrade {
             ChatFormatting.LIGHT_PURPLE,
             () -> ModItems.INVISIBILITY_CARD.get(),
             ArmorType.CHESTPLATE
+    ),
+    LUCK(
+            "luck_module_chip",
+            "Luck",
+            "Luck Module Chip",
+            "Grants maxed-out Luck (+10.0 Luck attribute) when toggled ON (drains 40 FE/t).",
+            0xFF10B981,
+            ChatFormatting.GREEN,
+            () -> ModItems.LUCK_MODULE_CHIP.get(),
+            ArmorType.HELMET
+    ),
+    TELEMETRY_VISOR(
+            "telemetry_visor_chip",
+            "Telemetry",
+            "Telemetry Visor Chip",
+            "X-ray flow/bottleneck visualizer for nearby machines, reactors, power banks, and conduits.",
+            0xFF06B6D4,
+            ChatFormatting.AQUA,
+            () -> ModItems.TELEMETRY_VISOR_CHIP.get(),
+            ArmorType.HELMET
+    ),
+    DIMENSIONAL_RIFT(
+            "aio_dimensional_rift_chip",
+            "Rift",
+            "AIO Dimensional Rift Chip",
+            "Opens a temporary 30s glowing dimensional doorway (250k FE) to Overworld, Nether, or End.",
+            0xFFA855F7,
+            ChatFormatting.LIGHT_PURPLE,
+            () -> ModItems.AIO_DIMENSIONAL_RIFT_CHIP.get(),
+            ArmorType.LEGGINGS
+    ),
+    RADIATION_SHIELDING(
+            "radiation_shielding_module",
+            "Rad Shield",
+            "Radiation Shielding Module",
+            "Provides 100% radiation immunity when powered in the AIO Mek Suit.",
+            0xFF84CC16,
+            ChatFormatting.GREEN,
+            () -> ModItems.RADIATION_SHIELDING_MODULE.get(),
+            ArmorType.CHESTPLATE
     );
 
     public static final int COUNT = values().length;
-    public static final int MAX_SLOTS_PER_PIECE = 5;
+    public static final int MAX_SLOTS_PER_PIECE = 8;
 
     private static final List<MekSuitUpgrade> HELMET_UPGRADES = List.of(
-            NIGHTVISION, AUTO_FEED, WATERBREATHING, SONAR_PULSE
+            NIGHTVISION, AUTO_FEED, WATERBREATHING, SONAR_PULSE, LUCK, TELEMETRY_VISOR
     );
     private static final List<MekSuitUpgrade> CHESTPLATE_UPGRADES = List.of(
-            FIRE_RESIST, KNOCKBACK_RESIST, STRENGTH, CREATIVE_FLIGHT, INVISIBILITY
+            FIRE_RESIST, KNOCKBACK_RESIST, STRENGTH, CREATIVE_FLIGHT, INVISIBILITY, RADIATION_SHIELDING
     );
     private static final List<MekSuitUpgrade> LEGGINGS_UPGRADES = List.of(
-            STEP_UP, SPEED
+            STEP_UP, SPEED, DIMENSIONAL_RIFT
     );
     private static final List<MekSuitUpgrade> BOOTS_UPGRADES = List.of(
             LIQUID_WALKING, SOUL_SPEED

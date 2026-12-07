@@ -1,1 +1,0 @@
-{"type":"minecraft:crafting_shaped","category":"misc","pattern":["HSH","CBC","HSH"],"key":{"H":"#c:plates/lithium","S":"#c:plates/steel","C":"terminalmod:rubber_sheet","B":"terminalmod:lead_acid_power_bank"},"result":{"id":"terminalmod:lithium_ion_power_bank","count":1}}

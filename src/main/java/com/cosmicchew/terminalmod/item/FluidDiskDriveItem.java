@@ -1,11 +1,15 @@
 package com.cosmicchew.terminalmod.item;
 
+import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.init.ModItems;
 import com.cosmicchew.terminalmod.storage.StoredFluidStack;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -13,6 +17,9 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.common.NeoForgeMod;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -116,6 +123,57 @@ public class FluidDiskDriveItem extends Item {
 
         tag.put("DriveFluids", list);
         driveStack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    /**
+     * Builds a Creative Fluid Storage Drive pre-stocked with 10,000 mB each of Water, Lava,
+     * Milk, and every registered {@code aioterminalmod} source fluid.
+     */
+    public static ItemStack createStockedCreativeFluidDriveStack() {
+        ItemStack stack = new ItemStack(ModItems.CREATIVE_FLUID_DRIVE.get());
+        ensureStockedCreativeFluidDrive(stack);
+        return stack;
+    }
+
+    /**
+     * Populates an empty Creative Fluid Storage Drive with 10,000 mB of core and mod fluids
+     * if it does not already contain stored fluids.
+     */
+    public static void ensureStockedCreativeFluidDrive(ItemStack driveStack) {
+        if (driveStack.isEmpty() || !(driveStack.getItem() instanceof FluidDiskDriveItem drive) || !drive.getTier().isCreative()) {
+            return;
+        }
+        CustomData customData = driveStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag existingTag = customData.copyTag();
+        if (existingTag.contains("DriveFluids")) {
+            ListTag existingList = existingTag.getList("DriveFluids").orElse(new ListTag());
+            if (!existingList.isEmpty()) {
+                return;
+            }
+        }
+
+        List<StoredFluidStack> stocked = new ArrayList<>();
+        java.util.Set<Fluid> seen = new java.util.HashSet<>();
+        int slotIdx = 0;
+
+        for (Fluid core : new Fluid[]{Fluids.WATER, Fluids.LAVA, NeoForgeMod.MILK.get()}) {
+            if (core != null && core != Fluids.EMPTY && seen.add(core)) {
+                stocked.add(new StoredFluidStack(slotIdx++, core, 10_000L));
+            }
+        }
+
+        for (var entry : BuiltInRegistries.FLUID.entrySet()) {
+            Identifier id = entry.getKey().identifier();
+            if (!TerminalMod.MODID.equals(id.getNamespace())) continue;
+            Fluid fluid = entry.getValue();
+            if (fluid == null || fluid == Fluids.EMPTY) continue;
+            if (!fluid.isSource(fluid.defaultFluidState())) continue;
+            if (seen.add(fluid)) {
+                stocked.add(new StoredFluidStack(slotIdx++, fluid, 10_000L));
+            }
+        }
+
+        saveFluids(driveStack, stocked);
     }
 
     public static boolean canAcceptFluid(ItemStack driveStack, net.neoforged.neoforge.fluids.FluidStack incoming) {

@@ -1,9 +1,11 @@
 package com.cosmicchew.terminalmod.init;
 
 import com.cosmicchew.terminalmod.TerminalMod;
-import com.cosmicchew.terminalmod.menu.TerminalMenu;
+import com.cosmicchew.terminalmod.menu.*;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -13,135 +15,120 @@ public class ModMenuTypes {
     public static final DeferredRegister<MenuType<?>> MENUS =
             DeferredRegister.create(Registries.MENU, TerminalMod.MODID);
 
+    @FunctionalInterface
+    private interface MenuFactory<T extends AbstractContainerMenu> {
+        T create(int containerId, Inventory playerInv, CompoundTag data);
+    }
+
+    private static <T extends AbstractContainerMenu> DeferredHolder<MenuType<?>, MenuType<T>> registerMenu(
+            String name,
+            MenuFactory<T> factory
+    ) {
+        return MENUS.register(name, () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
+            CompoundTag data = extraData.readNbt();
+            return factory.create(containerId, playerInv, data != null ? data : new CompoundTag());
+        }));
+    }
+
     public static final DeferredHolder<MenuType<?>, MenuType<TerminalMenu>> TERMINAL_MENU =
-            MENUS.register("terminal_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new TerminalMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+            registerMenu("terminal_menu", TerminalMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.ItemPipeMenu>> ITEM_PIPE_MENU =
-            MENUS.register("item_pipe_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.ItemPipeMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<ItemPipeMenu>> ITEM_PIPE_MENU =
+            registerMenu("item_pipe_menu", ItemPipeMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.FluidPipeMenu>> FLUID_PIPE_MENU =
-            MENUS.register("fluid_pipe_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.FluidPipeMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<FluidPipeMenu>> FLUID_PIPE_MENU =
+            registerMenu("fluid_pipe_menu", FluidPipeMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.SolidGeneratorMenu>> SOLID_GENERATOR_MENU =
-            MENUS.register("solid_generator_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.SolidGeneratorMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<SolidGeneratorMenu>> SOLID_GENERATOR_MENU =
+            registerMenu("solid_generator_menu", SolidGeneratorMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.FluidGeneratorMenu>> FLUID_GENERATOR_MENU =
-            MENUS.register("fluid_generator_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.FluidGeneratorMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<FluidGeneratorMenu>> FLUID_GENERATOR_MENU =
+            registerMenu("fluid_generator_menu", FluidGeneratorMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.UniversalCableMenu>> UNIVERSAL_CABLE_MENU =
-            MENUS.register("universal_cable_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.UniversalCableMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<UniversalCableMenu>> UNIVERSAL_CABLE_MENU =
+            registerMenu("universal_cable_menu", UniversalCableMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.EnergyCellMenu>> ENERGY_CELL_MENU =
-            MENUS.register("energy_cell_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.EnergyCellMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<EnergyCellMenu>> ENERGY_CELL_MENU =
+            registerMenu("energy_cell_menu", EnergyCellMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.DiskWorkbenchMenu>> DISK_WORKBENCH_MENU =
-            MENUS.register("disk_workbench_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.DiskWorkbenchMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<DiskWorkbenchMenu>> DISK_WORKBENCH_MENU =
+            registerMenu("disk_workbench_menu", DiskWorkbenchMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.AioWorkbenchMenu>> AIO_WORKBENCH_MENU =
-            MENUS.register("aio_workbench_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.AioWorkbenchMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<AioWorkbenchMenu>> AIO_WORKBENCH_MENU =
+            registerMenu("aio_workbench_menu", AioWorkbenchMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.DriveBayMenu>> DRIVE_BAY_MENU =
-            MENUS.register("drive_bay_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.DriveBayMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<DriveBayMenu>> DRIVE_BAY_MENU =
+            registerMenu("drive_bay_menu", DriveBayMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.EssenceChamberMenu>> ESSENCE_CHAMBER_MENU =
-            MENUS.register("essence_chamber_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.EssenceChamberMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<EssenceChamberMenu>> ESSENCE_CHAMBER_MENU =
+            registerMenu("essence_chamber_menu", EssenceChamberMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.CompressionMachineMenu>> COMPRESSION_MACHINE_MENU =
-            MENUS.register("compression_machine_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.CompressionMachineMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<CompressionMachineMenu>> COMPRESSION_MACHINE_MENU =
+            registerMenu("compression_machine_menu", CompressionMachineMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.BasicCrusherMenu>> BASIC_CRUSHER_MENU =
-            MENUS.register("basic_crusher_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.BasicCrusherMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<BasicCrusherMenu>> BASIC_CRUSHER_MENU =
+            registerMenu("basic_crusher_menu", BasicCrusherMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.InductionCrusherMenu>> INDUCTION_CRUSHER_MENU =
-            MENUS.register("induction_crusher_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.InductionCrusherMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<InductionCrusherMenu>> INDUCTION_CRUSHER_MENU =
+            registerMenu("induction_crusher_menu", InductionCrusherMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.AlloySmelterMenu>> ALLOY_SMELTER_MENU =
-            MENUS.register("alloy_smelter_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.AlloySmelterMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<AlloySmelterMenu>> ALLOY_SMELTER_MENU =
+            registerMenu("alloy_smelter_menu", AlloySmelterMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.LiquidMixerMenu>> LIQUID_MIXER_MENU =
-            MENUS.register("liquid_mixer_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.LiquidMixerMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<LiquidMixerMenu>> LIQUID_MIXER_MENU =
+            registerMenu("liquid_mixer_menu", LiquidMixerMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.CentrifugeMenu>> CENTRIFUGE_MENU =
-            MENUS.register("centrifuge_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.CentrifugeMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<CentrifugeMenu>> CENTRIFUGE_MENU =
+            registerMenu("centrifuge_menu", CentrifugeMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.CrystallizerMenu>> CRYSTALLIZER_MENU =
-            MENUS.register("crystallizer_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.CrystallizerMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<CrystallizerMenu>> CRYSTALLIZER_MENU =
+            registerMenu("crystallizer_menu", CrystallizerMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.SlicerMenu>> SLICER_MENU =
-            MENUS.register("slicer_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.SlicerMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<SlicerMenu>> SLICER_MENU =
+            registerMenu("slicer_menu", SlicerMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.ElectrolyzerMenu>> ELECTROLYZER_MENU =
-            MENUS.register("electrolyzer_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.ElectrolyzerMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<ElectrolyzerMenu>> ELECTROLYZER_MENU =
+            registerMenu("electrolyzer_menu", ElectrolyzerMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.DistillationRefineryMenu>> DISTILLATION_REFINERY_MENU =
-            MENUS.register("distillation_refinery_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.DistillationRefineryMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<DistillationRefineryMenu>> DISTILLATION_REFINERY_MENU =
+            registerMenu("distillation_refinery_menu", DistillationRefineryMenu::new);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<com.cosmicchew.terminalmod.menu.NuclearReactorMenu>> NUCLEAR_REACTOR_MENU =
-            MENUS.register("nuclear_reactor_menu", () -> IMenuTypeExtension.create((containerId, playerInv, extraData) -> {
-                CompoundTag data = extraData.readNbt();
-                return new com.cosmicchew.terminalmod.menu.NuclearReactorMenu(containerId, playerInv, data != null ? data : new CompoundTag());
-            }));
+    public static final DeferredHolder<MenuType<?>, MenuType<NuclearReactorMenu>> NUCLEAR_REACTOR_MENU =
+            registerMenu("nuclear_reactor_menu", NuclearReactorMenu::new);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<SteamTurbineMenu>> STEAM_TURBINE_MENU =
+            registerMenu("steam_turbine_menu", SteamTurbineMenu::new);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<SpentFuelCaskMenu>> SPENT_FUEL_CASK_MENU =
+            registerMenu("spent_fuel_cask_menu", SpentFuelCaskMenu::new);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<RoboticConstructorMenu>> ROBOTIC_CONSTRUCTOR_MENU =
+            registerMenu("robotic_constructor_menu", RoboticConstructorMenu::new);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<ConstructorRobotMenu>> ROBOT_MENU =
+            registerMenu("constructor_robot_menu", ConstructorRobotMenu::new);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<SeismicThumperMenu>> SEISMIC_THUMPER_MENU =
+            registerMenu("seismic_thumper_menu", SeismicThumperMenu::new);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<DirectionalCoreDrillMenu>> DIRECTIONAL_CORE_DRILL_MENU =
+            registerMenu("directional_core_drill_menu", DirectionalCoreDrillMenu::new);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<MassDriverLauncherMenu>> MASS_DRIVER_LAUNCHER_MENU =
+            registerMenu("mass_driver_launcher_menu", MassDriverLauncherMenu::new);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<MassDriverCatcherMenu>> MASS_DRIVER_CATCHER_MENU =
+            registerMenu("mass_driver_catcher_menu", MassDriverCatcherMenu::new);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<HolographicProjectorPylonMenu>> HOLOGRAPHIC_PYLON_MENU =
+            registerMenu("holographic_pylon_menu", HolographicProjectorPylonMenu::new);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<SecurityDroneMenu>> SECURITY_DRONE_MENU =
+            registerMenu("security_drone_menu", SecurityDroneMenu::new);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<AioSpaceElevatorMenu>> SPACE_ELEVATOR_MENU =
+            registerMenu("space_elevator_menu", AioSpaceElevatorMenu::new);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<AioBlueprintTableMenu>> AIO_BLUEPRINT_TABLE_MENU =
+            registerMenu("aio_blueprint_table_menu", AioBlueprintTableMenu::new);
 }

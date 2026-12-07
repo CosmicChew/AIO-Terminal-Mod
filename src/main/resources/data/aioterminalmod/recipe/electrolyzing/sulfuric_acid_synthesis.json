@@ -1,0 +1,10 @@
+{
+  "type": "aioterminalmod:electrolyzing",
+  "item_input": { "ingredient": "#aioterminalmod:sulfur_sources", "count": 1 },
+  "fluid_input": { "ingredient": "#c:water", "amount": 1000 },
+  "fluid_outputs": [
+    { "id": "aioterminalmod:sulfuric_acid", "amount": 1000 }
+  ],
+  "processing_time": 100,
+  "energy": 2200
+}

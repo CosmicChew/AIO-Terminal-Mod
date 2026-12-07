@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "TGT",
+    "CMC",
+    "APA"
+  ],
+  "key": {
+    "T": "#c:plates/titanium",
+    "G": "#c:gems/sapphire",
+    "C": "#c:plates/carbon",
+    "M": "aioterminalmod:advanced_distillation_refinery",
+    "A": "#c:fabrics/aramid",
+    "P": "#c:plates/polycarbonate"
+  },
+  "result": { "id": "aioterminalmod:elite_distillation_refinery", "count": 1 }
+}

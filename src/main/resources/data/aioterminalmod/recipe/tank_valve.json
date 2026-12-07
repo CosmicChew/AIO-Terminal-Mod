@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:comparator",
+    "P": "aioterminalmod:fluid_pipe",
+    "T": "aioterminalmod:fluid_tank"
+  },
+  "pattern": [
+    "ICI",
+    "PTP",
+    "ICI"
+  ],
+  "result": {
+    "id": "aioterminalmod:tank_valve"
+  }
+}

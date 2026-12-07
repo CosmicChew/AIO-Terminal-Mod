@@ -52,7 +52,7 @@ public class EssenceChamberBlockEntity extends BlockEntity implements MenuProvid
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.terminalmod.essence_chamber");
+        return Component.translatable("block.aioterminalmod.essence_chamber");
     }
 
     @Nullable

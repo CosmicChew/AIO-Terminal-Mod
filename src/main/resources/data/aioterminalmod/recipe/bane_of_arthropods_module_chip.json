@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "P": "#c:gems/sapphire",
+    "I": "#c:plates/invar",
+    "S": "aioterminalmod:silicon_wafer",
+    "C": "aioterminalmod:basic_chip"
+  },
+  "pattern": [
+    " P ",
+    "SCS",
+    " I "
+  ],
+  "result": {
+    "id": "aioterminalmod:bane_of_arthropods_module_chip",
+    "count": 1
+  }
+}

@@ -9,6 +9,7 @@ import com.cosmicchew.terminalmod.recipe.DistillingRecipe;
 import com.cosmicchew.terminalmod.recipe.ElectrolyzingRecipe;
 import com.cosmicchew.terminalmod.recipe.LiquidMixingRecipe;
 import com.cosmicchew.terminalmod.recipe.MekSuitModuleRecipe;
+import com.cosmicchew.terminalmod.recipe.RoboticAssemblyRecipe;
 import com.cosmicchew.terminalmod.recipe.SlicingRecipe;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -45,4 +46,7 @@ public class ModRecipeSerializers {
 
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<MekSuitModuleRecipe>> MEK_SUIT_MODULE_SERIALIZER =
             RECIPE_SERIALIZERS.register("mek_suit_module_install", () -> new RecipeSerializer<>(MekSuitModuleRecipe.CODEC, MekSuitModuleRecipe.STREAM_CODEC));
+
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<RoboticAssemblyRecipe>> ROBOTIC_ASSEMBLY_SERIALIZER =
+            RECIPE_SERIALIZERS.register("robotic_assembly", () -> new RecipeSerializer<>(RoboticAssemblyRecipe.CODEC, RoboticAssemblyRecipe.STREAM_CODEC));
 }

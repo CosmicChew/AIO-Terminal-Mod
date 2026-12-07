@@ -8,6 +8,7 @@ import com.cosmicchew.terminalmod.recipe.CrystallizingRecipe;
 import com.cosmicchew.terminalmod.recipe.DistillingRecipe;
 import com.cosmicchew.terminalmod.recipe.ElectrolyzingRecipe;
 import com.cosmicchew.terminalmod.recipe.LiquidMixingRecipe;
+import com.cosmicchew.terminalmod.recipe.RoboticAssemblyRecipe;
 import com.cosmicchew.terminalmod.recipe.SlicingRecipe;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -79,6 +80,14 @@ public class ModRecipeTypes {
                 @Override
                 public String toString() {
                     return TerminalMod.MODID + ":distilling";
+                }
+            });
+
+    public static final DeferredHolder<RecipeType<?>, RecipeType<RoboticAssemblyRecipe>> ROBOTIC_ASSEMBLY =
+            RECIPE_TYPES.register("robotic_assembly", () -> new RecipeType<RoboticAssemblyRecipe>() {
+                @Override
+                public String toString() {
+                    return TerminalMod.MODID + ":robotic_assembly";
                 }
             });
 }

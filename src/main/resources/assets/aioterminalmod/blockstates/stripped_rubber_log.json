@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "axis=x": { "model": "aioterminalmod:block/stripped_rubber_log_horizontal", "x": 90, "y": 90 },
+    "axis=y": { "model": "aioterminalmod:block/stripped_rubber_log" },
+    "axis=z": { "model": "aioterminalmod:block/stripped_rubber_log_horizontal", "x": 90 }
+  }
+}

@@ -40,7 +40,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Shared block implementation for all 20 tiered processing machines (5 machine types x 4 tiers).
+ * Shared block implementation for all 28 tiered processing machines (7 machine types x 4 tiers).
  */
 public class TieredMachineBlock extends Block implements EntityBlock {
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;

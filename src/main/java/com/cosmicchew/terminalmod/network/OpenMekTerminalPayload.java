@@ -58,7 +58,7 @@ public record OpenMekTerminalPayload() implements CustomPacketPayload {
                 neoforgePlayer.openMenu(
                         new SimpleMenuProvider(
                                 (containerId, playerInventory, p) -> new TerminalMenu(containerId, playerInventory, helmet),
-                                Component.translatable("gui.terminalmod.mek_terminal")
+                                Component.translatable("gui.aioterminalmod.mek_terminal")
                         ),
                         buffer -> buffer.writeNbt(syncTag)
                 );

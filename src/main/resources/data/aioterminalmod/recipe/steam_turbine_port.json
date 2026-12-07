@@ -1,0 +1,17 @@
+﻿{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CPC",
+    "PWP",
+    "CPC"
+  ],
+  "key": {
+    "C": "aioterminalmod:turbine_casing",
+    "P": "aioterminalmod:fluid_pipe",
+    "W": "aioterminalmod:copper_wire"
+  },
+  "result": {
+    "id": "aioterminalmod:steam_turbine_port",
+    "count": 1
+  }
+}

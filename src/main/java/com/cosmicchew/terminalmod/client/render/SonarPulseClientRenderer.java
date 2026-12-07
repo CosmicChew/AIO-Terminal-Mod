@@ -60,7 +60,7 @@ public final class SonarPulseClientRenderer {
             .withCull(false)
             .build();
 
-    private static final RenderType SONAR_LINES_NO_DEPTH = RenderType.create(
+    public static final RenderType SONAR_LINES_NO_DEPTH = RenderType.create(
             "terminalmod_sonar_lines_no_depth",
             RenderSetup.builder(SONAR_LINES_NO_DEPTH_PIPELINE)
                     .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)

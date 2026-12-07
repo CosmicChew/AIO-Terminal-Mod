@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "formed=false": { "model": "aioterminalmod:block/reactor_casing" },
+    "formed=true":  { "model": "aioterminalmod:block/reactor_casing_formed" }
+  }
+}

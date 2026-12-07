@@ -98,7 +98,7 @@ public class CompressionMachineBlockEntity extends BlockEntity implements MenuPr
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.terminalmod.compression_machine");
+        return Component.translatable("block.aioterminalmod.compression_machine");
     }
 
     @Nullable

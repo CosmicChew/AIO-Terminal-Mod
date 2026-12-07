@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "cookingtime": 100,
+  "experience": 0.5,
+  "ingredient": "aioterminalmod:aluminum_dust",
+  "result": {
+    "count": 1,
+    "id": "aioterminalmod:aluminum_ingot"
+  }
+}

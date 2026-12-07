@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": { "#": "aioterminalmod:carbon_fiber_thread" },
+  "pattern": [ "##", "##" ],
+  "result": { "id": "aioterminalmod:carbon_mesh", "count": 1 }
+}

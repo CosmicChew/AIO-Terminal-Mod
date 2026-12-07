@@ -3,27 +3,27 @@ loaderVersion="[1,)"
 license="MIT"
 
 [[mods]]
-modId="terminalmod"
+modId="aioterminalmod"
 version="${version}"
-displayName="Terminal Storage"
+displayName="AIO Terminal"
 authors="CosmicChew"
 description="A powerful NeoForge mod introducing a handheld storage terminal, 3x3 integrated crafting grid, tiered infinite item & fluid disk drives with NBT preservation, scrollable interface, and real-time metadata sanity synchronization."
 
-[[dependencies.terminalmod]]
+[[dependencies.aioterminalmod]]
 modId="neoforge"
 type="required"
 versionRange="[26.1.2,)"
 ordering="NONE"
 side="BOTH"
 
-[[dependencies.terminalmod]]
+[[dependencies.aioterminalmod]]
 modId="minecraft"
 type="required"
 versionRange="[26.1.2,)"
 ordering="NONE"
 side="BOTH"
 
-[[dependencies.terminalmod]]
+[[dependencies.aioterminalmod]]
 modId="jade"
 type="optional"
 versionRange="[15.0.0,)"

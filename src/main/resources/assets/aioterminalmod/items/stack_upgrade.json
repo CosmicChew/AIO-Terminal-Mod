@@ -1,0 +1,6 @@
+{
+    "model":  {
+                  "model":  "aioterminalmod:item/stack_upgrade",
+                  "type":  "minecraft:model"
+              }
+}

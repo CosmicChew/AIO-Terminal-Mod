@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "terminalmod:solder_block"
+    "aioterminalmod:solder_block"
   ]
 }

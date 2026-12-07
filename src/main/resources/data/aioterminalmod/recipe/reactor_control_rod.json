@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["WWW","SCS","   "],"key":{"W":"#c:plates/tungsten_carbide","S":"#c:plates/steel","C":"aioterminalmod:basic_chip"},"result":{"id":"aioterminalmod:reactor_control_rod","count":2}}
