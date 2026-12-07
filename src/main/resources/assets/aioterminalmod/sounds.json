@@ -7,5 +7,23 @@
         "stream": false
       }
     ]
+  },
+  "block.nuclear_reactor.hum": {
+    "subtitle": "subtitles.aioterminalmod.block.nuclear_reactor.hum",
+    "sounds": [
+      {
+        "name": "aioterminalmod:block/nuclear_reactor_hum",
+        "stream": false
+      }
+    ]
+  },
+  "block.nuclear_reactor.geiger": {
+    "subtitle": "subtitles.aioterminalmod.block.nuclear_reactor.geiger",
+    "sounds": [
+      {
+        "name": "aioterminalmod:block/nuclear_reactor_geiger",
+        "stream": false
+      }
+    ]
   }
 }

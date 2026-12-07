@@ -104,6 +104,10 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
     private boolean formed = false;
     private int mbMinX, mbMinY, mbMinZ, mbMaxX, mbMaxY, mbMaxZ;
     private int coolantSyncTicks = 0;
+    private int lastSyncedTemp = -1;
+    private int lastSyncedStatus = -1;
+    private boolean clientActiveFission = false;
+    private int clientGeigerCooldown = 0;
     private final java.util.List<BlockPos> formedShellPositions = new java.util.ArrayList<>();
 
     protected final ContainerData dataAccess = new ContainerData() {
@@ -319,6 +323,17 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
     public int getMbMaxX() { return mbMaxX; }
     public int getMbMaxY() { return mbMaxY; }
     public int getMbMaxZ() { return mbMaxZ; }
+    public boolean isActiveFission() { return status == STATUS_ACTIVE || status == STATUS_OVERHEAT_THROTTLED; }
+    public boolean wasClientActiveFission() { return clientActiveFission; }
+    public void setClientActiveFission(boolean active) { this.clientActiveFission = active; }
+    public int decrementClientGeigerCooldown() { return --clientGeigerCooldown; }
+    public void setClientGeigerCooldown(int ticks) { this.clientGeigerCooldown = ticks; }
+
+    public void clientTick(Level level, BlockPos pos, BlockState state) {
+        if (level != null && level.isClientSide() && this.formed) {
+            com.cosmicchew.terminalmod.client.audio.NuclearReactorClientAudio.tickAudio(level, this);
+        }
+    }
 
     public int getEffectiveCoolantPerTick() {
         double mult = com.cosmicchew.terminalmod.config.ServerConfig.getReactorHeavyWaterConsumptionMultiplier();
@@ -781,7 +796,13 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
             changed = true;
         }
 
-        if (changed) {
+        if (this.lastSyncedStatus != this.status
+                || this.lastSyncedTemp < 0
+                || Math.abs(this.temperature - this.lastSyncedTemp) >= 20) {
+            this.lastSyncedStatus = this.status;
+            this.lastSyncedTemp = this.temperature;
+            syncToClient();
+        } else if (changed) {
             setChanged();
         }
     }
@@ -930,6 +951,7 @@ public class NuclearReactorBlockEntity extends BlockEntity implements MenuProvid
         tag.putInt("Coolant", coolantAmount);
         tag.putInt("SteamAmount", steamAmount);
         tag.putInt("ActiveSteamGen", activeSteamGeneration);
+        tag.putInt("Temperature", temperature);
         tag.putInt("Status", status);
         tag.putBoolean("Formed", formed);
         tag.putInt("MbMinX", mbMinX);

@@ -1121,6 +1121,8 @@
   "block.aioterminalmod.reactor_steam_port": "Reactor Steam Output Port",
   "block.aioterminalmod.steam_turbine_controller": "Industrial Steam Turbine Controller",
   "subtitles.aioterminalmod.block.steam_turbine.hum": "Steam Turbine hums",
+  "subtitles.aioterminalmod.block.nuclear_reactor.hum": "Nuclear Reactor hums",
+  "subtitles.aioterminalmod.block.nuclear_reactor.geiger": "Radiation detector clicks",
   "block.aioterminalmod.steam_turbine_port": "Industrial Steam Turbine Port",
   "block.aioterminalmod.turbine_casing": "Turbine Casing",
   "block.aioterminalmod.turbine_glass": "Turbine Reinforced Glass",

@@ -198,9 +198,9 @@ public class NuclearReactorBlock extends Block implements EntityBlock, com.cosmi
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide()) return null;
-        return type == ModBlockEntities.NUCLEAR_REACTOR_BLOCK_ENTITY.get()
-                ? (lvl, pos, st, be) -> ((NuclearReactorBlockEntity) be).tick(lvl, pos, st)
-                : null;
+        if (type != ModBlockEntities.NUCLEAR_REACTOR_BLOCK_ENTITY.get()) return null;
+        return level.isClientSide()
+                ? (lvl, pos, st, be) -> ((NuclearReactorBlockEntity) be).clientTick(lvl, pos, st)
+                : (lvl, pos, st, be) -> ((NuclearReactorBlockEntity) be).tick(lvl, pos, st);
     }
 }

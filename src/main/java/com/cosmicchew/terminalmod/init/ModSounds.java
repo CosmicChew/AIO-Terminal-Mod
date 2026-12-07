@@ -12,7 +12,15 @@ public class ModSounds {
             DeferredRegister.create(Registries.SOUND_EVENT, TerminalMod.MODID);
 
     public static final DeferredHolder<SoundEvent, SoundEvent> STEAM_TURBINE_HUM =
-            SOUND_EVENTS.register("block.steam_turbine.hum",
-                    () -> SoundEvent.createVariableRangeEvent(
-                            Identifier.fromNamespaceAndPath(TerminalMod.MODID, "block.steam_turbine.hum")));
+            register("block.steam_turbine.hum");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUCLEAR_REACTOR_HUM =
+            register("block.nuclear_reactor.hum");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUCLEAR_REACTOR_GEIGER =
+            register("block.nuclear_reactor.geiger");
+
+    private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {
+        return SOUND_EVENTS.register(name,
+                () -> SoundEvent.createVariableRangeEvent(
+                        Identifier.fromNamespaceAndPath(TerminalMod.MODID, name)));
+    }
 }
