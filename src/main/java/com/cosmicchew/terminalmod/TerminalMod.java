@@ -795,9 +795,10 @@ public class TerminalMod {
         });
 
         // Invalidate cached recipe indices on datapack reload and player datapack sync
-        NeoForge.EVENT_BUS.addListener(AddServerReloadListenersEvent.class, event ->
-                AutocraftEngine.invalidateRecipeIndex()
-        );
+        NeoForge.EVENT_BUS.addListener(AddServerReloadListenersEvent.class, event -> {
+            AutocraftEngine.invalidateRecipeIndex();
+            com.cosmicchew.terminalmod.compat.multiblock.ExternalMultiblockAdapter.invalidateCache();
+        });
         NeoForge.EVENT_BUS.addListener(OnDatapackSyncEvent.class, event -> {
             event.sendRecipes(ModRecipeTypes.CRUSHING.get());
             event.sendRecipes(ModRecipeTypes.ALLOY_SMELTING.get());

@@ -58,13 +58,16 @@ public record StructureBlueprintData(
             StructureBlueprintData::new
     );
 
-    public static boolean isExcludedBlock(BlockState state) {
+    public static boolean isBaseExcludedBlock(BlockState state) {
         if (state.isAir() || !state.getFluidState().isEmpty()) return true;
         Block b = state.getBlock();
         return b == Blocks.BEDROCK || b == Blocks.COMMAND_BLOCK || b == Blocks.CHAIN_COMMAND_BLOCK
                 || b == Blocks.REPEATING_COMMAND_BLOCK || b == Blocks.SPAWNER
-                || b == Blocks.BARRIER || b == Blocks.STRUCTURE_BLOCK || b == Blocks.JIGSAW
-                || state.hasBlockEntity();
+                || b == Blocks.BARRIER || b == Blocks.STRUCTURE_BLOCK || b == Blocks.JIGSAW;
+    }
+
+    public static boolean isExcludedBlock(BlockState state) {
+        return isBaseExcludedBlock(state) || state.hasBlockEntity();
     }
 
     public static StructureBlueprintData capture(
@@ -72,6 +75,16 @@ public record StructureBlueprintData(
             BlockPos min,
             BlockPos max,
             java.util.function.Function<BlockPos, BlockState> stateLookup
+    ) {
+        return capture(name, min, max, stateLookup, false);
+    }
+
+    public static StructureBlueprintData capture(
+            String name,
+            BlockPos min,
+            BlockPos max,
+            java.util.function.Function<BlockPos, BlockState> stateLookup,
+            boolean allowBlockEntities
     ) {
         int sizeX = max.getX() - min.getX() + 1;
         int sizeY = max.getY() - min.getY() + 1;
@@ -86,7 +99,7 @@ public record StructureBlueprintData(
                 for (int z = 0; z < sizeZ; z++) {
                     BlockPos worldPos = min.offset(x, y, z);
                     BlockState st = stateLookup.apply(worldPos);
-                    if (isExcludedBlock(st)) continue;
+                    if (allowBlockEntities ? isBaseExcludedBlock(st) : isExcludedBlock(st)) continue;
                     Integer idx = paletteMap.get(st);
                     if (idx == null) {
                         idx = palette.size();

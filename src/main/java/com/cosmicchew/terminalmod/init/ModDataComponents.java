@@ -89,6 +89,16 @@ public class ModDataComponents {
                     builder.persistent(BlockPos.CODEC).networkSynchronized(BlockPos.STREAM_CODEC)
             );
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SCANNER_MODE =
+            DATA_COMPONENTS.registerComponentType("scanner_mode", builder ->
+                    builder.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> SCANNER_MATCHED_SPEC =
+            DATA_COMPONENTS.registerComponentType("scanner_matched_spec", builder ->
+                    builder.persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8)
+            );
+
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<CargoPodData>> CARGO_POD_DATA =
             DATA_COMPONENTS.registerComponentType("cargo_pod_data", builder ->
                     builder.persistent(CargoPodData.CODEC).networkSynchronized(CargoPodData.STREAM_CODEC)
