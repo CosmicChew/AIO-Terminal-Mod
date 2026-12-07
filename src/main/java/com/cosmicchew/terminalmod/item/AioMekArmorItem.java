@@ -379,14 +379,14 @@ public class AioMekArmorItem extends Item {
     /**
      * Distributes {@code amount} FE across all worn Mek Suit pieces evenly, spilling surplus to remaining pieces.
      */
-    public static int distributeSuitEnergy(Player player, int amount) {
-        if (amount <= 0) return 0;
+    public static int distributeSuitEnergy(net.minecraft.world.entity.LivingEntity entity, int amount) {
+        if (entity == null || amount <= 0) return 0;
         int remaining = amount;
         // Pass 1: fair share per piece
         int share = Math.max(1, remaining / 4);
         for (EquipmentSlot slot : ARMOR_SLOTS) {
             if (remaining <= 0) break;
-            ItemStack stack = player.getItemBySlot(slot);
+            ItemStack stack = entity.getItemBySlot(slot);
             if (stack.getItem() instanceof AioMekArmorItem) {
                 remaining -= addEnergy(stack, Math.min(share, remaining));
             }
@@ -394,7 +394,7 @@ public class AioMekArmorItem extends Item {
         // Pass 2: spill any surplus into pieces that still need energy
         for (EquipmentSlot slot : ARMOR_SLOTS) {
             if (remaining <= 0) break;
-            ItemStack stack = player.getItemBySlot(slot);
+            ItemStack stack = entity.getItemBySlot(slot);
             if (stack.getItem() instanceof AioMekArmorItem) {
                 remaining -= addEnergy(stack, remaining);
             }

@@ -345,7 +345,7 @@ public final class MekSuitEventHandler {
         return stack.isEmpty() || stack.getItem() instanceof AioMekArmorItem;
     }
 
-    private static int chargeInventoryItem(ItemStack stack, int maxFe) {
+    public static int chargeInventoryItem(ItemStack stack, int maxFe) {
         if (stack.isEmpty() || maxFe <= 0) return 0;
 
         // 1. Standard NeoForge 26.1.2 FE Item Capability (covers terminalmod, FTB, and modded FE items).

@@ -641,7 +641,10 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         if (aioSwordSpecialCooldown > 0) aioSwordSpecialCooldown--;
         taskTimer++;
 
-        // 1. Wireless trickle charging from owner's Solar/Nuclear AIO Mek Chestplate within 16 blocks
+        // 1. Equipped Solar/Nuclear AIO Mek Suit armor generation & dual charging (internal FE + all inventory/equipment slots)
+        tickEquippedMekSuitCharging(serverLevel);
+
+        // 2. Wireless trickle charging from owner's Solar/Nuclear AIO Mek Suit piece (any 1+ piece)
         tryWirelessSuitCharge(serverLevel);
 
         if (disabled) {
@@ -724,6 +727,115 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         }
 
         if (taskTimer % 5 == 0) syncDataToClient();
+    }
+
+    private void tickEquippedMekSuitCharging(ServerLevel level) {
+        int totalGenerated = 0;
+        boolean hasAnyGenerator = false;
+
+        // Check each of the 4 armor slots independently (no full 4-piece set required)
+        for (EquipmentSlot slot : AioMekArmorItem.ARMOR_SLOTS) {
+            ItemStack armor = this.getItemBySlot(slot);
+            if (!(armor.getItem() instanceof AioMekArmorItem)) continue;
+
+            com.cosmicchew.terminalmod.item.SuitChargeModule module = AioMekArmorItem.getChargeModule(armor);
+            if (module.supportsInventoryPowerSharing()) {
+                hasAnyGenerator = true;
+            }
+            if (module == com.cosmicchew.terminalmod.item.SuitChargeModule.NUCLEAR) {
+                totalGenerated += com.cosmicchew.terminalmod.config.CommonConfig.getMekSuitNuclearFePerTick();
+            } else if (module == com.cosmicchew.terminalmod.item.SuitChargeModule.SOLAR) {
+                if (level.dimensionType().hasSkyLight()
+                        && level.isBrightOutside()
+                        && level.canSeeSky(this.blockPosition().above())) {
+                    int peak = com.cosmicchew.terminalmod.config.CommonConfig.getMekSuitSolarFePerTick();
+                    int gen = level.isThundering()
+                            ? Math.max(1, (int) Math.round(peak * 0.15))
+                            : (level.isRaining() ? Math.max(1, (int) Math.round(peak * 0.40)) : peak);
+                    totalGenerated += gen;
+                }
+            }
+        }
+
+        if (totalGenerated > 0) {
+            AioMekArmorItem.distributeSuitEnergy(this, totalGenerated);
+        }
+
+        if (!hasAnyGenerator) return;
+
+        // Collect all equipped Solar+ Mek Suit pieces that currently hold FE
+        List<ItemStack> suppliers = new ArrayList<>(4);
+        long totalSupplierFe = 0L;
+        for (EquipmentSlot slot : AioMekArmorItem.ARMOR_SLOTS) {
+            ItemStack piece = this.getItemBySlot(slot);
+            if (piece.getItem() instanceof AioMekArmorItem
+                    && AioMekArmorItem.getChargeModule(piece).supportsInventoryPowerSharing()) {
+                int stored = AioMekArmorItem.getStoredEnergy(piece);
+                if (stored > 0) {
+                    suppliers.add(piece);
+                    totalSupplierFe += stored;
+                }
+            }
+        }
+        if (suppliers.isEmpty() || totalSupplierFe <= 0L) return;
+
+        // Step 1: Charge Mek Follower's internal FE buffer whenever below 100%
+        int maxE = getMaxEnergy();
+        if (this.energy < maxE) {
+            int bufferRate = Math.max(ServerConfig.getMekFollowerWirelessChargeRate(), 2000);
+            int budget = (int) Math.min(Math.min(bufferRate, maxE - this.energy), totalSupplierFe);
+            int pulled = pullFromSuitSuppliers(suppliers, budget);
+            if (pulled > 0) {
+                receiveEnergy(pulled);
+                totalSupplierFe -= pulled;
+                if (taskTimer % 10 == 0) {
+                    level.sendParticles(CYAN_SPARK, getX(), getY() + 1.2, getZ(), 2, 0.2, 0.2, 0.2, 0.01);
+                }
+            }
+        }
+
+        if (totalSupplierFe <= 0L) return;
+
+        // Step 2: Charge all rechargeable items in mainhand, offhand, remaining armor slots, and 18-slot cargo/supply inventory
+        int shareCap = com.cosmicchew.terminalmod.config.CommonConfig.getMekSuitInventoryShareFePerTick();
+        if (shareCap <= 0) return;
+
+        int remainingBudget = (int) Math.min(shareCap, totalSupplierFe);
+        int totalShared = 0;
+        boolean touchedEquipMirror = false;
+        boolean touchedInv = false;
+
+        // Full internal inventory (armor mirror 0..3, mainhand/offhand mirror 4..5, chip/cell 6..7, and 18 cargo slots 8..25)
+        for (int i = 0; i < INVENTORY_SIZE && remainingBudget > 0; i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.isEmpty() || stack.getItem() instanceof AioMekArmorItem) continue;
+            int moved = com.cosmicchew.terminalmod.item.MekSuitEventHandler.chargeInventoryItem(stack, remainingBudget);
+            if (moved > 0) {
+                remainingBudget -= moved;
+                totalShared += moved;
+                touchedInv = true;
+                if (i <= 5) touchedEquipMirror = true;
+            }
+        }
+
+        if (totalShared > 0) {
+            pullFromSuitSuppliers(suppliers, totalShared);
+            if (touchedInv) {
+                inventory.setChanged();
+            }
+            if (touchedEquipMirror) {
+                syncEquipmentFromInventory();
+            }
+        }
+    }
+
+    private static int pullFromSuitSuppliers(List<ItemStack> suppliers, int amount) {
+        int remaining = amount;
+        for (ItemStack supplier : suppliers) {
+            if (remaining <= 0) break;
+            remaining -= AioMekArmorItem.consumeEnergy(supplier, remaining);
+        }
+        return amount - remaining;
     }
 
     private void tryWirelessSuitCharge(ServerLevel level) {
