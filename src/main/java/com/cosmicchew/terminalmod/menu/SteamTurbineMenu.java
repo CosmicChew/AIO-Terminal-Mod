@@ -80,6 +80,9 @@ public class SteamTurbineMenu extends AbstractContainerMenu {
     public int getSizeY() { return (data.get(11) >>> 5) & 0x1F; }
     public int getSizeZ() { return (data.get(11) >>> 10) & 0x1F; }
     public int getExcessMode() { return data.get(12); }
+    public int getRotorStages() { return data.get(13); }
+    public int getSteamFlow() { return data.get(14); }
+    public int getMaxSteamFlow() { return data.get(15); }
 
     @Override
     public boolean clickMenuButton(Player player, int id) {

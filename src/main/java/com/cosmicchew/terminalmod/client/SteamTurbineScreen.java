@@ -79,14 +79,14 @@ public class SteamTurbineScreen extends AbstractContainerScreen<SteamTurbineMenu
 
         // Telemetry Readout inside panel
         String statusStr = menu.isFormed()
-                ? (menu.getSizeX() + "x" + menu.getSizeY() + "x" + menu.getSizeZ() + " ONLINE")
+                ? (menu.getSizeX() + "x" + menu.getSizeY() + "x" + menu.getSizeZ() + " (" + menu.getRotorStages() + " Stg)")
                 : "INCOMPLETE";
         graphics.text(this.font, statusStr, x + 52, y + 21, menu.isFormed() ? 0xFF38BDF8 : 0xFFEF4444, false);
         graphics.text(this.font, String.format(Locale.US, "RPM: %,d / %,d", menu.getRpm(), SteamTurbineControllerBlockEntity.MAX_RPM),
                 x + 52, y + 32, 0xFFFBBF24, false);
         graphics.text(this.font, String.format(Locale.US, "+%,d FE/t", menu.getActiveGeneration()),
                 x + 52, y + 43, 0xFF4ADE80, false);
-        graphics.text(this.font, String.format(Locale.US, "Steam: %,d mB", menu.getSteam()),
+        graphics.text(this.font, String.format(Locale.US, "Flow: %,d / %,d mB/t", menu.getSteamFlow(), menu.getMaxSteamFlow()),
                 x + 52, y + 54, 0xFFE2E8F0, false);
     }
 

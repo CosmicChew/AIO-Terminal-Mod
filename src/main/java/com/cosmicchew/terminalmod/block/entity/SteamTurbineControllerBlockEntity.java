@@ -57,7 +57,7 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
     public static final int STEAM_CAPACITY = 256_000;
     public static final int CONDENSATE_CAPACITY = 64_000;
     public static final int MAX_RPM = 1800;
-    public static final int DATA_COUNT = 13;
+    public static final int DATA_COUNT = 16;
     public static final int EXCESS_THROTTLE = 0;
     public static final int EXCESS_VENT = 1;
 
@@ -74,7 +74,10 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
     private int mbMaxX = 0, mbMaxY = 0, mbMaxZ = 0;
     private long syncedCapacity = 50_000_000L;
     private int rotorCount = 0;
+    private int rotorShaftHeight = 0;
     private int coilCount = 0;
+    private int activeSteamFlow = 0;
+    private int maxSteamFlow = 0;
     private int scanTicks = 0;
     private int steamRemainder = 0;
     private int excessMode = EXCESS_THROTTLE;
@@ -106,6 +109,9 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
                 case 10 -> formed ? 1 : 0;
                 case 11 -> (mbSizeX & 0x1F) | ((mbSizeY & 0x1F) << 5) | ((mbSizeZ & 0x1F) << 10);
                 case 12 -> excessMode;
+                case 13 -> rotorShaftHeight;
+                case 14 -> activeSteamFlow;
+                case 15 -> maxSteamFlow;
                 default -> 0;
             };
         }
@@ -131,6 +137,9 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
                     mbSizeZ = (value >>> 10) & 0x1F;
                 }
                 case 12 -> excessMode = value;
+                case 13 -> rotorShaftHeight = value;
+                case 14 -> activeSteamFlow = value;
+                case 15 -> maxSteamFlow = value;
                 default -> {}
             }
         }
@@ -331,7 +340,9 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
             this.mbMaxY = res.maxY();
             this.mbMaxZ = res.maxZ();
             this.rotorCount = res.rotorCount();
+            this.rotorShaftHeight = res.rotorShaftHeight();
             this.coilCount = res.coilCount();
+            this.maxSteamFlow = res.computeMaxSteamPerTick();
             this.syncedCapacity = res.computeEnergyCapacity();
 
             for (BlockPos oldPos : this.formedShellPositions) {
@@ -375,7 +386,8 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
         this.mbSizeX = this.mbSizeY = this.mbSizeZ = 0;
         this.mbMinX = this.mbMinY = this.mbMinZ = 0;
         this.mbMaxX = this.mbMaxY = this.mbMaxZ = 0;
-        this.rotorCount = this.coilCount = 0;
+        this.rotorCount = this.rotorShaftHeight = this.coilCount = 0;
+        this.activeSteamFlow = this.maxSteamFlow = 0;
         this.activeGeneration = 0L;
         this.rpm = 0;
         setFormedState(level, worldPosition, false);
@@ -457,7 +469,9 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
         if (diag.valid()) {
             player.sendSystemMessage(Component.literal("Steam Turbine Valid ("
                             + diag.sizeX() + "x" + diag.sizeY() + "x" + diag.sizeZ()
-                            + ") | Rotors: " + diag.rotorCount() + " | Coils: " + diag.coilCount()
+                            + ") | Stages: " + diag.rotorShaftHeight()
+                            + " | Coils: " + diag.coilCount()
+                            + " | Max Flow: " + diag.computeMaxSteamPerTick() + " mB/t"
                             + " | Peak: " + String.format("%,d FE/t", diag.computeMaxGeneration()))
                     .withStyle(ChatFormatting.GREEN));
             return;
@@ -501,18 +515,21 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
 
         if (!formed || !multiblock.valid()) {
             this.activeGeneration = 0L;
+            this.activeSteamFlow = 0;
             if (this.rpm > 0) this.rpm = Math.max(0, this.rpm - 5);
             return;
         }
 
         long cap = getEnergyCapacity();
-        int steamPerTick = Math.max(25, Math.min(8000, rotorCount * 25));
+        int steamPerTick = multiblock.computeMaxSteamPerTick();
+        this.maxSteamFlow = steamPerTick;
         boolean canRun = (this.steamAmount >= 25) && (this.excessMode == EXCESS_VENT
                 || (this.storedEnergy < cap && this.condensateAmount < CONDENSATE_CAPACITY));
 
         if (canRun) {
             int used = Math.min(this.steamAmount, steamPerTick);
             this.steamAmount -= used;
+            this.activeSteamFlow = used;
             // 100% lossless closed-loop condenser: 25 mB Steam -> 1 mB Heavy Water Condensate
             this.steamRemainder += used;
             int condensed = this.steamRemainder / 25;
@@ -522,12 +539,14 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
             }
             this.rpm = Math.min(MAX_RPM, this.rpm + 8);
             double rpmRatio = (double) this.rpm / (double) MAX_RPM;
+            double steamRatio = Math.clamp((double) used / (double) Math.max(1, steamPerTick), 0.10, 1.0);
             long maxGen = multiblock.computeMaxGeneration();
-            long gen = Math.max(1000L, Math.round(maxGen * rpmRatio));
+            long gen = Math.max(1000L, Math.round(maxGen * rpmRatio * steamRatio));
             this.activeGeneration = gen;
             this.storedEnergy = Math.min(cap, this.storedEnergy + gen);
         } else {
             this.activeGeneration = 0L;
+            this.activeSteamFlow = 0;
             if (this.rpm > 0) {
                 this.rpm = Math.max(0, this.rpm - 2);
             }
@@ -574,6 +593,11 @@ public class SteamTurbineControllerBlockEntity extends BlockEntity implements Me
             }
         }
     }
+
+    public int getRotorShaftHeight() { return rotorShaftHeight; }
+    public int getActiveSteamFlow() { return activeSteamFlow; }
+    public int getMaxSteamFlow() { return maxSteamFlow; }
+    public long getStoredEnergy() { return storedEnergy; }
 
     @Override
     public Component getDisplayName() {

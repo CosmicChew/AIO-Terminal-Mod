@@ -2,6 +2,7 @@ package com.cosmicchew.terminalmod.compat.jade;
 
 import com.cosmicchew.terminalmod.block.MachineTier;
 import com.cosmicchew.terminalmod.block.entity.NuclearReactorBlockEntity;
+import com.cosmicchew.terminalmod.block.entity.SteamTurbineControllerBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -95,12 +96,41 @@ public enum PowerComponentProvider implements IBlockComponentProvider {
                                         : "Standby (Max " + format(maxTransfer) + " FE/t)")
                                 .withStyle(transfer > 0 ? ChatFormatting.GREEN : tier.getChatColor())));
             }
+            case "turbine" -> {
+                boolean formed = data.getBooleanOr("Formed", false);
+                int stages = data.getIntOr("Stages", 0);
+                int rpm = data.getIntOr("Rpm", 0);
+                long gen = data.getLongOr("GenLong", 0L);
+                int flow = data.getIntOr("SteamFlow", 0);
+                int maxFlow = data.getIntOr("MaxSteamFlow", 0);
+                long eng = data.getLongOr("EnergyLong", 0L);
+                long maxEng = Math.max(1L, data.getLongOr("MaxEnergyLong", 50_000_000L));
+                int engPct = (int) Math.min(100L, (eng * 100L) / maxEng);
+
+                tooltip.add(Component.literal("Rotor Stages: ").withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal(formed ? (stages + " (Online)") : "Incomplete")
+                                .withStyle(formed ? ChatFormatting.AQUA : ChatFormatting.RED)));
+                tooltip.add(Component.literal("Output: ").withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal("+" + formatLong(gen) + " FE/t | " + rpm + " / " + SteamTurbineControllerBlockEntity.MAX_RPM + " RPM")
+                                .withStyle(gen > 0 ? ChatFormatting.GREEN : ChatFormatting.YELLOW)));
+                tooltip.add(Component.literal("Steam Flow: ").withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal(flow + " / " + maxFlow + " mB/t")
+                                .withStyle(ChatFormatting.WHITE)));
+                tooltip.add(Component.literal("Buffer: ").withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal(formatLong(eng) + " / " + formatLong(maxEng) + " FE (" + engPct + "%)")
+                                .withStyle(ChatFormatting.GOLD)));
+            }
         }
     }
 
     private static String format(int val) {
-        if (val >= 1_000_000) return String.format("%.1fM", val / 1_000_000.0);
-        if (val >= 1_000) return String.format("%.1fk", val / 1_000.0);
+        return formatLong(val);
+    }
+
+    private static String formatLong(long val) {
+        if (val >= 1_000_000_000L) return String.format("%.2fB", val / 1_000_000_000.0);
+        if (val >= 1_000_000L) return String.format("%.1fM", val / 1_000_000.0);
+        if (val >= 1_000L) return String.format("%.1fk", val / 1_000.0);
         return String.valueOf(val);
     }
 }

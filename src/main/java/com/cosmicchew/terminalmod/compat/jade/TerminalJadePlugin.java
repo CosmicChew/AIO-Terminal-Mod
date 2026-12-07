@@ -6,6 +6,7 @@ import com.cosmicchew.terminalmod.block.entity.AbstractTieredMachineBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.ChargeStationPlateBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.NuclearReactorBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.SolarPanelBlockEntity;
+import com.cosmicchew.terminalmod.block.entity.SteamTurbineControllerBlockEntity;
 import com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -33,6 +34,7 @@ public class TerminalJadePlugin implements IWailaPlugin {
         registration.registerBlockDataProvider(PowerDataProvider.INSTANCE, SolarPanelBlockEntity.class);
         registration.registerBlockDataProvider(PowerDataProvider.INSTANCE, NuclearReactorBlockEntity.class);
         registration.registerBlockDataProvider(PowerDataProvider.INSTANCE, ChargeStationPlateBlockEntity.class);
+        registration.registerBlockDataProvider(PowerDataProvider.INSTANCE, SteamTurbineControllerBlockEntity.class);
     }
 
     @Override
@@ -62,6 +64,7 @@ public class TerminalJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(PowerComponentProvider.INSTANCE, SolarPanelBlock.class);
         registration.registerBlockComponent(PowerComponentProvider.INSTANCE, NuclearReactorBlock.class);
         registration.registerBlockComponent(PowerComponentProvider.INSTANCE, ChargeStationPlateBlock.class);
+        registration.registerBlockComponent(PowerComponentProvider.INSTANCE, SteamTurbineControllerBlock.class);
 
         // AIO Constructor Robot: suppress vanilla entity health bar and display status, speed, and stored FE
         registration.addTooltipCollectedCallback((tooltip, accessor) -> {

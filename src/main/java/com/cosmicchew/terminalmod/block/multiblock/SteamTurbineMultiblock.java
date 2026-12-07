@@ -35,6 +35,7 @@ public final class SteamTurbineMultiblock {
             int minY, int maxY,
             int minZ, int maxZ,
             int rotorCount,
+            int rotorShaftHeight,
             int coilCount,
             List<BlockPos> portPositions,
             List<BlockPos> shellPositions,
@@ -42,27 +43,37 @@ public final class SteamTurbineMultiblock {
             List<DiagnosticIssue> issues
     ) {
         public static ValidationResult invalid(String reason) {
-            return new ValidationResult(false, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), List.of(), reason, List.of());
+            return new ValidationResult(false, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), List.of(), reason, List.of());
         }
 
         public static ValidationResult invalid(String reason, List<DiagnosticIssue> issues) {
-            return new ValidationResult(false, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), List.of(), reason, issues);
+            return new ValidationResult(false, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), List.of(), reason, issues);
         }
 
         public int sizeX() { return valid ? (maxX - minX + 1) : 1; }
         public int sizeY() { return valid ? (maxY - minY + 1) : 1; }
         public int sizeZ() { return valid ? (maxZ - minZ + 1) : 1; }
 
+        public int computeMaxSteamPerTick() {
+            if (!valid) return 0;
+            int stages = Math.max(1, rotorShaftHeight);
+            return Math.max(75, Math.min(8000, stages * 125 + Math.max(0, rotorCount - stages) * 25));
+        }
+
         public long computeMaxGeneration() {
             if (!valid) return 0L;
-            double scaled = 50_000.0 * (1.0 + rotorCount * 0.15 + coilCount * 0.25);
-            return Math.min(2_000_000_000L, Math.max(50_000L, Math.round(scaled)));
+            int stages = Math.max(1, rotorShaftHeight);
+            double stageEfficiency = Math.min(2.0, 1.0 + Math.max(0, stages - 3) * 0.08);
+            double baseFe = 25_000.0 * stages * stageEfficiency;
+            double extraRotors = Math.max(0, rotorCount - stages) * 5_000.0;
+            double coilMult = 1.0 + coilCount * 0.20;
+            return Math.min(2_000_000_000L, Math.max(50_000L, Math.round((baseFe + extraRotors) * coilMult)));
         }
 
         public long computeEnergyCapacity() {
-            if (!valid) return 10_000_000L;
+            if (!valid) return 50_000_000L;
             long vol = (long) sizeX() * sizeY() * sizeZ();
-            return Math.min(2_000_000_000L, Math.max(50_000_000L, vol * 350_000L));
+            return Math.min(2_000_000_000L, Math.max(50_000_000L, vol * 350_000L + (long) rotorShaftHeight * 25_000_000L));
         }
     }
 
@@ -137,6 +148,7 @@ public final class SteamTurbineMultiblock {
         int controllers = 0;
         int rotors = 0;
         int coils = 0;
+        boolean[] rotorLayers = new boolean[sizeY];
         List<BlockPos> ports = new ArrayList<>();
         List<BlockPos> shellPositions = new ArrayList<>();
         List<DiagnosticIssue> issues = new ArrayList<>();
@@ -157,6 +169,7 @@ public final class SteamTurbineMultiblock {
                     if (edgeCount == 0) {
                         if (st.is(ModBlocks.TURBINE_ROTOR_BLADE.get())) {
                             rotors++;
+                            rotorLayers[y - minY] = true;
                         } else if (st.is(ModBlocks.TURBINE_COPPER_COIL.get())) {
                             coils++;
                         } else if (!st.isAir()) {
@@ -231,9 +244,14 @@ public final class SteamTurbineMultiblock {
             return ValidationResult.invalid(firstFailureMsg != null ? firstFailureMsg : "Invalid Turbine structure", issues);
         }
 
+        int rotorShaftHeight = 0;
+        for (boolean hasRotor : rotorLayers) {
+            if (hasRotor) rotorShaftHeight++;
+        }
+
         return new ValidationResult(
                 true, minX, maxX, minY, maxY, minZ, maxZ,
-                rotors, coils, List.copyOf(ports), List.copyOf(shellPositions),
+                rotors, rotorShaftHeight, coils, List.copyOf(ports), List.copyOf(shellPositions),
                 sizeX + "x" + sizeY + "x" + sizeZ + " Turbine Online",
                 List.of()
         );
