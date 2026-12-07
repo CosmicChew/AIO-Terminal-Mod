@@ -539,6 +539,24 @@ public class ConstructorRobotScreen extends AbstractContainerScreen<ConstructorR
             }
         }
 
+        if (this.activeTab == 0 && this.newType == 4
+                && mouseX >= x + 270 && mouseX < x + 340 && mouseY >= y + 56 && mouseY < y + 70) {
+            int stages = Math.max(1, this.newSize - 2);
+            Component presetName = switch (this.newSize) {
+                case 5 -> Component.translatable("gui.aioterminalmod.robot.turbine_preset.compact");
+                case 7 -> Component.translatable("gui.aioterminalmod.robot.turbine_preset.standard");
+                case 9 -> Component.translatable("gui.aioterminalmod.robot.turbine_preset.industrial");
+                case 11 -> Component.translatable("gui.aioterminalmod.robot.turbine_preset.high_output");
+                default -> Component.translatable("gui.aioterminalmod.robot.turbine_preset.max_output", stages);
+            };
+            int maxFlow = stages * 125;
+            graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                    presetName.copy().withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                    Component.translatable("gui.aioterminalmod.robot.turbine_preset.stats",
+                            this.newSize, this.newSize, this.newSize, stages, maxFlow).withStyle(ChatFormatting.GRAY)
+            ), mouseX, mouseY);
+        }
+
         if (this.craftMissingBtn != null && mouseX >= x + 281 && mouseX < x + 374 && mouseY >= y + 157 && mouseY < y + 172) {
             Component tip;
             if (totalMissingTypes == 0) {
