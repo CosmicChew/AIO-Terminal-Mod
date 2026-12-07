@@ -589,6 +589,13 @@ public class AioConstructorRobotEntity extends PathfinderMob implements MenuProv
             return;
         }
 
+        // Water-clearance safeguard: never stall if submerged (unless building an explicit underwater target)
+        if ((this.isInWater() || !serverLevel.getFluidState(blockPosition()).isEmpty())
+                && (this.phaseTargetPos == null || this.phaseTargetPos.y >= blockPosition().getY())) {
+            var vel = this.getDeltaMovement();
+            this.setDeltaMovement(vel.x, Math.max(vel.y, 0.14), vel.z);
+        }
+
         // Per-tick IRL-calibrated battery drain
         boolean isDockedCharging = (this.status == STATUS_CHARGING);
         if (!isDockedCharging && this.energy > 0) {

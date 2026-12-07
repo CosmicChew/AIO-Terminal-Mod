@@ -219,10 +219,20 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
 
     public MekFollowerEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
+        this.moveControl = new AmphibiousMekMoveControl(this);
+        this.setPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.WATER, 0.0F);
+        this.setPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.WATER_BORDER, 0.0F);
+        this.setPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.LAVA, -1.0F);
         this.setPersistenceRequired();
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             this.setDropChance(slot, 0.0F);
         }
+    }
+
+    @Override
+    protected void registerGoals() {
+        super.registerGoals();
+        this.goalSelector.addGoal(0, new net.minecraft.world.entity.ai.goal.FloatGoal(this));
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -643,6 +653,17 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
 
         // 1. Equipped Solar/Nuclear AIO Mek Suit armor generation & dual charging (internal FE + all inventory/equipment slots)
         tickEquippedMekSuitCharging(serverLevel);
+
+        // 1b. Amphibious water buoyancy air-supply & hydro-thruster wake particles
+        if (this.isInWater()) {
+            this.setAirSupply(this.getMaxAirSupply());
+            if (this.getDeltaMovement().horizontalDistanceSqr() > 0.002 && taskTimer % 2 == 0) {
+                serverLevel.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP,
+                        getX(), getY() + 0.15, getZ(), 2, 0.18, 0.08, 0.18, 0.02);
+                serverLevel.sendParticles(ParticleTypes.BUBBLE,
+                        getX(), getY() + 0.1, getZ(), 2, 0.22, 0.05, 0.22, 0.03);
+            }
+        }
 
         // 2. Wireless trickle charging from owner's Solar/Nuclear AIO Mek Suit piece (any 1+ piece)
         tryWirelessSuitCharge(serverLevel);
@@ -1568,5 +1589,89 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         }
         syncEquipmentFromInventory();
         syncDataToClient();
+    }
+
+    @Override
+    public boolean canBreatheUnderwater() {
+        return true;
+    }
+
+    @Override
+    public boolean isInvulnerableTo(ServerLevel level, DamageSource source) {
+        if (source.is(net.minecraft.world.damagesource.DamageTypes.DROWN)) {
+            return true;
+        }
+        return super.isInvulnerableTo(level, source);
+    }
+
+    @Override
+    public void travel(net.minecraft.world.phys.Vec3 travelVector) {
+        if (this.isEffectiveAi() && this.isInWater()) {
+            this.moveRelative(0.085F, travelVector);
+            this.move(net.minecraft.world.entity.MoverType.SELF, this.getDeltaMovement());
+            this.setDeltaMovement(this.getDeltaMovement().scale(0.86));
+            if (this.horizontalCollision) {
+                var vel = this.getDeltaMovement();
+                this.setDeltaMovement(vel.x, Math.max(vel.y, 0.42), vel.z);
+            }
+            if (!level().isClientSide() && travelVector.horizontalDistanceSqr() > 1.0E-4 && energy > 1) {
+                consumeInternalFe(1);
+            }
+            return;
+        }
+        super.travel(travelVector);
+    }
+
+    /**
+     * Custom amphibious MoveControl providing active water-surface buoyancy, target Y-tracking,
+     * and shoreline ledge step-up so Mek Followers never sink or stall in rivers/oceans.
+     */
+    private static class AmphibiousMekMoveControl extends net.minecraft.world.entity.ai.control.MoveControl {
+        AmphibiousMekMoveControl(MekFollowerEntity mob) {
+            super(mob);
+        }
+
+        @Override
+        public void tick() {
+            if (!this.mob.isInWater()) {
+                super.tick();
+                return;
+            }
+
+            boolean submerged = !this.mob.level().getFluidState(this.mob.blockPosition().above()).isEmpty();
+            if (this.operation != Operation.MOVE_TO) {
+                if (submerged) {
+                    var vel = this.mob.getDeltaMovement();
+                    this.mob.setDeltaMovement(vel.x, Math.max(vel.y, 0.035), vel.z);
+                }
+                return;
+            }
+
+            double dx = this.wantedX - this.mob.getX();
+            double dy = this.wantedY - this.mob.getY();
+            double dz = this.wantedZ - this.mob.getZ();
+            double horizSq = dx * dx + dz * dz;
+            if (horizSq < 0.04 && Math.abs(dy) < 0.2) {
+                this.mob.setZza(0.0F);
+                return;
+            }
+
+            float targetYaw = (float) (net.minecraft.util.Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
+            this.mob.setYRot(this.rotlerp(this.mob.getYRot(), targetYaw, 30.0F));
+            float speed = (float) (this.speedModifier * this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED));
+            this.mob.setSpeed(Math.max(0.22F, speed * 0.92F));
+
+            var vel = this.mob.getDeltaMovement();
+            double yThrust = submerged ? 0.045 : 0.0;
+            if (dy > 0.4) {
+                yThrust = Math.max(yThrust, 0.055);
+            } else if (dy < -0.8 && !submerged) {
+                yThrust = -0.025;
+            }
+            if (this.mob.horizontalCollision) {
+                yThrust = 0.42;
+            }
+            this.mob.setDeltaMovement(vel.x, Math.max(vel.y, yThrust), vel.z);
+        }
     }
 }

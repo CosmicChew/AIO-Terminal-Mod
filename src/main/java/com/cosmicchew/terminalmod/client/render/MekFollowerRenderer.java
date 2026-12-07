@@ -24,6 +24,7 @@ import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 
 import java.util.ArrayList;
@@ -41,10 +42,12 @@ public class MekFollowerRenderer extends HumanoidMobRenderer<MekFollowerEntity, 
     public static class MekFollowerRenderState extends HumanoidRenderState {
         public int mindChipOrdinal = -1;
         public int status = 0;
+        public boolean isInWater = false;
+        public float swimSpeed = 0.0F;
     }
 
     public MekFollowerRenderer(EntityRendererProvider.Context context) {
-        super(context, new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER)), 0.45F);
+        super(context, new MekFollowerModel(context.bakeLayer(ModelLayers.PLAYER)), 0.45F);
         this.addLayer(new HumanoidArmorLayer<>(
                 this,
                 ArmorModelSet.bake(ModelLayers.PLAYER_ARMOR, context.getModelSet(), HumanoidModel::new),
@@ -69,6 +72,30 @@ public class MekFollowerRenderer extends HumanoidMobRenderer<MekFollowerEntity, 
         MindChipType chip = entity.getInstalledMindChip();
         state.mindChipOrdinal = chip != null ? chip.ordinal() : -1;
         state.status = entity.getStatus();
+        state.isInWater = entity.isInWater();
+        state.swimSpeed = (float) entity.getDeltaMovement().horizontalDistance();
+    }
+
+    private static class MekFollowerModel extends HumanoidModel<MekFollowerRenderState> {
+        MekFollowerModel(net.minecraft.client.model.geom.ModelPart root) {
+            super(root);
+        }
+
+        @Override
+        public void setupAnim(MekFollowerRenderState state) {
+            super.setupAnim(state);
+            if (state.isInWater) {
+                float swimFactor = Mth.clamp(state.swimSpeed * 4.5F, 0.25F, 1.0F);
+                float pitch = 0.26F * swimFactor; // ~15 deg forward swim lean
+                this.body.xRot = pitch;
+                this.head.xRot -= 0.16F * swimFactor;
+                float stroke = Mth.sin(state.ageInTicks * 0.36F) * 0.65F * swimFactor;
+                this.rightArm.xRot = -0.85F * swimFactor + stroke;
+                this.leftArm.xRot = -0.85F * swimFactor - stroke;
+                this.rightLeg.xRot = 0.35F * swimFactor - stroke * 0.8F;
+                this.leftLeg.xRot = 0.35F * swimFactor + stroke * 0.8F;
+            }
+        }
     }
 
     private static int resolveAccentColor(MekFollowerRenderState state) {

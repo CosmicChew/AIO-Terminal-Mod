@@ -931,6 +931,15 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             setDeltaMovement(vel.x, Math.max(vel.y, 0.14), vel.z);
             return;
         }
+        // Maintain +1.5m minimum hover floor above water surfaces unless repairing an underwater coordinate
+        boolean repairUnderwater = !repairQueue.isEmpty() && !level.getFluidState(repairQueue.get(0).pos()).isEmpty();
+        if (!repairUnderwater && level.isLoaded(blockPosition().below()) && !level.getFluidState(blockPosition().below()).isEmpty()) {
+            double waterSurfaceY = blockPosition().getY();
+            if (getY() < waterSurfaceY + 1.5) {
+                setDeltaMovement(vel.x, Math.max(vel.y, 0.10), vel.z);
+                return;
+            }
+        }
         if (vel.lengthSqr() > 0.0005) {
             Vec3 dir = vel.normalize();
             Vec3 start = position().add(0, 0.25, 0);
