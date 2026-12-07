@@ -21,11 +21,11 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * 4-piece Lead-Lined Hazmat Suit providing 95% radiation shielding when worn as a full set.
+ * 4-piece Lead-Lined Hazmat Suit providing 100% radiation shielding when worn as a full set.
  */
 public class HazmatArmorItem extends Item {
     public static final ResourceKey<EquipmentAsset> EQUIPMENT_ASSET =
-            ResourceKey.create(EquipmentAssets.ROOT_ID, Identifier.fromNamespaceAndPath(TerminalMod.MODID, "hazmat"));
+            ResourceKey.create(EquipmentAssets.ROOT_ID, Identifier.fromNamespaceAndPath(TerminalMod.MODID, "aio_hazmat"));
 
     public static final ArmorMaterial HAZMAT_MATERIAL = createMaterial();
 
@@ -56,7 +56,7 @@ public class HazmatArmorItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
                                 Consumer<Component> tooltipAdder, TooltipFlag flag) {
         super.appendHoverText(stack, context, display, tooltipAdder, flag);
-        tooltipAdder.accept(Component.literal("Full Set Bonus: 95% Radiation Shielding")
+        tooltipAdder.accept(Component.literal("Full Set Bonus: 100% Radiation Shielding")
                 .withStyle(ChatFormatting.YELLOW));
     }
 }

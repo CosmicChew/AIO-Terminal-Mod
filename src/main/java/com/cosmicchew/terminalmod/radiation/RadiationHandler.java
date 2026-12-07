@@ -48,7 +48,7 @@ import java.util.List;
 /**
  * Server-side Per-Chunk Radiation Contamination, Nuclear Poisoning & Shielding manager:
  * - Mek Suit (with Radiation Shielding Module powered): 100% shielding (clears/blocks Nuclear Poisoning)
- * - AIO Hazmat Suit: 22.5% per piece (95% full-set shielding; wears durability at >100 mSv/h)
+ * - AIO Hazmat Suit: 20% per piece (100% full-set shielding; wears durability at >100 mSv/h when partial)
  * - Nuclear Poisoning I (150-399 mSv), II (400-749 mSv, 1 HP / 60t), III (750-1000 mSv, 2 HP / 20t)
  */
 @EventBusSubscriber(modid = TerminalMod.MODID)
@@ -87,8 +87,8 @@ public final class RadiationHandler {
                 hazmatPieces++;
             }
         }
-        if (hazmatPieces >= 4) return 0.95;
-        return hazmatPieces * 0.225;
+        if (hazmatPieces >= 4) return 1.0;
+        return hazmatPieces * 0.20;
     }
 
     @SubscribeEvent

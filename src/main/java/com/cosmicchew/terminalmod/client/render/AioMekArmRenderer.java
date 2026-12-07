@@ -44,6 +44,9 @@ public final class AioMekArmRenderer {
     private static final Identifier AIO_MEK_ARMOR_TEXTURE =
             Identifier.fromNamespaceAndPath(TerminalMod.MODID, "textures/entity/equipment/humanoid/aio_mek.png");
 
+    private static final Identifier AIO_HAZMAT_ARMOR_TEXTURE =
+            Identifier.fromNamespaceAndPath(TerminalMod.MODID, "textures/entity/equipment/humanoid/aio_hazmat.png");
+
     public static final ModelLayerLocation WIDE_ARM_LAYER =
             new ModelLayerLocation(Identifier.fromNamespaceAndPath(TerminalMod.MODID, "aio_mek_arm"), "main");
 
@@ -138,7 +141,12 @@ public final class AioMekArmRenderer {
         }
 
         ItemStack chestStack = player.getItemBySlot(EquipmentSlot.CHEST);
-        if (!chestStack.is(ModItems.AIO_MEK_CHESTPLATE.get())) {
+        Identifier armorTexture;
+        if (chestStack.is(ModItems.AIO_MEK_CHESTPLATE.get())) {
+            armorTexture = AIO_MEK_ARMOR_TEXTURE;
+        } else if (chestStack.is(ModItems.HAZMAT_CHESTPLATE.get())) {
+            armorTexture = AIO_HAZMAT_ARMOR_TEXTURE;
+        } else {
             return;
         }
 
@@ -155,7 +163,7 @@ public final class AioMekArmRenderer {
         collector.submitModelPart(
                 armPart,
                 event.getPoseStack(),
-                RenderTypes.armorCutoutNoCull(AIO_MEK_ARMOR_TEXTURE),
+                RenderTypes.armorCutoutNoCull(armorTexture),
                 event.getPackedLight(),
                 OverlayTexture.NO_OVERLAY,
                 null
