@@ -199,7 +199,8 @@ public final class MultiblockBlueprintRegistry {
             }
             return ModBlocks.TURBINE_GLASS.get().defaultBlockState();
         }
-        // Interior: central rotor shaft + electromagnetic copper coils
+        // Interior: single central rotary rod with open air clearance around it for large radial blades,
+        // topped by an electromagnetic copper coil ring at y = clamped - 2.
         if (x == mid && z == mid) {
             return ModBlocks.TURBINE_ROTOR_BLADE.get().defaultBlockState();
         }
@@ -211,9 +212,7 @@ public final class MultiblockBlueprintRegistry {
         if (y == clamped - 2 && Math.abs(x - mid) <= 1 && Math.abs(z - mid) <= 1) {
             return ModBlocks.TURBINE_COPPER_COIL.get().defaultBlockState();
         }
-        return (Math.abs(x - mid) <= 1 && Math.abs(z - mid) <= 1 && y < clamped - 2)
-                ? ModBlocks.TURBINE_ROTOR_BLADE.get().defaultBlockState()
-                : null;
+        return null;
     }
 
     /**
