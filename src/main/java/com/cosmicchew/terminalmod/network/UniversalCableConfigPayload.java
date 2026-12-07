@@ -3,6 +3,7 @@ package com.cosmicchew.terminalmod.network;
 import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.block.CableSideMode;
 import com.cosmicchew.terminalmod.block.entity.UniversalCableBlockEntity;
+import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -10,8 +11,8 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -36,9 +37,11 @@ public record UniversalCableConfigPayload(BlockPos pos, int action, int value, i
 
     public static void handle(UniversalCableConfigPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            Player player = context.player();
-            Level level = player.level();
-            if (player.distanceToSqr(Vec3.atCenterOf(payload.pos())) <= 64.0 && level.isLoaded(payload.pos())) {
+            if (!(context.player() instanceof ServerPlayer sp) || !sp.isAlive()) return;
+            if (!(sp.level() instanceof ServerLevel level)) return;
+            if (sp.distanceToSqr(Vec3.atCenterOf(payload.pos())) <= 64.0
+                    && level.isLoaded(payload.pos())
+                    && NetworkSecurityHelper.canOpenDriveBay(level, payload.pos(), sp)) {
                 BlockEntity be = level.getBlockEntity(payload.pos());
                 if (be instanceof UniversalCableBlockEntity cableBe) {
                     Direction targetFace = (payload.face() >= 0 && payload.face() < 6)

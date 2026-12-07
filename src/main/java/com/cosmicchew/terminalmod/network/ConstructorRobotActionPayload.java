@@ -73,7 +73,7 @@ public record ConstructorRobotActionPayload(
 
     public static void handle(ConstructorRobotActionPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer sp)) return;
+            if (!(context.player() instanceof ServerPlayer sp) || !sp.isAlive()) return;
             if (!(sp.level() instanceof ServerLevel serverLevel)) return;
             if (!(sp.containerMenu instanceof com.cosmicchew.terminalmod.menu.ConstructorRobotMenu menu)
                     || menu.getEntityId() != payload.entityId()) {

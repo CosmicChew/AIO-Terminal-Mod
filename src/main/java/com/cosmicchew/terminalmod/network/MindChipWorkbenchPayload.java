@@ -18,6 +18,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -65,7 +66,8 @@ public record MindChipWorkbenchPayload(int action, MindChipData ruleData) implem
 
     public static void handle(MindChipWorkbenchPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer sp)) return;
+            if (!(context.player() instanceof ServerPlayer sp) || !sp.isAlive()) return;
+            if (!(sp.level() instanceof ServerLevel)) return;
             if (!(sp.containerMenu instanceof AioWorkbenchMenu menu)) return;
 
             ItemStack docked = menu.getDockedSuit();

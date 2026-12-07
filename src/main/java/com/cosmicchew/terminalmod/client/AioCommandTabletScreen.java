@@ -44,10 +44,6 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
     @Override
     protected void containerTick() {
         super.containerTick();
-        if (++refreshTicks >= 20) {
-            refreshTicks = 0;
-            ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_REFRESH, 0));
-        }
     }
 
     @Override

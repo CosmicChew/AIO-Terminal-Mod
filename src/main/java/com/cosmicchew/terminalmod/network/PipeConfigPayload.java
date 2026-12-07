@@ -5,6 +5,7 @@ import com.cosmicchew.terminalmod.block.entity.FluidPipeBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.ItemPipeBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.PipeMode;
 import com.cosmicchew.terminalmod.config.ServerConfig;
+import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -13,8 +14,8 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
@@ -67,9 +68,11 @@ public record PipeConfigPayload(
 
     public static void handle(PipeConfigPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            Player player = context.player();
-            Level level = player.level();
-            if (player.distanceToSqr(Vec3.atCenterOf(payload.pos())) <= 64.0 && level.isLoaded(payload.pos())) {
+            if (!(context.player() instanceof ServerPlayer sp) || !sp.isAlive()) return;
+            if (!(sp.level() instanceof ServerLevel level)) return;
+            if (sp.distanceToSqr(Vec3.atCenterOf(payload.pos())) <= 64.0
+                    && level.isLoaded(payload.pos())
+                    && NetworkSecurityHelper.canOpenDriveBay(level, payload.pos(), sp)) {
                 BlockEntity be = level.getBlockEntity(payload.pos());
                 if (be instanceof ItemPipeBlockEntity itemPipe) {
                     Direction targetFace = (payload.face() >= 0 && payload.face() < 6)

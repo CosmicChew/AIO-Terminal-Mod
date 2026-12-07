@@ -4,6 +4,7 @@ import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.block.entity.AioBlueprintTableBlockEntity;
 import com.cosmicchew.terminalmod.entity.RobotBlueprintHelper;
 import com.cosmicchew.terminalmod.item.StructureBlueprintData;
+import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -47,10 +48,15 @@ public record AioBlueprintTableActionPayload(
 
     public static void handle(AioBlueprintTableActionPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer sp)) return;
+            if (!(context.player() instanceof ServerPlayer sp) || !sp.isAlive()) return;
             if (!(sp.level() instanceof ServerLevel level)) return;
+            if (!level.isLoaded(payload.pos())) return;
             if (sp.distanceToSqr(payload.pos().getX() + 0.5, payload.pos().getY() + 0.5, payload.pos().getZ() + 0.5) > 64.0) return;
+            if (!NetworkSecurityHelper.canOpenDriveBay(level, payload.pos(), sp)) return;
             if (!(level.getBlockEntity(payload.pos()) instanceof AioBlueprintTableBlockEntity be)) return;
+
+            String rawText = payload.text() == null ? "" : payload.text().trim();
+            String safeText = rawText.length() > 64 ? rawText.substring(0, 64) : rawText;
 
             switch (payload.action()) {
                 case ACTION_IMPRINT_BUILTIN -> {
@@ -58,8 +64,8 @@ public record AioBlueprintTableActionPayload(
                     int minSize = (type == com.cosmicchew.terminalmod.block.multiblock.MultiblockBlueprintRegistry.STRUCTURE_STEAM_TURBINE) ? 5 : 3;
                     int size = Math.clamp(payload.arg1(), minSize, 9);
                     StructureBlueprintData bp = RobotBlueprintHelper.buildBuiltinBlueprint(type, size);
-                    if (!payload.text().isBlank()) {
-                        bp = bp.withName(payload.text());
+                    if (!safeText.isBlank()) {
+                        bp = bp.withName(safeText);
                     }
                     if (be.imprintOntoTarget(sp, bp)) {
                         sp.sendOverlayMessage(Component.literal("Imprinted: " + bp.name())
@@ -76,8 +82,8 @@ public record AioBlueprintTableActionPayload(
                                 .withStyle(ChatFormatting.YELLOW));
                         return;
                     }
-                    if (!payload.text().isBlank()) {
-                        master = master.withName(payload.text());
+                    if (!safeText.isBlank()) {
+                        master = master.withName(safeText);
                     }
                     if (be.imprintOntoTarget(sp, master)) {
                         sp.sendOverlayMessage(Component.literal("Copied blueprint: " + master.name())
@@ -88,8 +94,8 @@ public record AioBlueprintTableActionPayload(
                     }
                 }
                 case ACTION_RENAME_BLUEPRINT -> {
-                    if (be.renameBlueprint(payload.text())) {
-                        sp.sendOverlayMessage(Component.literal("Renamed blueprint to: " + payload.text().trim())
+                    if (be.renameBlueprint(safeText)) {
+                        sp.sendOverlayMessage(Component.literal("Renamed blueprint to: " + safeText)
                                 .withStyle(ChatFormatting.GREEN));
                     }
                 }
