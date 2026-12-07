@@ -1371,19 +1371,19 @@ public class ModItems {
             "nuclear_reactor_blueprint",
             p -> new com.cosmicchew.terminalmod.item.StructureBlueprintItem(
                     com.cosmicchew.terminalmod.block.multiblock.MultiblockBlueprintRegistry.STRUCTURE_REACTOR, 5, p),
-            p -> p.stacksTo(1)
+            p -> p.stacksTo(16)
     );
     public static final DeferredItem<com.cosmicchew.terminalmod.item.StructureBlueprintItem> STEAM_TURBINE_BLUEPRINT = ITEMS.registerItem(
             "steam_turbine_blueprint",
             p -> new com.cosmicchew.terminalmod.item.StructureBlueprintItem(
                     com.cosmicchew.terminalmod.block.multiblock.MultiblockBlueprintRegistry.STRUCTURE_STEAM_TURBINE, 5, p),
-            p -> p.stacksTo(1)
+            p -> p.stacksTo(16)
     );
     public static final DeferredItem<com.cosmicchew.terminalmod.item.StructureBlueprintItem> BATTERY_BANK_BLUEPRINT = ITEMS.registerItem(
             "battery_bank_blueprint",
             p -> new com.cosmicchew.terminalmod.item.StructureBlueprintItem(
                     com.cosmicchew.terminalmod.block.multiblock.MultiblockBlueprintRegistry.STRUCTURE_POWER_BANK, 5, p),
-            p -> p.stacksTo(1)
+            p -> p.stacksTo(16)
     );
     public static final DeferredItem<BlockItem> AIO_BLUEPRINT_TABLE_ITEM = ITEMS.registerSimpleBlockItem("aio_blueprint_table", ModBlocks.AIO_BLUEPRINT_TABLE);
     public static final DeferredItem<BlockItem> REACTOR_STEAM_PORT_ITEM = ITEMS.registerSimpleBlockItem("reactor_steam_port", ModBlocks.REACTOR_STEAM_PORT);
