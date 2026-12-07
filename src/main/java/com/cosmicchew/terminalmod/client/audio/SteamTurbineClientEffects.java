@@ -4,12 +4,13 @@ import com.cosmicchew.terminalmod.block.entity.SteamTurbineControllerBlockEntity
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 
 /**
- * Client-only audiovisual effects (rising steam plumes, interior rotor condensation wisps,
- * and pitch-scaled turbine hum trigger) for {@link SteamTurbineControllerBlockEntity}.
+ * Client-only audiovisual effects (sealed interior rotor steam wisps and pitch-scaled
+ * turbine hum trigger) for {@link SteamTurbineControllerBlockEntity}.
  */
 public final class SteamTurbineClientEffects {
     private SteamTurbineClientEffects() {}
@@ -32,39 +33,40 @@ public final class SteamTurbineClientEffects {
         int minX = turbine.getMbMinX(), maxX = turbine.getMbMaxX();
         int minY = turbine.getMbMinY(), maxY = turbine.getMbMaxY();
         int minZ = turbine.getMbMinZ(), maxZ = turbine.getMbMaxZ();
-        if (maxX <= minX) return;
+        if (maxX - minX < 2 || maxY - minY < 2 || maxZ - minZ < 2) return;
+
+        // Sealed interior bounds (blocks min+1 .. max-1 span world coords [min+1.0, max.0])
+        double intMinX = minX + 1.25;
+        double intMaxX = maxX - 0.25;
+        double intMinY = minY + 1.15;
+        double intMaxY = maxY - 0.35;
+        double intMinZ = minZ + 1.25;
+        double intMaxZ = maxZ - 0.25;
+        if (intMaxX <= intMinX || intMaxY <= intMinY || intMaxZ <= intMinZ) return;
 
         double cx = (minX + maxX + 1) * 0.5;
         double cz = (minZ + maxZ + 1) * 0.5;
+        double maxRadiusX = (intMaxX - intMinX) * 0.45;
+        double maxRadiusZ = (intMaxZ - intMinZ) * 0.45;
 
-        // 1. Top exhaust plumes scaled by RPM (1..3 particles/tick at full speed, throttled at lower RPM)
-        int maxPlumes = Math.max(1, Math.round(speedRatio * 3.0F));
-        for (int i = 0; i < maxPlumes; i++) {
-            if (rand.nextFloat() > speedRatio) continue;
-            double ox = cx + (rand.nextDouble() - 0.5) * Math.max(1.0, (maxX - minX - 1) * 0.5);
-            double oy = maxY + 1.05;
-            double oz = cz + (rand.nextDouble() - 0.5) * Math.max(1.0, (maxZ - minZ - 1) * 0.5);
-            double vx = (rand.nextDouble() - 0.5) * 0.015;
-            double vy = 0.04 + 0.05 * speedRatio;
-            double vz = (rand.nextDouble() - 0.5) * 0.015;
-            level.addParticle(
-                    rand.nextFloat() < 0.35F ? ParticleTypes.CAMPFIRE_COSY_SMOKE : ParticleTypes.CLOUD,
-                    ox, oy, oz, vx, vy, vz
-            );
-        }
+        // Spawn subtle internal steam wisps around the spinning rotor shaft, strictly inside the chamber
+        if (rand.nextFloat() < 0.35F + 0.50F * speedRatio) {
+            double angle = rand.nextDouble() * (Math.PI * 2.0);
+            double radialFraction = 0.15 + rand.nextDouble() * 0.70;
+            double rx = Mth.clamp(cx + Math.cos(angle) * maxRadiusX * radialFraction, intMinX, intMaxX);
+            double rz = Mth.clamp(cz + Math.sin(angle) * maxRadiusZ * radialFraction, intMinZ, intMaxZ);
 
-        // 2. Subtle internal condensation wisps around the spinning rotor shaft behind Turbine Glass
-        if (speedRatio > 0.25F && rand.nextFloat() < speedRatio * 0.75F) {
-            double rx = cx + (rand.nextDouble() - 0.5) * 1.4;
-            double ry = minY + 1.2 + rand.nextDouble() * Math.max(0.5, (maxY - minY - 1.5));
-            double rz = cz + (rand.nextDouble() - 0.5) * 1.4;
-            level.addParticle(
-                    ParticleTypes.CLOUD,
-                    rx, ry, rz,
-                    (rand.nextDouble() - 0.5) * 0.02,
-                    0.015 + 0.02 * speedRatio,
-                    (rand.nextDouble() - 0.5) * 0.02
-            );
+            // Bias spawn height into lower/mid chamber so particles dissipate before reaching the roof
+            double spawnCeiling = Math.max(intMinY + 0.1, intMaxY - 0.35);
+            double ry = intMinY + rand.nextDouble() * (spawnCeiling - intMinY);
+
+            // Gentle swirling outward + upward drift clamped below the roof
+            double tangentSpeed = 0.015 * speedRatio;
+            double vx = -Math.sin(angle) * tangentSpeed + (rand.nextDouble() - 0.5) * 0.008;
+            double vz = Math.cos(angle) * tangentSpeed + (rand.nextDouble() - 0.5) * 0.008;
+            double vy = (ry > intMaxY - 0.5) ? 0.005 : (0.010 + 0.014 * speedRatio);
+
+            level.addParticle(ParticleTypes.CLOUD, rx, ry, rz, vx, vy, vz);
         }
     }
 }
