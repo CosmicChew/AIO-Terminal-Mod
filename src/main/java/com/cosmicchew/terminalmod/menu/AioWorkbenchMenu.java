@@ -9,6 +9,7 @@ import com.cosmicchew.terminalmod.item.MekSuitUpgrade;
 import com.cosmicchew.terminalmod.item.MekSuitUpgradeCardItem;
 import com.cosmicchew.terminalmod.item.MekSuitUpgradeData;
 import com.cosmicchew.terminalmod.item.MekSwordModuleData;
+import com.cosmicchew.terminalmod.item.MindChipItem;
 import com.cosmicchew.terminalmod.item.SuitChargeModule;
 import com.cosmicchew.terminalmod.item.SwordEnchantModule;
 import com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem;
@@ -94,7 +95,9 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
         this.addSlot(new Slot(this.suitContainer, 0, SUIT_SLOT_X, SUIT_SLOT_Y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return stack.getItem() instanceof AioMekArmorItem || stack.getItem() instanceof AioMekSwordItem;
+                return stack.getItem() instanceof AioMekArmorItem
+                        || stack.getItem() instanceof AioMekSwordItem
+                        || stack.getItem() instanceof MindChipItem;
             }
 
             @Override
@@ -283,6 +286,11 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
         return !docked.isEmpty() && docked.getItem() instanceof AioMekSwordItem;
     }
 
+    public boolean isMindChipDocked() {
+        ItemStack docked = getDockedSuit();
+        return !docked.isEmpty() && docked.getItem() instanceof MindChipItem;
+    }
+
     @Nullable
     public SwordEnchantModule getSwordModuleForSlot(int moduleIndex) {
         if (!isSwordDocked()) return null;
@@ -452,7 +460,9 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
             }
         } else {
             // Moving from player inventory into workbench
-            if (stack.getItem() instanceof AioMekArmorItem || stack.getItem() instanceof AioMekSwordItem) {
+            if (stack.getItem() instanceof AioMekArmorItem
+                    || stack.getItem() instanceof AioMekSwordItem
+                    || stack.getItem() instanceof MindChipItem) {
                 if (!this.moveItemStackTo(stack, SLOT_SUIT, SLOT_SUIT + 1, false)) {
                     return ItemStack.EMPTY;
                 }

@@ -97,6 +97,7 @@ public class ServerConfig {
     private static final ModConfigSpec.IntValue MEK_FOLLOWER_ACTION_FE_PER_TICK;
     private static final ModConfigSpec.BooleanValue MEK_FOLLOWER_ALLOW_TERMINAL_RESTOCK;
     private static final ModConfigSpec.IntValue MEK_FOLLOWER_LOW_BATTERY_PERCENT;
+    private static final ModConfigSpec.BooleanValue MEK_FOLLOWER_ALLOW_MK3_CHIPS;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -356,6 +357,9 @@ public class ServerConfig {
         MEK_FOLLOWER_LOW_BATTERY_PERCENT = builder
                 .comment("Battery percentage threshold at which a Mek Follower automatically seeks a Charge Station Plate")
                 .defineInRange("mekFollowerLowBatteryPercent", 15, 5, 50);
+        MEK_FOLLOWER_ALLOW_MK3_CHIPS = builder
+                .comment("Allow upgrading Mind-Chips to MK-III at the AIO Workbench")
+                .define("mekFollowerAllowMk3Chips", true);
         builder.pop();
 
         SPEC = builder.build();
@@ -865,5 +869,12 @@ public class ServerConfig {
             if (SPEC.isLoaded()) return MEK_FOLLOWER_LOW_BATTERY_PERCENT.get();
         } catch (Exception ignored) {}
         return 15;
+    }
+
+    public static boolean isMekFollowerAllowMk3Chips() {
+        try {
+            if (SPEC.isLoaded()) return MEK_FOLLOWER_ALLOW_MK3_CHIPS.get();
+        } catch (Exception ignored) {}
+        return true;
     }
 }

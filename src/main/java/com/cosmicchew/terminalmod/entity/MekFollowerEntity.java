@@ -11,6 +11,7 @@ import com.cosmicchew.terminalmod.item.EnergyChargeHelper;
 import com.cosmicchew.terminalmod.item.MekFollowerCommandMode;
 import com.cosmicchew.terminalmod.item.MekFollowerData;
 import com.cosmicchew.terminalmod.item.MekFollowerItem;
+import com.cosmicchew.terminalmod.item.MindChipData;
 import com.cosmicchew.terminalmod.item.MindChipItem;
 import com.cosmicchew.terminalmod.item.MindChipType;
 import com.cosmicchew.terminalmod.item.RobotPowerCellItem;
@@ -50,6 +51,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -296,6 +299,13 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         }
         ItemStack chip = inventory.getItem(SLOT_MIND_CHIP);
         return (!chip.isEmpty() && chip.getItem() instanceof MindChipItem item) ? item.getChipType() : null;
+    }
+
+    public MindChipData getInstalledMindChipData() {
+        ItemStack chip = inventory.getItem(SLOT_MIND_CHIP);
+        return (!chip.isEmpty() && chip.getItem() instanceof MindChipItem)
+                ? MindChipItem.getChipData(chip)
+                : MindChipData.DEFAULT;
     }
 
     public int getInstalledChipOrdinal() {
@@ -559,14 +569,11 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
             return;
         }
 
-        // Passive idle drain
-        int idleDrain = ServerConfig.getMekFollowerIdleFePerTick();
-        if (idleDrain > 0) {
-            energy = Math.max(0, energy - idleDrain);
-        }
-
-        // 2. Auto-charging threshold (< 15% -> seek ChargeStationPlate until >= 95%)
-        float lowThreshold = ServerConfig.getMekFollowerLowBatteryPercent() / 100.0F;
+        // 2. Auto-charging threshold (chip rule 10%-40% or ServerConfig -> seek ChargeStationPlate until >= 95%)
+        MindChipData chipData = getInstalledMindChipData();
+        float lowThreshold = (getInstalledMindChip() != null
+                ? chipData.returnToChargePercent()
+                : ServerConfig.getMekFollowerLowBatteryPercent()) / 100.0F;
         boolean chargingState = (status == STATUS_CHARGING || status == STATUS_LOW_BATTERY || commandMode == MekFollowerCommandMode.CHARGE);
         if (energy <= Math.round(maxE * lowThreshold)) {
             if (commandMode != MekFollowerCommandMode.CHARGE) {
@@ -591,12 +598,21 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
             status = STATUS_NO_MIND_CHIP;
         } else {
             didWork = switch (chip) {
-                case COMBAT -> runCombatAi(serverLevel);
-                case MINER -> runMinerAi(serverLevel);
-                case LOGISTICS -> runLogisticsAi(serverLevel);
-                case MEDIC -> runMedicAi(serverLevel);
-                case SENTRY -> runSentryAi(serverLevel);
+                case COMBAT -> runCombatAi(serverLevel, chipData);
+                case MINER -> runMinerAi(serverLevel, chipData);
+                case LOGISTICS -> runLogisticsAi(serverLevel, chipData);
+                case MEDIC -> runMedicAi(serverLevel, chipData);
+                case SENTRY -> runSentryAi(serverLevel, chipData);
             };
+        }
+
+        // Idle Sleep Mode: cuts idle FE draw by 75% when HOLD POSITION is active and no work/threats nearby
+        int idleDrain = ServerConfig.getMekFollowerIdleFePerTick();
+        if (idleDrain > 0) {
+            if (!didWork && commandMode == MekFollowerCommandMode.HOLD && chip != null && chipData.idleSleepMode()) {
+                idleDrain = Math.max(1, idleDrain / 4);
+            }
+            energy = Math.max(0, energy - idleDrain);
         }
 
         if (didWork) {
@@ -725,10 +741,10 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         }
     }
 
-    // --- Mind-Chip 1: COMBAT ---
+    // --- Mind-Chip 1: COMBAT (MK-I / MK-II / MK-III) ---
 
-    private boolean runCombatAi(ServerLevel level) {
-        LivingEntity target = findCombatTarget(level);
+    private boolean runCombatAi(ServerLevel level, MindChipData data) {
+        LivingEntity target = findCombatTarget(level, data);
         if (target == null) {
             this.setTarget(null);
             return false;
@@ -736,54 +752,71 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         this.setTarget(target);
         this.getLookControl().setLookAt(target, 30.0F, 30.0F);
         double distSq = this.distanceToSqr(target);
-        if (distSq > 6.25 && commandMode != MekFollowerCommandMode.HOLD) {
-            this.getNavigation().moveTo(target, 1.25);
-        } else if (distSq <= 9.0 && actionCooldown <= 0) {
+
+        // Creeper safe distance rule
+        if (target instanceof Creeper && data.creeperSafeDistance() && distSq < 12.25) {
             this.getNavigation().stop();
+        } else if (distSq > 6.25 && commandMode != MekFollowerCommandMode.HOLD) {
+            this.getNavigation().moveTo(target, data.chipTier() >= 3 ? 1.35 : 1.25);
+        }
+
+        if (distSq <= 10.5 && actionCooldown <= 0) {
+            if (data.chipTier() < 3) this.getNavigation().stop();
             this.swing(InteractionHand.MAIN_HAND);
             float dmg = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
+            if (data.chipTier() >= 2) dmg *= 1.15F;
             target.hurtServer(level, this.damageSources().mobAttack(this), dmg);
-            actionCooldown = 16;
+            actionCooldown = switch (data.chipTier()) {
+                case 2 -> 12; // +25% cadence
+                case 3 -> 9;  // +45% cadence
+                default -> 16;
+            };
             level.playSound(null, blockPosition(), SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.NEUTRAL, 0.7F, 1.0F);
         }
         return true;
     }
 
     @Nullable
-    private LivingEntity findCombatTarget(ServerLevel level) {
-        // Prioritize threats attacking owner
-        if (ownerUUID != null) {
+    private LivingEntity findCombatTarget(ServerLevel level, MindChipData data) {
+        int priority = data.chipTier() >= 2 ? data.targetPriority() : MindChipData.PRIORITY_CLOSEST;
+        if (priority == MindChipData.PRIORITY_OWNER_THREAT && ownerUUID != null) {
             ServerPlayer owner = level.getServer().getPlayerList().getPlayer(ownerUUID);
             if (owner != null && owner.level() == level) {
                 LivingEntity attacker = owner.getLastHurtByMob();
-                if (attacker != null && attacker.isAlive() && !isAlliedEntity(attacker) && this.distanceToSqr(attacker) <= 400.0) {
+                if (attacker != null && attacker.isAlive() && !isAlliedEntity(attacker)
+                        && isAllowedCombatTarget(attacker, data) && this.distanceToSqr(attacker) <= 400.0) {
                     return attacker;
                 }
             }
         }
-        AABB box = this.getBoundingBox().inflate(18.0);
-        List<LivingEntity> candidates = level.getEntitiesOfClass(LivingEntity.class, box, e -> {
-            if (!e.isAlive() || isAlliedEntity(e)) return false;
-            if (e instanceof Monster) return true;
-            return pvpGuard && e instanceof Player;
-        });
+        AABB box = this.getBoundingBox().inflate(data.chipTier() >= 3 ? 24.0 : 18.0);
+        List<LivingEntity> candidates = level.getEntitiesOfClass(LivingEntity.class, box,
+                e -> e.isAlive() && !isAlliedEntity(e) && isAllowedCombatTarget(e, data));
         LivingEntity best = null;
-        double bestDist = Double.MAX_VALUE;
+        double bestScore = Double.MAX_VALUE;
         for (LivingEntity c : candidates) {
-            double d = this.distanceToSqr(c);
-            if (d < bestDist) {
-                bestDist = d;
+            double score = (priority == MindChipData.PRIORITY_LOWEST_HP)
+                    ? c.getHealth()
+                    : this.distanceToSqr(c);
+            if (score < bestScore) {
+                bestScore = score;
                 best = c;
             }
         }
         return best;
     }
 
-    // --- Mind-Chip 2: MINER & GATHER ---
+    private boolean isAllowedCombatTarget(LivingEntity e, MindChipData data) {
+        if (e instanceof EnderMan) return data.targetEndermen();
+        if (e instanceof Monster) return data.targetHostileMobs();
+        return (pvpGuard || data.pvpGuard()) && e instanceof Player;
+    }
 
-    private boolean runMinerAi(ServerLevel level) {
-        // 1. Collect nearby item drops into cargo
-        List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class, this.getBoundingBox().inflate(8.0),
+    // --- Mind-Chip 2: MINER & GATHER (MK-I / MK-II / MK-III) ---
+
+    private boolean runMinerAi(ServerLevel level, MindChipData data) {
+        double pickupRange = data.chipTier() == 1 ? 8.0 : (data.chipTier() == 2 ? 12.0 : 16.0);
+        List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class, this.getBoundingBox().inflate(pickupRange),
                 e -> e.isAlive() && !e.getItem().isEmpty());
         for (ItemEntity drop : drops) {
             if (this.distanceToSqr(drop) <= 6.25) {
@@ -797,40 +830,68 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
             }
         }
 
-        // 2. If cargo is full, offload to linked Terminal
-        if (isCargoFull()) {
+        if (isCargoFull() || (data.chipTier() >= 3 && taskTimer % 100 == 0)) {
             offloadCargoToTerminal(level);
-            return true;
+            if (isCargoFull()) return true;
         }
 
-        // 3. Scan for nearby #c:ores within 8 blocks
-        BlockPos orePos = findNearestOre(level, 8);
+        int scanRadius = data.chipTier() == 1 ? 10 : (data.chipTier() == 2 ? 16 : 24);
+        BlockPos orePos = findNearestTargetBlock(level, scanRadius, data);
         if (orePos != null) {
             double distSq = this.distanceToSqr(orePos.getX() + 0.5, orePos.getY() + 0.5, orePos.getZ() + 0.5);
             if (distSq <= 9.0) {
                 this.getNavigation().stop();
                 if (actionCooldown <= 0) {
-                    BlockState state = level.getBlockState(orePos);
-                    ItemStack tool = inventory.getItem(SLOT_MAINHAND);
-                    List<ItemStack> minedDrops = Block.getDrops(state, level, orePos, level.getBlockEntity(orePos), this, tool);
-                    level.destroyBlock(orePos, false, this);
-                    for (ItemStack d : minedDrops) {
-                        ItemStack rem = insertIntoCargo(d);
-                        if (!rem.isEmpty()) spawnAtLocation(level, rem);
+                    mineMatchingBlock(level, orePos);
+                    if (data.chipTier() >= 3) {
+                        // MK-III vein-miner chain harvest (up to 4 adjacent matching blocks)
+                        int chained = 0;
+                        for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.values()) {
+                            if (chained >= 4) break;
+                            BlockPos adj = orePos.relative(dir);
+                            if (level.isLoaded(adj) && matchesMinerFilter(level.getBlockState(adj), data)) {
+                                mineMatchingBlock(level, adj);
+                                chained++;
+                            }
+                        }
                     }
                     this.swing(InteractionHand.MAIN_HAND);
-                    actionCooldown = 15;
+                    actionCooldown = data.chipTier() >= 2 ? 10 : 15;
                 }
             } else if (commandMode != MekFollowerCommandMode.HOLD) {
-                this.getNavigation().moveTo(orePos.getX() + 0.5, orePos.getY(), orePos.getZ() + 0.5, 1.1);
+                this.getNavigation().moveTo(orePos.getX() + 0.5, orePos.getY(), orePos.getZ() + 0.5, 1.15);
             }
             return true;
         }
         return false;
     }
 
+    private void mineMatchingBlock(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        ItemStack tool = inventory.getItem(SLOT_MAINHAND);
+        List<ItemStack> minedDrops = Block.getDrops(state, level, pos, level.getBlockEntity(pos), this, tool);
+        level.destroyBlock(pos, false, this);
+        for (ItemStack d : minedDrops) {
+            ItemStack rem = insertIntoCargo(d);
+            if (!rem.isEmpty()) spawnAtLocation(level, rem);
+        }
+    }
+
+    private boolean matchesMinerFilter(BlockState state, MindChipData data) {
+        if (state.isAir()) return false;
+        if (data.skipVanillaStone() && (state.is(net.minecraft.world.level.block.Blocks.STONE)
+                || state.is(net.minecraft.world.level.block.Blocks.DEEPSLATE))) {
+            return false;
+        }
+        if (!data.blockFilterIds().isEmpty()) {
+            String itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(state.getBlock().asItem()).toString();
+            if (data.blockFilterIds().contains(itemId)) return true;
+        }
+        return data.oreTagFilter() && state.is(C_ORES_TAG);
+    }
+
     @Nullable
-    private BlockPos findNearestOre(ServerLevel level, int radius) {
+    private BlockPos findNearestTargetBlock(ServerLevel level, int radius, MindChipData data) {
         BlockPos origin = blockPosition();
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
@@ -839,7 +900,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
                 for (int dz = -radius; dz <= radius; dz++) {
                     BlockPos p = origin.offset(dx, dy, dz);
                     if (!level.isLoaded(p)) continue;
-                    if (level.getBlockState(p).is(C_ORES_TAG)) {
+                    if (matchesMinerFilter(level.getBlockState(p), data)) {
                         double d = p.distSqr(origin);
                         if (d < bestDist) {
                             bestDist = d;
@@ -895,25 +956,37 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         }
     }
 
-    // --- Mind-Chip 3: LOGISTICS & RESTOCK ---
+    // --- Mind-Chip 3: LOGISTICS & RESTOCK (MK-I / MK-II / MK-III) ---
 
-    private boolean runLogisticsAi(ServerLevel level) {
-        if (taskTimer % 40 != 0 || !ServerConfig.isMekFollowerAllowTerminalRestock()) return false;
+    private boolean runLogisticsAi(ServerLevel level, MindChipData data) {
+        int interval = data.chipTier() == 1 ? 100 : 40;
+        if (taskTimer % interval != 0 || !ServerConfig.isMekFollowerAllowTerminalRestock()) return false;
         if (ownerUUID == null || linkedTerminalPos == null || !level.isLoaded(linkedTerminalPos)) return false;
         if (!(level.getBlockEntity(linkedTerminalPos) instanceof TerminalBlockEntity terminal)) return false;
 
         ServerPlayer owner = level.getServer().getPlayerList().getPlayer(ownerUUID);
-        if (owner == null || owner.level() != level || owner.distanceToSqr(this) > 576.0) return false;
+        double maxRange = data.chipTier() == 1 ? 24.0 : (data.chipTier() == 2 ? 64.0 : 256.0);
+        if (owner == null || owner.level() != level || owner.distanceToSqr(this) > maxRange * maxRange) return false;
 
         boolean restocked = false;
         Inventory inv = owner.getInventory();
         for (int i = 0; i < 36; i++) {
             ItemStack s = inv.getItem(i);
             if (s.isEmpty()) continue;
-            boolean isSupply = s.has(DataComponents.FOOD) || s.is(Items.ARROW) || s.is(Items.SPECTRAL_ARROW)
-                    || s.is(Items.TORCH) || s.getMaxStackSize() >= 16;
-            if (isSupply && s.getCount() < Math.min(16, s.getMaxStackSize())) {
-                int needed = Math.min(16, s.getMaxStackSize()) - s.getCount();
+            int minStock = 0;
+            if (s.has(DataComponents.FOOD)) minStock = data.minFoodThreshold();
+            else if (s.is(Items.ARROW) || s.is(Items.SPECTRAL_ARROW)) minStock = data.minAmmoThreshold();
+            else if (data.chipTier() >= 2 && s.is(Items.TORCH)) minStock = data.minTorchThreshold();
+            else if (!data.customRestockIds().isEmpty()
+                    && data.customRestockIds().contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).toString())) {
+                minStock = Math.min(32, s.getMaxStackSize());
+            } else if (data.chipTier() >= 2 && s.getMaxStackSize() >= 16) {
+                minStock = Math.min(16, s.getMaxStackSize());
+            }
+
+            minStock = Math.min(minStock, s.getMaxStackSize());
+            if (minStock > 0 && s.getCount() < minStock) {
+                int needed = minStock - s.getCount();
                 ItemStack pulled = terminal.extractItemFromDrives(s.copyWithCount(1), needed, false);
                 if (!pulled.isEmpty()) {
                     s.grow(pulled.getCount());
@@ -927,27 +1000,38 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         return restocked;
     }
 
-    // --- Mind-Chip 4: MEDIC & SUPPORT ---
+    // --- Mind-Chip 4: MEDIC & SUPPORT (MK-I / MK-II / MK-III) ---
 
-    private boolean runMedicAi(ServerLevel level) {
+    private boolean runMedicAi(ServerLevel level, MindChipData data) {
         if (taskTimer % 20 != 0) return false;
-        List<Player> allies = level.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(16.0),
-                p -> p.isAlive() && isAlliedEntity(p));
+        List<Player> allies = level.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(16.0), p -> {
+            if (!p.isAlive()) return false;
+            if (data.medicSelfOnly()) return ownerUUID != null && ownerUUID.equals(p.getUUID());
+            return isAlliedEntity(p);
+        });
         boolean healed = false;
+        float hpThreshold = data.medicHpPercent() / 100.0F;
         for (Player ally : allies) {
-            boolean lowHp = ally.getHealth() < ally.getMaxHealth() * 0.5F;
-            boolean hasDebuff = ally.hasEffect(MobEffects.POISON) || ally.hasEffect(MobEffects.WITHER)
+            boolean lowHp = ally.getHealth() < ally.getMaxHealth() * hpThreshold;
+            boolean hasDebuff = data.chipTier() >= 2 && (ally.hasEffect(MobEffects.POISON) || ally.hasEffect(MobEffects.WITHER)
                     || ally.hasEffect(MobEffects.WEAKNESS) || ally.hasEffect(MobEffects.SLOWNESS)
-                    || ally.hasEffect(MobEffects.BLINDNESS) || ally.hasEffect(MobEffects.HUNGER);
-            if (lowHp || hasDebuff) {
-                ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1, false, true));
-                ally.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 200, 0, false, true));
-                ally.removeEffect(MobEffects.POISON);
-                ally.removeEffect(MobEffects.WITHER);
-                ally.removeEffect(MobEffects.WEAKNESS);
-                ally.removeEffect(MobEffects.SLOWNESS);
-                ally.removeEffect(MobEffects.BLINDNESS);
-                ally.removeEffect(MobEffects.HUNGER);
+                    || ally.hasEffect(MobEffects.BLINDNESS) || ally.hasEffect(MobEffects.HUNGER));
+            boolean hazard = data.chipTier() >= 3 && (ally.isOnFire() || ally.isUnderWater());
+            if (lowHp || hasDebuff || hazard) {
+                if (data.chipTier() == 1) {
+                    ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 0, false, true));
+                } else if (data.chipTier() == 2) {
+                    ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1, false, true));
+                    ally.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 200, 0, false, true));
+                    clearNegativeEffects(ally);
+                } else {
+                    if (ally.getHealth() < ally.getMaxHealth() * 0.35F) ally.heal(6.0F);
+                    ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 120, 1, false, true));
+                    ally.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 240, 1, false, true));
+                    clearNegativeEffects(ally);
+                    if (ally.isOnFire()) ally.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 200, 0, false, true));
+                    if (ally.isUnderWater()) ally.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 200, 0, false, true));
+                }
                 level.sendParticles(ParticleTypes.HEART, ally.getX(), ally.getY() + 1.4, ally.getZ(), 4, 0.3, 0.3, 0.3, 0.02);
                 healed = true;
             }
@@ -955,11 +1039,19 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         return healed;
     }
 
-    // --- Mind-Chip 5: RECON & SENTRY ---
+    private static void clearNegativeEffects(Player ally) {
+        ally.removeEffect(MobEffects.POISON);
+        ally.removeEffect(MobEffects.WITHER);
+        ally.removeEffect(MobEffects.WEAKNESS);
+        ally.removeEffect(MobEffects.SLOWNESS);
+        ally.removeEffect(MobEffects.BLINDNESS);
+        ally.removeEffect(MobEffects.HUNGER);
+    }
 
-    private boolean runSentryAi(ServerLevel level) {
-        // Engage hostiles within 14 blocks while holding perimeter
-        LivingEntity threat = findCombatTarget(level);
+    // --- Mind-Chip 5: RECON & SENTRY (MK-I / MK-II / MK-III) ---
+
+    private boolean runSentryAi(ServerLevel level, MindChipData data) {
+        LivingEntity threat = findCombatTarget(level, data);
         boolean engaged = false;
         if (threat != null && this.distanceToSqr(threat) <= 196.0) {
             this.getLookControl().setLookAt(threat, 30.0F, 30.0F);
@@ -967,22 +1059,23 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
                 this.swing(InteractionHand.MAIN_HAND);
                 float dmg = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
                 threat.hurtServer(level, this.damageSources().mobAttack(this), dmg);
-                actionCooldown = 18;
+                actionCooldown = data.chipTier() >= 2 ? 14 : 18;
             }
             engaged = true;
         }
 
-        // Local client-safe Sonar Pulse highlight sent to owner every 60 ticks (no MobEffects.GLOWING)
+        float sonarRange = data.chipTier() == 1 ? 24.0F : (data.chipTier() == 2 ? 48.0F : 96.0F);
         if (taskTimer % 60 == 0 && ownerUUID != null) {
             ServerPlayer owner = level.getServer().getPlayerList().getPlayer(ownerUUID);
-            if (owner != null && owner.level() == level && owner.distanceToSqr(this) <= 2304.0) {
-                List<Monster> nearby = level.getEntitiesOfClass(Monster.class, this.getBoundingBox().inflate(24.0));
+            if (owner != null && owner.level() == level && owner.distanceToSqr(this) <= 4096.0) {
+                List<LivingEntity> nearby = level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(sonarRange),
+                        e -> e.isAlive() && !isAlliedEntity(e) && isAllowedCombatTarget(e, data));
                 if (!nearby.isEmpty()) {
                     List<SonarPulseResultPayload.PulsedPlayerTarget> targets = nearby.stream().limit(32)
                             .map(m -> new SonarPulseResultPayload.PulsedPlayerTarget(m.getId(), m.getX(), m.getY(), m.getZ()))
                             .toList();
                     PacketDistributor.sendToPlayer(owner, new SonarPulseResultPayload(
-                            getX(), getY() + 1.0, getZ(), 24.0F, 65, List.of(), targets));
+                            getX(), getY() + 1.0, getZ(), sonarRange, 65, List.of(), targets));
                     engaged = true;
                 }
             }

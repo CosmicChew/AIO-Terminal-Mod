@@ -6,6 +6,7 @@ import com.cosmicchew.terminalmod.item.ConstructorRobotData;
 import com.cosmicchew.terminalmod.item.MekFollowerData;
 import com.cosmicchew.terminalmod.item.MekSuitUpgradeData;
 import com.cosmicchew.terminalmod.item.MekSwordModuleData;
+import com.cosmicchew.terminalmod.item.MindChipData;
 import com.cosmicchew.terminalmod.item.SecurityDroneData;
 import com.cosmicchew.terminalmod.item.StructureBlueprintData;
 import com.cosmicchew.terminalmod.item.SuitChargeModule;
@@ -106,5 +107,10 @@ public class ModDataComponents {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<MekFollowerData>> MEK_FOLLOWER_DATA =
             DATA_COMPONENTS.registerComponentType("mek_follower_data", builder ->
                     builder.persistent(MekFollowerData.CODEC).networkSynchronized(MekFollowerData.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<MindChipData>> MIND_CHIP_DATA =
+            DATA_COMPONENTS.registerComponentType("mind_chip_data", builder ->
+                    builder.persistent(MindChipData.CODEC).networkSynchronized(MindChipData.STREAM_CODEC)
             );
 }

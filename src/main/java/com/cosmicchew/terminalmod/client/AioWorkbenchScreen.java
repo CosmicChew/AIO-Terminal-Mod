@@ -6,16 +6,23 @@ import com.cosmicchew.terminalmod.item.AioMekSwordItem;
 import com.cosmicchew.terminalmod.item.MekSuitUpgrade;
 import com.cosmicchew.terminalmod.item.MekSuitUpgradeData;
 import com.cosmicchew.terminalmod.item.MekSwordModuleData;
+import com.cosmicchew.terminalmod.item.MindChipData;
+import com.cosmicchew.terminalmod.item.MindChipItem;
+import com.cosmicchew.terminalmod.item.MindChipType;
 import com.cosmicchew.terminalmod.item.SuitChargeModule;
 import com.cosmicchew.terminalmod.item.SwordEnchantModule;
 import com.cosmicchew.terminalmod.menu.AioWorkbenchMenu;
+import com.cosmicchew.terminalmod.network.MindChipWorkbenchPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.equipment.ArmorType;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -68,7 +75,8 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
         ItemStack dockedSuit = this.menu.getDockedSuit();
         boolean hasArmor = !dockedSuit.isEmpty() && dockedSuit.getItem() instanceof AioMekArmorItem;
         boolean hasSword = !dockedSuit.isEmpty() && dockedSuit.getItem() instanceof AioMekSwordItem;
-        boolean hasGear = hasArmor || hasSword;
+        boolean hasMindChip = !dockedSuit.isEmpty() && dockedSuit.getItem() instanceof MindChipItem;
+        boolean hasGear = hasArmor || hasSword || hasMindChip;
         List<MekSuitUpgrade> allowed = this.menu.getAllowedUpgradesForDockedSuit();
 
         int suitSlotX = x + AioWorkbenchMenu.SUIT_SLOT_X;
@@ -79,7 +87,28 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
         drawCenteredText(graphics, "GEAR", suitSlotX + 8, leftPanelY + 4, 0xFF8CA0B3);
         drawTechSlot(graphics, suitSlotX, suitSlotY, hasGear ? 0xFF00E5FF : 0xFF3A4450);
 
-        if (hasSword) {
+        if (hasMindChip) {
+            MindChipItem chipItem = (MindChipItem) dockedSuit.getItem();
+            MindChipType chipType = chipItem.getChipType();
+            MindChipData chipData = MindChipItem.getChipData(dockedSuit);
+            int tierColor = chipData.chipTier() == 3 ? 0xFFC084FC : (chipData.chipTier() == 2 ? 0xFF00E5FF : 0xFFFFD43B);
+
+            drawCenteredText(graphics, "TIER", tierSlotX + 8, leftPanelY + 4, 0xFF475360);
+            drawTechSlot(graphics, tierSlotX, tierSlotY, 0xFF242E38);
+            drawCenteredText(graphics, chipType.getDisplayName(), leftPanelX + leftPanelW / 2, suitSlotY + 21, chipType.getGuiColor());
+            drawCenteredText(graphics, "Tier: " + chipData.getTierRoman(), leftPanelX + leftPanelW / 2, suitSlotY + 34, tierColor);
+            drawCenteredText(graphics, "Charge < " + chipData.returnToChargePercent() + "%", leftPanelX + leftPanelW / 2, suitSlotY + 46, 0xFF93C5FD);
+            drawCenteredText(graphics, "Sleep: " + (chipData.idleSleepMode() ? "ON" : "OFF"), leftPanelX + leftPanelW / 2, suitSlotY + 57, 0xFF9FB3C8);
+
+            // Upgrade Tier Button
+            int upX = leftPanelX + 5, upY = leftPanelY + 99, upW = leftPanelW - 10, upH = 16;
+            boolean canUpgrade = chipData.chipTier() < MindChipData.MAX_TIER;
+            boolean upHov = insideRect(mouseX, mouseY, upX, upY, upW, upH);
+            graphics.fill(upX, upY, upX + upW, upY + upH, canUpgrade ? (upHov ? 0xFF1D3549 : 0xFF132230) : 0xFF1A1F26);
+            drawBoxOutline(graphics, upX, upY, upW, upH, canUpgrade ? (upHov ? 0xFF00E5FF : 0xFF2E5A78) : 0xFF2B3440);
+            String upLabel = chipData.chipTier() == 1 ? "UPGRADE MK-II" : (chipData.chipTier() == 2 ? "UPGRADE MK-III" : "MAX TIER");
+            drawCenteredText(graphics, upLabel, upX + upW / 2, upY + 4, canUpgrade ? 0xFF00E5FF : 0xFF687888);
+        } else if (hasSword) {
             int energy = AioMekSwordItem.getStoredEnergy(dockedSuit);
             float pct = Math.clamp((float) energy / (float) AioMekSwordItem.MAX_ENERGY, 0.0F, 1.0F);
             MekSwordModuleData swordData = AioMekSwordItem.getModuleData(dockedSuit);
@@ -206,6 +235,9 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
             graphics.text(this.font, "Boots: 2 Slots", rightPanelX + 14, rightPanelY + 78, 0xFF9FB3C8, false);
             graphics.text(this.font, "Mek Sword: 7 Slots", rightPanelX + 14, rightPanelY + 90, 0xFFFF6B6B, false);
             drawCenteredText(graphics, "Suit accepts Tier Upgrades", rightPanelX + rightPanelW / 2, rightPanelY + 107, 0xFFFFD43B);
+        } else if (hasMindChip) {
+            renderMindChipProgrammerPanel(graphics, rightPanelX, rightPanelY, rightPanelW, rightPanelH,
+                    (MindChipItem) dockedSuit.getItem(), MindChipItem.getChipData(dockedSuit), mouseX, mouseY);
         } else if (hasSword) {
             drawCenteredText(graphics, "SWORD MODULES (7)", rightPanelX + rightPanelW / 2, rightPanelY + 5, 0xFFFF5252);
             MekSwordModuleData swordData = AioMekSwordItem.getModuleData(dockedSuit);
@@ -325,7 +357,29 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
         ItemStack dockedSuit = this.menu.getDockedSuit();
         boolean hasArmor = !dockedSuit.isEmpty() && dockedSuit.getItem() instanceof AioMekArmorItem;
         boolean hasSword = !dockedSuit.isEmpty() && dockedSuit.getItem() instanceof AioMekSwordItem;
+        boolean hasMindChip = !dockedSuit.isEmpty() && dockedSuit.getItem() instanceof MindChipItem;
         List<MekSuitUpgrade> allowed = this.menu.getAllowedUpgradesForDockedSuit();
+
+        if (hasMindChip) {
+            MindChipData chipData = MindChipItem.getChipData(dockedSuit);
+            int upX = x + 13, upY = y + 122, upW = 84, upH = 16;
+            if (insideRect(mouseX, mouseY, upX, upY, upW, upH) && chipData.chipTier() < MindChipData.MAX_TIER) {
+                List<Component> tip = new ArrayList<>();
+                if (chipData.chipTier() == 1) {
+                    tip.add(Component.literal("Upgrade to MK-II").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+                    tip.add(Component.literal("• 2x Titanium Plate, 2x Silicon Wafer").withStyle(ChatFormatting.GRAY));
+                    tip.add(Component.literal("• 1x Polyethylene Sheet, 1x High-Density FE Cell").withStyle(ChatFormatting.GRAY));
+                    tip.add(Component.literal("• 25,000 FE (from Suit/Terminal/Cell)").withStyle(ChatFormatting.GOLD));
+                } else {
+                    tip.add(Component.literal("Upgrade to MK-III").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+                    tip.add(Component.literal("• 2x Positronic Logic Core, 2x Electrum Plate").withStyle(ChatFormatting.GRAY));
+                    tip.add(Component.literal("• 2x High-Density FE Cell").withStyle(ChatFormatting.GRAY));
+                    tip.add(Component.literal("• 100,000 FE (from Suit/Terminal/Cell)").withStyle(ChatFormatting.GOLD));
+                }
+                graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                return;
+            }
+        }
 
         // Empty Tier Upgrade Slot tooltip
         int tierSlotX = x + AioWorkbenchMenu.TIER_SLOT_X;
@@ -335,8 +389,8 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
             if (tierStack.isEmpty()) {
                 List<Component> tip = new ArrayList<>();
                 tip.add(Component.literal("Suit Charge Tier Slot").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-                if (hasSword) {
-                    tip.add(Component.literal("Not applicable to AIO Mek Sword.").withStyle(ChatFormatting.GRAY));
+                if (hasSword || hasMindChip) {
+                    tip.add(Component.literal("Not applicable to this item.").withStyle(ChatFormatting.GRAY));
                 } else if (!hasArmor) {
                     tip.add(Component.literal("Dock any AIO Mek Suit piece first.").withStyle(ChatFormatting.RED));
                 } else {
@@ -458,6 +512,171 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
         }
         int tw = this.font.width(label);
         graphics.text(this.font, label, centerX - tw / 2, y, color, false);
+    }
+
+    private void renderMindChipProgrammerPanel(GuiGraphicsExtractor graphics, int rx, int ry, int rw, int rh,
+                                               MindChipItem chipItem, MindChipData data, int mouseX, int mouseY) {
+        MindChipType type = chipItem.getChipType();
+        drawCenteredText(graphics, "MIND-CHIP PROGRAMMER", rx + rw / 2, ry + 5, type.getGuiColor());
+        drawGroove(graphics, rx + 6, ry + 16, rw - 12);
+
+        int bx = rx + 6, bw = rw - 12, halfW = (bw - 4) / 2;
+        switch (type) {
+            case COMBAT, SENTRY -> {
+                drawProgrammerBtn(graphics, bx, ry + 21, halfW, 16, "Hostiles:" + onOff(data.targetHostileMobs()), data.targetHostileMobs(), mouseX, mouseY);
+                drawProgrammerBtn(graphics, bx + halfW + 4, ry + 21, halfW, 16, "Creeper:" + onOff(data.creeperSafeDistance()), data.creeperSafeDistance(), mouseX, mouseY);
+                drawProgrammerBtn(graphics, bx, ry + 41, halfW, 16, "Endermen:" + onOff(data.targetEndermen()), data.targetEndermen(), mouseX, mouseY);
+                drawProgrammerBtn(graphics, bx + halfW + 4, ry + 41, halfW, 16, "PvP:" + onOff(data.pvpGuard()), data.pvpGuard(), mouseX, mouseY);
+                String prio = switch (data.targetPriority()) {
+                    case MindChipData.PRIORITY_CLOSEST -> "Closest";
+                    case MindChipData.PRIORITY_LOWEST_HP -> "Low HP";
+                    default -> "Owner 1st";
+                };
+                boolean prioUnlocked = data.chipTier() >= 2;
+                drawProgrammerBtn(graphics, bx, ry + 61, bw, 16,
+                        prioUnlocked ? "Priority: " + prio : "Priority (MK-II+)", prioUnlocked, mouseX, mouseY);
+            }
+            case MINER -> {
+                drawProgrammerBtn(graphics, bx, ry + 21, halfW, 16, "#c:ores:" + onOff(data.oreTagFilter()), data.oreTagFilter(), mouseX, mouseY);
+                drawProgrammerBtn(graphics, bx + halfW + 4, ry + 21, halfW, 16, "NoStone:" + onOff(data.skipVanillaStone()), data.skipVanillaStone(), mouseX, mouseY);
+                drawProgrammerBtn(graphics, bx, ry + 41, halfW, 16, "+Offhand Filter", !data.blockFilterIds().isEmpty(), mouseX, mouseY);
+                drawProgrammerBtn(graphics, bx + halfW + 4, ry + 41, halfW, 16, "Clear (" + data.blockFilterIds().size() + "/4)", false, mouseX, mouseY);
+                drawCenteredText(graphics, "Radius: " + (data.chipTier() == 1 ? "16m" : (data.chipTier() == 2 ? "32m" : "64m (Vein)")),
+                        rx + rw / 2, ry + 65, 0xFFF59E0B);
+            }
+            case LOGISTICS -> {
+                drawProgrammerBtn(graphics, bx, ry + 21, halfW, 16, "Food:" + data.minFoodThreshold(), true, mouseX, mouseY);
+                drawProgrammerBtn(graphics, bx + halfW + 4, ry + 21, halfW, 16, "Ammo:" + data.minAmmoThreshold(), true, mouseX, mouseY);
+                drawProgrammerBtn(graphics, bx, ry + 41, halfW, 16, "Torch:" + data.minTorchThreshold(), true, mouseX, mouseY);
+                drawProgrammerBtn(graphics, bx + halfW + 4, ry + 41, halfW, 16, "+Offhand (" + data.customRestockIds().size() + "/4)", !data.customRestockIds().isEmpty(), mouseX, mouseY);
+                drawCenteredText(graphics, "Range: " + (data.chipTier() == 1 ? "24m" : (data.chipTier() == 2 ? "64m" : "256m+Dump")),
+                        rx + rw / 2, ry + 65, 0xFF00E5FF);
+            }
+            case MEDIC -> {
+                drawProgrammerBtn(graphics, bx, ry + 21, bw, 16, "Triage HP < " + data.medicHpPercent() + "%", true, mouseX, mouseY);
+                drawProgrammerBtn(graphics, bx, ry + 41, bw, 16, "Scope: " + (data.medicSelfOnly() ? "Owner Only" : "Owner + Team"), !data.medicSelfOnly(), mouseX, mouseY);
+                drawCenteredText(graphics, data.chipTier() == 1 ? "Stim: Regen I" : (data.chipTier() == 2 ? "Stim: Regen II + Cleanse" : "Stim: Triage + Aura"),
+                        rx + rw / 2, ry + 65, 0xFF10B981);
+            }
+        }
+
+        // Universal Power Conservation Rules
+        drawGroove(graphics, rx + 6, ry + 83, rw - 12);
+        drawCenteredMiniLabel(graphics, "POWER CONSERVATION", rx + rw / 2, ry + 88, 0xFF8CA0B3);
+        drawProgrammerBtn(graphics, bx, ry + 100, halfW, 16, "Charge<" + data.returnToChargePercent() + "%", true, mouseX, mouseY);
+        drawProgrammerBtn(graphics, bx + halfW + 4, ry + 100, halfW, 16, "Sleep:" + onOff(data.idleSleepMode()), data.idleSleepMode(), mouseX, mouseY);
+    }
+
+    private void drawProgrammerBtn(GuiGraphicsExtractor g, int x, int y, int w, int h, String label, boolean active, int mx, int my) {
+        boolean hov = insideRect(mx, my, x, y, w, h);
+        g.fill(x, y, x + w, y + h, active ? (hov ? 0xFF183044 : 0xFF122332) : (hov ? 0xFF1C232C : 0xFF12171E));
+        drawBoxOutline(g, x, y, w, h, active ? (hov ? 0xFF00E5FF : 0xFF296588) : (hov ? 0xFF4A5A6E : 0xFF28323E));
+        drawCenteredMiniLabel(g, label, x + w / 2, y + 4, active ? 0xFFE2E8F0 : 0xFF7D8E9E);
+    }
+
+    private static String onOff(boolean b) {
+        return b ? "ON" : "OFF";
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == 0) {
+            ItemStack dockedSuit = this.menu.getDockedSuit();
+            if (!dockedSuit.isEmpty() && dockedSuit.getItem() instanceof MindChipItem chipItem) {
+                MindChipData data = MindChipItem.getChipData(dockedSuit);
+                int x = this.leftPos, y = this.topPos;
+                double mx = event.x(), my = event.y();
+
+                // Upgrade button
+                if (insideRect(mx, my, x + 13, y + 122, 84, 16) && data.chipTier() < MindChipData.MAX_TIER) {
+                    ClientPacketDistributor.sendToServer(new MindChipWorkbenchPayload(MindChipWorkbenchPayload.ACTION_UPGRADE_TIER, data));
+                    return true;
+                }
+
+                int rx = x + 106, ry = y + 23, rw = 142;
+                int bx = rx + 6, bw = rw - 12, halfW = (bw - 4) / 2;
+                MindChipData next = null;
+
+                switch (chipItem.getChipType()) {
+                    case COMBAT, SENTRY -> {
+                        if (insideRect(mx, my, bx, ry + 21, halfW, 16))
+                            next = data.withCombatFilters(!data.targetHostileMobs(), data.creeperSafeDistance(), data.targetEndermen(), data.pvpGuard(), data.targetPriority());
+                        else if (insideRect(mx, my, bx + halfW + 4, ry + 21, halfW, 16))
+                            next = data.withCombatFilters(data.targetHostileMobs(), !data.creeperSafeDistance(), data.targetEndermen(), data.pvpGuard(), data.targetPriority());
+                        else if (insideRect(mx, my, bx, ry + 41, halfW, 16))
+                            next = data.withCombatFilters(data.targetHostileMobs(), data.creeperSafeDistance(), !data.targetEndermen(), data.pvpGuard(), data.targetPriority());
+                        else if (insideRect(mx, my, bx + halfW + 4, ry + 41, halfW, 16))
+                            next = data.withCombatFilters(data.targetHostileMobs(), data.creeperSafeDistance(), data.targetEndermen(), !data.pvpGuard(), data.targetPriority());
+                        else if (insideRect(mx, my, bx, ry + 61, bw, 16) && data.chipTier() >= 2)
+                            next = data.withCombatFilters(data.targetHostileMobs(), data.creeperSafeDistance(), data.targetEndermen(), data.pvpGuard(), (data.targetPriority() + 1) % 3);
+                    }
+                    case MINER -> {
+                        if (insideRect(mx, my, bx, ry + 21, halfW, 16))
+                            next = data.withMinerFilters(!data.oreTagFilter(), data.skipVanillaStone(), data.blockFilterIds());
+                        else if (insideRect(mx, my, bx + halfW + 4, ry + 21, halfW, 16))
+                            next = data.withMinerFilters(data.oreTagFilter(), !data.skipVanillaStone(), data.blockFilterIds());
+                        else if (insideRect(mx, my, bx, ry + 41, halfW, 16) && this.minecraft != null && this.minecraft.player != null) {
+                            ItemStack off = this.minecraft.player.getOffhandItem();
+                            if (!off.isEmpty()) {
+                                String id = BuiltInRegistries.ITEM.getKey(off.getItem()).toString();
+                                List<String> list = new ArrayList<>(data.blockFilterIds());
+                                if (!list.contains(id) && list.size() < 4) list.add(id);
+                                next = data.withMinerFilters(data.oreTagFilter(), data.skipVanillaStone(), list);
+                            }
+                        } else if (insideRect(mx, my, bx + halfW + 4, ry + 41, halfW, 16)) {
+                            next = data.withMinerFilters(data.oreTagFilter(), data.skipVanillaStone(), List.of());
+                        }
+                    }
+                    case LOGISTICS -> {
+                        if (insideRect(mx, my, bx, ry + 21, halfW, 16))
+                            next = data.withLogisticsFilters(stepThreshold(data.minFoodThreshold()), data.minAmmoThreshold(), data.minTorchThreshold(), data.customRestockIds());
+                        else if (insideRect(mx, my, bx + halfW + 4, ry + 21, halfW, 16))
+                            next = data.withLogisticsFilters(data.minFoodThreshold(), stepThreshold(data.minAmmoThreshold()), data.minTorchThreshold(), data.customRestockIds());
+                        else if (insideRect(mx, my, bx, ry + 41, halfW, 16))
+                            next = data.withLogisticsFilters(data.minFoodThreshold(), data.minAmmoThreshold(), stepThreshold(data.minTorchThreshold()), data.customRestockIds());
+                        else if (insideRect(mx, my, bx + halfW + 4, ry + 41, halfW, 16) && this.minecraft != null && this.minecraft.player != null) {
+                            ItemStack off = this.minecraft.player.getOffhandItem();
+                            if (!off.isEmpty()) {
+                                String id = BuiltInRegistries.ITEM.getKey(off.getItem()).toString();
+                                List<String> list = new ArrayList<>(data.customRestockIds());
+                                if (!list.contains(id) && list.size() < 4) list.add(id);
+                                next = data.withLogisticsFilters(data.minFoodThreshold(), data.minAmmoThreshold(), data.minTorchThreshold(), list);
+                            } else if (!data.customRestockIds().isEmpty()) {
+                                next = data.withLogisticsFilters(data.minFoodThreshold(), data.minAmmoThreshold(), data.minTorchThreshold(), List.of());
+                            }
+                        }
+                    }
+                    case MEDIC -> {
+                        if (insideRect(mx, my, bx, ry + 21, bw, 16)) {
+                            int nextHp = data.medicHpPercent() >= 75 ? 25 : data.medicHpPercent() + 5;
+                            next = data.withMedicFilters(nextHp, data.medicSelfOnly());
+                        } else if (insideRect(mx, my, bx, ry + 41, bw, 16)) {
+                            next = data.withMedicFilters(data.medicHpPercent(), !data.medicSelfOnly());
+                        }
+                    }
+                }
+
+                if (insideRect(mx, my, bx, ry + 100, halfW, 16)) {
+                    int nextPct = data.returnToChargePercent() >= 40 ? 10 : data.returnToChargePercent() + 5;
+                    next = (next != null ? next : data).withPowerRules(nextPct, data.idleSleepMode());
+                } else if (insideRect(mx, my, bx + halfW + 4, ry + 100, halfW, 16)) {
+                    next = (next != null ? next : data).withPowerRules(data.returnToChargePercent(), !data.idleSleepMode());
+                }
+
+                if (next != null) {
+                    ClientPacketDistributor.sendToServer(new MindChipWorkbenchPayload(MindChipWorkbenchPayload.ACTION_UPDATE_RULES, next));
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    private static int stepThreshold(int cur) {
+        if (cur < 16) return 16;
+        if (cur < 32) return 32;
+        if (cur < 64) return 64;
+        return 8;
     }
 
     private boolean insideRect(double mx, double my, int x, int y, int w, int h) {

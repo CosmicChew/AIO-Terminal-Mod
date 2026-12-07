@@ -202,6 +202,7 @@ public class TerminalMod {
             registrar.playToServer(HolographicProjectorPylonActionPayload.TYPE, HolographicProjectorPylonActionPayload.STREAM_CODEC, HolographicProjectorPylonActionPayload::handle);
             registrar.playToServer(SecurityDroneActionPayload.TYPE, SecurityDroneActionPayload.STREAM_CODEC, SecurityDroneActionPayload::handle);
             registrar.playToServer(MekFollowerActionPayload.TYPE, MekFollowerActionPayload.STREAM_CODEC, MekFollowerActionPayload::handle);
+            registrar.playToServer(MindChipWorkbenchPayload.TYPE, MindChipWorkbenchPayload.STREAM_CODEC, MindChipWorkbenchPayload::handle);
             registrar.playToServer(AioSpaceElevatorActionPayload.TYPE, AioSpaceElevatorActionPayload.STREAM_CODEC, AioSpaceElevatorActionPayload::handle);
             registrar.playToServer(AioBlueprintTableActionPayload.TYPE, AioBlueprintTableActionPayload.STREAM_CODEC, AioBlueprintTableActionPayload::handle);
             registrar.playToServer(AioDimensionalRiftActionPayload.TYPE, AioDimensionalRiftActionPayload.STREAM_CODEC, AioDimensionalRiftActionPayload::handle);
