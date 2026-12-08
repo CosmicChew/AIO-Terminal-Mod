@@ -116,7 +116,7 @@ public class ItemPipeScreen extends AbstractContainerScreen<ItemPipeMenu> {
 
         // Render crisp 18x18 recessed slot frames for all slots
         for (Slot slot : this.menu.slots) {
-            drawTechSlot(graphics, x + slot.x - 1, y + slot.y - 1);
+            drawTechSlot(graphics, x + slot.x, y + slot.y);
         }
 
         // Upgrade slot ghost icons / hints when empty

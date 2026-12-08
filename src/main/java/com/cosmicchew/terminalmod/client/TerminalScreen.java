@@ -3412,8 +3412,8 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
                 if (slotIdx < sel.cargo().size()) {
                     ItemStack st = sel.cargo().get(slotIdx);
                     if (!st.isEmpty()) {
-                        graphics.item(st, sx + 1, sy + 1);
-                        graphics.itemDecorations(this.font, st, sx + 1, sy + 1);
+                        graphics.item(st, sx, sy);
+                        graphics.itemDecorations(this.font, st, sx, sy);
                     }
                 }
             }
@@ -4804,7 +4804,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         drawFlatText(graphics, "• Runs in background", textX, panelY + 160, 0xFF55FF55);
         drawFlatText(graphics, "• Brews 3 bottles at once", textX, panelY + 174, 0xFFAAAAAA);
 
-        drawFlatCenteredText(graphics, "Slot memory preserved on exit.", panelX + 90, panelY + 226, 0xFF718096);
+        drawFlatCenteredText(graphics, "Slot memory preserved on exit.", panelX + 110, panelY + 226, 0xFF718096);
     }
 
     private void renderAnvilUI(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
@@ -4841,7 +4841,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             drawFlatText(graphics, "• Cost shown when recipe valid", textX, panelY + 174, 0xFF55FF55);
         }
 
-        drawFlatCenteredText(graphics, "Slot memory preserved on exit.", panelX + 90, panelY + 226, 0xFF718096);
+        drawFlatCenteredText(graphics, "Slot memory preserved on exit.", panelX + 110, panelY + 226, 0xFF718096);
     }
 
     private void renderStonecutterUI(GuiGraphicsExtractor graphics, int panelX, int panelY, int mouseX, int mouseY) {
@@ -5956,7 +5956,7 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
                     int slotIdx = row * 9 + col;
                     int sx = gridX + col * 18;
                     int sy = gridY + row * 18;
-                    if (insideRect(mouseX, mouseY, sx, sy, 18, 18) && slotIdx < sel.cargo().size()) {
+                    if (insideRect(mouseX, mouseY, sx - 1, sy - 1, 18, 18) && slotIdx < sel.cargo().size()) {
                         ItemStack st = sel.cargo().get(slotIdx);
                         if (!st.isEmpty()) {
                             graphics.setTooltipForNextFrame(this.font, st, mouseX, mouseY);
