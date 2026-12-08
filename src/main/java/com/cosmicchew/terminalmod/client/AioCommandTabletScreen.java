@@ -96,17 +96,27 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
                         ? (" | MON:" + u.monitoredBlocks())
                         : " | NO SNAP";
             }
-            g.text(this.font, tag + " " + u.name() + snapSuffix, x + 12, cy + 4, accent, false);
+            String cardHeader = tag + " " + u.name() + snapSuffix;
+            int maxHeaderW = w - 24;
+            if (this.font.width(cardHeader) > maxHeaderW) {
+                cardHeader = this.font.plainSubstrByWidth(cardHeader, maxHeaderW - 8) + "...";
+            }
+            g.text(this.font, cardHeader, x + 12, cy + 4, accent, false);
 
             int hpPct = u.maxHp() > 0 ? Math.round((u.hp() * 100.0F) / u.maxHp()) : 0;
             int fePct = u.maxEnergy() > 0 ? Math.round((u.energy() * 100.0F) / u.maxEnergy()) : 0;
-            g.text(this.font, String.format("HP:%d%% FE:%d%% (%d,%d,%d)",
-                    hpPct, fePct, u.pos().getX(), u.pos().getY(), u.pos().getZ()), x + 12, cy + 16, 0xFFCBD5E1, false);
-
             if (u.unitType() == AioCommandTabletSyncPayload.UNIT_DRONE) {
+                g.text(this.font, String.format("FE:%d%%", fePct), x + 12, cy + 18, 0xFFCBD5E1, false);
                 drawBtn(g, x + 62, cy + 16, 18, 13, "G", mouseX, mouseY);
                 drawBtn(g, x + 82, cy + 16, 32, 13, "Zone", mouseX, mouseY);
                 drawBtn(g, x + 116, cy + 16, 32, 13, "Snap", mouseX, mouseY);
+            } else {
+                String unitStats = String.format("HP:%d%% FE:%d%% (%d,%d,%d)",
+                        hpPct, fePct, u.pos().getX(), u.pos().getY(), u.pos().getZ());
+                if (this.font.width(unitStats) > 134) {
+                    unitStats = this.font.plainSubstrByWidth(unitStats, 126) + "...";
+                }
+                g.text(this.font, unitStats, x + 12, cy + 18, 0xFFCBD5E1, false);
             }
             drawBtn(g, x + 150, cy + 16, 32, 13, "Mode", mouseX, mouseY);
             drawBtn(g, x + 184, cy + 16, 32, 13, "Chg", mouseX, mouseY);

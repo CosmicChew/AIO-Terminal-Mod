@@ -226,12 +226,20 @@ public class SecurityDroneScreen extends AbstractContainerScreen<SecurityDroneMe
         String cellInfo = tier != null
                 ? String.format(Locale.US, "%s | %,d / %,d FE%s", tier.getShortLabel(), energy, maxE, runtimeStr)
                 : "No Power Cell — Insert Cell";
+        int maxTextW = this.imageWidth - 24;
+        if (this.font.width(cellInfo) > maxTextW) {
+            cellInfo = this.font.plainSubstrByWidth(cellInfo, maxTextW - 8) + "...";
+        }
         graphics.text(this.font, cellInfo, x + 12, y + 74, tier != null ? 0xFF7DD3FC : 0xFFF87171, false);
 
         String coords = drone != null
                 ? String.format(Locale.US, " (%d, %d, %d)", drone.getBlockX(), drone.getBlockY(), drone.getBlockZ())
                 : "";
-        graphics.text(this.font, statusLabel(status) + coords + " | Rep: " + repairCount, x + 12, y + 86, 0xFFE2E8F0, false);
+        String statusLine = statusLabel(status) + coords + " | Rep: " + repairCount;
+        if (this.font.width(statusLine) > maxTextW) {
+            statusLine = this.font.plainSubstrByWidth(statusLine, maxTextW - 8) + "...";
+        }
+        graphics.text(this.font, statusLine, x + 12, y + 86, 0xFFE2E8F0, false);
 
         graphics.text(this.font, "Rad: " + radius + "m", x + 32, y + 122, 0xFF94A3B8, false);
         graphics.text(this.font, "Alt: " + altitude + "m", x + 132, y + 122, 0xFF94A3B8, false);

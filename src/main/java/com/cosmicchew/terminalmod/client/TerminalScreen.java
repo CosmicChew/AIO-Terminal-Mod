@@ -3276,10 +3276,15 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
                     int ey = panelY + 36 + row * 28;
                     graphics.fill(panelX + 8, ey, panelX + 212, ey + 25, 0xFF101722);
                     drawBoxOutline(graphics, panelX + 8, ey, 204, 25, e.category().getColor());
-                    drawFlatText(graphics, e.followerName() + " [" + e.pos().getX() + "," + e.pos().getY() + "," + e.pos().getZ() + "]",
-                            panelX + 12, ey + 3, e.category().getColor());
+                    String logHeader = e.followerName() + " [" + e.pos().getX() + "," + e.pos().getY() + "," + e.pos().getZ() + "]";
+                    if (this.font.width(logHeader) > 194) {
+                        logHeader = this.font.plainSubstrByWidth(logHeader, 186) + "...";
+                    }
+                    drawFlatText(graphics, logHeader, panelX + 12, ey + 3, e.category().getColor());
                     String msg = e.message();
-                    if (msg.length() > 34) msg = msg.substring(0, 31) + "...";
+                    if (this.font.width(msg) > 194) {
+                        msg = this.font.plainSubstrByWidth(msg, 186) + "...";
+                    }
                     drawFlatText(graphics, msg, panelX + 12, ey + 13, 0xFFE2E8F0);
                 }
             }
@@ -3356,17 +3361,25 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
             String tierStr = f.chipTier() == 3 ? "III" : (f.chipTier() == 2 ? "II" : "I");
             String chipShort = chipType != null ? chipType.getId().toUpperCase(java.util.Locale.ROOT) + " " + tierStr : "NO CHIP";
-            drawFlatText(graphics, f.name() + " [" + chipShort + "]", panelX + 12, cy + 3, 0xFFE2E8F0);
+            String cardTitle = f.name() + " [" + chipShort + "]";
+            if (this.font.width(cardTitle) > 194) {
+                cardTitle = this.font.plainSubstrByWidth(cardTitle, 186) + "...";
+            }
+            drawFlatText(graphics, cardTitle, panelX + 12, cy + 3, 0xFFE2E8F0);
 
             int fePct = f.maxEnergy() > 0 ? Math.round((f.energy() * 100.0F) / f.maxEnergy()) : 0;
             int hpPct = f.maxHp() > 0 ? Math.round((f.hp() * 100.0F) / f.maxHp()) : 0;
-            drawFlatText(graphics, String.format("HP:%d%% FE:%d%% (%d,%d,%d)",
-                    hpPct, fePct, f.pos().getX(), f.pos().getY(), f.pos().getZ()), panelX + 12, cy + 13, 0xFF94A3B8);
+            String statsLine = String.format("HP:%d%% FE:%d%% (%d,%d,%d)",
+                    hpPct, fePct, f.pos().getX(), f.pos().getY(), f.pos().getZ());
+            if (this.font.width(statsLine) > 194) {
+                statsLine = this.font.plainSubstrByWidth(statsLine, 186) + "...";
+            }
+            drawFlatText(graphics, statsLine, panelX + 12, cy + 12, 0xFF94A3B8);
 
             String postStr = com.cosmicchew.terminalmod.item.MekFollowerCommandMode.byIndex(f.commandMode()).name().substring(0, 3);
-            drawSmallButton(graphics, panelX + 126, cy + 19, 26, 12, postStr, mouseX, mouseY);
-            drawSmallButton(graphics, panelX + 154, cy + 19, 26, 12, "GUI", mouseX, mouseY);
-            drawSmallButton(graphics, panelX + 182, cy + 19, 26, 12, "Ping", mouseX, mouseY);
+            drawSmallButton(graphics, panelX + 126, cy + 20, 26, 12, postStr, mouseX, mouseY);
+            drawSmallButton(graphics, panelX + 154, cy + 20, 26, 12, "GUI", mouseX, mouseY);
+            drawSmallButton(graphics, panelX + 182, cy + 20, 26, 12, "Ping", mouseX, mouseY);
         }
     }
 
@@ -3763,7 +3776,11 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         drawFlatCenteredText(graphics, modeLabel, btnX + btnW / 2, btnY + 6, mode.getArgbColor());
 
         // Mode Description
-        drawFlatText(graphics, Component.literal(mode.getDescription()).withStyle(ChatFormatting.ITALIC), btnX + 2, btnY + 23, 0xFFB8C0CC);
+        String modeDesc = mode.getDescription();
+        if (this.font.width(modeDesc) > btnW - 4) {
+            modeDesc = this.font.plainSubstrByWidth(modeDesc, btnW - 12) + "...";
+        }
+        drawFlatText(graphics, Component.literal(modeDesc).withStyle(ChatFormatting.ITALIC), btnX + 2, btnY + 23, 0xFFB8C0CC);
 
         // Divider
         graphics.fill(panelX + 8, panelY + 84, panelX + 212, panelY + 85, 0xFF2A3644);

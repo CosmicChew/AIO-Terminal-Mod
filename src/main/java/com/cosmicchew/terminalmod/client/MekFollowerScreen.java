@@ -106,6 +106,9 @@ public class MekFollowerScreen extends AbstractContainerScreen<MekFollowerMenu> 
 
         String info = String.format(Locale.US, "%,d / %,d FE | %s | %s",
                 energy, maxE, statusLabel(status), termLinked ? "Term: Linked" : "Term: None");
+        if (this.font.width(info) > bw) {
+            info = this.font.plainSubstrByWidth(info, bw - 8) + "...";
+        }
         graphics.text(this.font, info, x + 8, y + 112, 0xFF93C5FD, false);
 
         // Slot Frames
@@ -124,7 +127,11 @@ public class MekFollowerScreen extends AbstractContainerScreen<MekFollowerMenu> 
         MindChipType chip = MindChipType.byIndex(this.menu.getData().get(4));
         int accent = chip != null ? chip.getGuiColor() : 0xFF00E5FF;
         String chipLabel = chip != null ? ("[" + chip.getDisplayName() + "]") : "[No Mind-Chip]";
-        graphics.text(this.font, this.title.getString() + " " + chipLabel, 8, 8, accent, false);
+        String header = this.title.getString() + " " + chipLabel;
+        if (this.font.width(header) > 168) {
+            header = this.font.plainSubstrByWidth(header, 160) + "...";
+        }
+        graphics.text(this.font, header, 8, 8, accent, false);
     }
 
     private static String statusLabel(int status) {
