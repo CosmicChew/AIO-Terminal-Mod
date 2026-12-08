@@ -249,10 +249,10 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
                 int lvl = swordData.getLevel(mod);
                 boolean installed = lvl > 0;
                 boolean canInstall = swordData.canInstall(mod);
-                boolean hovered = insideRect(mouseX, mouseY, sx - 1, sy - 1, 18, 18);
+                boolean hovered = insideRect(mouseX, mouseY, sx - 12, sy - 6, 40, 36);
 
-                graphics.fill(sx - 7, sy - 6, sx + 22, sy + 30, 0xFF0E141B);
-                drawBoxOutline(graphics, sx - 7, sy - 6, 29, 36,
+                graphics.fill(sx - 12, sy - 6, sx + 28, sy + 30, 0xFF0E141B);
+                drawBoxOutline(graphics, sx - 12, sy - 6, 40, 36,
                         installed ? mod.getAccentColor() : (!canInstall ? 0xFF3B1D1D : (hovered ? 0xFF4A6078 : 0xFF202A36)));
 
                 int borderColor = installed
@@ -289,10 +289,10 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
 
                 boolean installed = suitData.isInstalled(upgrade);
                 boolean enabled = suitData.isEnabled(upgrade);
-                boolean hovered = insideRect(mouseX, mouseY, sx - 1, sy - 1, 18, 18);
+                boolean hovered = insideRect(mouseX, mouseY, sx - 12, sy - 6, 40, 38);
 
-                graphics.fill(sx - 13, sy - 6, sx + 29, sy + 32, 0xFF0E141B);
-                drawBoxOutline(graphics, sx - 13, sy - 6, 42, 38,
+                graphics.fill(sx - 12, sy - 6, sx + 28, sy + 32, 0xFF0E141B);
+                drawBoxOutline(graphics, sx - 12, sy - 6, 40, 38,
                         installed ? upgrade.getAccentColor() : (hovered ? 0xFF4A6078 : 0xFF202A36));
 
                 int borderColor = installed
@@ -412,7 +412,7 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
             for (int i = 0; i < swordCount; i++) {
                 int sx = x + AioWorkbenchMenu.MODULE_SLOT_X[i];
                 int sy = y + AioWorkbenchMenu.MODULE_SLOT_Y[i];
-                if (insideRect(mouseX, mouseY, sx - 1, sy - 1, 18, 18)) {
+                if (insideRect(mouseX, mouseY, sx - 12, sy - 6, 40, 36)) {
                     ItemStack slotStack = this.menu.getSlot(AioWorkbenchMenu.UPGRADE_SLOT_START + i).getItem();
                     if (slotStack.isEmpty()) {
                         SwordEnchantModule mod = SwordEnchantModule.ALL.get(i);
@@ -437,7 +437,7 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
             for (int i = 0; i < armorCount; i++) {
                 int sx = x + AioWorkbenchMenu.MODULE_SLOT_X[i];
                 int sy = y + AioWorkbenchMenu.MODULE_SLOT_Y[i];
-                if (insideRect(mouseX, mouseY, sx - 1, sy - 1, 18, 18)) {
+                if (insideRect(mouseX, mouseY, sx - 12, sy - 6, 40, 38)) {
                     ItemStack slotStack = this.menu.getSlot(AioWorkbenchMenu.UPGRADE_SLOT_START + i).getItem();
                     if (slotStack.isEmpty()) {
                         MekSuitUpgrade upgrade = allowed.get(i);
@@ -504,14 +504,17 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
     }
 
     private void drawCenteredMiniLabel(GuiGraphicsExtractor graphics, String text, int centerX, int y, int color) {
-        String label = text;
-        if (this.font.width(label) > 38) {
-            while (label.length() > 3 && this.font.width(label) > 38) {
-                label = label.substring(0, label.length() - 1);
-            }
+        int tw = this.font.width(text);
+        if (tw <= 36) {
+            graphics.text(this.font, text, centerX - tw / 2, y, color, false);
+            return;
         }
-        int tw = this.font.width(label);
-        graphics.text(this.font, label, centerX - tw / 2, y, color, false);
+        float scale = Math.max(0.58F, 36.0F / tw);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate((float) centerX, (float) (y + 1));
+        graphics.pose().scale(scale, scale);
+        graphics.text(this.font, text, -tw / 2, 0, color, false);
+        graphics.pose().popMatrix();
     }
 
     private void renderMindChipProgrammerPanel(GuiGraphicsExtractor graphics, int rx, int ry, int rw, int rh,

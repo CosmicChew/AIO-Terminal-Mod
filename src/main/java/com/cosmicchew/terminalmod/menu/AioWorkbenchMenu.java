@@ -51,7 +51,7 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
     public static final int PLAYER_INV_START = UPGRADE_SLOT_END; // 10
     public static final int PLAYER_INV_END = PLAYER_INV_START + 36; // 46
 
-    public static final int IMAGE_WIDTH = 256;
+    public static final int IMAGE_WIDTH = 296;
     public static final int IMAGE_HEIGHT = 240;
 
     // Left panel Suit Dock & Charge Tier Upgrade slots
@@ -60,12 +60,12 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
     public static final int TIER_SLOT_X = 68;
     public static final int TIER_SLOT_Y = 38;
 
-    // 8 dynamic module slots inside right panel (4 top, 4 bottom; x: 106..248, y: 23..146)
-    public static final int[] MODULE_SLOT_X = new int[]{116, 147, 178, 209, 116, 147, 178, 209};
-    public static final int[] MODULE_SLOT_Y = new int[]{48, 48, 48, 48, 96, 96, 96, 96};
+    // 8 dynamic module slots inside right panel (4 top, 4 bottom; 40px cards with 4px H-gap and 10px V-gap)
+    public static final int[] MODULE_SLOT_X = new int[]{123, 167, 211, 255, 123, 167, 211, 255};
+    public static final int[] MODULE_SLOT_Y = new int[]{46, 46, 46, 46, 94, 94, 94, 94};
 
     // Centered player inventory & hotbar
-    public static final int INV_X = 47;
+    public static final int INV_X = 67;
     public static final int INV_Y = 158;
     public static final int HOTBAR_Y = 216;
 
