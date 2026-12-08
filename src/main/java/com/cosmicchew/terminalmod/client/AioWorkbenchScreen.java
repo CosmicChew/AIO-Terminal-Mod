@@ -64,11 +64,11 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
         graphics.fill(x + 7, y + 5, x + w - 7, y + 6, 0xFF00E5FF);
         drawCenteredText(graphics, "AIO MEK SUIT WORKBENCH", x + w / 2, y + 8, 0xFF00E5FF);
 
-        // Left Suit Inspection & Tier Upgrade Panel (x: 8..102, y: 23..146)
+        // Left Suit Inspection & Tier Upgrade Panel (x: 8..102, y: 23..148)
         int leftPanelX = x + 8;
         int leftPanelY = y + 23;
         int leftPanelW = 94;
-        int leftPanelH = 123;
+        int leftPanelH = 125;
         graphics.fill(leftPanelX, leftPanelY, leftPanelX + leftPanelW, leftPanelY + leftPanelH, 0xFF121820);
         drawBoxOutline(graphics, leftPanelX, leftPanelY, leftPanelW, leftPanelH, 0xFF2B3847);
 
@@ -217,11 +217,11 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
             drawCenteredText(graphics, "Module bays", leftPanelX + leftPanelW / 2, suitSlotY + 70, 0xFF556372);
         }
 
-        // Right Dynamic Modular Upgrade Panel (x: 106..248, y: 23..146)
+        // Right Dynamic Modular Upgrade Panel (x: 106..308, y: 23..148)
         int rightPanelX = x + 106;
         int rightPanelY = y + 23;
-        int rightPanelW = 142;
-        int rightPanelH = 123;
+        int rightPanelW = w - 114;
+        int rightPanelH = 125;
         graphics.fill(rightPanelX, rightPanelY, rightPanelX + rightPanelW, rightPanelY + rightPanelH, 0xFF121820);
         drawBoxOutline(graphics, rightPanelX, rightPanelY, rightPanelW, rightPanelH, 0xFF2B3847);
 
@@ -249,10 +249,10 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
                 int lvl = swordData.getLevel(mod);
                 boolean installed = lvl > 0;
                 boolean canInstall = swordData.canInstall(mod);
-                boolean hovered = insideRect(mouseX, mouseY, sx - 12, sy - 6, 40, 36);
+                boolean hovered = insideRect(mouseX, mouseY, sx - 13, sy - 6, 42, 36);
 
-                graphics.fill(sx - 12, sy - 6, sx + 28, sy + 30, 0xFF0E141B);
-                drawBoxOutline(graphics, sx - 12, sy - 6, 40, 36,
+                graphics.fill(sx - 13, sy - 6, sx + 29, sy + 30, 0xFF0E141B);
+                drawBoxOutline(graphics, sx - 13, sy - 6, 42, 36,
                         installed ? mod.getAccentColor() : (!canInstall ? 0xFF3B1D1D : (hovered ? 0xFF4A6078 : 0xFF202A36)));
 
                 int borderColor = installed
@@ -289,10 +289,10 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
 
                 boolean installed = suitData.isInstalled(upgrade);
                 boolean enabled = suitData.isEnabled(upgrade);
-                boolean hovered = insideRect(mouseX, mouseY, sx - 12, sy - 6, 40, 38);
+                boolean hovered = insideRect(mouseX, mouseY, sx - 13, sy - 6, 42, 38);
 
-                graphics.fill(sx - 12, sy - 6, sx + 28, sy + 32, 0xFF0E141B);
-                drawBoxOutline(graphics, sx - 12, sy - 6, 40, 38,
+                graphics.fill(sx - 13, sy - 6, sx + 29, sy + 32, 0xFF0E141B);
+                drawBoxOutline(graphics, sx - 13, sy - 6, 42, 38,
                         installed ? upgrade.getAccentColor() : (hovered ? 0xFF4A6078 : 0xFF202A36));
 
                 int borderColor = installed
@@ -334,7 +334,7 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
             }
         }
 
-        drawGroove(graphics, x + 6, y + 150, w - 12);
+        drawGroove(graphics, x + 6, y + 152, w - 12);
 
         int invX = x + AioWorkbenchMenu.INV_X;
         int invY = y + AioWorkbenchMenu.INV_Y;
@@ -412,7 +412,7 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
             for (int i = 0; i < swordCount; i++) {
                 int sx = x + AioWorkbenchMenu.MODULE_SLOT_X[i];
                 int sy = y + AioWorkbenchMenu.MODULE_SLOT_Y[i];
-                if (insideRect(mouseX, mouseY, sx - 12, sy - 6, 40, 36)) {
+                if (insideRect(mouseX, mouseY, sx - 13, sy - 6, 42, 36)) {
                     ItemStack slotStack = this.menu.getSlot(AioWorkbenchMenu.UPGRADE_SLOT_START + i).getItem();
                     if (slotStack.isEmpty()) {
                         SwordEnchantModule mod = SwordEnchantModule.ALL.get(i);
@@ -437,7 +437,7 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
             for (int i = 0; i < armorCount; i++) {
                 int sx = x + AioWorkbenchMenu.MODULE_SLOT_X[i];
                 int sy = y + AioWorkbenchMenu.MODULE_SLOT_Y[i];
-                if (insideRect(mouseX, mouseY, sx - 12, sy - 6, 40, 38)) {
+                if (insideRect(mouseX, mouseY, sx - 13, sy - 6, 42, 38)) {
                     ItemStack slotStack = this.menu.getSlot(AioWorkbenchMenu.UPGRADE_SLOT_START + i).getItem();
                     if (slotStack.isEmpty()) {
                         MekSuitUpgrade upgrade = allowed.get(i);
@@ -505,11 +505,11 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
 
     private void drawCenteredMiniLabel(GuiGraphicsExtractor graphics, String text, int centerX, int y, int color) {
         int tw = this.font.width(text);
-        if (tw <= 36) {
+        if (tw <= 38) {
             graphics.text(this.font, text, centerX - tw / 2, y, color, false);
             return;
         }
-        float scale = Math.max(0.58F, 36.0F / tw);
+        float scale = Math.max(0.58F, 38.0F / tw);
         graphics.pose().pushMatrix();
         graphics.pose().translate((float) centerX, (float) (y + 1));
         graphics.pose().scale(scale, scale);
