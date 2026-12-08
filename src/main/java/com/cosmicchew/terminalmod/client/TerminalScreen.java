@@ -1637,8 +1637,8 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         if (this.menu.getActiveModule() == ModuleType.AUTOCRAFTING && event.button() == 0) {
             int panelX = getRightPanelX();
             if (event.x() >= panelX && event.x() < panelX + 220) {
-                // Target slot click (panelX + 98, topPos + 28, 20x20)
-                if (insideRect(event.x(), event.y(), panelX + 97, this.topPos + 27, 22, 22)) {
+                // Target slot click (centered at panelX + 110: outer 20x20 at panelX + 100, topPos + 26)
+                if (insideRect(event.x(), event.y(), panelX + 100, this.topPos + 26, 20, 20)) {
                     ItemStack carried = this.menu.getCarried();
                     ItemStack currentTarget = this.menu.getSelectedAutocraftTarget();
                     if (currentTarget.isEmpty()) currentTarget = this.selectedAutocraftTarget;
@@ -5005,12 +5005,17 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         ItemStack target = this.menu.getSelectedAutocraftTarget();
         if (target.isEmpty()) target = this.selectedAutocraftTarget;
 
-        // Target Item Box at panelX + 98, panelY + 28
-        drawResultSlot(graphics, panelX + 98, panelY + 28);
+        // Target Item Box centered in 220px panel (16x16 inner slot at panelX + 102, panelY + 28; 20x20 outer border at panelX + 100, panelY + 26)
+        int targetSlotX = panelX + 102;
+        int targetSlotY = panelY + 28;
+        drawResultSlot(graphics, targetSlotX, targetSlotY);
         if (!target.isEmpty()) {
-            graphics.item(target, panelX + 101, panelY + 31);
+            graphics.item(target, targetSlotX, targetSlotY);
         } else {
-            drawFlatCenteredText(graphics, "+", panelX + 110, panelY + 33, 0xFF7F8C8D);
+            drawFlatCenteredText(graphics, "+", targetSlotX + 8, targetSlotY + 4, 0xFF7F8C8D);
+        }
+        if (insideRect(mouseX, mouseY, targetSlotX - 2, targetSlotY - 2, 20, 20)) {
+            graphics.fill(targetSlotX, targetSlotY, targetSlotX + 16, targetSlotY + 16, 0x40FFFFFF);
         }
 
         // "Set From 3x3 Grid" Button at panelX + 20, panelY + 54, 180x14
@@ -5721,12 +5726,16 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             }
         }
 
-        // Autocrafting Ingredients Tooltips
+        // Autocrafting Target & Ingredients Tooltips
         if (this.menu.getActiveModule() == ModuleType.AUTOCRAFTING) {
             int panelX = getRightPanelX();
             int panelY = this.topPos;
             ItemStack target = this.menu.getSelectedAutocraftTarget();
             if (target.isEmpty()) target = this.selectedAutocraftTarget;
+            if (!target.isEmpty() && insideRect(mouseX, mouseY, panelX + 100, panelY + 26, 20, 20)) {
+                graphics.setComponentTooltipForNextFrame(this.font, List.of(target.getHoverName()), mouseX, mouseY);
+                return;
+            }
             if (!target.isEmpty()) {
                 var check = this.menu.checkAutocraftMaterials(target, autocraftCount);
                 List<Map.Entry<Item, Integer>> neededList = new ArrayList<>(check.needed().entrySet());

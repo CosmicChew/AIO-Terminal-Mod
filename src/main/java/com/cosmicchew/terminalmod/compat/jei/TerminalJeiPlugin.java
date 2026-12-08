@@ -372,7 +372,7 @@ public class TerminalJeiPlugin implements IModPlugin {
                 if (screen.getMenu().getActiveModule() == ModuleType.AUTOCRAFTING) {
                     int panelX = screen.getRightPanelX();
                     int panelY = screen.getScreenTopPos();
-                    Rect2i targetSlotArea = new Rect2i(panelX + 98, panelY + 28, 24, 24);
+                    Rect2i targetSlotArea = new Rect2i(panelX + 100, panelY + 26, 20, 20);
 
                     targets.add(new Target<I>() {
                         @Override
