@@ -22,6 +22,11 @@ Thumbs.db
 # Releases
 releases/
 
+# Build JAR artifacts (keep gradle wrapper and local compile libs)
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+!libs/*.jar
+
 # Generated logs and caches
 run/
 *.log
