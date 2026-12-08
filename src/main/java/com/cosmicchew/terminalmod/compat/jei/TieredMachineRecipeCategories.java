@@ -394,4 +394,48 @@ public final class TieredMachineRecipeCategories {
             }
         }
     }
+
+    public static class RoboticAssemblyCategory implements IRecipeCategory<com.cosmicchew.terminalmod.recipe.RoboticAssemblyRecipe> {
+        private final IDrawable icon;
+        private final IDrawableAnimated arrow;
+        private final Component title = Component.translatable("block.aioterminalmod.robotic_constructor_workstation");
+
+        public RoboticAssemblyCategory(IGuiHelper guiHelper) {
+            this.icon = guiHelper.createDrawableItemLike(ModItems.ROBOTIC_CONSTRUCTOR_WORKSTATION_ITEM.get());
+            this.arrow = guiHelper.createAnimatedRecipeArrow(120);
+        }
+
+        @Override public IRecipeType<com.cosmicchew.terminalmod.recipe.RoboticAssemblyRecipe> getRecipeType() { return TerminalJeiPlugin.ROBOTIC_ASSEMBLY_TYPE; }
+        @Override public Component getTitle() { return title; }
+        @Override public IDrawable getIcon() { return icon; }
+        @Override public int getWidth() { return 166; }
+        @Override public int getHeight() { return 54; }
+
+        @Override
+        public void setRecipe(IRecipeLayoutBuilder builder, com.cosmicchew.terminalmod.recipe.RoboticAssemblyRecipe recipe, IFocusGroup focuses) {
+            List<SizedIngredient> ings = recipe.getIngredients();
+            for (int i = 0; i < ings.size() && i < 6; i++) {
+                int col = i % 3;
+                int row = i / 3;
+                addSizedInput(builder, 8 + col * 20, 8 + row * 20, ings.get(i));
+            }
+            builder.addOutputSlot(128, 18).addItemStack(recipe.createResult()).setOutputSlotBackground();
+        }
+
+        @Override
+        public void draw(com.cosmicchew.terminalmod.recipe.RoboticAssemblyRecipe recipe, IRecipeSlotsView view, GuiGraphicsExtractor graphics, double mouseX, double mouseY) {
+            arrow.draw(graphics, 84, 18);
+            Component fe = Component.literal(String.format("%,d FE", recipe.getEnergy())).withStyle(ChatFormatting.AQUA);
+            graphics.text(Minecraft.getInstance().font, fe, 76, 40, 0xFF00E5FF, false);
+        }
+
+        @Override
+        public void getTooltip(ITooltipBuilder tooltip, com.cosmicchew.terminalmod.recipe.RoboticAssemblyRecipe recipe, IRecipeSlotsView view, double mouseX, double mouseY) {
+            if (mouseX >= 80 && mouseX < 118 && mouseY >= 14 && mouseY < 50) {
+                tooltip.add(Component.literal("Robotic Constructor Workstation").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                tooltip.add(Component.literal(String.format("• Energy: %,d FE", recipe.getEnergy())).withStyle(ChatFormatting.AQUA));
+                tooltip.add(Component.literal(String.format("• Time: %.1fs (%d ticks)", recipe.getProcessingTime() / 20.0, recipe.getProcessingTime())).withStyle(ChatFormatting.GREEN));
+            }
+        }
+    }
 }

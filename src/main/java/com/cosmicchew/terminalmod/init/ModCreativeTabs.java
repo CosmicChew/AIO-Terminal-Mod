@@ -86,7 +86,10 @@ public class ModCreativeTabs {
                         output.accept(ModItems.TITANIUM_CARGO_POD.get());
                         output.accept(ModItems.IONOSPHERIC_LIGHTNING_SPIRE_ITEM.get());
                         output.accept(ModItems.HOLOGRAPHIC_PROJECTOR_PYLON_ITEM.get());
-                        output.accept(ModItems.AIO_SECURITY_DRONE.get());
+                        ItemStack chargedDrone = new ItemStack(ModItems.AIO_SECURITY_DRONE.get());
+                        com.cosmicchew.terminalmod.item.AioSecurityDroneItem.setDroneData(
+                                chargedDrone, com.cosmicchew.terminalmod.item.SecurityDroneData.createWithDefaultCell());
+                        output.accept(chargedDrone);
                         output.accept(ModItems.MEK_FOLLOWER_CHASSIS.get());
                         output.accept(ModItems.MIND_CHIP_COMBAT.get());
                         output.accept(ModItems.MIND_CHIP_MINER.get());

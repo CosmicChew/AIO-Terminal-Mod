@@ -116,6 +116,10 @@ public class AioSecurityDroneItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
                                 Consumer<Component> tooltipAdder, TooltipFlag flag) {
         super.appendHoverText(stack, context, display, tooltipAdder, flag);
+        tooltipAdder.accept(Component.literal("Modes: Sentry + Repair | Sentry Only | Repair Only")
+                .withStyle(ChatFormatting.AQUA));
+        tooltipAdder.accept(Component.literal("Assembled in: Robotic Constructor Workstation")
+                .withStyle(ChatFormatting.DARK_AQUA));
         SecurityDroneData data = getDroneData(stack);
         if (data.powerCell().isPresent() && RobotPowerCellItem.isPowerCell(data.powerCell().get())) {
             ItemStack cell = data.powerCell().get();

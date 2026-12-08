@@ -88,6 +88,8 @@ public class TerminalJeiPlugin implements IModPlugin {
             RecipeType.create(TerminalMod.MODID, "compression_machine", MobGrindJeiCategories.CompressionJeiRecipe.class);
     public static final RecipeType<MobGrindJeiCategories.MobGrinderJeiRecipe> MOB_GRINDER_TYPE =
             RecipeType.create(TerminalMod.MODID, "mob_grinder", MobGrindJeiCategories.MobGrinderJeiRecipe.class);
+    public static final RecipeType<com.cosmicchew.terminalmod.recipe.RoboticAssemblyRecipe> ROBOTIC_ASSEMBLY_TYPE =
+            RecipeType.create(TerminalMod.MODID, "robotic_assembly", com.cosmicchew.terminalmod.recipe.RoboticAssemblyRecipe.class);
 
     private static mezz.jei.api.runtime.IJeiRuntime jeiRuntime = null;
 
@@ -116,7 +118,8 @@ public class TerminalJeiPlugin implements IModPlugin {
                 new TieredMachineRecipeCategories.DistillingCategory(guiHelper),
                 new MobGrindJeiCategories.EssenceChamberCategory(guiHelper),
                 new MobGrindJeiCategories.CompressionMachineCategory(guiHelper),
-                new MobGrindJeiCategories.MobGrinderCategory(guiHelper)
+                new MobGrindJeiCategories.MobGrinderCategory(guiHelper),
+                new TieredMachineRecipeCategories.RoboticAssemblyCategory(guiHelper)
         );
     }
 
@@ -157,6 +160,7 @@ public class TerminalJeiPlugin implements IModPlugin {
         registerIfNotEmpty(registration, SLICING_TYPE, collectRecipes(ModRecipeTypes.SLICING.get(), SlicingRecipe.class));
         registerIfNotEmpty(registration, ELECTROLYZING_TYPE, collectRecipes(ModRecipeTypes.ELECTROLYZING.get(), ElectrolyzingRecipe.class));
         registerIfNotEmpty(registration, DISTILLING_TYPE, collectRecipes(ModRecipeTypes.DISTILLING.get(), DistillingRecipe.class));
+        registerIfNotEmpty(registration, ROBOTIC_ASSEMBLY_TYPE, collectRecipes(ModRecipeTypes.ROBOTIC_ASSEMBLY.get(), com.cosmicchew.terminalmod.recipe.RoboticAssemblyRecipe.class));
 
         // Dynamic Mob Grinding JEI Recipes across all vanilla & third-party modded entities
         List<MobGrindJeiCategories.EssenceChamberJeiRecipe> chamberRecipes = new ArrayList<>();
@@ -255,6 +259,7 @@ public class TerminalJeiPlugin implements IModPlugin {
         registration.addCraftingStation(MOB_GRINDER_TYPE, terminal);
         registration.addCraftingStation(MOB_GRINDER_TYPE, terminalBlock);
         registration.addCraftingStation(MOB_GRINDER_TYPE, new ItemStack(ModItems.MOB_GRIND_MODULE.get()));
+        registration.addCraftingStation(ROBOTIC_ASSEMBLY_TYPE, new ItemStack(ModItems.ROBOTIC_CONSTRUCTOR_WORKSTATION_ITEM.get()));
 
         // Basic Crusher & Induction Crusher
         ItemStack basicCrusher = new ItemStack(ModItems.BASIC_CRUSHER_BLOCK_ITEM.get());
