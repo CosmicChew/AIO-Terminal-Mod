@@ -2,7 +2,6 @@ package com.cosmicchew.terminalmod.item;
 
 import com.cosmicchew.terminalmod.init.ModDataComponents;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
