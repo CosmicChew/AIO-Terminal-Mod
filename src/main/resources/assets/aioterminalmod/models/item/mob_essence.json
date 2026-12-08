@@ -1,6 +1,8 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "aioterminalmod:item/enderman_essence"
+    "layer0": "aioterminalmod:item/mob_essence_frame",
+    "layer1": "aioterminalmod:item/mob_essence_fill",
+    "layer2": "aioterminalmod:item/mob_essence_swirl"
   }
 }

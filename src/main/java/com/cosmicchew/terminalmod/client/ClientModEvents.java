@@ -22,6 +22,14 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 public class ClientModEvents {
 
     @SubscribeEvent
+    public static void registerItemTintSources(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.ItemTintSources event) {
+        event.register(
+                net.minecraft.resources.Identifier.fromNamespaceAndPath(TerminalMod.MODID, "bound_entity_tint"),
+                com.cosmicchew.terminalmod.client.render.BoundEntityTintSource.MAP_CODEC
+        );
+    }
+
+    @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenuTypes.TERMINAL_MENU.get(), TerminalScreen::new);
         event.register(ModMenuTypes.ITEM_PIPE_MENU.get(), ItemPipeScreen::new);
