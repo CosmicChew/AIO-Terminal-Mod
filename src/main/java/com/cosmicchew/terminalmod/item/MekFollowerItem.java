@@ -47,13 +47,7 @@ public class MekFollowerItem extends Item {
     }
 
     public static int countActiveFollowers(ServerLevel level, UUID ownerUuid) {
-        int count = 0;
-        for (var entity : level.getAllEntities()) {
-            if (entity instanceof MekFollowerEntity follower && ownerUuid.equals(follower.getOwnerUUID())) {
-                count++;
-            }
-        }
-        return count;
+        return com.cosmicchew.terminalmod.entity.DeployedUnitTracker.countMekFollowers(level, ownerUuid);
     }
 
     @Override
@@ -98,7 +92,7 @@ public class MekFollowerItem extends Item {
 
         if (level instanceof ServerLevel serverLevel) {
             if (player != null && !player.getAbilities().instabuild) {
-                int cap = ServerConfig.getMaxActiveMekFollowersPerPlayer();
+                int cap = com.cosmicchew.terminalmod.entity.DeployedUnitTracker.getMekFollowerCap();
                 int cur = countActiveFollowers(serverLevel, player.getUUID());
                 if (cur >= cap) {
                     player.sendOverlayMessage(Component.translatable("message.aioterminalmod.mek_follower.limit_reached", cur, cap)
@@ -125,6 +119,7 @@ public class MekFollowerItem extends Item {
                 follower.receiveEnergy(follower.getMaxEnergy());
             }
             serverLevel.addFreshEntity(follower);
+            com.cosmicchew.terminalmod.entity.DeployedUnitTracker.registerMekFollower(serverLevel, follower);
             serverLevel.playSound(null, spawnPos, SoundEvents.IRON_GOLEM_REPAIR, SoundSource.NEUTRAL, 0.9F, 1.1F);
             if (player == null || !player.getAbilities().instabuild) {
                 stack.shrink(1);

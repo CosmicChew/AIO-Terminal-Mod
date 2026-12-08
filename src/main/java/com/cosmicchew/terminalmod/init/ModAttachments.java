@@ -1,6 +1,7 @@
 package com.cosmicchew.terminalmod.init;
 
 import com.cosmicchew.terminalmod.TerminalMod;
+import com.cosmicchew.terminalmod.entity.DeployedUnitTracker;
 import com.cosmicchew.terminalmod.entity.MekSquadManager;
 import com.cosmicchew.terminalmod.radiation.ChunkRadiationSavedData;
 import com.mojang.serialization.Codec;
@@ -33,6 +34,13 @@ public final class ModAttachments {
             () -> AttachmentType.builder(() -> MekSquadManager.SquadData.DEFAULT)
                     .serialize(MekSquadManager.SquadData.CODEC.fieldOf("squad"))
                     .copyOnDeath()
+                    .build()
+    );
+
+    public static final Supplier<AttachmentType<DeployedUnitTracker>> DEPLOYED_UNIT_TRACKER = ATTACHMENTS.register(
+            "deployed_unit_tracker",
+            () -> AttachmentType.builder(DeployedUnitTracker::new)
+                    .serialize(DeployedUnitTracker.CODEC.fieldOf("tracker"))
                     .build()
     );
 }

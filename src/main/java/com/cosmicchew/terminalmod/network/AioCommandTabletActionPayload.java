@@ -128,6 +128,10 @@ public record AioCommandTabletActionPayload(int action, int entityId) implements
                         r.getStatus(), r.blockPosition(), 0));
             }
         }
-        PacketDistributor.sendToPlayer(sp, new AioCommandTabletSyncPayload(units));
+        int mekDeployed = com.cosmicchew.terminalmod.entity.DeployedUnitTracker.countMekFollowers(level, uuid);
+        int mekMax = com.cosmicchew.terminalmod.entity.DeployedUnitTracker.getMekFollowerCap();
+        int droneDeployed = com.cosmicchew.terminalmod.entity.DeployedUnitTracker.countSecurityDrones(level, uuid);
+        int droneMax = com.cosmicchew.terminalmod.entity.DeployedUnitTracker.getSecurityDroneCap();
+        PacketDistributor.sendToPlayer(sp, new AioCommandTabletSyncPayload(units, mekDeployed, mekMax, droneDeployed, droneMax));
     }
 }

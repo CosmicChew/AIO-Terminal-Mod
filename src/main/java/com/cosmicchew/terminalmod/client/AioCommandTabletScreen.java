@@ -98,7 +98,14 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
 
         drawBtn(g, x + 8, y + h - 20, 48, 13, "Prev", mouseX, mouseY);
         drawBtn(g, x + 60, y + h - 20, 48, 13, "Next", mouseX, mouseY);
-        g.text(this.font, units.size() + " units", x + 120, y + h - 17, 0xFF94A3B8, false);
+        if (latestSync != null) {
+            g.text(this.font, Component.translatable("gui.aioterminalmod.command_tablet.caps",
+                            latestSync.mekDeployed(), latestSync.mekMax(),
+                            latestSync.droneDeployed(), latestSync.droneMax()),
+                    x + 116, y + h - 17, 0xFF94A3B8, false);
+        } else {
+            g.text(this.font, units.size() + " units", x + 120, y + h - 17, 0xFF94A3B8, false);
+        }
     }
 
     @Override

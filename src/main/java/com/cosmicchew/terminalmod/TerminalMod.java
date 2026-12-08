@@ -153,6 +153,8 @@ public class TerminalMod {
                 }
             }
         });
+        NeoForge.EVENT_BUS.addListener(com.cosmicchew.terminalmod.entity.DeployedUnitTracker::onEntityJoinLevel);
+        NeoForge.EVENT_BUS.addListener(com.cosmicchew.terminalmod.entity.DeployedUnitTracker::onEntityLeaveLevel);
 
         // Register network payloads
         modEventBus.addListener(RegisterPayloadHandlersEvent.class, event -> {

@@ -16,7 +16,13 @@ import java.util.function.Consumer;
 /**
  * Server -> Client sync payload for the unified AIO Drone & Mek Command Tablet GUI.
  */
-public record AioCommandTabletSyncPayload(List<UnitEntry> units) implements CustomPacketPayload {
+public record AioCommandTabletSyncPayload(
+        List<UnitEntry> units,
+        int mekDeployed,
+        int mekMax,
+        int droneDeployed,
+        int droneMax
+) implements CustomPacketPayload {
     public static final int UNIT_MEK = 0;
     public static final int UNIT_DRONE = 1;
     public static final int UNIT_ROBOT = 2;
@@ -58,7 +64,11 @@ public record AioCommandTabletSyncPayload(List<UnitEntry> units) implements Cust
                         ByteBufCodecs.VAR_INT.decode(buf)
                 ));
             }
-            return new AioCommandTabletSyncPayload(list);
+            int mekDeployed = ByteBufCodecs.VAR_INT.decode(buf);
+            int mekMax = ByteBufCodecs.VAR_INT.decode(buf);
+            int droneDeployed = ByteBufCodecs.VAR_INT.decode(buf);
+            int droneMax = ByteBufCodecs.VAR_INT.decode(buf);
+            return new AioCommandTabletSyncPayload(list, mekDeployed, mekMax, droneDeployed, droneMax);
         }
 
         @Override
@@ -78,6 +88,10 @@ public record AioCommandTabletSyncPayload(List<UnitEntry> units) implements Cust
                 BlockPos.STREAM_CODEC.encode(buf, u.pos());
                 ByteBufCodecs.VAR_INT.encode(buf, u.monitoredBlocks());
             }
+            ByteBufCodecs.VAR_INT.encode(buf, val.mekDeployed());
+            ByteBufCodecs.VAR_INT.encode(buf, val.mekMax());
+            ByteBufCodecs.VAR_INT.encode(buf, val.droneDeployed());
+            ByteBufCodecs.VAR_INT.encode(buf, val.droneMax());
         }
     };
 

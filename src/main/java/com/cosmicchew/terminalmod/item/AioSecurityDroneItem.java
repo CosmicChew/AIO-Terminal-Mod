@@ -83,10 +83,10 @@ public class AioSecurityDroneItem extends Item {
 
         if (level instanceof ServerLevel serverLevel) {
             if (player != null && !player.getAbilities().instabuild) {
-                int cap = com.cosmicchew.terminalmod.config.ServerConfig.getMaxDeployedDronesPerPlayer();
-                int cur = AioConstructorRobotItem.countOwnedDrones(serverLevel, player.getUUID());
+                int cap = com.cosmicchew.terminalmod.entity.DeployedUnitTracker.getSecurityDroneCap();
+                int cur = com.cosmicchew.terminalmod.entity.DeployedUnitTracker.countSecurityDrones(serverLevel, player.getUUID());
                 if (cur >= cap) {
-                    player.sendOverlayMessage(Component.literal("Drone limit reached (" + cur + "/" + cap + ") — Server Config")
+                    player.sendOverlayMessage(Component.translatable("message.aioterminalmod.security_drone.limit_reached", cur, cap)
                             .withStyle(ChatFormatting.RED));
                     return InteractionResult.FAIL;
                 }
@@ -104,6 +104,7 @@ public class AioSecurityDroneItem extends Item {
                 drone.setCustomName(stack.getHoverName());
             }
             serverLevel.addFreshEntity(drone);
+            com.cosmicchew.terminalmod.entity.DeployedUnitTracker.registerSecurityDrone(serverLevel, drone);
             serverLevel.playSound(null, spawnPos, SoundEvents.IRON_GOLEM_REPAIR, SoundSource.NEUTRAL, 0.8F, 1.5F);
             if (player == null || !player.getAbilities().instabuild) {
                 stack.shrink(1);

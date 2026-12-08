@@ -109,11 +109,11 @@ public class AioConstructorRobotItem extends Item {
 
     public static int countOwnedDrones(ServerLevel level, java.util.UUID owner) {
         int count = 0;
-        for (net.minecraft.world.entity.Entity e : level.getAllEntities()) {
-            if (e instanceof AioConstructorRobotEntity r && owner.equals(r.getOwnerUUID())) {
-                count++;
-            } else if (e instanceof com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity d && owner.equals(d.getOwnerUUID())) {
-                count++;
+        for (ServerLevel sl : level.getServer().getAllLevels()) {
+            for (net.minecraft.world.entity.Entity e : sl.getAllEntities()) {
+                if (e instanceof AioConstructorRobotEntity r && r.isAlive() && owner.equals(r.getOwnerUUID())) {
+                    count++;
+                }
             }
         }
         return count;

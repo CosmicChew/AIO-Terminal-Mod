@@ -1,0 +1,258 @@
+package com.cosmicchew.terminalmod.entity;
+
+import com.cosmicchew.terminalmod.config.ServerConfig;
+import com.cosmicchew.terminalmod.init.ModAttachments;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Server-authoritative cross-dimension & unloaded-chunk tracker for deployed
+ * {@link AioSecurityDroneEntity} and {@link MekFollowerEntity} units per owner UUID.
+ * Persisted on the Overworld {@link ServerLevel} via {@link ModAttachments#DEPLOYED_UNIT_TRACKER}.
+ */
+public class DeployedUnitTracker {
+
+    public record TrackedEntry(UUID entityUuid, UUID ownerUuid, String dimensionId, long chunkPos) {
+        static final Codec<TrackedEntry> CODEC = RecordCodecBuilder.create(inst -> inst.group(
+                UUIDUtil.CODEC.fieldOf("entity").forGetter(TrackedEntry::entityUuid),
+                UUIDUtil.CODEC.fieldOf("owner").forGetter(TrackedEntry::ownerUuid),
+                Codec.STRING.fieldOf("dim").forGetter(TrackedEntry::dimensionId),
+                Codec.LONG.fieldOf("chunk").forGetter(TrackedEntry::chunkPos)
+        ).apply(inst, TrackedEntry::new));
+    }
+
+    public static final Codec<DeployedUnitTracker> CODEC = RecordCodecBuilder.create(inst -> inst.group(
+            TrackedEntry.CODEC.listOf().optionalFieldOf("security_drones", List.of())
+                    .forGetter(t -> new ArrayList<>(t.securityDrones.values())),
+            TrackedEntry.CODEC.listOf().optionalFieldOf("mek_followers", List.of())
+                    .forGetter(t -> new ArrayList<>(t.mekFollowers.values()))
+    ).apply(inst, DeployedUnitTracker::fromLists));
+
+    private final Map<UUID, TrackedEntry> securityDrones = new HashMap<>();
+    private final Map<UUID, TrackedEntry> mekFollowers = new HashMap<>();
+
+    public DeployedUnitTracker() {}
+
+    private static DeployedUnitTracker fromLists(List<TrackedEntry> drones, List<TrackedEntry> followers) {
+        DeployedUnitTracker tracker = new DeployedUnitTracker();
+        for (TrackedEntry e : drones) {
+            tracker.securityDrones.put(e.entityUuid(), e);
+        }
+        for (TrackedEntry e : followers) {
+            tracker.mekFollowers.put(e.entityUuid(), e);
+        }
+        return tracker;
+    }
+
+    @Nullable
+    public static DeployedUnitTracker get(ServerLevel anyLevel) {
+        if (anyLevel == null) return null;
+        MinecraftServer server = anyLevel.getServer();
+        ServerLevel overworld = server.overworld();
+        return overworld.getData(ModAttachments.DEPLOYED_UNIT_TRACKER.get());
+    }
+
+    private static long packChunkPos(BlockPos pos) {
+        int cx = pos.getX() >> 4;
+        int cz = pos.getZ() >> 4;
+        return ((long) cx & 0xFFFFFFFFL) | (((long) cz & 0xFFFFFFFFL) << 32);
+    }
+
+    public static void registerSecurityDrone(ServerLevel level, AioSecurityDroneEntity drone) {
+        if (level == null || drone == null || !drone.isAlive() || drone.getOwnerUUID() == null) return;
+        DeployedUnitTracker tracker = get(level);
+        if (tracker == null) return;
+        tracker.securityDrones.put(drone.getUUID(), new TrackedEntry(
+                drone.getUUID(),
+                drone.getOwnerUUID(),
+                level.dimension().identifier().toString(),
+                packChunkPos(drone.blockPosition())
+        ));
+    }
+
+    public static void registerMekFollower(ServerLevel level, MekFollowerEntity follower) {
+        if (level == null || follower == null || !follower.isAlive() || follower.getOwnerUUID() == null) return;
+        DeployedUnitTracker tracker = get(level);
+        if (tracker == null) return;
+        tracker.mekFollowers.put(follower.getUUID(), new TrackedEntry(
+                follower.getUUID(),
+                follower.getOwnerUUID(),
+                level.dimension().identifier().toString(),
+                packChunkPos(follower.blockPosition())
+        ));
+    }
+
+    public static void unregisterEntity(ServerLevel level, UUID entityUuid) {
+        if (level == null || entityUuid == null) return;
+        DeployedUnitTracker tracker = get(level);
+        if (tracker == null) return;
+        tracker.securityDrones.remove(entityUuid);
+        tracker.mekFollowers.remove(entityUuid);
+    }
+
+    /**
+     * Counts all deployed Security & Repair Drones owned by {@code ownerUuid} across all dimensions
+     * (including unloaded chunks), reconciling any loaded chunks for dead/removed entities and
+     * adopting any pre-existing loaded drones not yet in the tracker.
+     */
+    public static int countSecurityDrones(ServerLevel anyLevel, UUID ownerUuid) {
+        if (anyLevel == null || ownerUuid == null) return 0;
+        DeployedUnitTracker tracker = get(anyLevel);
+        if (tracker == null) return 0;
+        MinecraftServer server = anyLevel.getServer();
+
+        reconcileMap(server, tracker.securityDrones, ownerUuid, AioSecurityDroneEntity.class);
+
+        // Adopt any loaded Security Drones owned by ownerUuid that pre-dated this tracker
+        for (ServerLevel sl : server.getAllLevels()) {
+            for (Entity e : sl.getAllEntities()) {
+                if (e instanceof AioSecurityDroneEntity drone && drone.isAlive() && ownerUuid.equals(drone.getOwnerUUID())) {
+                    tracker.securityDrones.put(drone.getUUID(), new TrackedEntry(
+                            drone.getUUID(),
+                            ownerUuid,
+                            sl.dimension().identifier().toString(),
+                            packChunkPos(drone.blockPosition())
+                    ));
+                }
+            }
+        }
+
+        int count = 0;
+        for (TrackedEntry entry : tracker.securityDrones.values()) {
+            if (ownerUuid.equals(entry.ownerUuid())) count++;
+        }
+        return count;
+    }
+
+    /**
+     * Counts all deployed AIO Mek Followers owned by {@code ownerUuid} across all dimensions
+     * (including unloaded chunks), reconciling any loaded chunks for dead/removed entities and
+     * adopting any pre-existing loaded followers not yet in the tracker.
+     */
+    public static int countMekFollowers(ServerLevel anyLevel, UUID ownerUuid) {
+        if (anyLevel == null || ownerUuid == null) return 0;
+        DeployedUnitTracker tracker = get(anyLevel);
+        if (tracker == null) return 0;
+        MinecraftServer server = anyLevel.getServer();
+
+        reconcileMap(server, tracker.mekFollowers, ownerUuid, MekFollowerEntity.class);
+
+        // Adopt any loaded Mek Followers owned by ownerUuid that pre-dated this tracker
+        for (ServerLevel sl : server.getAllLevels()) {
+            for (Entity e : sl.getAllEntities()) {
+                if (e instanceof MekFollowerEntity follower && follower.isAlive() && ownerUuid.equals(follower.getOwnerUUID())) {
+                    tracker.mekFollowers.put(follower.getUUID(), new TrackedEntry(
+                            follower.getUUID(),
+                            ownerUuid,
+                            sl.dimension().identifier().toString(),
+                            packChunkPos(follower.blockPosition())
+                    ));
+                }
+            }
+        }
+
+        int count = 0;
+        for (TrackedEntry entry : tracker.mekFollowers.values()) {
+            if (ownerUuid.equals(entry.ownerUuid())) count++;
+        }
+        return count;
+    }
+
+    public static int getSecurityDroneCap() {
+        return Math.max(1, ServerConfig.getMaxDeployedSecurityRepairDronesPerPlayer());
+    }
+
+    public static int getMekFollowerCap() {
+        return Math.max(1, ServerConfig.getMaxActiveMekFollowersPerPlayer());
+    }
+
+    private static <T extends Entity> void reconcileMap(
+            MinecraftServer server,
+            Map<UUID, TrackedEntry> map,
+            UUID ownerUuid,
+            Class<T> expectedClass
+    ) {
+        List<TrackedEntry> updates = null;
+        Iterator<Map.Entry<UUID, TrackedEntry>> it = map.entrySet().iterator();
+        while (it.hasNext()) {
+            TrackedEntry entry = it.next().getValue();
+            if (!ownerUuid.equals(entry.ownerUuid())) continue;
+
+            ServerLevel targetLevel = findLevelById(server, entry.dimensionId());
+            if (targetLevel == null) continue;
+
+            int cx = (int) (entry.chunkPos() & 0xFFFFFFFFL);
+            int cz = (int) ((entry.chunkPos() >>> 32) & 0xFFFFFFFFL);
+            if (!targetLevel.hasChunk(cx, cz)) {
+                // Chunk is unloaded: keep entry so players cannot bypass caps by leaving chunks
+                continue;
+            }
+
+            Entity found = targetLevel.getEntity(entry.entityUuid());
+            if (found == null || !found.isAlive() || !expectedClass.isInstance(found)) {
+                it.remove();
+            } else {
+                long curChunk = packChunkPos(found.blockPosition());
+                if (curChunk != entry.chunkPos()) {
+                    if (updates == null) updates = new ArrayList<>();
+                    updates.add(new TrackedEntry(
+                            entry.entityUuid(), entry.ownerUuid(), entry.dimensionId(), curChunk));
+                }
+            }
+        }
+        if (updates != null) {
+            for (TrackedEntry u : updates) {
+                map.put(u.entityUuid(), u);
+            }
+        }
+    }
+
+    @Nullable
+    private static ServerLevel findLevelById(MinecraftServer server, String dimId) {
+        Identifier targetId = Identifier.tryParse(dimId);
+        if (targetId == null) return null;
+        for (ServerLevel sl : server.getAllLevels()) {
+            if (sl.dimension().identifier().equals(targetId)) {
+                return sl;
+            }
+        }
+        return null;
+    }
+
+    public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide() || !(event.getLevel() instanceof ServerLevel sl)) return;
+        Entity entity = event.getEntity();
+        if (entity instanceof AioSecurityDroneEntity drone && drone.getOwnerUUID() != null) {
+            registerSecurityDrone(sl, drone);
+        } else if (entity instanceof MekFollowerEntity follower && follower.getOwnerUUID() != null) {
+            registerMekFollower(sl, follower);
+        }
+    }
+
+    public static void onEntityLeaveLevel(EntityLeaveLevelEvent event) {
+        if (event.getLevel().isClientSide() || !(event.getLevel() instanceof ServerLevel sl)) return;
+        Entity entity = event.getEntity();
+        if (!(entity instanceof AioSecurityDroneEntity) && !(entity instanceof MekFollowerEntity)) return;
+
+        Entity.RemovalReason reason = entity.getRemovalReason();
+        if (reason != null && reason.shouldDestroy()) {
+            unregisterEntity(sl, entity.getUUID());
+        }
+    }
+}

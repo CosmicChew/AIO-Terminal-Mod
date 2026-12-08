@@ -85,6 +85,7 @@ public class ServerConfig {
     private static final ModConfigSpec.IntValue ROBOT_CHARGE_PAD_SEARCH_RADIUS;
     private static final ModConfigSpec.IntValue ROBOT_MAX_WORK_RANGE;
     private static final ModConfigSpec.IntValue MAX_DEPLOYED_DRONES_PER_PLAYER;
+    private static final ModConfigSpec.IntValue MAX_DEPLOYED_SECURITY_REPAIR_DRONES_PER_PLAYER;
     private static final ModConfigSpec.BooleanValue MEK_REPAIR_DRONE_ALLOW_STRICT_OVERWRITE;
     private static final ModConfigSpec.IntValue MEK_DRONE_SENSOR_RADIUS;
     private static final ModConfigSpec.IntValue MEK_DRONE_SCAN_INTERVAL_TICKS;
@@ -341,8 +342,11 @@ public class ServerConfig {
                 .comment("Maximum working/restocking distance from the linked AIO Terminal Block or home anchor")
                 .defineInRange("robotMaxWorkRange", 64, 16, 256);
         MAX_DEPLOYED_DRONES_PER_PLAYER = builder
-                .comment("Maximum simultaneous AIO Constructor Robots + AIO Security Drones owned by a single player")
+                .comment("Maximum simultaneous AIO Constructor Robots owned by a single player")
                 .defineInRange("maxDeployedDronesPerPlayer", 8, 1, 32);
+        MAX_DEPLOYED_SECURITY_REPAIR_DRONES_PER_PLAYER = builder
+                .comment("Maximum simultaneous deployed AIO Security & Repair Drones owned by a single player across all dimensions")
+                .defineInRange("maxDeployedSecurityRepairDronesPerPlayer", 4, 1, 32);
         MEK_REPAIR_DRONE_ALLOW_STRICT_OVERWRITE = builder
                 .comment("Allow players to enable Strict Overwrite on Repair Drones (default false: non-destructive restore-only mode)")
                 .define("mekRepairDroneAllowStrictOverwrite", false);
@@ -373,8 +377,8 @@ public class ServerConfig {
         // [mek_followers]
         builder.comment("Mind-Chip AIO Mek Follower limits, FE consumption, and logistics settings").push("mek_followers");
         MAX_ACTIVE_MEK_FOLLOWERS_PER_PLAYER = builder
-                .comment("Maximum number of active deployed Mek Followers allowed per player")
-                .defineInRange("maxActiveMekFollowersPerPlayer", 3, 1, 8);
+                .comment("Maximum number of active deployed AIO Mek Followers allowed per player across all dimensions")
+                .defineInRange("maxActiveMekFollowersPerPlayer", 3, 1, 16);
         MEK_FOLLOWER_BASE_ENERGY_BUFFER = builder
                 .comment("Base internal Forge Energy (FE) buffer of a Mek Follower chassis")
                 .defineInRange("mekFollowerBaseEnergyBuffer", 500_000, 50_000, 10_000_000);
@@ -887,6 +891,13 @@ public class ServerConfig {
             if (SPEC.isLoaded()) return MAX_DEPLOYED_DRONES_PER_PLAYER.get();
         } catch (Exception ignored) {}
         return 8;
+    }
+
+    public static int getMaxDeployedSecurityRepairDronesPerPlayer() {
+        try {
+            if (SPEC.isLoaded()) return MAX_DEPLOYED_SECURITY_REPAIR_DRONES_PER_PLAYER.get();
+        } catch (Exception ignored) {}
+        return 4;
     }
 
     public static boolean isMekRepairDroneAllowStrictOverwrite() {
