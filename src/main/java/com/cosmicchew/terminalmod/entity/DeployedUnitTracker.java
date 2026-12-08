@@ -2,16 +2,24 @@ package com.cosmicchew.terminalmod.entity;
 
 import com.cosmicchew.terminalmod.config.ServerConfig;
 import com.cosmicchew.terminalmod.init.ModAttachments;
+import com.cosmicchew.terminalmod.init.ModItems;
+import com.cosmicchew.terminalmod.item.AioSecurityDroneItem;
 import com.cosmicchew.terminalmod.network.DeployedUnitCountSyncPayload;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -370,5 +378,88 @@ public class DeployedUnitTracker {
         if (event.getEntity() instanceof ServerPlayer sp) {
             syncToPlayer(sp);
         }
+    }
+
+    /**
+     * Server-authoritative recall of deployed units owned by {@code sp} across all loaded dimensions.
+     * Recalls entities cleanly into {@code sp}'s inventory (or drops at {@code sp} if full) without duplication.
+     */
+    public static int recallUnits(ServerPlayer sp, boolean recallMeks, boolean recallDrones, boolean recallRobots) {
+        if (sp == null || !sp.isAlive() || !(sp.level() instanceof ServerLevel sl)) return 0;
+        UUID ownerUuid = sp.getUUID();
+        MinecraftServer server = sl.getServer();
+
+        List<MekFollowerEntity> meksToRecall = new ArrayList<>();
+        List<AioSecurityDroneEntity> dronesToRecall = new ArrayList<>();
+        List<AioConstructorRobotEntity> robotsToRecall = new ArrayList<>();
+
+        for (ServerLevel lvl : server.getAllLevels()) {
+            for (Entity e : lvl.getAllEntities()) {
+                if (!e.isAlive()) continue;
+                if (recallMeks && e instanceof MekFollowerEntity f && ownerUuid.equals(f.getOwnerUUID())) {
+                    meksToRecall.add(f);
+                } else if (recallDrones && e instanceof AioSecurityDroneEntity d && ownerUuid.equals(d.getOwnerUUID())) {
+                    dronesToRecall.add(d);
+                } else if (recallRobots && e instanceof AioConstructorRobotEntity r && ownerUuid.equals(r.getOwnerUUID())) {
+                    robotsToRecall.add(r);
+                }
+            }
+        }
+
+        int total = 0;
+        for (MekFollowerEntity f : meksToRecall) {
+            if (!f.isAlive()) continue;
+            if (sp.containerMenu instanceof com.cosmicchew.terminalmod.menu.MekFollowerMenu) {
+                sp.closeContainer();
+            }
+            ItemStack dropped = f.createDroppedChassisItem();
+            if (!sp.getInventory().add(dropped)) {
+                sp.drop(dropped, false);
+            }
+            f.discard();
+            total++;
+        }
+
+        for (AioSecurityDroneEntity d : dronesToRecall) {
+            if (!d.isAlive()) continue;
+            if (sp.containerMenu instanceof com.cosmicchew.terminalmod.menu.SecurityDroneMenu) {
+                sp.closeContainer();
+            }
+            ItemStack drop = new ItemStack(ModItems.AIO_SECURITY_DRONE.get());
+            AioSecurityDroneItem.setDroneData(drop, d.saveToData());
+            if (d.hasCustomName()) {
+                drop.set(DataComponents.CUSTOM_NAME, d.getCustomName());
+            }
+            if (!sp.getInventory().add(drop)) {
+                sp.drop(drop, false);
+            }
+            ItemStack bp = d.getPowerCellContainer().getItem(1);
+            if (!bp.isEmpty()) {
+                ItemStack bpCopy = bp.copy();
+                d.getPowerCellContainer().setItem(1, ItemStack.EMPTY);
+                if (!sp.getInventory().add(bpCopy)) {
+                    sp.drop(bpCopy, false);
+                }
+            }
+            d.discard();
+            total++;
+        }
+
+        for (AioConstructorRobotEntity r : robotsToRecall) {
+            if (!r.isAlive()) continue;
+            r.recallToPlayer(sp);
+            total++;
+        }
+
+        if (total > 0) {
+            sl.playSound(null, sp.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.85F, 1.15F);
+            sp.sendOverlayMessage(Component.translatable("message.aioterminalmod.recall.success", total)
+                    .withStyle(ChatFormatting.GREEN));
+        } else {
+            sp.sendOverlayMessage(Component.translatable("message.aioterminalmod.recall.none")
+                    .withStyle(ChatFormatting.YELLOW));
+        }
+        syncToPlayer(sp);
+        return total;
     }
 }

@@ -28,7 +28,7 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
     }
 
     public AioCommandTabletScreen(AioCommandTabletMenu menu, Inventory playerInv, Component title) {
-        super(menu, playerInv, title, 256, 200);
+        super(menu, playerInv, title, 256, 218);
         this.titleLabelX = 1000;
         this.inventoryLabelX = 1000;
     }
@@ -73,7 +73,8 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
             g.text(this.font, Component.translatable("gui.aioterminalmod.command_tablet.empty"), x + 28, y + 92, 0xFF94A3B8, false);
             g.text(this.font, Component.translatable("gui.aioterminalmod.command_tablet.caps",
                             mekCur, mekMax, droneCur, droneMax, robotCur, robotMax),
-                    x + 112, y + h - 17, 0xFF94A3B8, false);
+                    x + 82, y + h - 35, 0xFF94A3B8, false);
+            drawRecallRow(g, x, y, h, mouseX, mouseY);
             return;
         }
 
@@ -112,11 +113,33 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
             drawBtn(g, x + 218, cy + 16, 26, 13, "Ping", mouseX, mouseY);
         }
 
-        drawBtn(g, x + 8, y + h - 20, 48, 13, "Prev", mouseX, mouseY);
-        drawBtn(g, x + 60, y + h - 20, 48, 13, "Next", mouseX, mouseY);
+        drawBtn(g, x + 8, y + h - 38, 34, 13, "Prev", mouseX, mouseY);
+        drawBtn(g, x + 44, y + h - 38, 34, 13, "Next", mouseX, mouseY);
         g.text(this.font, Component.translatable("gui.aioterminalmod.command_tablet.caps",
                         mekCur, mekMax, droneCur, droneMax, robotCur, robotMax),
-                x + 112, y + h - 17, 0xFF94A3B8, false);
+                x + 82, y + h - 35, 0xFF94A3B8, false);
+        drawRecallRow(g, x, y, h, mouseX, mouseY);
+    }
+
+    private void drawRecallRow(GuiGraphicsExtractor g, int x, int y, int h, int mouseX, int mouseY) {
+        int ry = y + h - 20;
+        drawBtn(g, x + 8, ry, 54, 13, "Recall All", mouseX, mouseY);
+        drawBtn(g, x + 64, ry, 60, 13, "Rcl Drones", mouseX, mouseY);
+        drawBtn(g, x + 126, ry, 56, 13, "Rcl Meks", mouseX, mouseY);
+        drawBtn(g, x + 184, ry, 64, 13, "Rcl Robots", mouseX, mouseY);
+        if (inside(mouseX, mouseY, x + 8, ry, 54, 13)) {
+            g.setComponentTooltipForNextFrame(this.font,
+                    List.of(Component.translatable("gui.aioterminalmod.command_tablet.recall_all")), mouseX, mouseY);
+        } else if (inside(mouseX, mouseY, x + 64, ry, 60, 13)) {
+            g.setComponentTooltipForNextFrame(this.font,
+                    List.of(Component.translatable("gui.aioterminalmod.command_tablet.recall_drones")), mouseX, mouseY);
+        } else if (inside(mouseX, mouseY, x + 126, ry, 56, 13)) {
+            g.setComponentTooltipForNextFrame(this.font,
+                    List.of(Component.translatable("gui.aioterminalmod.command_tablet.recall_meks")), mouseX, mouseY);
+        } else if (inside(mouseX, mouseY, x + 184, ry, 64, 13)) {
+            g.setComponentTooltipForNextFrame(this.font,
+                    List.of(Component.translatable("gui.aioterminalmod.command_tablet.recall_robots")), mouseX, mouseY);
+        }
     }
 
     @Override
@@ -155,12 +178,29 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
                     return true;
                 }
             }
-            if (inside(mx, my, x + 8, y + h - 20, 48, 13) && scrollOffset > 0) {
+            if (inside(mx, my, x + 8, y + h - 38, 34, 13) && scrollOffset > 0) {
                 scrollOffset--;
                 return true;
             }
-            if (inside(mx, my, x + 60, y + h - 20, 48, 13) && scrollOffset + 4 < units.size()) {
+            if (inside(mx, my, x + 44, y + h - 38, 34, 13) && scrollOffset + 4 < units.size()) {
                 scrollOffset++;
+                return true;
+            }
+            int ry = y + h - 20;
+            if (inside(mx, my, x + 8, ry, 54, 13)) {
+                ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_RECALL_ALL, 0));
+                return true;
+            }
+            if (inside(mx, my, x + 64, ry, 60, 13)) {
+                ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_RECALL_SECURITY_DRONES, 0));
+                return true;
+            }
+            if (inside(mx, my, x + 126, ry, 56, 13)) {
+                ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_RECALL_MEK_FOLLOWERS, 0));
+                return true;
+            }
+            if (inside(mx, my, x + 184, ry, 64, 13)) {
+                ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_RECALL_CONSTRUCTOR_ROBOTS, 0));
                 return true;
             }
         }

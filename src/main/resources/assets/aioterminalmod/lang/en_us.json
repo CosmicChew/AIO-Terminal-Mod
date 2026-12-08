@@ -1251,7 +1251,7 @@
   "aioterminalmod.configuration.mekCalloutSoundEffects": "Mek Callout Audio Cues",
   "aioterminalmod.configuration.mekMirrorCalloutsToChat": "Mirror Mek Callouts To Chat",
   "guidebook.aioterminalmod.chapter.mek_followers.p6": "§e§lTactical Callout Logs & Sortie Reports§r\nClick §b[LOG]§r inside the AIO Terminal §eSquad Command§r panel to view the last 50 rate-limited combat, mining, logistics, medic, and critical callouts (click any entry to ping the unit in-world), or switch to §b[STAT]§r to inspect session kills, damage, mined blocks, restocks, stims, and total FE consumed.",
-  "guidebook.aioterminalmod.chapter.mek_followers.p7": "§a§lScanner Gun (0/50 Knowledge), 3D Hydro-Swim Diving & Command Tablet§r\nScan valid mobs and blocks with the §bScanner Gun§r to train Mind-Chip Knowledge from §e0/50§r up to §a50/50§r for scaling efficiency bonuses. Mek Followers feature §b3D Underwater Diving & Horizontal Hydro-Swim Navigation§r (full 3D amphibious pathfinding, player-style horizontal §ePose.SWIMMING§r diving toward underwater owners/targets/ores with aligned 3D armor & bubble wake trails, conditional surface buoyancy, drowning immunity, and shoreline step-up), sprint-jump to keep up, leap safely across 2+ block ground gaps, target Slimes/Magma Cubes, and draw wireless FE from any single equipped Solar/Nuclear AIO Mek Suit piece (worn by the owner or the Mek Follower itself, charging both its internal battery and inventory items with no full set required). Use the §bAIO Drone & Mek Command Tablet§r to command all active followers, drones, and robots remotely.",
+  "guidebook.aioterminalmod.chapter.mek_followers.p7": "§a§lScanner Gun (0/50 Knowledge), 3D Hydro-Swim Diving & Command Tablet§r\nScan valid mobs and blocks with the §bScanner Gun§r to train Mind-Chip Knowledge from §e0/50§r up to §a50/50§r for scaling efficiency bonuses. Mek Followers feature §b3D Underwater Diving & Horizontal Hydro-Swim Navigation§r (full 3D amphibious pathfinding, player-style horizontal §ePose.SWIMMING§r diving toward underwater owners/targets/ores with aligned 3D armor & bubble wake trails, conditional surface buoyancy, drowning immunity, and shoreline step-up), sprint-jump to keep up, leap safely across 2+ block ground gaps, target Slimes/Magma Cubes, and draw wireless FE from any single equipped Solar/Nuclear AIO Mek Suit piece (worn by the owner or the Mek Follower itself, charging both its internal battery and inventory items with no full set required). Use the §bAIO Drone & Mek Command Tablet§r to command active units, view live deployment caps, and trigger §eRecall All§r, §eRecall Security and Repair Drone§r, §eRecall AIO Mek Followers§r, or §eRecall AIO Construction Robot§r.",
   "item.aioterminalmod.scanner_gun": "AIO Scanner Gun",
   "item.aioterminalmod.security_repair_drone_tablet": "AIO Drone & Mek Command Tablet",
   "tooltip.aioterminalmod.mind_chip.knowledge": "Knowledge: %d / %d",
@@ -1284,5 +1284,11 @@
   "message.aioterminalmod.security_drone.limit_reached": "Deployed Security & Repair Drone limit reached (%d/%d) — Server Config.",
   "message.aioterminalmod.constructor_robot.limit_reached": "Deployed Constructor Robot limit reached (%d/%d) — Server Config.",
   "gui.aioterminalmod.command_tablet.caps": "Meks: %d/%d | Drones: %d/%d | Robots: %d/%d",
-  "aioterminalmod.configuration.maxDeployedSecurityRepairDronesPerPlayer": "Max Deployed Security & Repair Drones Per Player"
+  "aioterminalmod.configuration.maxDeployedSecurityRepairDronesPerPlayer": "Max Deployed Security & Repair Drones Per Player",
+  "message.aioterminalmod.recall.success": "Recalled %d deployed unit(s) to your inventory.",
+  "message.aioterminalmod.recall.none": "No matching deployed units found to recall.",
+  "gui.aioterminalmod.command_tablet.recall_all": "Recall All",
+  "gui.aioterminalmod.command_tablet.recall_drones": "Recall Security and Repair Drone",
+  "gui.aioterminalmod.command_tablet.recall_meks": "Recall AIO Mek Followers",
+  "gui.aioterminalmod.command_tablet.recall_robots": "Recall AIO Construction Robot"
 }

@@ -31,6 +31,10 @@ public record AioCommandTabletActionPayload(int action, int entityId) implements
     public static final int ACTION_RECORD_SNAPSHOT = 4;
     public static final int ACTION_TOGGLE_WIREFRAME = 5;
     public static final int ACTION_TOGGLE_GHOST_PREVIEW = 6;
+    public static final int ACTION_RECALL_ALL = 7;
+    public static final int ACTION_RECALL_SECURITY_DRONES = 8;
+    public static final int ACTION_RECALL_MEK_FOLLOWERS = 9;
+    public static final int ACTION_RECALL_CONSTRUCTOR_ROBOTS = 10;
 
     public static final Type<AioCommandTabletActionPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(TerminalMod.MODID, "aio_command_tablet_action"));
@@ -49,6 +53,30 @@ public record AioCommandTabletActionPayload(int action, int entityId) implements
     public static void handle(AioCommandTabletActionPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer sp) || !sp.isAlive() || !(sp.level() instanceof ServerLevel level)) return;
+
+            switch (payload.action()) {
+                case ACTION_RECALL_ALL -> {
+                    com.cosmicchew.terminalmod.entity.DeployedUnitTracker.recallUnits(sp, true, true, true);
+                    sendSync(sp, level);
+                    return;
+                }
+                case ACTION_RECALL_SECURITY_DRONES -> {
+                    com.cosmicchew.terminalmod.entity.DeployedUnitTracker.recallUnits(sp, false, true, false);
+                    sendSync(sp, level);
+                    return;
+                }
+                case ACTION_RECALL_MEK_FOLLOWERS -> {
+                    com.cosmicchew.terminalmod.entity.DeployedUnitTracker.recallUnits(sp, true, false, false);
+                    sendSync(sp, level);
+                    return;
+                }
+                case ACTION_RECALL_CONSTRUCTOR_ROBOTS -> {
+                    com.cosmicchew.terminalmod.entity.DeployedUnitTracker.recallUnits(sp, false, false, true);
+                    sendSync(sp, level);
+                    return;
+                }
+            }
+
             Entity target = payload.entityId() > 0 ? level.getEntity(payload.entityId()) : null;
 
             if (target != null && target.isAlive() && target.level() == level && isOwnedBy(target, sp.getUUID())) {
