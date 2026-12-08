@@ -389,7 +389,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         this.searchBox.setTextShadow(false);
         this.searchBox.setResponder(text -> {
             updateFilteredEntries();
-            if (jeiSyncMode != JeiSyncMode.OFF) {
+            if (jeiSyncMode != JeiSyncMode.OFF && net.neoforged.fml.ModList.get().isLoaded("jei")) {
                 com.cosmicchew.terminalmod.compat.jei.TerminalJeiPlugin.setJeiFilterText(text);
             }
         });
@@ -441,7 +441,8 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     public void containerTick() {
         super.containerTick();
 
-        if (jeiSyncMode == JeiSyncMode.BI_DIRECTIONAL && this.searchBox != null && !this.searchBox.isFocused()) {
+        if (jeiSyncMode == JeiSyncMode.BI_DIRECTIONAL && this.searchBox != null && !this.searchBox.isFocused()
+                && net.neoforged.fml.ModList.get().isLoaded("jei")) {
             String jeiText = com.cosmicchew.terminalmod.compat.jei.TerminalJeiPlugin.getJeiFilterText();
             if (!jeiText.equals(this.searchBox.getValue())) {
                 this.searchBox.setValue(jeiText);
@@ -698,6 +699,10 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
         // 0. JEI Sync Mode Button Click (external left rail: -20, 86, w: 18, h: 14)
         if (event.button() == 0 && insideJeiSyncButton(event.x(), event.y())) {
+            if (!net.neoforged.fml.ModList.get().isLoaded("jei")) {
+                jeiSyncMode = JeiSyncMode.OFF;
+                return true;
+            }
             jeiSyncMode = jeiSyncMode.next();
             if (jeiSyncMode != JeiSyncMode.OFF && this.searchBox != null) {
                 com.cosmicchew.terminalmod.compat.jei.TerminalJeiPlugin.setJeiFilterText(this.searchBox.getValue());
@@ -5159,11 +5164,16 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
         // JEI Sync Mode Tooltip
         if (insideJeiSyncButton(mouseX, mouseY)) {
             List<Component> tip = new ArrayList<>();
+            boolean jeiLoaded = net.neoforged.fml.ModList.get().isLoaded("jei");
             tip.add(Component.literal("JEI Sync Mode: ").withStyle(ChatFormatting.AQUA).append(Component.literal("[" + jeiSyncMode.getLabel() + "]").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)));
-            tip.add(Component.literal("  Click to toggle synchronization mode:").withStyle(ChatFormatting.GRAY));
-            tip.add(Component.literal("  OFF: Local terminal search only").withStyle(jeiSyncMode == JeiSyncMode.OFF ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY));
-            tip.add(Component.literal("  1-W: Terminal search syncs to JEI").withStyle(jeiSyncMode == JeiSyncMode.ONE_WAY ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY));
-            tip.add(Component.literal("  2-W: Bi-Directional sync (JEI <-> Terminal)").withStyle(jeiSyncMode == JeiSyncMode.BI_DIRECTIONAL ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY));
+            if (!jeiLoaded) {
+                tip.add(Component.literal("  JEI not installed (standalone mode)").withStyle(ChatFormatting.DARK_GRAY));
+            } else {
+                tip.add(Component.literal("  Click to toggle synchronization mode:").withStyle(ChatFormatting.GRAY));
+                tip.add(Component.literal("  OFF: Local terminal search only").withStyle(jeiSyncMode == JeiSyncMode.OFF ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY));
+                tip.add(Component.literal("  1-W: Terminal search syncs to JEI").withStyle(jeiSyncMode == JeiSyncMode.ONE_WAY ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY));
+                tip.add(Component.literal("  2-W: Bi-Directional sync (JEI <-> Terminal)").withStyle(jeiSyncMode == JeiSyncMode.BI_DIRECTIONAL ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY));
+            }
             graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
             return;
         }
