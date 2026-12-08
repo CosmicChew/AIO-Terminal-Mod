@@ -89,9 +89,14 @@ public class DriveBayScreen extends AbstractContainerScreen<DriveBayMenu> {
                 int slotIdx = row * 4 + col;
                 ItemStack inSlot = this.menu.getSlot(slotIdx).getItem();
                 if (!inSlot.isEmpty()) {
-                    // Glowing LED indicator (cyan for item drive, amber for fluid drive, gold for power bank drive)
-                    int ledColor = (inSlot.getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem) ? 0xFFFFD700
-                            : (inSlot.getItem() instanceof FluidDiskDriveItem) ? 0xFFFFA000 : 0xFF00E5FF;
+                    // Twinkling activity LED (cyan for item drive, amber for fluid drive, gold for power bank drive)
+                    long phase = (System.currentTimeMillis() / 180L + slotIdx * 3L) % 6L;
+                    boolean bright = phase != 0L;
+                    int ledColor = (inSlot.getItem() instanceof com.cosmicchew.terminalmod.item.PowerBankDriveItem)
+                            ? (bright ? 0xFFFFD700 : 0xFF7A6500)
+                            : (inSlot.getItem() instanceof FluidDiskDriveItem
+                                    ? (bright ? 0xFFFFA000 : 0xFF7A4D00)
+                                    : (bright ? 0xFF00E5FF : 0xFF005C6B));
                     graphics.fill(slotX + 1, slotY + 1, slotX + 3, slotY + 3, ledColor);
                 }
             }

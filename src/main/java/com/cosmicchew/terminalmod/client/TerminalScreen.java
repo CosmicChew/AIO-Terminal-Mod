@@ -2197,6 +2197,12 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         // Main metallic grey body fill
         graphics.fill(x + 3, y + 3, x + w - 3, y + h - 3, 0xFF4A5562);
 
+        // AIO Mek Suit Workbench-inspired corner cyan tech pins
+        graphics.fill(x + 3, y + 3, x + 5, y + 5, 0xFF00E5FF);
+        graphics.fill(x + w - 5, y + 3, x + w - 3, y + 5, 0xFF00E5FF);
+        graphics.fill(x + 3, y + h - 5, x + 5, y + h - 3, 0xFF00E5FF);
+        graphics.fill(x + w - 5, y + h - 5, x + w - 3, y + h - 3, 0xFF00E5FF);
+
         // Section groove separators
         graphics.fill(x + 5, y + 19, x + w - 5, y + 20, 0xFF3A4450);
         graphics.fill(x + 5, y + 20, x + w - 5, y + 21, 0xFF5A6674);
@@ -2240,6 +2246,12 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
         // Main metallic grey body fill
         graphics.fill(x + 3, y + 3, x + w - 3, y + h - 3, 0xFF4A5562);
+
+        // AIO Mek Suit Workbench-inspired corner cyan tech pins
+        graphics.fill(x + 3, y + 3, x + 5, y + 5, 0xFF00E5FF);
+        graphics.fill(x + w - 5, y + 3, x + w - 3, y + 5, 0xFF00E5FF);
+        graphics.fill(x + 3, y + h - 5, x + 5, y + h - 3, 0xFF00E5FF);
+        graphics.fill(x + w - 5, y + h - 5, x + w - 3, y + h - 3, 0xFF00E5FF);
 
         // Clean Header Plate within the side panel bounds
         graphics.fill(x + 8, y + 5, x + w - 8, y + 22, 0xFF353E4A);
@@ -2318,11 +2330,24 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
         boolean hasItemDrive = this.menu.hasNetworkItemDrive();
         boolean hasFluidDrive = this.menu.hasNetworkFluidDrive();
-        graphics.fill(x + 4, y + 34, x + 8, y + 38, hasItemDrive ? 0xFF00D2D3 : 0xFF333333);
+        long tickMs = System.currentTimeMillis();
+        boolean itemPulse = hasItemDrive && ((tickMs / 240L) % 5L != 0L);
+        boolean fluidPulse = hasFluidDrive && (((tickMs + 120L) / 240L) % 5L != 0L);
+        graphics.fill(x + 4, y + 34, x + 8, y + 38, hasItemDrive ? (itemPulse ? 0xFF00E5FF : 0xFF007B8C) : 0xFF333333);
         drawFlatText(graphics, "ITEM", x + 11, y + 33, hasItemDrive ? 0xFFFFFFFF : 0xFF555555);
 
-        graphics.fill(x + 4, y + 43, x + 8, y + 47, hasFluidDrive ? 0xFF3498DB : 0xFF333333);
+        graphics.fill(x + 4, y + 43, x + 8, y + 47, hasFluidDrive ? (fluidPulse ? 0xFF3498DB : 0xFF1B4F72) : 0xFF333333);
         drawFlatText(graphics, "FLUID", x + 11, y + 42, hasFluidDrive ? 0xFFFFFFFF : 0xFF555555);
+
+        // Animated telemetry activity pips when powered
+        if (this.menu.hasPower()) {
+            int activeBar = (int) ((tickMs / 180L) % 4L);
+            for (int b = 0; b < 4; b++) {
+                int bx = x + w - 6;
+                int by = y + 34 + b * 4;
+                graphics.fill(bx, by, bx + 2, by + 2, (b == activeBar) ? 0xFF00E5FF : 0xFF1C2B36);
+            }
+        }
     }
 
     @Override
@@ -2392,8 +2417,13 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
         boolean hasItemDrive = this.menu.hasNetworkItemDrive();
         boolean hasFluidDrive = this.menu.hasNetworkFluidDrive();
-        graphics.fill(this.leftPos + 140 + STORAGE_EXTRA_WIDTH, this.topPos + 1, this.leftPos + 152 + STORAGE_EXTRA_WIDTH, this.topPos + 3, hasItemDrive ? 0xFF00D2D3 : 0xFF555555);
-        graphics.fill(this.leftPos + 160 + STORAGE_EXTRA_WIDTH, this.topPos + 1, this.leftPos + 172 + STORAGE_EXTRA_WIDTH, this.topPos + 3, hasFluidDrive ? 0xFF3498DB : 0xFF555555);
+        long headerTick = System.currentTimeMillis();
+        boolean itemLedBright = hasItemDrive && ((headerTick / 220L) % 6L != 0L);
+        boolean fluidLedBright = hasFluidDrive && (((headerTick + 110L) / 220L) % 6L != 0L);
+        graphics.fill(this.leftPos + 140 + STORAGE_EXTRA_WIDTH, this.topPos + 1, this.leftPos + 152 + STORAGE_EXTRA_WIDTH, this.topPos + 3,
+                hasItemDrive ? (itemLedBright ? 0xFF00E5FF : 0xFF007A8C) : 0xFF555555);
+        graphics.fill(this.leftPos + 160 + STORAGE_EXTRA_WIDTH, this.topPos + 1, this.leftPos + 172 + STORAGE_EXTRA_WIDTH, this.topPos + 3,
+                hasFluidDrive ? (fluidLedBright ? 0xFF3498DB : 0xFF1A4F73) : 0xFF555555);
 
         // Wireless linked indicator over local drive slots if handheld and linked
         if (!this.menu.isBlock() && this.menu.isWirelessLinked()) {
