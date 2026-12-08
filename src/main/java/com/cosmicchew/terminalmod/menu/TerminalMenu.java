@@ -90,9 +90,9 @@ public class TerminalMenu extends AbstractContainerMenu {
     private static final net.minecraft.tags.TagKey<net.minecraft.world.level.material.Fluid> FLUID_TAG_MILK = cTag("milk");
     private static final net.minecraft.tags.TagKey<net.minecraft.world.level.material.Fluid> FLUID_TAG_XP = cTag("experience");
 
-    public static final int COLUMNS = 9;
+    public static final int COLUMNS = 11;
     public static final int LEFT_PANEL_REL_X = -242;
-    public static final int RIGHT_PANEL_REL_X = 202;
+    public static final int RIGHT_PANEL_REL_X = 238;
     public static final int UPGRADE_SLOTS_COUNT = 12;
     public static final int CRAFTING_GRID_SLOT_START = 45;
     public static final int CRAFTING_GRID_SLOT_COUNT = 9;
@@ -1257,15 +1257,15 @@ public class TerminalMenu extends AbstractContainerMenu {
             }
         }
 
-        // Header slots: Wireless (x: 118, y: 3), Drive 0 (x: 138, y: 3), Drive 1 (x: 158, y: 3)
+        // Header slots: Wireless (x: 154, y: 3), Drive 0 (x: 174, y: 3), Drive 1 (x: 194, y: 3)
         if (this.wirelessSlotIndex >= 0 && this.wirelessSlotIndex < this.slots.size()) {
-            setSlotCoordinates(this.slots.get(this.wirelessSlotIndex), 118, 3);
+            setSlotCoordinates(this.slots.get(this.wirelessSlotIndex), 154, 3);
         }
         if (this.driveSlot0Index >= 0 && this.driveSlot0Index < this.slots.size()) {
-            setSlotCoordinates(this.slots.get(this.driveSlot0Index), 138, 3);
+            setSlotCoordinates(this.slots.get(this.driveSlot0Index), 174, 3);
         }
         if (this.driveSlot1Index >= 0 && this.driveSlot1Index < this.slots.size()) {
-            setSlotCoordinates(this.slots.get(this.driveSlot1Index), 158, 3);
+            setSlotCoordinates(this.slots.get(this.driveSlot1Index), 194, 3);
         }
 
         // Villager Pod slots (8 stalls x 2 slots: capsule and workstation)
@@ -1332,37 +1332,37 @@ public class TerminalMenu extends AbstractContainerMenu {
             }
         }
 
-        // 3. Integrated 3x3 Crafting Grid (centered in 180px chassis: x = 72..124)
+        // 3. Integrated 3x3 Crafting Grid (centered in 216px chassis: x = 90..142)
         if (this.craftingGridStartIndex >= 0 && this.craftingGridStartIndex + 9 <= this.slots.size()) {
             for (int r = 0; r < 3; ++r) {
                 for (int c = 0; c < 3; ++c) {
                     Slot slot = this.slots.get(this.craftingGridStartIndex + c + r * 3);
-                    setSlotCoordinates(slot, 72 + c * 18, 108 + offsetY + r * 18);
+                    setSlotCoordinates(slot, 90 + c * 18, 108 + offsetY + r * 18);
                 }
             }
         }
 
-        // Crafting Result Slot (x: 149, y: 122 + offsetY)
+        // Crafting Result Slot (x: 167, y: 122 + offsetY)
         if (this.craftingResultSlotIndex >= 0 && this.craftingResultSlotIndex < this.slots.size()) {
             Slot resSlot = this.slots.get(this.craftingResultSlotIndex);
-            setSlotCoordinates(resSlot, 149, 122 + offsetY);
+            setSlotCoordinates(resSlot, 167, 122 + offsetY);
         }
 
-        // 4. Player Inventory (3 rows x 9 cols, centered in 180px chassis: x = 10..170)
+        // 4. Player Inventory (3 rows x 9 cols, centered in 216px chassis: x = 28..188)
         if (this.playerInvStartIndex >= 0 && this.playerInvStartIndex + 27 <= this.slots.size()) {
             for (int r = 0; r < 3; ++r) {
                 for (int c = 0; c < 9; ++c) {
                     Slot slot = this.slots.get(this.playerInvStartIndex + c + r * 9);
-                    setSlotCoordinates(slot, 10 + c * 18, 176 + offsetY + r * 18);
+                    setSlotCoordinates(slot, 28 + c * 18, 176 + offsetY + r * 18);
                 }
             }
         }
 
-        // 5. Hotbar (1 row x 9 cols, centered in 180px chassis: x = 10..170)
+        // 5. Hotbar (1 row x 9 cols, centered in 216px chassis: x = 28..188)
         if (this.hotbarStartIndex >= 0 && this.hotbarStartIndex + 9 <= this.slots.size()) {
             for (int c = 0; c < 9; ++c) {
                 Slot slot = this.slots.get(this.hotbarStartIndex + c);
-                setSlotCoordinates(slot, 10 + c * 18, 234 + offsetY);
+                setSlotCoordinates(slot, 28 + c * 18, 234 + offsetY);
             }
         }
 
@@ -1965,9 +1965,9 @@ public class TerminalMenu extends AbstractContainerMenu {
             });
         }
 
-        // 2. Dedicated Wireless Slot (x: 118, y: 3)
+        // 2. Dedicated Wireless Slot (x: 154, y: 3)
         this.wirelessSlotIndex = this.slots.size();
-        this.addSlot(new Slot(this.wirelessContainer, 0, 118, 3) {
+        this.addSlot(new Slot(this.wirelessContainer, 0, 154, 3) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return !stack.isEmpty() && stack.getItem() instanceof WirelessCardItem;
@@ -1986,26 +1986,26 @@ public class TerminalMenu extends AbstractContainerMenu {
             }
         });
 
-        // Dual Drive Bays in Top Header (x: 138, 158, y: 3)
+        // Dual Drive Bays in Top Header (x: 174, 194, y: 3)
         // Block placing local drives into handheld terminal while connected wirelessly to a remote block
         java.util.function.BooleanSupplier localDriveBlocked = () -> !this.isBlock && this.isWirelessLinked();
         this.driveSlot0Index = this.slots.size();
-        this.addSlot(new DriveSlot(this.driveContainer, 0, 138, 3, this::onDriveSlotChanged, localDriveBlocked));
+        this.addSlot(new DriveSlot(this.driveContainer, 0, 174, 3, this::onDriveSlotChanged, localDriveBlocked));
 
         this.driveSlot1Index = this.slots.size();
-        this.addSlot(new DriveSlot(this.driveContainer, 1, 158, 3, this::onDriveSlotChanged, localDriveBlocked));
+        this.addSlot(new DriveSlot(this.driveContainer, 1, 194, 3, this::onDriveSlotChanged, localDriveBlocked));
 
         // 3. Integrated 3x3 Crafting Grid (Always usable regardless of drives)
         this.craftingGridStartIndex = this.slots.size();
         for (int r = 0; r < 3; ++r) {
             for (int c = 0; c < 3; ++c) {
-                this.addSlot(new Slot(this.craftSlots, c + r * 3, 72 + c * 18, 108 + offsetY + r * 18));
+                this.addSlot(new Slot(this.craftSlots, c + r * 3, 90 + c * 18, 108 + offsetY + r * 18));
             }
         }
 
         // Crafting Result Slot (Always usable regardless of drives)
         this.craftingResultSlotIndex = this.slots.size();
-        this.addSlot(new ResultSlot(this.player, this.craftSlots, this.resultSlots, 0, 149, 122 + offsetY) {
+        this.addSlot(new ResultSlot(this.player, this.craftSlots, this.resultSlots, 0, 167, 122 + offsetY) {
             @Override
             public void onTake(Player p, ItemStack stack) {
                 this.checkTakeAchievements(stack);
@@ -2081,11 +2081,11 @@ public class TerminalMenu extends AbstractContainerMenu {
             }
         });
 
-        // 4. Player Inventory (3 rows x 9 cols at x: 10, y: 176 + offsetY)
+        // 4. Player Inventory (3 rows x 9 cols at x: 28, y: 176 + offsetY)
         this.playerInvStartIndex = this.slots.size();
         for (int r = 0; r < 3; ++r) {
             for (int c = 0; c < 9; ++c) {
-                this.addSlot(new Slot(playerInventory, c + r * 9 + 9, 10 + c * 18, 176 + offsetY + r * 18) {
+                this.addSlot(new Slot(playerInventory, c + r * 9 + 9, 28 + c * 18, 176 + offsetY + r * 18) {
                     @Override
                     public boolean mayPickup(Player p) {
                         return getItem() != terminalStack;
@@ -2094,10 +2094,10 @@ public class TerminalMenu extends AbstractContainerMenu {
             }
         }
 
-        // 5. Hotbar (1 row x 9 cols at x: 10, y: 234 + offsetY)
+        // 5. Hotbar (1 row x 9 cols at x: 28, y: 234 + offsetY)
         this.hotbarStartIndex = this.slots.size();
         for (int c = 0; c < 9; ++c) {
-            this.addSlot(new Slot(playerInventory, c, 10 + c * 18, 234 + offsetY) {
+            this.addSlot(new Slot(playerInventory, c, 28 + c * 18, 234 + offsetY) {
                 @Override
                 public boolean mayPickup(Player p) {
                     return getItem() != terminalStack;

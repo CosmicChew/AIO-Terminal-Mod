@@ -313,7 +313,9 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             new DefaultStallInfo("Piglin Barter", Items.GOLD_BLOCK, true)
     };
 
-    public static final int CHASSIS_WIDTH = 180;
+    public static final int STORAGE_EXTRA_WIDTH = (TerminalMenu.COLUMNS - 9) * 18;
+    public static final int MIDDLE_SECTION_OFFSET_X = STORAGE_EXTRA_WIDTH / 2;
+    public static final int CHASSIS_WIDTH = 180 + STORAGE_EXTRA_WIDTH;
     public static final int SIDE_TAB_WIDTH = 22;
     public static final int SIDE_PANEL_WIDTH = 220;
     public static final int MEK_RAIL_WIDTH = 108;
@@ -381,8 +383,8 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         }
         this.menu.updateSlotPositions();
 
-        // Search Bar (x: 48, y: 7, w: 65, h: 11) styled with crisp white text matching the dark tech theme
-        this.searchBox = new EditBox(this.font, this.leftPos + 48, this.topPos + 7, 65, 11, Component.empty());
+        // Search Bar (x: 48, y: 7, w: 65 + STORAGE_EXTRA_WIDTH, h: 11) styled with crisp white text matching the dark tech theme
+        this.searchBox = new EditBox(this.font, this.leftPos + 48, this.topPos + 7, 65 + STORAGE_EXTRA_WIDTH, 11, Component.empty());
         this.searchBox.setBordered(false);
         this.searchBox.setTextColor(0xFFFFFFFF);
         this.searchBox.setTextColorUneditable(0xFF7F8C8D);
@@ -689,7 +691,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         int pby_clk = this.topPos + 66;
         int offsetY_clk = getOffsetY();
         boolean clickGauge = (event.x() >= pbx_clk && event.x() < pbx_clk + 18 && event.y() >= pby_clk && event.y() < pby_clk + 54);
-        boolean clickHeader = (event.x() >= this.leftPos + 115 && event.x() < this.leftPos + 175 && event.y() >= this.topPos + 96 + offsetY_clk && event.y() < this.topPos + 108 + offsetY_clk);
+        boolean clickHeader = (event.x() >= this.leftPos + 115 + STORAGE_EXTRA_WIDTH && event.x() < this.leftPos + 175 + STORAGE_EXTRA_WIDTH && event.y() >= this.topPos + 96 + offsetY_clk && event.y() < this.topPos + 108 + offsetY_clk);
         if (event.button() == 0 && (clickGauge || clickHeader)) {
             powerUnit = powerUnit.next();
             net.minecraft.client.Minecraft.getInstance().getSoundManager().play(
@@ -726,7 +728,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         }
 
         // Search Bar Click Handling: Focus on Left-Click, Clear on Right-Click
-        if (insideRect(event.x(), event.y(), this.leftPos + 46, this.topPos + 4, 69, 14)) {
+        if (insideRect(event.x(), event.y(), this.leftPos + 46, this.topPos + 4, 69 + STORAGE_EXTRA_WIDTH, 14)) {
             if (event.button() == 1) {
                 if (this.searchBox != null) {
                     this.searchBox.setValue("");
@@ -1907,7 +1909,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     }
 
     private boolean insideScrollbar(double mouseX, double mouseY) {
-        int x = this.leftPos + 168;
+        int x = this.leftPos + 168 + STORAGE_EXTRA_WIDTH;
         int y = this.topPos + 22;
         int h = this.menu.getVisibleRows() * 18;
         return mouseX >= x && mouseX < x + 8 && mouseY >= y && mouseY < y + h;
@@ -1927,31 +1929,31 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
     }
 
     private boolean insideClearGridButton(double mouseX, double mouseY) {
-        int x = this.leftPos + 57;
+        int x = this.leftPos + 57 + MIDDLE_SECTION_OFFSET_X;
         int y = this.topPos + 109 + getOffsetY();
         return mouseX >= x && mouseX < x + 12 && mouseY >= y && mouseY < y + 11;
     }
 
     private boolean insideFilterButton(double mouseX, double mouseY) {
-        int x = this.leftPos + 57;
+        int x = this.leftPos + 57 + MIDDLE_SECTION_OFFSET_X;
         int y = this.topPos + 122 + getOffsetY();
         return mouseX >= x && mouseX < x + 12 && mouseY >= y && mouseY < y + 11;
     }
 
     private boolean insideHelpButton(double mouseX, double mouseY) {
-        int x = this.leftPos + 57;
+        int x = this.leftPos + 57 + MIDDLE_SECTION_OFFSET_X;
         int y = this.topPos + 135 + getOffsetY();
         return mouseX >= x && mouseX < x + 12 && mouseY >= y && mouseY < y + 11;
     }
 
     private boolean insideMagnetButton(double mouseX, double mouseY) {
-        int x = this.leftPos + 57;
+        int x = this.leftPos + 57 + MIDDLE_SECTION_OFFSET_X;
         int y = this.topPos + 148 + getOffsetY();
         return mouseX >= x && mouseX < x + 12 && mouseY >= y && mouseY < y + 11;
     }
 
     private boolean insideCraftMultiplierButton(double mouseX, double mouseY) {
-        int x = this.leftPos + 143;
+        int x = this.leftPos + 143 + MIDDLE_SECTION_OFFSET_X;
         int y = this.topPos + 144 + getOffsetY();
         return mouseX >= x && mouseX < x + 28 && mouseY >= y && mouseY < y + 13;
     }
@@ -2264,6 +2266,27 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         graphics.text(this.font, text, x - w / 2, y, color, false);
     }
 
+    /**
+     * Draws centered text inside a bounded box, wrapping cleanly within horizontalPadding so text never overflows borders.
+     */
+    private void drawContainedCenteredText(GuiGraphicsExtractor graphics, Component text, int boxLeft, int boxWidth, int centerY, int color, int horizontalPadding) {
+        int maxTextWidth = Math.max(20, boxWidth - horizontalPadding * 2);
+        int centerX = boxLeft + boxWidth / 2;
+        if (this.font.width(text) <= maxTextWidth) {
+            drawFlatCenteredText(graphics, text, centerX, centerY - 4, color);
+            return;
+        }
+        List<FormattedCharSequence> lines = this.font.split(text, maxTextWidth);
+        int lineHeight = 10;
+        int totalH = lines.size() * lineHeight;
+        int startY = centerY - totalH / 2;
+        for (int i = 0; i < lines.size(); i++) {
+            FormattedCharSequence line = lines.get(i);
+            int lw = this.font.width(line);
+            graphics.text(this.font, line, centerX - lw / 2, startY + i * lineHeight, color, false);
+        }
+    }
+
     private int drawWrappedText(GuiGraphicsExtractor graphics, Component comp, int x, int y, int maxWidth, int color, int lineGap) {
         List<FormattedCharSequence> lines = this.font.split(comp, maxWidth);
         for (FormattedCharSequence line : lines) {
@@ -2334,20 +2357,21 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
         // Section Headers (crisp white font over gunmetal chassis)
         drawFlatText(graphics, "Terminal", this.leftPos + 4, this.topPos + 7, 0xFFFFFFFF);
-        drawFlatText(graphics, "Crafting Terminal", this.leftPos + 10, this.topPos + 98 + offsetY, 0xFFFFFFFF);
+        drawFlatText(graphics, "Crafting Terminal", this.leftPos + 10 + MIDDLE_SECTION_OFFSET_X, this.topPos + 98 + offsetY, 0xFFFFFFFF);
         // Horizontal compact power header text (⚡ X FE)
         long headerEnergy = this.menu.getEnergyLong();
         String headerEnergyText = powerUnit.format(headerEnergy);
         int headerEnergyColor = headerEnergy > 0 ? 0xFF00E5FF : 0xFFFF5555;
-        drawFlatText(graphics, "⚡ " + headerEnergyText, this.leftPos + 115, this.topPos + 98 + offsetY, headerEnergyColor);
-        drawFlatText(graphics, "Inventory", this.leftPos + 10, this.topPos + 167 + offsetY, 0xFFFFFFFF);
+        drawFlatText(graphics, "⚡ " + headerEnergyText, this.leftPos + 115 + STORAGE_EXTRA_WIDTH, this.topPos + 98 + offsetY, headerEnergyColor);
+        drawFlatText(graphics, "Inventory", this.leftPos + 10 + MIDDLE_SECTION_OFFSET_X, this.topPos + 167 + offsetY, 0xFFFFFFFF);
 
         // Search Box Inset Background (Dark Recessed Tech Bar)
-        graphics.fill(this.leftPos + 46, this.topPos + 4, this.leftPos + 115, this.topPos + 18, 0xFF1E242C);
-        graphics.fill(this.leftPos + 46, this.topPos + 4, this.leftPos + 115, this.topPos + 5, 0xFF14181E);
+        int searchRight = this.leftPos + 115 + STORAGE_EXTRA_WIDTH;
+        graphics.fill(this.leftPos + 46, this.topPos + 4, searchRight, this.topPos + 18, 0xFF1E242C);
+        graphics.fill(this.leftPos + 46, this.topPos + 4, searchRight, this.topPos + 5, 0xFF14181E);
         graphics.fill(this.leftPos + 46, this.topPos + 4, this.leftPos + 47, this.topPos + 18, 0xFF14181E);
-        graphics.fill(this.leftPos + 47, this.topPos + 17, this.leftPos + 115, this.topPos + 18, 0xFF3A4450);
-        graphics.fill(this.leftPos + 114, this.topPos + 5, this.leftPos + 115, this.topPos + 18, 0xFF3A4450);
+        graphics.fill(this.leftPos + 47, this.topPos + 17, searchRight, this.topPos + 18, 0xFF3A4450);
+        graphics.fill(searchRight - 1, this.topPos + 5, searchRight, this.topPos + 18, 0xFF3A4450);
 
         // Flat search placeholder matching standard UI text exactly (crisp, no drop-shadow)
         if (this.searchBox != null && this.searchBox.getValue().isEmpty()) {
@@ -2355,29 +2379,29 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             drawFlatText(graphics, "Search...", this.leftPos + 49, this.topPos + 7, hintColor);
         }
 
-        // Dedicated Wireless Linking Slot in Top Header (x: 118, y: 3)
-        drawTechSlot(graphics, this.leftPos + 118, this.topPos + 3);
+        // Dedicated Wireless Linking Slot in Top Header (x: 118 + STORAGE_EXTRA_WIDTH, y: 3)
+        drawTechSlot(graphics, this.leftPos + 118 + STORAGE_EXTRA_WIDTH, this.topPos + 3);
         boolean isLinked = this.menu.isWirelessLinked();
         boolean blink = (System.currentTimeMillis() / 500) % 2 == 0;
         int wirelessIndicator = isLinked ? 0xFF00FF00 : (blink ? 0xFF00FF00 : 0xFF004400);
-        graphics.fill(this.leftPos + 120, this.topPos + 1, this.leftPos + 132, this.topPos + 3, wirelessIndicator);
+        graphics.fill(this.leftPos + 120 + STORAGE_EXTRA_WIDTH, this.topPos + 1, this.leftPos + 132 + STORAGE_EXTRA_WIDTH, this.topPos + 3, wirelessIndicator);
 
-        // Dual Drive Bay Housing in Top Header (x: 138, 158, y: 3)
-        drawTechSlot(graphics, this.leftPos + 138, this.topPos + 3);
-        drawTechSlot(graphics, this.leftPos + 158, this.topPos + 3);
+        // Dual Drive Bay Housing in Top Header (x: 138 + STORAGE_EXTRA_WIDTH, 158 + STORAGE_EXTRA_WIDTH, y: 3)
+        drawTechSlot(graphics, this.leftPos + 138 + STORAGE_EXTRA_WIDTH, this.topPos + 3);
+        drawTechSlot(graphics, this.leftPos + 158 + STORAGE_EXTRA_WIDTH, this.topPos + 3);
 
         boolean hasItemDrive = this.menu.hasNetworkItemDrive();
         boolean hasFluidDrive = this.menu.hasNetworkFluidDrive();
-        graphics.fill(this.leftPos + 140, this.topPos + 1, this.leftPos + 152, this.topPos + 3, hasItemDrive ? 0xFF00D2D3 : 0xFF555555);
-        graphics.fill(this.leftPos + 160, this.topPos + 1, this.leftPos + 172, this.topPos + 3, hasFluidDrive ? 0xFF3498DB : 0xFF555555);
+        graphics.fill(this.leftPos + 140 + STORAGE_EXTRA_WIDTH, this.topPos + 1, this.leftPos + 152 + STORAGE_EXTRA_WIDTH, this.topPos + 3, hasItemDrive ? 0xFF00D2D3 : 0xFF555555);
+        graphics.fill(this.leftPos + 160 + STORAGE_EXTRA_WIDTH, this.topPos + 1, this.leftPos + 172 + STORAGE_EXTRA_WIDTH, this.topPos + 3, hasFluidDrive ? 0xFF3498DB : 0xFF555555);
 
         // Wireless linked indicator over local drive slots if handheld and linked
         if (!this.menu.isBlock() && this.menu.isWirelessLinked()) {
             if (this.menu.getDriveContainer().getItem(0).isEmpty()) {
-                drawFlatCenteredText(graphics, "📶", this.leftPos + 147, this.topPos + 7, 0xAA00D2D3);
+                drawFlatCenteredText(graphics, "📶", this.leftPos + 147 + STORAGE_EXTRA_WIDTH, this.topPos + 7, 0xAA00D2D3);
             }
             if (this.menu.getDriveContainer().getItem(1).isEmpty()) {
-                drawFlatCenteredText(graphics, "📶", this.leftPos + 167, this.topPos + 7, 0xAA3498DB);
+                drawFlatCenteredText(graphics, "📶", this.leftPos + 167 + STORAGE_EXTRA_WIDTH, this.topPos + 7, 0xAA3498DB);
             }
         }
 
@@ -2544,23 +2568,24 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             }
         }
 
-        // Scrollbar Track & Thumb (x: 168..176, between 9-col storage grid and right bevel)
+        // Scrollbar Track & Thumb (between 11-col storage grid and right bevel)
         int trackH = this.menu.getVisibleRows() * 18;
-        graphics.fill(this.leftPos + 168, this.topPos + 22, this.leftPos + 176, this.topPos + 22 + trackH, 0xFF1C242D);
-        graphics.fill(this.leftPos + 169, this.topPos + 23, this.leftPos + 175, this.topPos + 21 + trackH, 0xFF2C3E50);
+        int scrollbarX = this.leftPos + 168 + STORAGE_EXTRA_WIDTH;
+        graphics.fill(scrollbarX, this.topPos + 22, scrollbarX + 8, this.topPos + 22 + trackH, 0xFF1C242D);
+        graphics.fill(scrollbarX + 1, this.topPos + 23, scrollbarX + 7, this.topPos + 21 + trackH, 0xFF2C3E50);
 
         int thumbScrollable = trackH - 15;
         int thumbY = this.canScroll() ? (int) (this.scrollOffs * thumbScrollable) : 0;
         boolean thumbHovered = insideScrollbar(mouseX, mouseY);
         int thumbColor = thumbHovered ? 0xFFD5DBDB : 0xFFBDC3C7;
-        graphics.fill(this.leftPos + 169, this.topPos + 23 + thumbY, this.leftPos + 175, this.topPos + 38 + thumbY, 0xFF1C242D);
-        graphics.fill(this.leftPos + 169, this.topPos + 24 + thumbY, this.leftPos + 175, this.topPos + 37 + thumbY, thumbColor);
+        graphics.fill(scrollbarX + 1, this.topPos + 23 + thumbY, scrollbarX + 7, this.topPos + 38 + thumbY, 0xFF1C242D);
+        graphics.fill(scrollbarX + 1, this.topPos + 24 + thumbY, scrollbarX + 7, this.topPos + 37 + thumbY, thumbColor);
 
         // Render virtual storage slots
         renderVirtualSlots(graphics, mouseX, mouseY);
 
-        // Middle Section: 3D Live Player Preview Booth / Status Display (x: 9, y: 108 + offsetY, w: 46, h: 54)
-        int playerBoxX = this.leftPos + 9;
+        // Middle Section: 3D Live Player Preview Booth / Status Display (centered in wider chassis)
+        int playerBoxX = this.leftPos + 9 + MIDDLE_SECTION_OFFSET_X;
         int playerBoxY = this.topPos + 108 + offsetY;
         int playerBoxW = 46;
         int playerBoxH = 54;
@@ -2587,10 +2612,11 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             );
         }
 
-        // Mini Utility Buttons (Clear Grid, View Filter, Help, Magnet) at x: 57
-        drawSmallButton(graphics, this.leftPos + 57, this.topPos + 109 + offsetY, 12, 11, "▲", mouseX, mouseY);
-        drawSmallButton(graphics, this.leftPos + 57, this.topPos + 122 + offsetY, 12, 11, currentFilter.getIcon(), mouseX, mouseY);
-        drawSmallButton(graphics, this.leftPos + 57, this.topPos + 135 + offsetY, 12, 11, "?", mouseX, mouseY);
+        // Mini Utility Buttons (Clear Grid, View Filter, Help, Magnet)
+        int utilBtnX = this.leftPos + 57 + MIDDLE_SECTION_OFFSET_X;
+        drawSmallButton(graphics, utilBtnX, this.topPos + 109 + offsetY, 12, 11, "▲", mouseX, mouseY);
+        drawSmallButton(graphics, utilBtnX, this.topPos + 122 + offsetY, 12, 11, currentFilter.getIcon(), mouseX, mouseY);
+        drawSmallButton(graphics, utilBtnX, this.topPos + 135 + offsetY, 12, 11, "?", mouseX, mouseY);
 
         boolean hasMag = this.menu.isBlock() ? this.menu.hasUpgrade(UpgradeType.BLOCK_MAGNET) : this.menu.hasUpgrade(UpgradeType.MAGNET);
         if (hasMag) {
@@ -2601,35 +2627,35 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
                 int mode = this.menu.getHandheldMagnetMode();
                 magBg = (mode == 0) ? 0xFF27AE60 : (mode == 1 ? 0xFF2980B9 : 0xFFC0392B);
             }
-            drawSmallCustomButton(graphics, this.leftPos + 57, this.topPos + 148 + offsetY, 12, 11, "🧲", magBg, mouseX, mouseY);
+            drawSmallCustomButton(graphics, utilBtnX, this.topPos + 148 + offsetY, 12, 11, "🧲", magBg, mouseX, mouseY);
         }
 
-        // 3x3 Crafting Grid Slot Backgrounds (x: 72, y: 108 + offsetY)
+        // 3x3 Crafting Grid Slot Backgrounds
         for (int r = 0; r < 3; ++r) {
             for (int c = 0; c < 3; ++c) {
-                drawTechSlot(graphics, this.leftPos + 72 + c * 18, this.topPos + 108 + offsetY + r * 18);
+                drawTechSlot(graphics, this.leftPos + 72 + MIDDLE_SECTION_OFFSET_X + c * 18, this.topPos + 108 + offsetY + r * 18);
             }
         }
 
         // Crafting Arrow (➜)
-        drawFlatText(graphics, "➜", this.leftPos + 131, this.topPos + 126 + offsetY, 0xFF5D6D7E);
+        drawFlatText(graphics, "➜", this.leftPos + 131 + MIDDLE_SECTION_OFFSET_X, this.topPos + 126 + offsetY, 0xFF5D6D7E);
 
-        // Crafting Result Slot (x: 149, y: 122 + offsetY)
-        drawResultSlot(graphics, this.leftPos + 149, this.topPos + 122 + offsetY);
+        // Crafting Result Slot
+        drawResultSlot(graphics, this.leftPos + 149 + MIDDLE_SECTION_OFFSET_X, this.topPos + 122 + offsetY);
 
-        // Craft Multiplier Rolling Button (x: 143, y: 144 + offsetY, w: 28, h: 13)
-        drawSmallButton(graphics, this.leftPos + 143, this.topPos + 144 + offsetY, 28, 13, this.menu.getCraftMultiplier() + "x", mouseX, mouseY);
+        // Craft Multiplier Rolling Button
+        drawSmallButton(graphics, this.leftPos + 143 + MIDDLE_SECTION_OFFSET_X, this.topPos + 144 + offsetY, 28, 13, this.menu.getCraftMultiplier() + "x", mouseX, mouseY);
 
-        // Bottom Section: Player Inventory (3 rows x 9 cols centered at x: 10, y: 176 + offsetY)
+        // Bottom Section: Player Inventory (3 rows x 9 cols)
         for (int r = 0; r < 3; ++r) {
             for (int c = 0; c < 9; ++c) {
-                drawTechSlot(graphics, this.leftPos + 10 + c * 18, this.topPos + 176 + offsetY + r * 18);
+                drawTechSlot(graphics, this.leftPos + 10 + MIDDLE_SECTION_OFFSET_X + c * 18, this.topPos + 176 + offsetY + r * 18);
             }
         }
 
-        // Hotbar (1 row x 9 cols centered at x: 10, y: 234 + offsetY)
+        // Hotbar (1 row x 9 cols)
         for (int c = 0; c < 9; ++c) {
-            drawTechSlot(graphics, this.leftPos + 10 + c * 18, this.topPos + 234 + offsetY);
+            drawTechSlot(graphics, this.leftPos + 10 + MIDDLE_SECTION_OFFSET_X + c * 18, this.topPos + 234 + offsetY);
         }
 
         // External Right Rail: 0. Manual / Guidebook Help Button (x: CHASSIS_WIDTH + 2, y: topPos + 2, w: 18, h: 18)
@@ -2747,21 +2773,31 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         // Empty Drive State Overlay ONLY over storage viewport
         if (!this.menu.hasInsertedDrive() && !this.menu.hasAnyStorageDrive()) {
             int gridLeft = this.leftPos + 5;
-            int gridRight = gridLeft + (TerminalMenu.COLUMNS * 18);
+            int gridWidth = TerminalMenu.COLUMNS * 18;
+            int gridRight = gridLeft + gridWidth;
             graphics.fill(gridLeft, this.topPos + 22, gridRight, this.topPos + 22 + trackH, 0xEE1A2234);
-            drawFlatCenteredText(graphics, Component.translatable("gui.aioterminalmod.no_drives"), gridLeft + (TerminalMenu.COLUMNS * 18) / 2, this.topPos + 22 + trackH / 2 - 4, 0xFFFF5555);
+            drawContainedCenteredText(
+                    graphics,
+                    Component.translatable("gui.aioterminalmod.no_drives"),
+                    gridLeft,
+                    gridWidth,
+                    this.topPos + 22 + trackH / 2,
+                    0xFFFF5555,
+                    6
+            );
         }
     }
 
     private void renderVirtualSlots(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (!this.menu.hasPower()) {
             int gridLeft = this.leftPos + 5;
-            int gridRight = gridLeft + (TerminalMenu.COLUMNS * 18);
+            int gridWidth = TerminalMenu.COLUMNS * 18;
+            int gridRight = gridLeft + gridWidth;
             int viewportH = this.menu.getVisibleRows() * 18;
             graphics.fill(gridLeft, this.topPos + 22, gridRight, this.topPos + 22 + viewportH, 0xEE121820);
-            drawBoxOutline(graphics, gridLeft, this.topPos + 22, (TerminalMenu.COLUMNS * 18), viewportH, 0xFFFF3333);
-            drawFlatCenteredText(graphics, "⚡ NO POWER", gridLeft + (TerminalMenu.COLUMNS * 18) / 2, this.topPos + 22 + viewportH / 2 - 8, 0xFFFF3333);
-            drawFlatCenteredText(graphics, "TERMINAL OFFLINE", gridLeft + (TerminalMenu.COLUMNS * 18) / 2, this.topPos + 22 + viewportH / 2 + 4, 0xFFAAAAAA);
+            drawBoxOutline(graphics, gridLeft, this.topPos + 22, gridWidth, viewportH, 0xFFFF3333);
+            drawContainedCenteredText(graphics, Component.literal("⚡ NO POWER"), gridLeft, gridWidth, this.topPos + 22 + viewportH / 2 - 4, 0xFFFF3333, 6);
+            drawContainedCenteredText(graphics, Component.literal("TERMINAL OFFLINE"), gridLeft, gridWidth, this.topPos + 22 + viewportH / 2 + 8, 0xFFAAAAAA, 6);
             return;
         }
 
@@ -2806,7 +2842,9 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             int gridLeft = this.leftPos + 5;
             int gridRight = gridLeft + (TerminalMenu.COLUMNS * 18);
             graphics.fill(gridLeft, this.topPos + 22, gridRight, this.topPos + 34, 0xEE1A2234);
+            graphics.enableScissor(gridLeft + 2, this.topPos + 22, gridRight - 2, this.topPos + 34);
             drawFlatText(graphics, "⚙ Crafting: " + autocraftStatus, gridLeft + 4, this.topPos + 24, 0xFF00D2D3);
+            graphics.disableScissor();
             graphics.fill(gridLeft + 2, this.topPos + 32, gridRight - 2, this.topPos + 34, 0xFF00D2D3);
         }
     }
@@ -5129,7 +5167,7 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
         int pby = this.topPos + 66;
         int offsetY = getOffsetY();
         boolean hoverGauge = (mouseX >= pbx && mouseX < pbx + 18 && mouseY >= pby && mouseY < pby + 54);
-        boolean hoverHeader = (mouseX >= this.leftPos + 115 && mouseX < this.leftPos + 175 && mouseY >= this.topPos + 96 + offsetY && mouseY < this.topPos + 108 + offsetY);
+        boolean hoverHeader = (mouseX >= this.leftPos + 115 + STORAGE_EXTRA_WIDTH && mouseX < this.leftPos + 175 + STORAGE_EXTRA_WIDTH && mouseY >= this.topPos + 96 + offsetY && mouseY < this.topPos + 108 + offsetY);
 
         if (hoverGauge || hoverHeader) {
             List<Component> tip = new ArrayList<>();
@@ -6159,7 +6197,7 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
         // Storage Viewport Tooltip
         if (insideViewport(mouseX, mouseY)) {
             if (!this.menu.hasInsertedDrive() && !this.menu.hasAnyStorageDrive()) {
-                graphics.setComponentTooltipForNextFrame(this.font, List.of(Component.literal("Insert a Storage Drive to activate").withStyle(ChatFormatting.RED)), mouseX, mouseY);
+                graphics.setComponentTooltipForNextFrame(this.font, List.of(Component.translatable("gui.aioterminalmod.no_drives").withStyle(ChatFormatting.RED)), mouseX, mouseY);
                 return;
             }
 
