@@ -47,6 +47,11 @@ public class AioMekSwordItem extends Item {
     public static final int RAZOR_SLASH_COOLDOWN_TICKS = 12;
     public static final float BASE_TOTAL_DAMAGE = 16.0F;
 
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        return EnergyChargeHelper.shouldReequip(oldStack, newStack, slotChanged);
+    }
+
     /**
      * ToolMaterial with +11.0F attack damage bonus; combined with +4.0F sword bonus and 1.0F base
      * yields 16.0F total attack damage (2x Netherite Sword's 8.0F).

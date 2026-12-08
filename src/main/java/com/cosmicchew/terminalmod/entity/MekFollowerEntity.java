@@ -445,15 +445,33 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         if (syncingEquipment) return;
         syncingEquipment = true;
         try {
-            setItemSlot(EquipmentSlot.FEET, inventory.getItem(SLOT_BOOTS).copy());
-            setItemSlot(EquipmentSlot.LEGS, inventory.getItem(SLOT_LEGS).copy());
-            setItemSlot(EquipmentSlot.CHEST, inventory.getItem(SLOT_CHEST).copy());
-            setItemSlot(EquipmentSlot.HEAD, inventory.getItem(SLOT_HEAD).copy());
-            setItemSlot(EquipmentSlot.MAINHAND, inventory.getItem(SLOT_MAINHAND).copy());
-            setItemSlot(EquipmentSlot.OFFHAND, inventory.getItem(SLOT_OFFHAND).copy());
+            syncSlotPreservingComponents(EquipmentSlot.FEET, SLOT_BOOTS);
+            syncSlotPreservingComponents(EquipmentSlot.LEGS, SLOT_LEGS);
+            syncSlotPreservingComponents(EquipmentSlot.CHEST, SLOT_CHEST);
+            syncSlotPreservingComponents(EquipmentSlot.HEAD, SLOT_HEAD);
+            syncSlotPreservingComponents(EquipmentSlot.MAINHAND, SLOT_MAINHAND);
+            syncSlotPreservingComponents(EquipmentSlot.OFFHAND, SLOT_OFFHAND);
         } finally {
             syncingEquipment = false;
         }
+    }
+
+    /**
+     * Updates live {@link EquipmentSlot} stacks in-place when only {@link net.minecraft.core.component.DataComponents}
+     * (such as FE energy) changed, avoiding new {@link ItemStack} allocations and client re-equip bobbing.
+     */
+    private void syncSlotPreservingComponents(EquipmentSlot slot, int invSlot) {
+        ItemStack invStack = inventory.getItem(invSlot);
+        ItemStack existing = this.getItemBySlot(slot);
+        if (!invStack.isEmpty() && !existing.isEmpty()
+                && ItemStack.isSameItem(existing, invStack)
+                && existing.getCount() == invStack.getCount()) {
+            if (!ItemStack.isSameItemSameComponents(existing, invStack)) {
+                existing.applyComponents(invStack.getComponentsPatch());
+            }
+            return;
+        }
+        setItemSlot(slot, invStack.copy());
     }
 
     private void syncDataToClient() {
@@ -853,10 +871,13 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         if (totalSupplierFe <= 0L) return;
 
         // Step 2: Charge all rechargeable items in mainhand, offhand, remaining armor slots, and 18-slot cargo/supply inventory
+        // Throttled to every 5 ticks (with 5x per-tick budget) to cut packet/component churn while keeping identical FE/s
+        if (taskTimer % 5 != 0) return;
         int shareCap = com.cosmicchew.terminalmod.config.CommonConfig.getMekSuitInventoryShareFePerTick();
         if (shareCap <= 0) return;
 
-        int remainingBudget = (int) Math.min(shareCap, totalSupplierFe);
+        long shareBudget = (long) shareCap * 5L;
+        int remainingBudget = (int) Math.min(shareBudget, totalSupplierFe);
         int totalShared = 0;
         boolean touchedEquipMirror = false;
         boolean touchedInv = false;
