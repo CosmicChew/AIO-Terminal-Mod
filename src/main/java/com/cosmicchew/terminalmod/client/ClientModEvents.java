@@ -86,6 +86,8 @@ public class ClientModEvents {
                 MekCalloutClientStore::onCalloutReceived;
         com.cosmicchew.terminalmod.network.AioCommandTabletSyncPayload.clientHandler =
                 AioCommandTabletScreen::onSyncReceived;
+        com.cosmicchew.terminalmod.network.DeployedUnitCountSyncPayload.clientHandler =
+                DeployedUnitClientStore::onSyncReceived;
         com.cosmicchew.terminalmod.network.SeismicThumperSyncPayload.clientHandler =
                 SeismicThumperScreen::onSyncReceived;
         com.cosmicchew.terminalmod.network.TelemetryEntitySyncPayload.clientHandler =

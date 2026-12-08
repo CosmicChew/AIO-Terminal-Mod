@@ -155,6 +155,9 @@ public class TerminalMod {
         });
         NeoForge.EVENT_BUS.addListener(com.cosmicchew.terminalmod.entity.DeployedUnitTracker::onEntityJoinLevel);
         NeoForge.EVENT_BUS.addListener(com.cosmicchew.terminalmod.entity.DeployedUnitTracker::onEntityLeaveLevel);
+        NeoForge.EVENT_BUS.addListener(com.cosmicchew.terminalmod.entity.DeployedUnitTracker::onPlayerLoggedIn);
+        NeoForge.EVENT_BUS.addListener(com.cosmicchew.terminalmod.entity.DeployedUnitTracker::onPlayerRespawn);
+        NeoForge.EVENT_BUS.addListener(com.cosmicchew.terminalmod.entity.DeployedUnitTracker::onPlayerChangedDimension);
 
         // Register network payloads
         modEventBus.addListener(RegisterPayloadHandlersEvent.class, event -> {
@@ -211,6 +214,7 @@ public class TerminalMod {
             registrar.playToClient(MekCalloutPayload.TYPE, MekCalloutPayload.STREAM_CODEC, MekCalloutPayload::handle);
             registrar.playToServer(AioCommandTabletActionPayload.TYPE, AioCommandTabletActionPayload.STREAM_CODEC, AioCommandTabletActionPayload::handle);
             registrar.playToClient(AioCommandTabletSyncPayload.TYPE, AioCommandTabletSyncPayload.STREAM_CODEC, AioCommandTabletSyncPayload::handle);
+            registrar.playToClient(DeployedUnitCountSyncPayload.TYPE, DeployedUnitCountSyncPayload.STREAM_CODEC, DeployedUnitCountSyncPayload::handle);
             registrar.playToServer(AioSpaceElevatorActionPayload.TYPE, AioSpaceElevatorActionPayload.STREAM_CODEC, AioSpaceElevatorActionPayload::handle);
             registrar.playToServer(AioBlueprintTableActionPayload.TYPE, AioBlueprintTableActionPayload.STREAM_CODEC, AioBlueprintTableActionPayload::handle);
             registrar.playToServer(AioDimensionalRiftActionPayload.TYPE, AioDimensionalRiftActionPayload.STREAM_CODEC, AioDimensionalRiftActionPayload::handle);

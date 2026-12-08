@@ -56,8 +56,20 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
         g.text(this.font, Component.translatable("gui.aioterminalmod.command_tablet.title"), x + 10, y + 9, 0xFF00E5FF, false);
 
         List<AioCommandTabletSyncPayload.UnitEntry> units = latestSync != null ? latestSync.units() : List.of();
+        int mekCur = DeployedUnitClientStore.isSynced() ? DeployedUnitClientStore.getMekDeployed()
+                : (latestSync != null ? latestSync.mekDeployed() : 0);
+        int mekMax = DeployedUnitClientStore.isSynced() ? DeployedUnitClientStore.getMekMax()
+                : (latestSync != null ? latestSync.mekMax() : 3);
+        int droneCur = DeployedUnitClientStore.isSynced() ? DeployedUnitClientStore.getDroneDeployed()
+                : (latestSync != null ? latestSync.droneDeployed() : 0);
+        int droneMax = DeployedUnitClientStore.isSynced() ? DeployedUnitClientStore.getDroneMax()
+                : (latestSync != null ? latestSync.droneMax() : 4);
+
         if (units.isEmpty()) {
             g.text(this.font, Component.translatable("gui.aioterminalmod.command_tablet.empty"), x + 28, y + 92, 0xFF94A3B8, false);
+            g.text(this.font, Component.translatable("gui.aioterminalmod.command_tablet.caps",
+                            mekCur, mekMax, droneCur, droneMax),
+                    x + 116, y + h - 17, 0xFF94A3B8, false);
             return;
         }
 
@@ -98,14 +110,9 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
 
         drawBtn(g, x + 8, y + h - 20, 48, 13, "Prev", mouseX, mouseY);
         drawBtn(g, x + 60, y + h - 20, 48, 13, "Next", mouseX, mouseY);
-        if (latestSync != null) {
-            g.text(this.font, Component.translatable("gui.aioterminalmod.command_tablet.caps",
-                            latestSync.mekDeployed(), latestSync.mekMax(),
-                            latestSync.droneDeployed(), latestSync.droneMax()),
-                    x + 116, y + h - 17, 0xFF94A3B8, false);
-        } else {
-            g.text(this.font, units.size() + " units", x + 120, y + h - 17, 0xFF94A3B8, false);
-        }
+        g.text(this.font, Component.translatable("gui.aioterminalmod.command_tablet.caps",
+                        mekCur, mekMax, droneCur, droneMax),
+                x + 116, y + h - 17, 0xFF94A3B8, false);
     }
 
     @Override

@@ -2,6 +2,7 @@ package com.cosmicchew.terminalmod.entity;
 
 import com.cosmicchew.terminalmod.config.ServerConfig;
 import com.cosmicchew.terminalmod.init.ModAttachments;
+import com.cosmicchew.terminalmod.network.DeployedUnitCountSyncPayload;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
@@ -9,9 +10,12 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -84,6 +88,7 @@ public class DeployedUnitTracker {
                 level.dimension().identifier().toString(),
                 packChunkPos(drone.blockPosition())
         ));
+        syncToOwner(level, drone.getOwnerUUID());
     }
 
     public static void registerMekFollower(ServerLevel level, MekFollowerEntity follower) {
@@ -96,14 +101,40 @@ public class DeployedUnitTracker {
                 level.dimension().identifier().toString(),
                 packChunkPos(follower.blockPosition())
         ));
+        syncToOwner(level, follower.getOwnerUUID());
     }
 
     public static void unregisterEntity(ServerLevel level, UUID entityUuid) {
         if (level == null || entityUuid == null) return;
         DeployedUnitTracker tracker = get(level);
         if (tracker == null) return;
-        tracker.securityDrones.remove(entityUuid);
-        tracker.mekFollowers.remove(entityUuid);
+        TrackedEntry removedDrone = tracker.securityDrones.remove(entityUuid);
+        TrackedEntry removedFollower = tracker.mekFollowers.remove(entityUuid);
+        if (removedDrone != null) {
+            syncToOwner(level, removedDrone.ownerUuid());
+        }
+        if (removedFollower != null && (removedDrone == null || !removedFollower.ownerUuid().equals(removedDrone.ownerUuid()))) {
+            syncToOwner(level, removedFollower.ownerUuid());
+        }
+    }
+
+    public static void syncToOwner(ServerLevel anyLevel, @Nullable UUID ownerUuid) {
+        if (anyLevel == null || ownerUuid == null) return;
+        ServerPlayer sp = anyLevel.getServer().getPlayerList().getPlayer(ownerUuid);
+        if (sp != null) {
+            syncToPlayer(sp);
+        }
+    }
+
+    public static void syncToPlayer(ServerPlayer sp) {
+        if (sp == null || !(sp.level() instanceof ServerLevel sl)) return;
+        UUID owner = sp.getUUID();
+        PacketDistributor.sendToPlayer(sp, new DeployedUnitCountSyncPayload(
+                countMekFollowers(sl, owner),
+                getMekFollowerCap(),
+                countSecurityDrones(sl, owner),
+                getSecurityDroneCap()
+        ));
     }
 
     /**
@@ -253,6 +284,24 @@ public class DeployedUnitTracker {
         Entity.RemovalReason reason = entity.getRemovalReason();
         if (reason != null && reason.shouldDestroy()) {
             unregisterEntity(sl, entity.getUUID());
+        }
+    }
+
+    public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            syncToPlayer(sp);
+        }
+    }
+
+    public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            syncToPlayer(sp);
+        }
+    }
+
+    public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            syncToPlayer(sp);
         }
     }
 }

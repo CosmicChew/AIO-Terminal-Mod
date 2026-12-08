@@ -5876,10 +5876,16 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
 
         // Linked Constructor Robots & Squad Command Buttons
         if (insideSquadButton(mouseX, mouseY)) {
-            graphics.setComponentTooltipForNextFrame(this.font, List.of(
-                    Component.translatable("gui.aioterminalmod.terminal.squad_command").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
-                    Component.literal("• Manage Mek Follower formations, squad orders & live roster").withStyle(ChatFormatting.GRAY)
-            ), mouseX, mouseY);
+            List<Component> tip = new ArrayList<>();
+            tip.add(Component.translatable("gui.aioterminalmod.terminal.squad_command").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            tip.add(Component.literal("• Manage Mek Follower formations, squad orders & live roster").withStyle(ChatFormatting.GRAY));
+            if (DeployedUnitClientStore.isSynced()) {
+                tip.add(Component.translatable("gui.aioterminalmod.command_tablet.caps",
+                                DeployedUnitClientStore.getMekDeployed(), DeployedUnitClientStore.getMekMax(),
+                                DeployedUnitClientStore.getDroneDeployed(), DeployedUnitClientStore.getDroneMax())
+                        .withStyle(ChatFormatting.YELLOW));
+            }
+            graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
             return;
         }
         if (!this.menu.isMekSuitTerminal() && insideRobotsButton(mouseX, mouseY)) {
