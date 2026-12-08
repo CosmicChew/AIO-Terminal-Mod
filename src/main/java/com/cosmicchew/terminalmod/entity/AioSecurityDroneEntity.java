@@ -841,6 +841,15 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
                 level.playSound(null, blockPosition(), SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.NEUTRAL, 0.45F, 1.75F);
                 sendDroneAlertToAuthorized(level, bestThreat);
             }
+            // Relay spotted threat to nearby owned Mek Followers (Mek validates path reachability)
+            if (sonarHighlight && ownerUUID != null) {
+                List<MekFollowerEntity> nearbyMeks = level.getEntitiesOfClass(MekFollowerEntity.class,
+                        this.getBoundingBox().inflate(24.0),
+                        f -> f.isAlive() && ownerUUID.equals(f.getOwnerUUID()) && f.distanceToSqr(this) <= 576.0);
+                for (MekFollowerEntity mek : nearbyMeks) {
+                    mek.acceptDroneThreatRelay(level, bestThreat);
+                }
+            }
         }
 
         if (sonarHighlight && !sonarTargets.isEmpty() && sonarSyncCooldownTicks <= 0) {

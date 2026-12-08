@@ -164,6 +164,12 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
     private int statStimsApplied = 0;
     private long statFeConsumed = 0L;
     private final long[] lastCalloutMs = new long[MekCalloutPayload.Category.values().length];
+    private final java.util.Map<UUID, Long> unreachableTargetCooldowns = new java.util.HashMap<>();
+    @Nullable private UUID activeTargetUuid = null;
+    private int targetLosLostTicks = 0;
+    private int targetPathCheckTicks = 0;
+    @Nullable private UUID droneRelayedThreatUuid = null;
+    private long droneRelayedThreatExpiresAt = 0L;
 
     private final EnergyHandler energyHandler = new EnergyHandler() {
         @Override
@@ -1148,15 +1154,22 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
     // --- Mind-Chip 1: COMBAT (MK-I / MK-II / MK-III) ---
 
     private boolean runCombatAi(ServerLevel level, MindChipData data) {
-        LivingEntity target = findCombatTarget(level, data);
+        LivingEntity target = validateOrAcquireTarget(level, data, data.chipTier() >= 3 ? 24.0 : 18.0);
         if (target == null) {
             this.setTarget(null);
+            this.activeTargetUuid = null;
+            this.targetLosLostTicks = 0;
             return false;
         }
         this.setTarget(target);
-        emitCallout(level, MekCalloutPayload.Category.COMBAT_CONTACT, MekCalloutPayload.Severity.ROUTINE,
-                String.format("Hostile contact: %s at %d, %d, %d.",
-                        target.getDisplayName().getString(), target.blockPosition().getX(), target.blockPosition().getY(), target.blockPosition().getZ()));
+        if (!target.getUUID().equals(this.activeTargetUuid)) {
+            this.activeTargetUuid = target.getUUID();
+            this.targetLosLostTicks = 0;
+            this.targetPathCheckTicks = 0;
+            emitCallout(level, MekCalloutPayload.Category.COMBAT_CONTACT, MekCalloutPayload.Severity.ROUTINE,
+                    String.format("Hostile contact: %s at %d, %d, %d.",
+                            target.getDisplayName().getString(), target.blockPosition().getX(), target.blockPosition().getY(), target.blockPosition().getZ()));
+        }
         this.getLookControl().setLookAt(target, 30.0F, 30.0F);
         double distSq = this.distanceToSqr(target);
 
@@ -1249,25 +1262,175 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         }
     }
 
+    /**
+     * Optical line-of-sight check using {@link net.minecraft.world.level.ClipContext.Block#VISUAL}
+     * so glass, water, and fences allow sight while solid dirt, stone, and walls block sight.
+     */
+    public boolean hasVisualLineOfSight(@Nullable LivingEntity target) {
+        if (target == null || target.level() != this.level()) return false;
+        net.minecraft.world.phys.Vec3 eye = this.getEyePosition();
+        net.minecraft.world.phys.Vec3 targetEye = target.getEyePosition();
+        var hitEye = this.level().clip(new net.minecraft.world.level.ClipContext(
+                eye, targetEye,
+                net.minecraft.world.level.ClipContext.Block.VISUAL,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,
+                this));
+        if (hitEye.getType() == net.minecraft.world.phys.HitResult.Type.MISS) return true;
+        net.minecraft.world.phys.Vec3 targetCenter = target.getBoundingBox().getCenter();
+        var hitCenter = this.level().clip(new net.minecraft.world.level.ClipContext(
+                eye, targetCenter,
+                net.minecraft.world.level.ClipContext.Block.VISUAL,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,
+                this));
+        return hitCenter.getType() == net.minecraft.world.phys.HitResult.Type.MISS;
+    }
+
+    public boolean isPathReachable(LivingEntity candidate) {
+        if (this.distanceToSqr(candidate) <= 9.0) return true;
+        if (commandMode == MekFollowerCommandMode.HOLD) {
+            return this.distanceToSqr(candidate) <= 10.5;
+        }
+        net.minecraft.world.level.pathfinder.Path path = this.getNavigation().createPath(candidate, 0);
+        return path != null && path.canReach();
+    }
+
+    private boolean isTargetBlacklisted(ServerLevel level, LivingEntity candidate) {
+        Long until = unreachableTargetCooldowns.get(candidate.getUUID());
+        if (until == null) return false;
+        if (level.getGameTime() >= until) {
+            unreachableTargetCooldowns.remove(candidate.getUUID());
+            return false;
+        }
+        return true;
+    }
+
+    private void blacklistTarget(ServerLevel level, LivingEntity candidate) {
+        unreachableTargetCooldowns.put(candidate.getUUID(), level.getGameTime() + 100L);
+    }
+
+    /**
+     * Accepts a threat spotted by an allied {@link AioSecurityDroneEntity} (with Sonar Highlight enabled)
+     * only if this Mek Follower can physically path to the threat.
+     */
+    public void acceptDroneThreatRelay(ServerLevel level, LivingEntity threat) {
+        if (!this.isAlive() || disabled || energy <= 0) return;
+        MindChipType chip = getInstalledMindChip();
+        if (chip != MindChipType.COMBAT && chip != MindChipType.SENTRY) return;
+        MindChipData data = getInstalledMindChipData();
+        if (!threat.isAlive() || isAlliedEntity(threat) || !isAllowedCombatTarget(threat, data)) return;
+        if (isTargetBlacklisted(level, threat) || this.distanceToSqr(threat) > 576.0) return;
+        if (!isPathReachable(threat)) {
+            blacklistTarget(level, threat);
+            return;
+        }
+        this.droneRelayedThreatUuid = threat.getUUID();
+        this.droneRelayedThreatExpiresAt = level.getGameTime() + 60L;
+    }
+
     @Nullable
-    private LivingEntity findCombatTarget(ServerLevel level, MindChipData data) {
+    private LivingEntity validateOrAcquireTarget(ServerLevel level, MindChipData data, double scanRange) {
+        LivingEntity current = this.getTarget();
+        if (current != null) {
+            boolean valid = current.isAlive()
+                    && !isAlliedEntity(current)
+                    && isAllowedCombatTarget(current, data)
+                    && !isTargetBlacklisted(level, current)
+                    && this.distanceToSqr(current) <= 1024.0;
+            if (!valid) {
+                this.setTarget(null);
+                this.activeTargetUuid = null;
+                this.targetLosLostTicks = 0;
+                this.getNavigation().stop();
+            } else {
+                boolean canSee = hasVisualLineOfSight(current);
+                boolean isRelayed = droneRelayedThreatUuid != null
+                        && droneRelayedThreatUuid.equals(current.getUUID())
+                        && level.getGameTime() < droneRelayedThreatExpiresAt;
+                if (canSee || isRelayed) {
+                    targetLosLostTicks = 0;
+                } else {
+                    targetLosLostTicks++;
+                    if (targetLosLostTicks > 60) {
+                        this.setTarget(null);
+                        this.activeTargetUuid = null;
+                        this.targetLosLostTicks = 0;
+                        this.getNavigation().stop();
+                        return null;
+                    }
+                }
+                if (++targetPathCheckTicks >= 20) {
+                    targetPathCheckTicks = 0;
+                    if (!isPathReachable(current)) {
+                        blacklistTarget(level, current);
+                        this.setTarget(null);
+                        this.activeTargetUuid = null;
+                        this.targetLosLostTicks = 0;
+                        this.getNavigation().stop();
+                        return null;
+                    }
+                }
+                return current;
+            }
+        }
+        return findCombatTarget(level, data, scanRange);
+    }
+
+    @Nullable
+    private LivingEntity findCombatTarget(ServerLevel level, MindChipData data, double scanRange) {
         int priority = data.chipTier() >= 2 ? data.targetPriority() : MindChipData.PRIORITY_CLOSEST;
         if (priority == MindChipData.PRIORITY_OWNER_THREAT && ownerUUID != null) {
             ServerPlayer owner = level.getServer().getPlayerList().getPlayer(ownerUUID);
             if (owner != null && owner.level() == level) {
                 LivingEntity attacker = owner.getLastHurtByMob();
                 if (attacker != null && attacker.isAlive() && !isAlliedEntity(attacker)
-                        && isAllowedCombatTarget(attacker, data) && this.distanceToSqr(attacker) <= 400.0) {
-                    return attacker;
+                        && isAllowedCombatTarget(attacker, data)
+                        && !isTargetBlacklisted(level, attacker)
+                        && this.distanceToSqr(attacker) <= 400.0) {
+                    boolean los = hasVisualLineOfSight(attacker);
+                    if ((los || Math.abs(attacker.getY() - this.getY()) <= 8.0) && isPathReachable(attacker)) {
+                        return attacker;
+                    }
+                    blacklistTarget(level, attacker);
                 }
             }
         }
-        AABB box = this.getBoundingBox().inflate(data.chipTier() >= 3 ? 24.0 : 18.0);
+        // Short-term retaliation if this Mek was recently struck (even from behind/around a corner)
+        LivingEntity lastHurtBy = this.getLastHurtByMob();
+        if (lastHurtBy != null && (this.tickCount - this.getLastHurtByMobTimestamp()) <= 60
+                && lastHurtBy.isAlive() && !isAlliedEntity(lastHurtBy)
+                && isAllowedCombatTarget(lastHurtBy, data)
+                && !isTargetBlacklisted(level, lastHurtBy)
+                && this.distanceToSqr(lastHurtBy) <= 400.0) {
+            if (isPathReachable(lastHurtBy)) {
+                return lastHurtBy;
+            }
+            blacklistTarget(level, lastHurtBy);
+        }
+        // Optional Security Drone sensor relay (already path-verified, <= 24 blocks)
+        if (droneRelayedThreatUuid != null && level.getGameTime() < droneRelayedThreatExpiresAt) {
+            Entity relayedEnt = level.getEntity(droneRelayedThreatUuid);
+            if (relayedEnt instanceof LivingEntity relayed && relayed.isAlive()
+                    && !isAlliedEntity(relayed) && isAllowedCombatTarget(relayed, data)
+                    && !isTargetBlacklisted(level, relayed)
+                    && this.distanceToSqr(relayed) <= 576.0 && isPathReachable(relayed)) {
+                return relayed;
+            }
+        }
+
+        AABB box = this.getBoundingBox().inflate(scanRange);
         List<LivingEntity> candidates = level.getEntitiesOfClass(LivingEntity.class, box,
                 e -> e.isAlive() && !isAlliedEntity(e) && isAllowedCombatTarget(e, data));
         LivingEntity best = null;
         double bestScore = Double.MAX_VALUE;
         for (LivingEntity c : candidates) {
+            if (isTargetBlacklisted(level, c)) continue;
+            boolean visible = hasVisualLineOfSight(c);
+            if (!visible) continue; // Strictly enforce optical LOS so unalerted cave/wall mobs are ignored
+            if (Math.abs(c.getY() - this.getY()) > 8.0 && !visible) continue;
+            if (!isPathReachable(c)) {
+                blacklistTarget(level, c);
+                continue;
+            }
             double score = (priority == MindChipData.PRIORITY_LOWEST_HP)
                     ? c.getHealth()
                     : this.distanceToSqr(c);
@@ -1543,9 +1706,10 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
     // --- Mind-Chip 5: RECON & SENTRY (MK-I / MK-II / MK-III) ---
 
     private boolean runSentryAi(ServerLevel level, MindChipData data) {
-        LivingEntity threat = findCombatTarget(level, data);
+        LivingEntity threat = validateOrAcquireTarget(level, data, 14.0);
         boolean engaged = false;
         if (threat != null && this.distanceToSqr(threat) <= 196.0) {
+            this.setTarget(threat);
             this.getLookControl().setLookAt(threat, 30.0F, 30.0F);
             tryExecuteAioSwordSpecial(level, threat, data);
             if (this.distanceToSqr(threat) <= 9.0 && actionCooldown <= 0) {
@@ -1555,6 +1719,10 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
                 actionCooldown = data.chipTier() >= 2 ? 14 : 18;
             }
             engaged = true;
+        } else {
+            this.setTarget(null);
+            this.activeTargetUuid = null;
+            this.targetLosLostTicks = 0;
         }
 
         float sonarRange = data.chipTier() == 1 ? 24.0F : (data.chipTier() == 2 ? 48.0F : 96.0F);
