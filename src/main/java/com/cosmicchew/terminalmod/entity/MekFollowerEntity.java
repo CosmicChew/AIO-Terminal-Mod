@@ -1200,16 +1200,34 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         if (target instanceof Creeper && data.creeperSafeDistance() && distSq < 12.25) {
             this.getNavigation().stop();
         } else if (distSq > 6.25 && commandMode != MekFollowerCommandMode.HOLD) {
-            this.getNavigation().moveTo(target, data.chipTier() >= 3 ? 1.35 : 1.25);
+            if (target instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon) {
+                this.getNavigation().moveTo(target.getX(), this.getY(), target.getZ(), data.chipTier() >= 3 ? 1.35 : 1.25);
+            } else {
+                this.getNavigation().moveTo(target, data.chipTier() >= 3 ? 1.35 : 1.25);
+            }
         }
 
-        if (distSq <= 10.5 && actionCooldown <= 0) {
+        boolean inMeleeReach = distSq <= 10.5;
+        if (!inMeleeReach && target instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon dragon) {
+            var reachBox = this.getBoundingBox().inflate(2.5);
+            for (var part : dragon.getSubEntities()) {
+                if (part.getBoundingBox().inflate(1.5).intersects(reachBox)) {
+                    inMeleeReach = true;
+                    break;
+                }
+            }
+            if (!inMeleeReach && dragon.getBoundingBox().inflate(2.5).intersects(reachBox)) {
+                inMeleeReach = true;
+            }
+        }
+
+        if (inMeleeReach && actionCooldown <= 0) {
             if (data.chipTier() < 3) this.getNavigation().stop();
             this.swing(InteractionHand.MAIN_HAND);
             float dmg = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
             if (data.chipTier() >= 2) dmg *= 1.15F;
             dmg *= (1.0F + 0.30F * (data.knowledge() / (float) MindChipData.MAX_KNOWLEDGE));
-            target.hurtServer(level, this.damageSources().mobAttack(this), dmg);
+            dealMeleeAttack(level, target, dmg);
             statDamageDealt += Math.round(dmg);
             if (!target.isAlive()) {
                 statKills++;
@@ -1254,7 +1272,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         double distSq = this.distanceToSqr(target);
         boolean highHp = target.getHealth() >= 20.0F;
         int nearbyHostiles = level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(5.0),
-                e -> e.isAlive() && !isAlliedEntity(e) && (e instanceof Monster || e instanceof Enemy)).size();
+                e -> !isAlliedEntity(e) && com.cosmicchew.terminalmod.mobgrind.DynamicMobCatalog.isHostileMob(e)).size();
         boolean crowdControl = nearbyHostiles >= 2;
 
         boolean ownerPeel = false;
@@ -1307,12 +1325,32 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
     }
 
     public boolean isPathReachable(LivingEntity candidate) {
+        if (candidate instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon) {
+            return this.distanceToSqr(candidate) <= 2304.0 && hasVisualLineOfSight(candidate);
+        }
         if (this.distanceToSqr(candidate) <= 9.0) return true;
         if (commandMode == MekFollowerCommandMode.HOLD) {
             return this.distanceToSqr(candidate) <= 10.5;
         }
         net.minecraft.world.level.pathfinder.Path path = this.getNavigation().createPath(candidate, 0);
         return path != null && path.canReach();
+    }
+
+    private void dealMeleeAttack(ServerLevel level, LivingEntity target, float dmg) {
+        if (target instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon dragon) {
+            net.minecraft.world.entity.boss.enderdragon.EnderDragonPart hitPart = dragon.head;
+            double bestPartDistSq = Double.MAX_VALUE;
+            for (var part : dragon.getSubEntities()) {
+                double d = this.distanceToSqr(part);
+                if (d < bestPartDistSq) {
+                    bestPartDistSq = d;
+                    hitPart = part;
+                }
+            }
+            dragon.hurt(level, hitPart, this.damageSources().mobAttack(this), dmg);
+        } else {
+            target.hurtServer(level, this.damageSources().mobAttack(this), dmg);
+        }
     }
 
     private boolean isTargetBlacklisted(ServerLevel level, LivingEntity candidate) {
@@ -1356,7 +1394,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
                     && !isAlliedEntity(current)
                     && isAllowedCombatTarget(current, data)
                     && !isTargetBlacklisted(level, current)
-                    && this.distanceToSqr(current) <= 1024.0;
+                    && this.distanceToSqr(current) <= (current instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon ? 2304.0 : 1024.0);
             if (!valid) {
                 this.setTarget(null);
                 this.activeTargetUuid = null;
@@ -1438,16 +1476,21 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
             }
         }
 
-        AABB box = this.getBoundingBox().inflate(scanRange);
+        double effectiveBoxRange = Math.max(scanRange, 40.0);
+        double maxDistSq = scanRange * scanRange;
+        AABB box = this.getBoundingBox().inflate(effectiveBoxRange);
         List<LivingEntity> candidates = level.getEntitiesOfClass(LivingEntity.class, box,
                 e -> e.isAlive() && !isAlliedEntity(e) && isAllowedCombatTarget(e, data));
         LivingEntity best = null;
         double bestScore = Double.MAX_VALUE;
         for (LivingEntity c : candidates) {
+            boolean isDragon = c instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+            if (!isDragon && this.distanceToSqr(c) > maxDistSq) continue;
+            if (isDragon && this.distanceToSqr(c) > 2304.0) continue;
             if (isTargetBlacklisted(level, c)) continue;
             boolean visible = hasVisualLineOfSight(c);
             if (!visible) continue; // Strictly enforce optical LOS so unalerted cave/wall mobs are ignored
-            if (Math.abs(c.getY() - this.getY()) > 8.0 && !visible) continue;
+            if (!isDragon && Math.abs(c.getY() - this.getY()) > 8.0 && !visible) continue;
             if (!isPathReachable(c)) {
                 blacklistTarget(level, c);
                 continue;
@@ -1465,7 +1508,9 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
 
     private boolean isAllowedCombatTarget(LivingEntity e, MindChipData data) {
         if (e instanceof EnderMan) return data.targetEndermen();
-        if (e instanceof Monster || e instanceof Enemy) return data.targetHostileMobs();
+        if (com.cosmicchew.terminalmod.mobgrind.DynamicMobCatalog.isHostileMob(e)) {
+            return data.targetHostileMobs();
+        }
         return (pvpGuard || data.pvpGuard()) && e instanceof Player;
     }
 
@@ -1736,7 +1781,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
             if (this.distanceToSqr(threat) <= 9.0 && actionCooldown <= 0) {
                 this.swing(InteractionHand.MAIN_HAND);
                 float dmg = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
-                threat.hurtServer(level, this.damageSources().mobAttack(this), dmg);
+                dealMeleeAttack(level, threat, dmg);
                 actionCooldown = data.chipTier() >= 2 ? 14 : 18;
             }
             engaged = true;

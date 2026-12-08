@@ -31,6 +31,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Anti-Spam AIO Mek Sword Special for Mek Followers (`AioMekSwordItem`, `RazorSlashEntity`, `MekFollowerEntity`):**
   - Refactored `AioMekSwordItem.triggerAioSwordSpecial` and `RazorSlashEntity` for non-player `MekFollowerEntity` execution with owner/team friendly-fire protection.
   - Enforced server-side `mekAioSwordSpecialCooldownTicks` (`120` ticks), `mekAioSwordMinBatteryPercent` (`25%`) reserve, line-of-sight, and tactical threat gating (2+ nearby hostiles, `>= 20` HP target, owner peel, or `4–10m` gap-close), plus `Slash: ON/OFF` toggle in the AIO Workbench Mind-Chip Programmer.
+- **Dynamic Hostile-Only Targeting & Ender Dragon Boss Support (`MekFollowerEntity`, `DynamicMobCatalog`):**
+  - Added `DynamicMobCatalog.isHostileMob(...)` mirroring the Essence system's dynamic `EntityType` / `MobCategory.MONSTER` / `#c:hostile` / `Enemy` / `EnderDragon` classification while excluding players, villagers, wandering traders, passive/neutral mobs, and tamed pets.
+  - Added multipart `EnderDragon` targeting (`48m` LOS flight range, `EnderDragonPart` hitbox reach, and `dragon.hurt(level, hitPart, ...)` routing) so Mek Followers engage the Ender Dragon and modded hostiles reliably.
 - **Security & Repair Drone Discoverability (`AioSecurityDroneItem`, `ModCreativeTabs`, `TerminalJeiPlugin`):**
   - Standardized item/entity naming (`AIO Security & Repair Drone`), added mode/workstation hover tooltips, pre-loaded the Creative Tab stack with a charged `high_density_li_ion_cell` (`SecurityDroneData.createWithDefaultCell()`), registered `ROBOTIC_ASSEMBLY` in JEI (`RoboticAssemblyCategory`), and added the 6-ingredient assembly recipe to the Guidebook.
 - **Universal Modded-Mob Support via `BOUND_ENTITY_TYPE` (`DynamicMobCatalog`, `ModDataComponents`, `TerminalJeiPlugin`):**

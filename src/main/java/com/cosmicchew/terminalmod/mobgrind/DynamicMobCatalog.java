@@ -42,6 +42,10 @@ public final class DynamicMobCatalog {
             boolean rareOrBoss
     ) {}
 
+    private static final net.minecraft.tags.TagKey<EntityType<?>> TAG_C_HOSTILE =
+            net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE,
+                    Identifier.fromNamespaceAndPath("c", "hostile"));
+
     private static volatile List<CatalogEntry> cachedEntries = null;
     private static volatile int cachedRegistrySize = -1;
     private static volatile boolean cachedNeutralFlag = false;
@@ -82,8 +86,28 @@ public final class DynamicMobCatalog {
         if (!hasLivingAttributes(type)) return false;
 
         if (MobGrindType.fromEntityType(type) != null) return true;
-        if (cat == MobCategory.MONSTER) return true;
+        if (cat == MobCategory.MONSTER || type.builtInRegistryHolder().is(TAG_C_HOSTILE)) return true;
         return ServerConfig.isMobGrindAllowNeutralMobs();
+    }
+
+    /**
+     * Classifies a live {@link LivingEntity} as a valid hostile target (mirroring the Essence
+     * system's dynamic registry/category/tag logic plus {@code EnderDragon} boss support),
+     * strictly excluding players, villagers, wandering traders, and tamed pets.
+     */
+    public static boolean isHostileMob(@Nullable LivingEntity e) {
+        if (e == null || !e.isAlive()) return false;
+        if (e instanceof net.minecraft.world.entity.player.Player) return false;
+        EntityType<?> type = e.getType();
+        if (type == EntityType.VILLAGER || type == EntityType.WANDERING_TRADER) return false;
+        if (e instanceof net.minecraft.world.entity.TamableAnimal tame && tame.isTame()) return false;
+        if (e instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon) return true;
+        if (e instanceof net.minecraft.world.entity.monster.Enemy
+                || e instanceof net.minecraft.world.entity.monster.Monster) {
+            return true;
+        }
+        if (type.getCategory() == MobCategory.MONSTER) return true;
+        return type.builtInRegistryHolder().is(TAG_C_HOSTILE);
     }
 
     private static boolean isBlacklisted(Identifier id) {
