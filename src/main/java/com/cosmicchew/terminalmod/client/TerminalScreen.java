@@ -3435,9 +3435,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             graphics.fill(slotX + 5, slotY + 4, slotX + 11, slotY + 12, 0x44E74C3C);
             drawFlatCenteredText(graphics, "Insert [Mob] Canister", panelX + 110, panelY + 56, 0xFF8899A6);
         } else {
-            com.cosmicchew.terminalmod.item.MobCanisterItem mci = (com.cosmicchew.terminalmod.item.MobCanisterItem) canister.getItem();
-            com.cosmicchew.terminalmod.mobgrind.MobGrindType mobType = mci.getMobType();
-            String mobName = mobType != null ? mobType.getDisplayName() : "Unknown";
+            String mobName = com.cosmicchew.terminalmod.item.MobCanisterItem.resolveMobDisplayName(canister);
             drawFlatCenteredText(graphics, mobName + " Canister", panelX + 110, panelY + 56, canisterDepleted ? 0xFFFF5555 : 0xFFFFD700);
 
             // Eject Canister Button
@@ -3534,7 +3532,8 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
         com.cosmicchew.terminalmod.item.MobCanisterItem mci = (com.cosmicchew.terminalmod.item.MobCanisterItem) canister.getItem();
         com.cosmicchew.terminalmod.mobgrind.MobGrindType mobType = mci.getMobType();
-        String mobName = mobType != null ? mobType.getDisplayName() : "Unknown";
+        String mobName = com.cosmicchew.terminalmod.item.MobCanisterItem.resolveMobDisplayName(canister);
+        String tierLabel = com.cosmicchew.terminalmod.item.MobCanisterItem.getTierLabel(canister);
         int remDur = com.cosmicchew.terminalmod.item.MobCanisterItem.getRemainingDurability(canister);
         int maxDur = com.cosmicchew.terminalmod.item.MobCanisterItem.getMaxDurability(canister);
         float durRatio = maxDur > 0 ? Math.clamp((float) remDur / (float) maxDur, 0f, 1f) : 0f;
@@ -3552,7 +3551,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             drawFlatCenteredText(graphics, "Recharge with " + mobName + " Essence", panelX + 110, panelY + 70, 0xFFFFA000);
         } else {
             drawFlatCenteredText(graphics, "● Automated Simulated Grinding", panelX + 110, panelY + 58, 0xFF2ECC71);
-            drawFlatCenteredText(graphics, (mobType != null ? mobType.getTierLabel() : "Standard") + " Tier • Vanilla Loot Table", panelX + 110, panelY + 70, 0xFF8899A6);
+            drawFlatCenteredText(graphics, tierLabel + " Tier • Dynamic Loot Table", panelX + 110, panelY + 70, 0xFF8899A6);
         }
 
         // Canister Durability Bar (panelX + 16, panelY + 92, w: 188, h: 14)

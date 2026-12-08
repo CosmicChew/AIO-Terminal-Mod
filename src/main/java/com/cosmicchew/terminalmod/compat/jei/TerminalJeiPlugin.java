@@ -47,6 +47,7 @@ import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
+import mezz.jei.api.registration.ISubtypeRegistration;
 import mezz.jei.api.runtime.IClickableIngredient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Rect2i;
@@ -81,8 +82,25 @@ public class TerminalJeiPlugin implements IModPlugin {
             RecipeType.create(TerminalMod.MODID, "electrolyzing", ElectrolyzingRecipe.class);
     public static final RecipeType<DistillingRecipe> DISTILLING_TYPE =
             RecipeType.create(TerminalMod.MODID, "distilling", DistillingRecipe.class);
+    public static final RecipeType<MobGrindJeiCategories.EssenceChamberJeiRecipe> ESSENCE_CHAMBER_TYPE =
+            RecipeType.create(TerminalMod.MODID, "essence_chamber", MobGrindJeiCategories.EssenceChamberJeiRecipe.class);
+    public static final RecipeType<MobGrindJeiCategories.CompressionJeiRecipe> COMPRESSION_MACHINE_TYPE =
+            RecipeType.create(TerminalMod.MODID, "compression_machine", MobGrindJeiCategories.CompressionJeiRecipe.class);
+    public static final RecipeType<MobGrindJeiCategories.MobGrinderJeiRecipe> MOB_GRINDER_TYPE =
+            RecipeType.create(TerminalMod.MODID, "mob_grinder", MobGrindJeiCategories.MobGrinderJeiRecipe.class);
 
     private static mezz.jei.api.runtime.IJeiRuntime jeiRuntime = null;
+
+    @Override
+    public void registerItemSubtypes(ISubtypeRegistration registration) {
+        mezz.jei.api.ingredients.subtypes.ISubtypeInterpreter<ItemStack> entityTypeInterpreter = (stack, context) -> {
+            Identifier id = stack.get(com.cosmicchew.terminalmod.init.ModDataComponents.BOUND_ENTITY_TYPE.get());
+            return id != null ? id.toString() : "";
+        };
+        registration.registerSubtypeInterpreter(ModItems.MOB_ESSENCE.get(), entityTypeInterpreter);
+        registration.registerSubtypeInterpreter(ModItems.MOB_CORE.get(), entityTypeInterpreter);
+        registration.registerSubtypeInterpreter(ModItems.SEALED_MOB_CANISTER.get(), entityTypeInterpreter);
+    }
 
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
@@ -95,7 +113,10 @@ public class TerminalJeiPlugin implements IModPlugin {
                 new TieredMachineRecipeCategories.CrystallizingCategory(guiHelper),
                 new TieredMachineRecipeCategories.SlicingCategory(guiHelper),
                 new TieredMachineRecipeCategories.ElectrolyzingCategory(guiHelper),
-                new TieredMachineRecipeCategories.DistillingCategory(guiHelper)
+                new TieredMachineRecipeCategories.DistillingCategory(guiHelper),
+                new MobGrindJeiCategories.EssenceChamberCategory(guiHelper),
+                new MobGrindJeiCategories.CompressionMachineCategory(guiHelper),
+                new MobGrindJeiCategories.MobGrinderCategory(guiHelper)
         );
     }
 
@@ -136,6 +157,35 @@ public class TerminalJeiPlugin implements IModPlugin {
         registerIfNotEmpty(registration, SLICING_TYPE, collectRecipes(ModRecipeTypes.SLICING.get(), SlicingRecipe.class));
         registerIfNotEmpty(registration, ELECTROLYZING_TYPE, collectRecipes(ModRecipeTypes.ELECTROLYZING.get(), ElectrolyzingRecipe.class));
         registerIfNotEmpty(registration, DISTILLING_TYPE, collectRecipes(ModRecipeTypes.DISTILLING.get(), DistillingRecipe.class));
+
+        // Dynamic Mob Grinding JEI Recipes across all vanilla & third-party modded entities
+        List<MobGrindJeiCategories.EssenceChamberJeiRecipe> chamberRecipes = new ArrayList<>();
+        List<MobGrindJeiCategories.CompressionJeiRecipe> compressionRecipes = new ArrayList<>();
+        List<MobGrindJeiCategories.MobGrinderJeiRecipe> grinderRecipes = new ArrayList<>();
+        int xpCost = com.cosmicchew.terminalmod.config.ServerConfig.getEssenceChamberXpCost();
+        int rechargeCost = com.cosmicchew.terminalmod.config.ServerConfig.getMobCanisterRechargeEssenceCost();
+        ItemStack emptyCanister = new ItemStack(ModItems.EMPTY_CANISTER.get(), 1);
+        for (var entry : com.cosmicchew.terminalmod.mobgrind.DynamicMobCatalog.getCatalogEntries()) {
+            ItemStack ess64 = entry.essenceStack().copyWithCount(64);
+            ItemStack drop10 = new ItemStack(entry.signatureDrop(), 10);
+            chamberRecipes.add(new MobGrindJeiCategories.EssenceChamberJeiRecipe(
+                    ess64, drop10, entry.coreStack().copy(), xpCost));
+
+            compressionRecipes.add(new MobGrindJeiCategories.CompressionJeiRecipe(
+                    entry.coreStack().copy(), emptyCanister.copy(), entry.canisterStack().copy(), "Seal Canister"));
+
+            ItemStack damagedCanister = entry.canisterStack().copy();
+            com.cosmicchew.terminalmod.item.MobCanisterItem.setDamageUsed(damagedCanister, entry.maxDurability());
+            compressionRecipes.add(new MobGrindJeiCategories.CompressionJeiRecipe(
+                    entry.essenceStack().copyWithCount(rechargeCost), damagedCanister, entry.canisterStack().copy(), "Recharge"));
+
+            grinderRecipes.add(new MobGrindJeiCategories.MobGrinderJeiRecipe(
+                    entry.canisterStack().copy(), new ItemStack(entry.signatureDrop(), 1),
+                    entry.essenceStack().copy(), entry.displayName(), entry.maxDurability(), entry.tierLabel()));
+        }
+        registerIfNotEmpty(registration, ESSENCE_CHAMBER_TYPE, chamberRecipes);
+        registerIfNotEmpty(registration, COMPRESSION_MACHINE_TYPE, compressionRecipes);
+        registerIfNotEmpty(registration, MOB_GRINDER_TYPE, grinderRecipes);
 
         // JEI info pages for AIO Workbench Tier Upgrades & Modular Suit Cards
         registration.addIngredientInfo(
@@ -198,6 +248,13 @@ public class TerminalJeiPlugin implements IModPlugin {
         registration.addCraftingStation(RecipeTypes.BREWING, terminalBlock);
         registration.addCraftingStation(RecipeTypes.STONECUTTING, terminalBlock);
         registration.addCraftingStation(RecipeTypes.ANVIL, terminalBlock);
+
+        // Mob Grinding Stations
+        registration.addCraftingStation(ESSENCE_CHAMBER_TYPE, new ItemStack(ModItems.ESSENCE_CHAMBER_BLOCK_ITEM.get()));
+        registration.addCraftingStation(COMPRESSION_MACHINE_TYPE, new ItemStack(ModItems.COMPRESSION_MACHINE_BLOCK_ITEM.get()));
+        registration.addCraftingStation(MOB_GRINDER_TYPE, terminal);
+        registration.addCraftingStation(MOB_GRINDER_TYPE, terminalBlock);
+        registration.addCraftingStation(MOB_GRINDER_TYPE, new ItemStack(ModItems.MOB_GRIND_MODULE.get()));
 
         // Basic Crusher & Induction Crusher
         ItemStack basicCrusher = new ItemStack(ModItems.BASIC_CRUSHER_BLOCK_ITEM.get());

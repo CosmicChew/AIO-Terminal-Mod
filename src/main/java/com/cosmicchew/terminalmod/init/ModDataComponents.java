@@ -15,6 +15,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -122,5 +123,10 @@ public class ModDataComponents {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<MindChipData>> MIND_CHIP_DATA =
             DATA_COMPONENTS.registerComponentType("mind_chip_data", builder ->
                     builder.persistent(MindChipData.CODEC).networkSynchronized(MindChipData.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Identifier>> BOUND_ENTITY_TYPE =
+            DATA_COMPONENTS.registerComponentType("bound_entity_type", builder ->
+                    builder.persistent(Identifier.CODEC).networkSynchronized(Identifier.STREAM_CODEC)
             );
 }

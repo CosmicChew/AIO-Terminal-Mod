@@ -125,13 +125,14 @@ public class CompressionMachineBlockEntity extends BlockEntity implements MenuPr
 
         // Mode 1: Compress [Mob] Core + Empty Canister -> Sealed [Mob] Canister
         if (coreStack.getItem() instanceof MobCoreItem coreItem && canisterStack.getItem() instanceof EmptyCanisterItem) {
-            MobGrindType mobType = coreItem.getMobType();
-            if (mobType == null) return;
-            Item targetCanister = mobType.getCanisterItem();
-            if (targetCanister == null) return;
+            net.minecraft.resources.Identifier entityId = MobCoreItem.getBoundEntityId(coreStack);
+            if (entityId == null) return;
+            ItemStack targetCanister = (coreItem.getMobType() != null && coreItem.getMobType().getCanisterItem() != null)
+                    ? new ItemStack(coreItem.getMobType().getCanisterItem())
+                    : com.cosmicchew.terminalmod.mobgrind.DynamicMobCatalog.createCanisterStack(entityId);
 
             if (!outputStack.isEmpty()) {
-                if (!outputStack.is(targetCanister) || outputStack.getCount() >= outputStack.getMaxStackSize()) {
+                if (!ItemStack.isSameItemSameComponents(outputStack, targetCanister) || outputStack.getCount() >= outputStack.getMaxStackSize()) {
                     be.activeMode = MODE_IDLE;
                     return;
                 }
@@ -148,7 +149,7 @@ public class CompressionMachineBlockEntity extends BlockEntity implements MenuPr
 
                 // Output filled canister
                 if (outputStack.isEmpty()) {
-                    be.setItem(SLOT_OUTPUT, new ItemStack(targetCanister));
+                    be.setItem(SLOT_OUTPUT, targetCanister);
                 } else {
                     outputStack.grow(1);
                 }
@@ -161,10 +162,11 @@ public class CompressionMachineBlockEntity extends BlockEntity implements MenuPr
         }
 
         // Mode 2: Recharge damaged/depleted [Mob] Canister with matching [Mob] Essence
-        if (coreStack.getItem() instanceof MobEssenceItem essenceItem && canisterStack.getItem() instanceof MobCanisterItem canisterItem) {
-            MobGrindType essenceType = essenceItem.getMobType();
-            MobGrindType canisterType = canisterItem.getMobType();
-            if (essenceType == null || essenceType != canisterType || !MobCanisterItem.isDamagedCanister(canisterStack) || !outputStack.isEmpty()) {
+        if (coreStack.getItem() instanceof MobEssenceItem && canisterStack.getItem() instanceof MobCanisterItem) {
+            net.minecraft.resources.Identifier essenceEntityId = MobEssenceItem.getBoundEntityId(coreStack);
+            net.minecraft.resources.Identifier canisterEntityId = MobCanisterItem.getBoundEntityId(canisterStack);
+            if (essenceEntityId == null || !essenceEntityId.equals(canisterEntityId)
+                    || !MobCanisterItem.isDamagedCanister(canisterStack) || !outputStack.isEmpty()) {
                 if (be.progress > 0 || be.activeMode != MODE_IDLE) {
                     be.progress = 0;
                     be.activeMode = MODE_IDLE;

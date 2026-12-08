@@ -71,15 +71,19 @@ public class EssenceChamberBlockEntity extends BlockEntity implements MenuProvid
         if (dropStack.getCount() < DROP_COST) return false;
         if (!(essenceStack.getItem() instanceof MobEssenceItem essenceItem)) return false;
 
-        MobGrindType mobType = essenceItem.getMobType();
-        if (mobType == null) return false;
-        if (!mobType.matchesSignatureDrop(dropStack)) return false;
+        net.minecraft.resources.Identifier entityId = MobEssenceItem.getBoundEntityId(essenceStack);
+        if (entityId == null) return false;
+        net.minecraft.server.level.ServerLevel sl = level instanceof net.minecraft.server.level.ServerLevel s ? s : null;
+        if (!com.cosmicchew.terminalmod.mobgrind.DynamicMobCatalog.matchesSignatureDrop(entityId, dropStack, sl)) {
+            return false;
+        }
 
-        Item targetCore = mobType.getCoreItem();
-        if (targetCore == null) return false;
+        ItemStack targetCore = (essenceItem.getMobType() != null && essenceItem.getMobType().getCoreItem() != null)
+                ? new ItemStack(essenceItem.getMobType().getCoreItem())
+                : com.cosmicchew.terminalmod.mobgrind.DynamicMobCatalog.createCoreStack(entityId, 1);
 
         if (!outStack.isEmpty()) {
-            if (!outStack.is(targetCore)) return false;
+            if (!ItemStack.isSameItemSameComponents(outStack, targetCore)) return false;
             if (outStack.getCount() >= outStack.getMaxStackSize()) return false;
         }
 
@@ -95,12 +99,13 @@ public class EssenceChamberBlockEntity extends BlockEntity implements MenuProvid
         if (!canCraft(player)) return false;
 
         ItemStack essenceStack = getItem(SLOT_ESSENCE);
-        ItemStack dropStack = getItem(SLOT_DROP);
         ItemStack outStack = getItem(SLOT_OUTPUT);
 
         MobEssenceItem essenceItem = (MobEssenceItem) essenceStack.getItem();
-        MobGrindType mobType = essenceItem.getMobType();
-        Item targetCore = mobType.getCoreItem();
+        net.minecraft.resources.Identifier entityId = MobEssenceItem.getBoundEntityId(essenceStack);
+        ItemStack targetCore = (essenceItem.getMobType() != null && essenceItem.getMobType().getCoreItem() != null)
+                ? new ItemStack(essenceItem.getMobType().getCoreItem())
+                : com.cosmicchew.terminalmod.mobgrind.DynamicMobCatalog.createCoreStack(entityId, 1);
 
         // Deduct XP
         int xpCost = ServerConfig.getEssenceChamberXpCost();
@@ -114,7 +119,7 @@ public class EssenceChamberBlockEntity extends BlockEntity implements MenuProvid
 
         // Produce core
         if (outStack.isEmpty()) {
-            setItem(SLOT_OUTPUT, new ItemStack(targetCore));
+            setItem(SLOT_OUTPUT, targetCore);
         } else {
             outStack.grow(1);
         }

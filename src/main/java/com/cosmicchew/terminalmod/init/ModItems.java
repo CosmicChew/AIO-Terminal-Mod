@@ -1076,6 +1076,24 @@ public class ModItems {
             ModBlocks.COMPRESSION_MACHINE
     );
 
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.MobEssenceItem> MOB_ESSENCE = ITEMS.registerItem(
+            "mob_essence",
+            p -> new com.cosmicchew.terminalmod.item.MobEssenceItem(null, p),
+            p -> p.stacksTo(64)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.MobCoreItem> MOB_CORE = ITEMS.registerItem(
+            "mob_core",
+            p -> new com.cosmicchew.terminalmod.item.MobCoreItem(null, p),
+            p -> p.stacksTo(64)
+    );
+
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.MobCanisterItem> SEALED_MOB_CANISTER = ITEMS.registerItem(
+            "sealed_mob_canister",
+            p -> new com.cosmicchew.terminalmod.item.MobCanisterItem(null, p),
+            p -> p.stacksTo(1)
+    );
+
     public static final Map<com.cosmicchew.terminalmod.mobgrind.MobGrindType, DeferredItem<com.cosmicchew.terminalmod.item.MobEssenceItem>> MOB_ESSENCES = new LinkedHashMap<>();
     public static final Map<com.cosmicchew.terminalmod.mobgrind.MobGrindType, DeferredItem<com.cosmicchew.terminalmod.item.MobCoreItem>> MOB_CORES = new LinkedHashMap<>();
     public static final Map<com.cosmicchew.terminalmod.mobgrind.MobGrindType, DeferredItem<com.cosmicchew.terminalmod.item.MobCanisterItem>> MOB_CANISTERS = new LinkedHashMap<>();

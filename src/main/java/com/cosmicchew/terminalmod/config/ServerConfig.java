@@ -70,6 +70,8 @@ public class ServerConfig {
     private static final ModConfigSpec.IntValue MOB_CANISTER_BOSS_DURABILITY;
     private static final ModConfigSpec.IntValue MOB_CANISTER_RECHARGE_ESSENCE_COST;
     private static final ModConfigSpec.DoubleValue MOB_GRINDER_ESSENCE_REFUND_CHANCE;
+    private static final ModConfigSpec.BooleanValue MOB_GRIND_ALLOW_NEUTRAL_MOBS;
+    private static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> MOB_GRIND_ENTITY_BLACKLIST;
 
     // [nuclear_reactor]
     private static final ModConfigSpec.DoubleValue REACTOR_FE_OUTPUT_MULTIPLIER;
@@ -300,6 +302,12 @@ public class ServerConfig {
         MOB_GRINDER_ESSENCE_REFUND_CHANCE = builder
                 .comment("Flat chance (0.0 - 1.0) per completed Terminal Mob Grinder cycle to refund 1x matching Mob Essence (applies uniformly to all mobs including rare/boss mobs; default: 0.05 = 5%)")
                 .defineInRange("mobGrinderEssenceRefundChance", 0.05, 0.0, 1.0);
+        MOB_GRIND_ALLOW_NEUTRAL_MOBS = builder
+                .comment("Allow neutral/passive living mobs (MobCategory.CREATURE/AMBIENT/WATER_CREATURE) in DynamicMobCatalog in addition to MobCategory.MONSTER (default: false)")
+                .define("mobGrindAllowNeutralMobs", false);
+        MOB_GRIND_ENTITY_BLACKLIST = builder
+                .comment("Entity IDs or modid:* wildcards excluded from dynamic Mob Essence drops, canisters, and JEI catalog (Villagers, Wandering Traders, Zombie Villagers, and non-living entities are always excluded)")
+                .defineListAllowEmpty("mobGrindEntityBlacklist", java.util.List.of("aioterminalmod:*"), () -> "", o -> o instanceof String);
         builder.pop();
 
         // [nuclear_reactor]
@@ -800,6 +808,22 @@ public class ServerConfig {
             if (SPEC.isLoaded()) return MOB_GRINDER_ESSENCE_REFUND_CHANCE.get();
         } catch (Exception ignored) {}
         return 0.05;
+    }
+
+    public static boolean isMobGrindAllowNeutralMobs() {
+        try {
+            if (SPEC.isLoaded()) return MOB_GRIND_ALLOW_NEUTRAL_MOBS.get();
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    public static java.util.List<String> getMobGrindEntityBlacklist() {
+        try {
+            if (SPEC.isLoaded()) {
+                return MOB_GRIND_ENTITY_BLACKLIST.get().stream().map(String::valueOf).toList();
+            }
+        } catch (Exception ignored) {}
+        return java.util.List.of("aioterminalmod:*");
     }
 
     public static double getReactorFeOutputMultiplier() {

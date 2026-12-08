@@ -1226,12 +1226,9 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         return !can.isEmpty() && can.getItem() instanceof com.cosmicchew.terminalmod.item.MobCanisterItem;
     }
     @Nullable
-    public com.cosmicchew.terminalmod.mobgrind.MobGrindType getActiveMobGrindType() {
+    public net.minecraft.resources.Identifier getActiveMobEntityId() {
         ItemStack can = mobCanisterContainer.getItem(0);
-        if (can.getItem() instanceof com.cosmicchew.terminalmod.item.MobCanisterItem mci) {
-            return mci.getMobType();
-        }
-        return null;
+        return com.cosmicchew.terminalmod.item.MobCanisterItem.getBoundEntityId(can);
     }
     public int getMobGrinderProgress() { return mobGrinderProgress; }
     public void setMobGrinderProgress(int progress) {
@@ -2121,8 +2118,11 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
             return;
         }
 
-        com.cosmicchew.terminalmod.mobgrind.MobGrindType mobType = getActiveMobGrindType();
-        if (mobType == null) {
+        net.minecraft.resources.Identifier entityId = getActiveMobEntityId();
+        net.minecraft.world.entity.EntityType<?> targetEntityType = entityId != null
+                ? net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(entityId).orElse(null)
+                : null;
+        if (targetEntityType == null) {
             if (mobGrinderProgress > 0) {
                 mobGrinderProgress = 0;
                 setChanged();
@@ -2150,7 +2150,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
             try {
                 // Generate drops via simulated player kill loot table
                 List<ItemStack> drops = new ArrayList<>();
-                java.util.Optional<ResourceKey<LootTable>> optLootKey = mobType.getEntityType().getDefaultLootTable();
+                java.util.Optional<ResourceKey<LootTable>> optLootKey = targetEntityType.getDefaultLootTable();
                 LootTable lootTable = optLootKey.map(k -> sl.getServer().reloadableRegistries().getLootTable(k)).orElse(null);
 
                 net.neoforged.neoforge.common.util.FakePlayer fakePlayer =
@@ -2159,7 +2159,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
                 Entity dummy = null;
                 try {
-                    dummy = mobType.getEntityType().create(sl, net.minecraft.world.entity.EntitySpawnReason.NATURAL);
+                    dummy = targetEntityType.create(sl, net.minecraft.world.entity.EntitySpawnReason.NATURAL);
                 } catch (Throwable ignored) {}
 
                 LootParams.Builder builder = new LootParams.Builder(sl)
@@ -2188,7 +2188,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
                 // If drops came back empty, provide signature mob drop
                 if (drops.isEmpty()) {
-                    Item signatureDrop = mobType.getSignatureDrop();
+                    Item signatureDrop = com.cosmicchew.terminalmod.mobgrind.DynamicMobCatalog.getSignatureDrop(targetEntityType);
                     if (signatureDrop != null && signatureDrop != Items.AIR) {
                         drops.add(new ItemStack(signatureDrop, 1 + sl.getRandom().nextInt(2)));
                     }
@@ -2197,9 +2197,13 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
                 // Dedicated flat partial-refund roll for 1x matching Mob Essence (no boss multiplier or Looting bonuses)
                 double refundChance = com.cosmicchew.terminalmod.config.ServerConfig.getMobGrinderEssenceRefundChance();
                 if (refundChance > 0.0 && sl.getRandom().nextDouble() < refundChance) {
-                    Item essenceItem = mobType.getEssenceItem();
-                    if (essenceItem != null && essenceItem != Items.AIR) {
-                        drops.add(new ItemStack(essenceItem, 1));
+                    com.cosmicchew.terminalmod.mobgrind.MobGrindType legacy =
+                            com.cosmicchew.terminalmod.mobgrind.MobGrindType.fromEntityType(targetEntityType);
+                    if (canisterStack.getItem() instanceof com.cosmicchew.terminalmod.item.MobCanisterItem mci
+                            && mci.getMobType() != null && legacy != null && legacy.getEssenceItem() != null) {
+                        drops.add(new ItemStack(legacy.getEssenceItem(), 1));
+                    } else {
+                        drops.add(com.cosmicchew.terminalmod.mobgrind.DynamicMobCatalog.createEssenceStack(entityId, 1));
                     }
                 }
 

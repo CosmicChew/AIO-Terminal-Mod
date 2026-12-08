@@ -366,7 +366,13 @@ public class ModCreativeTabs {
                         output.accept(ModItems.MULBERRY_SEEDS.get());
                         output.accept(ModItems.MULBERRY_LEAF.get());
 
-                        // Mob Essences, Cores, and Canisters
+                        // Universal Dynamic Mob Essences, Cores, and Sealed Canisters (vanilla + all modded mobs)
+                        for (var entry : com.cosmicchew.terminalmod.mobgrind.DynamicMobCatalog.getCatalogEntries()) {
+                            output.accept(entry.canisterStack().copy());
+                            output.accept(entry.essenceStack().copy());
+                            output.accept(entry.coreStack().copy());
+                        }
+                        // Legacy Mob Essences, Cores, and Canisters (backward save compatibility)
                         for (var type : com.cosmicchew.terminalmod.mobgrind.MobGrindType.values()) {
                             var ess = ModItems.MOB_ESSENCES.get(type);
                             if (ess != null) output.accept(ess.get());

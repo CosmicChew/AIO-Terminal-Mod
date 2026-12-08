@@ -36,9 +36,8 @@ public class MobEssenceLootModifier extends LootModifier {
         Entity entity = context.getOptionalParameter(LootContextParams.THIS_ENTITY);
         if (entity == null) return generatedLoot;
 
-        // Strictly exclude villagers, wandering traders, and zombie villagers
         EntityType<?> type = entity.getType();
-        if (type == EntityType.VILLAGER || type == EntityType.WANDERING_TRADER || type == EntityType.ZOMBIE_VILLAGER) {
+        if (!DynamicMobCatalog.isEligible(type)) {
             return generatedLoot;
         }
 
@@ -54,11 +53,8 @@ public class MobEssenceLootModifier extends LootModifier {
             return generatedLoot;
         }
 
-        MobGrindType mobType = MobGrindType.fromEntityType(type);
-        if (mobType == null) return generatedLoot;
-
-        Item essenceItem = mobType.getEssenceItem();
-        if (essenceItem == null) return generatedLoot;
+        net.minecraft.resources.Identifier entityId = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type);
+        if (entityId == null) return generatedLoot;
 
         // Determine Looting level (check context param first, fallback to player's mainhand/equipment Looting)
         int lootingLevel = 0;
@@ -78,14 +74,14 @@ public class MobEssenceLootModifier extends LootModifier {
         }
 
         // Rare / Mini-Boss hostile mobs: 100% drop chance, 2 to 4 essence (scaling slightly with Looting)
-        if (mobType.isRareOrBoss()) {
+        if (DynamicMobCatalog.isRareOrBoss(type)) {
             int min = Math.max(1, ServerConfig.getRareMobEssenceMin());
             int max = Math.max(min, ServerConfig.getRareMobEssenceMax());
             int count = min + (max > min ? context.getRandom().nextInt(max - min + 1) : 0);
             if (lootingLevel > 0) {
                 count += context.getRandom().nextInt(lootingLevel + 1);
             }
-            generatedLoot.add(new ItemStack(essenceItem, count));
+            generatedLoot.add(DynamicMobCatalog.createEssenceStack(entityId, count));
         } else {
             // Standard hostile mobs: 50% base drop chance + 10% per Looting level for 1x essence
             double baseChance = ServerConfig.getEssenceBaseDropChance();
@@ -93,7 +89,7 @@ public class MobEssenceLootModifier extends LootModifier {
             double finalChance = Math.min(1.0, baseChance + (lootingLevel * lootingBonus));
 
             if (context.getRandom().nextDouble() < finalChance) {
-                generatedLoot.add(new ItemStack(essenceItem, 1));
+                generatedLoot.add(DynamicMobCatalog.createEssenceStack(entityId, 1));
             }
         }
 
