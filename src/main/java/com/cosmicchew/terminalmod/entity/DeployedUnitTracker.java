@@ -45,21 +45,31 @@ public class DeployedUnitTracker {
             TrackedEntry.CODEC.listOf().optionalFieldOf("security_drones", List.of())
                     .forGetter(t -> new ArrayList<>(t.securityDrones.values())),
             TrackedEntry.CODEC.listOf().optionalFieldOf("mek_followers", List.of())
-                    .forGetter(t -> new ArrayList<>(t.mekFollowers.values()))
+                    .forGetter(t -> new ArrayList<>(t.mekFollowers.values())),
+            TrackedEntry.CODEC.listOf().optionalFieldOf("constructor_robots", List.of())
+                    .forGetter(t -> new ArrayList<>(t.constructorRobots.values()))
     ).apply(inst, DeployedUnitTracker::fromLists));
 
     private final Map<UUID, TrackedEntry> securityDrones = new HashMap<>();
     private final Map<UUID, TrackedEntry> mekFollowers = new HashMap<>();
+    private final Map<UUID, TrackedEntry> constructorRobots = new HashMap<>();
 
     public DeployedUnitTracker() {}
 
-    private static DeployedUnitTracker fromLists(List<TrackedEntry> drones, List<TrackedEntry> followers) {
+    private static DeployedUnitTracker fromLists(
+            List<TrackedEntry> drones,
+            List<TrackedEntry> followers,
+            List<TrackedEntry> robots
+    ) {
         DeployedUnitTracker tracker = new DeployedUnitTracker();
         for (TrackedEntry e : drones) {
             tracker.securityDrones.put(e.entityUuid(), e);
         }
         for (TrackedEntry e : followers) {
             tracker.mekFollowers.put(e.entityUuid(), e);
+        }
+        for (TrackedEntry e : robots) {
+            tracker.constructorRobots.put(e.entityUuid(), e);
         }
         return tracker;
     }
@@ -104,17 +114,36 @@ public class DeployedUnitTracker {
         syncToOwner(level, follower.getOwnerUUID());
     }
 
+    public static void registerConstructorRobot(ServerLevel level, AioConstructorRobotEntity robot) {
+        if (level == null || robot == null || !robot.isAlive() || robot.getOwnerUUID() == null) return;
+        DeployedUnitTracker tracker = get(level);
+        if (tracker == null) return;
+        tracker.constructorRobots.put(robot.getUUID(), new TrackedEntry(
+                robot.getUUID(),
+                robot.getOwnerUUID(),
+                level.dimension().identifier().toString(),
+                packChunkPos(robot.blockPosition())
+        ));
+        syncToOwner(level, robot.getOwnerUUID());
+    }
+
     public static void unregisterEntity(ServerLevel level, UUID entityUuid) {
         if (level == null || entityUuid == null) return;
         DeployedUnitTracker tracker = get(level);
         if (tracker == null) return;
         TrackedEntry removedDrone = tracker.securityDrones.remove(entityUuid);
         TrackedEntry removedFollower = tracker.mekFollowers.remove(entityUuid);
+        TrackedEntry removedRobot = tracker.constructorRobots.remove(entityUuid);
         if (removedDrone != null) {
             syncToOwner(level, removedDrone.ownerUuid());
         }
         if (removedFollower != null && (removedDrone == null || !removedFollower.ownerUuid().equals(removedDrone.ownerUuid()))) {
             syncToOwner(level, removedFollower.ownerUuid());
+        }
+        if (removedRobot != null
+                && (removedDrone == null || !removedRobot.ownerUuid().equals(removedDrone.ownerUuid()))
+                && (removedFollower == null || !removedRobot.ownerUuid().equals(removedFollower.ownerUuid()))) {
+            syncToOwner(level, removedRobot.ownerUuid());
         }
     }
 
@@ -133,7 +162,9 @@ public class DeployedUnitTracker {
                 countMekFollowers(sl, owner),
                 getMekFollowerCap(),
                 countSecurityDrones(sl, owner),
-                getSecurityDroneCap()
+                getSecurityDroneCap(),
+                countConstructorRobots(sl, owner),
+                getConstructorRobotCap()
         ));
     }
 
@@ -205,12 +236,44 @@ public class DeployedUnitTracker {
         return count;
     }
 
+    public static int countConstructorRobots(ServerLevel anyLevel, UUID ownerUuid) {
+        if (anyLevel == null || ownerUuid == null) return 0;
+        DeployedUnitTracker tracker = get(anyLevel);
+        if (tracker == null) return 0;
+        MinecraftServer server = anyLevel.getServer();
+
+        reconcileMap(server, tracker.constructorRobots, ownerUuid, AioConstructorRobotEntity.class);
+
+        for (ServerLevel sl : server.getAllLevels()) {
+            for (Entity e : sl.getAllEntities()) {
+                if (e instanceof AioConstructorRobotEntity robot && robot.isAlive() && ownerUuid.equals(robot.getOwnerUUID())) {
+                    tracker.constructorRobots.put(robot.getUUID(), new TrackedEntry(
+                            robot.getUUID(),
+                            ownerUuid,
+                            sl.dimension().identifier().toString(),
+                            packChunkPos(robot.blockPosition())
+                    ));
+                }
+            }
+        }
+
+        int count = 0;
+        for (TrackedEntry entry : tracker.constructorRobots.values()) {
+            if (ownerUuid.equals(entry.ownerUuid())) count++;
+        }
+        return count;
+    }
+
     public static int getSecurityDroneCap() {
-        return Math.max(1, ServerConfig.getMaxDeployedSecurityRepairDronesPerPlayer());
+        return Math.max(0, ServerConfig.getMaxDeployedSecurityRepairDronesPerPlayer());
     }
 
     public static int getMekFollowerCap() {
-        return Math.max(1, ServerConfig.getMaxActiveMekFollowersPerPlayer());
+        return Math.max(0, ServerConfig.getMaxActiveMekFollowersPerPlayer());
+    }
+
+    public static int getConstructorRobotCap() {
+        return Math.max(0, ServerConfig.getMaxDeployedDronesPerPlayer());
     }
 
     private static <T extends Entity> void reconcileMap(
@@ -273,13 +336,17 @@ public class DeployedUnitTracker {
             registerSecurityDrone(sl, drone);
         } else if (entity instanceof MekFollowerEntity follower && follower.getOwnerUUID() != null) {
             registerMekFollower(sl, follower);
+        } else if (entity instanceof AioConstructorRobotEntity robot && robot.getOwnerUUID() != null) {
+            registerConstructorRobot(sl, robot);
         }
     }
 
     public static void onEntityLeaveLevel(EntityLeaveLevelEvent event) {
         if (event.getLevel().isClientSide() || !(event.getLevel() instanceof ServerLevel sl)) return;
         Entity entity = event.getEntity();
-        if (!(entity instanceof AioSecurityDroneEntity) && !(entity instanceof MekFollowerEntity)) return;
+        if (!(entity instanceof AioSecurityDroneEntity)
+                && !(entity instanceof MekFollowerEntity)
+                && !(entity instanceof AioConstructorRobotEntity)) return;
 
         Entity.RemovalReason reason = entity.getRemovalReason();
         if (reason != null && reason.shouldDestroy()) {

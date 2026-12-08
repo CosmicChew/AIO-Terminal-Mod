@@ -18,7 +18,9 @@ public record DeployedUnitCountSyncPayload(
         int mekDeployed,
         int mekMax,
         int droneDeployed,
-        int droneMax
+        int droneMax,
+        int robotDeployed,
+        int robotMax
 ) implements CustomPacketPayload {
 
     public static Consumer<DeployedUnitCountSyncPayload> clientHandler = p -> {};
@@ -32,6 +34,8 @@ public record DeployedUnitCountSyncPayload(
                     ByteBufCodecs.VAR_INT, DeployedUnitCountSyncPayload::mekMax,
                     ByteBufCodecs.VAR_INT, DeployedUnitCountSyncPayload::droneDeployed,
                     ByteBufCodecs.VAR_INT, DeployedUnitCountSyncPayload::droneMax,
+                    ByteBufCodecs.VAR_INT, DeployedUnitCountSyncPayload::robotDeployed,
+                    ByteBufCodecs.VAR_INT, DeployedUnitCountSyncPayload::robotMax,
                     DeployedUnitCountSyncPayload::new
             );
 

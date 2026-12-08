@@ -132,6 +132,9 @@ public record AioCommandTabletActionPayload(int action, int entityId) implements
         int mekMax = com.cosmicchew.terminalmod.entity.DeployedUnitTracker.getMekFollowerCap();
         int droneDeployed = com.cosmicchew.terminalmod.entity.DeployedUnitTracker.countSecurityDrones(level, uuid);
         int droneMax = com.cosmicchew.terminalmod.entity.DeployedUnitTracker.getSecurityDroneCap();
-        PacketDistributor.sendToPlayer(sp, new AioCommandTabletSyncPayload(units, mekDeployed, mekMax, droneDeployed, droneMax));
+        int robotDeployed = com.cosmicchew.terminalmod.entity.DeployedUnitTracker.countConstructorRobots(level, uuid);
+        int robotMax = com.cosmicchew.terminalmod.entity.DeployedUnitTracker.getConstructorRobotCap();
+        PacketDistributor.sendToPlayer(sp, new AioCommandTabletSyncPayload(
+                units, mekDeployed, mekMax, droneDeployed, droneMax, robotDeployed, robotMax));
     }
 }

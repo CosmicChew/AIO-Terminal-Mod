@@ -81,10 +81,10 @@ public class AioConstructorRobotItem extends Item {
         // Deploy entity on clicked face
         if (level instanceof ServerLevel serverLevel) {
             if (player != null && !player.getAbilities().instabuild) {
-                int cap = com.cosmicchew.terminalmod.config.ServerConfig.getMaxDeployedDronesPerPlayer();
+                int cap = com.cosmicchew.terminalmod.entity.DeployedUnitTracker.getConstructorRobotCap();
                 int cur = countOwnedDrones(serverLevel, player.getUUID());
                 if (cur >= cap) {
-                    player.sendOverlayMessage(Component.literal("Drone limit reached (" + cur + "/" + cap + ") — Server Config")
+                    player.sendOverlayMessage(Component.translatable("message.aioterminalmod.constructor_robot.limit_reached", cur, cap)
                             .withStyle(ChatFormatting.RED));
                     return InteractionResult.FAIL;
                 }
@@ -98,6 +98,7 @@ public class AioConstructorRobotItem extends Item {
             }
             robot.loadFromData(getRobotData(stack));
             serverLevel.addFreshEntity(robot);
+            com.cosmicchew.terminalmod.entity.DeployedUnitTracker.registerConstructorRobot(serverLevel, robot);
             serverLevel.playSound(null, spawnPos, SoundEvents.IRON_GOLEM_REPAIR, SoundSource.NEUTRAL, 0.8F, 1.4F);
 
             if (player == null || !player.getAbilities().instabuild) {
@@ -108,15 +109,7 @@ public class AioConstructorRobotItem extends Item {
     }
 
     public static int countOwnedDrones(ServerLevel level, java.util.UUID owner) {
-        int count = 0;
-        for (ServerLevel sl : level.getServer().getAllLevels()) {
-            for (net.minecraft.world.entity.Entity e : sl.getAllEntities()) {
-                if (e instanceof AioConstructorRobotEntity r && r.isAlive() && owner.equals(r.getOwnerUUID())) {
-                    count++;
-                }
-            }
-        }
-        return count;
+        return com.cosmicchew.terminalmod.entity.DeployedUnitTracker.countConstructorRobots(level, owner);
     }
 
     @Override

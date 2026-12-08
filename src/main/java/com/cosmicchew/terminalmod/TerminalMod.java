@@ -158,6 +158,18 @@ public class TerminalMod {
         NeoForge.EVENT_BUS.addListener(com.cosmicchew.terminalmod.entity.DeployedUnitTracker::onPlayerLoggedIn);
         NeoForge.EVENT_BUS.addListener(com.cosmicchew.terminalmod.entity.DeployedUnitTracker::onPlayerRespawn);
         NeoForge.EVENT_BUS.addListener(com.cosmicchew.terminalmod.entity.DeployedUnitTracker::onPlayerChangedDimension);
+        modEventBus.addListener(net.neoforged.fml.event.config.ModConfigEvent.Reloading.class, event -> {
+            if (event.getConfig().getSpec() == ServerConfig.SPEC) {
+                var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+                if (server != null) {
+                    server.execute(() -> {
+                        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+                            com.cosmicchew.terminalmod.entity.DeployedUnitTracker.syncToPlayer(sp);
+                        }
+                    });
+                }
+            }
+        });
 
         // Register network payloads
         modEventBus.addListener(RegisterPayloadHandlersEvent.class, event -> {

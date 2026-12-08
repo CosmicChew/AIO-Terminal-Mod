@@ -21,7 +21,9 @@ public record AioCommandTabletSyncPayload(
         int mekDeployed,
         int mekMax,
         int droneDeployed,
-        int droneMax
+        int droneMax,
+        int robotDeployed,
+        int robotMax
 ) implements CustomPacketPayload {
     public static final int UNIT_MEK = 0;
     public static final int UNIT_DRONE = 1;
@@ -68,7 +70,9 @@ public record AioCommandTabletSyncPayload(
             int mekMax = ByteBufCodecs.VAR_INT.decode(buf);
             int droneDeployed = ByteBufCodecs.VAR_INT.decode(buf);
             int droneMax = ByteBufCodecs.VAR_INT.decode(buf);
-            return new AioCommandTabletSyncPayload(list, mekDeployed, mekMax, droneDeployed, droneMax);
+            int robotDeployed = ByteBufCodecs.VAR_INT.decode(buf);
+            int robotMax = ByteBufCodecs.VAR_INT.decode(buf);
+            return new AioCommandTabletSyncPayload(list, mekDeployed, mekMax, droneDeployed, droneMax, robotDeployed, robotMax);
         }
 
         @Override
@@ -92,6 +96,8 @@ public record AioCommandTabletSyncPayload(
             ByteBufCodecs.VAR_INT.encode(buf, val.mekMax());
             ByteBufCodecs.VAR_INT.encode(buf, val.droneDeployed());
             ByteBufCodecs.VAR_INT.encode(buf, val.droneMax());
+            ByteBufCodecs.VAR_INT.encode(buf, val.robotDeployed());
+            ByteBufCodecs.VAR_INT.encode(buf, val.robotMax());
         }
     };
 

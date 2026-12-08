@@ -5882,7 +5882,8 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             if (DeployedUnitClientStore.isSynced()) {
                 tip.add(Component.translatable("gui.aioterminalmod.command_tablet.caps",
                                 DeployedUnitClientStore.getMekDeployed(), DeployedUnitClientStore.getMekMax(),
-                                DeployedUnitClientStore.getDroneDeployed(), DeployedUnitClientStore.getDroneMax())
+                                DeployedUnitClientStore.getDroneDeployed(), DeployedUnitClientStore.getDroneMax(),
+                                DeployedUnitClientStore.getRobotDeployed(), DeployedUnitClientStore.getRobotMax())
                         .withStyle(ChatFormatting.YELLOW));
             }
             graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
