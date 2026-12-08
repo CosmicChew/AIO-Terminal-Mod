@@ -4,12 +4,12 @@
     "model": "aioterminalmod:item/mob_core",
     "tints": [
       {
-        "type": "minecraft:constant",
-        "value": -1
-      },
-      {
         "type": "aioterminalmod:bound_entity_tint",
         "layer": 1
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -1
       },
       {
         "type": "aioterminalmod:bound_entity_tint",

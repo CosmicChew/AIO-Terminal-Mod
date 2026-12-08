@@ -1,8 +1,9 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "aioterminalmod:item/mob_canister_frame",
-    "layer1": "aioterminalmod:item/mob_canister_fill",
-    "layer2": "aioterminalmod:item/mob_canister_swirl"
+    "layer0": "aioterminalmod:item/mob_canister_fill",
+    "layer1": "aioterminalmod:item/mob_canister_frame",
+    "layer2": "aioterminalmod:item/mob_canister_glass",
+    "layer3": "aioterminalmod:item/mob_canister_swirl"
   }
 }
