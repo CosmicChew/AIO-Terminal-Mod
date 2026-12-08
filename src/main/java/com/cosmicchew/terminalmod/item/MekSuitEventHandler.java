@@ -222,7 +222,6 @@ public final class MekSuitEventHandler {
         Level level = serverPlayer.level();
         if (!(level instanceof ServerLevel serverLevel)) return;
 
-        if (!serverPlayer.isCreative()) {
         // 1. Modular Solar & Nuclear Charging across all 4 equipped AIO Mek Suit pieces
         for (EquipmentSlot slot : AioMekArmorItem.ARMOR_SLOTS) {
             ItemStack armor = serverPlayer.getItemBySlot(slot);
@@ -251,7 +250,6 @@ public final class MekSuitEventHandler {
 
         // 2. Passive Inventory Power Sharing (strictly gated to Solar tier or higher)
         tickInventoryPowerSharing(serverPlayer);
-        }
 
         // 3. Per-Armor-Piece Modular Upgrade Cards
         tickSuitUpgradesServer(serverPlayer);
