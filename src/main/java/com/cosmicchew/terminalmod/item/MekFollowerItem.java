@@ -108,9 +108,7 @@ public class MekFollowerItem extends Item {
             follower.loadFromData(getFollowerData(stack));
             if (player != null) {
                 follower.setYRot(player.getYRot());
-                if (follower.getOwnerUUID() == null) {
-                    follower.setOwnerUUID(player.getUUID());
-                }
+                follower.setOwnerUUID(player.getUUID());
             }
             if (stack.has(DataComponents.CUSTOM_NAME)) {
                 follower.setCustomName(stack.getHoverName());
