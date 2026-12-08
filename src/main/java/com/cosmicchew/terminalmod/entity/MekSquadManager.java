@@ -150,6 +150,12 @@ public final class MekSquadManager {
             }
         }
 
+        if (owner.isInWater() || owner.isUnderWater()) {
+            BlockPos waterPos = BlockPos.containing(targetX, anchor.y, targetZ);
+            if (level.isLoaded(waterPos) && level.getBlockState(waterPos).getCollisionShape(level, waterPos).isEmpty()) {
+                return new Vec3(targetX, anchor.y, targetZ);
+            }
+        }
         return snapToWalkableGround(level, targetX, anchor.y, targetZ);
     }
 

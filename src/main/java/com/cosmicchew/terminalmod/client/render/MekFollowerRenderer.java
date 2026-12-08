@@ -6,6 +6,7 @@ import com.cosmicchew.terminalmod.init.ModBlocks;
 import com.cosmicchew.terminalmod.item.MindChipType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
+import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayers;
@@ -74,6 +75,25 @@ public class MekFollowerRenderer extends HumanoidMobRenderer<MekFollowerEntity, 
         state.status = entity.getStatus();
         state.isInWater = entity.isInWater();
         state.swimSpeed = (float) entity.getDeltaMovement().horizontalDistance();
+        state.swimAmount = entity.getSwimAmount(partialTick);
+        state.isVisuallySwimming = entity.isVisuallySwimming()
+                || entity.getPose() == net.minecraft.world.entity.Pose.SWIMMING;
+    }
+
+    @Override
+    protected void setupRotations(MekFollowerRenderState state, PoseStack poseStack, float bodyRot, float scale) {
+        float swimAmount = state.swimAmount;
+        if (swimAmount > 0.0F) {
+            super.setupRotations(state, poseStack, bodyRot, scale);
+            float targetPitch = state.isInWater ? -90.0F - state.xRot : -90.0F;
+            float pitch = Mth.lerp(swimAmount, 0.0F, targetPitch);
+            poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
+            if (state.isVisuallySwimming) {
+                poseStack.translate(0.0F, -1.0F, 0.3F);
+            }
+            return;
+        }
+        super.setupRotations(state, poseStack, bodyRot, scale);
     }
 
     private static class MekFollowerModel extends HumanoidModel<MekFollowerRenderState> {
@@ -83,18 +103,9 @@ public class MekFollowerRenderer extends HumanoidMobRenderer<MekFollowerEntity, 
 
         @Override
         public void setupAnim(MekFollowerRenderState state) {
+            // HumanoidModel#setupAnim handles Pose.SWIMMING (head-up tilt, arm pull, flutter kick)
+            // identically across both MekFollowerModel and HumanoidArmorLayer.
             super.setupAnim(state);
-            if (state.isInWater) {
-                float swimFactor = Mth.clamp(state.swimSpeed * 4.5F, 0.25F, 1.0F);
-                float pitch = 0.26F * swimFactor; // ~15 deg forward swim lean
-                this.body.xRot = pitch;
-                this.head.xRot -= 0.16F * swimFactor;
-                float stroke = Mth.sin(state.ageInTicks * 0.36F) * 0.65F * swimFactor;
-                this.rightArm.xRot = -0.85F * swimFactor + stroke;
-                this.leftArm.xRot = -0.85F * swimFactor - stroke;
-                this.rightLeg.xRot = 0.35F * swimFactor - stroke * 0.8F;
-                this.leftLeg.xRot = 0.35F * swimFactor + stroke * 0.8F;
-            }
         }
     }
 
