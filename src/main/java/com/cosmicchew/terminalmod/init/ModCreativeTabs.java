@@ -300,7 +300,6 @@ public class ModCreativeTabs {
                         output.accept(ModItems.HAZMAT_CHESTPLATE.get());
                         output.accept(ModItems.HAZMAT_LEGGINGS.get());
                         output.accept(ModItems.HAZMAT_BOOTS.get());
-                        output.accept(ModItems.DEPLETED_URANIUM_ROD.get());
 
                         // Tiered Solar Panels, Nuclear Reactors & Charge Station Plates
                         for (MachineTier tier : MachineTier.values()) {
@@ -370,19 +369,11 @@ public class ModCreativeTabs {
                         output.accept(ModItems.MULBERRY_LEAF.get());
 
                         // Universal Dynamic Mob Essences, Cores, and Sealed Canisters (vanilla + all modded mobs)
+                        // Legacy MobGrindType items remain registered in ModItems for save compatibility without duplicating tab entries
                         for (var entry : com.cosmicchew.terminalmod.mobgrind.DynamicMobCatalog.getCatalogEntries()) {
                             output.accept(entry.canisterStack().copy());
                             output.accept(entry.essenceStack().copy());
                             output.accept(entry.coreStack().copy());
-                        }
-                        // Legacy Mob Essences, Cores, and Canisters (backward save compatibility)
-                        for (var type : com.cosmicchew.terminalmod.mobgrind.MobGrindType.values()) {
-                            var ess = ModItems.MOB_ESSENCES.get(type);
-                            if (ess != null) output.accept(ess.get());
-                            var cor = ModItems.MOB_CORES.get(type);
-                            if (cor != null) output.accept(cor.get());
-                            var can = ModItems.MOB_CANISTERS.get(type);
-                            if (can != null) output.accept(can.get());
                         }
 
                         // Tools & Logistics
