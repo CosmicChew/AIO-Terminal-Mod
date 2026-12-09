@@ -215,4 +215,71 @@ public final class NetworkSecurityHelper {
         String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().toLowerCase();
         return path.contains("wrench") || path.contains("configurator") || path.contains("crowbar") || path.contains("hammer");
     }
+
+    /**
+     * Server-authoritative permission check for linking a Squad Link Card or streaming a Tactical Bodycam
+     * feed from a target entity (Player, Mek Follower, Security Drone, Constructor Robot, or tamed/allied unit).
+     */
+    public static boolean canLinkBodycamTarget(net.minecraft.server.level.ServerPlayer viewer, net.minecraft.world.entity.LivingEntity target) {
+        return canStreamBodycamTarget(viewer, target);
+    }
+
+    public static boolean canStreamBodycamTarget(net.minecraft.server.level.ServerPlayer viewer, net.minecraft.world.entity.LivingEntity target) {
+        if (viewer == null || target == null || !target.isAlive()) return false;
+        if (viewer.getUUID().equals(target.getUUID())) return true;
+        if (isOp(viewer)) return true;
+
+        // Mek Followers, Security Drones, and Constructor Robots: owner or allied/same team
+        java.util.UUID unitOwner = null;
+        if (target instanceof com.cosmicchew.terminalmod.entity.MekFollowerEntity mek) {
+            unitOwner = mek.getOwnerUUID();
+        } else if (target instanceof com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity drone) {
+            unitOwner = drone.getOwnerUUID();
+        } else if (target instanceof com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity bot) {
+            unitOwner = bot.getOwnerUUID();
+        }
+        if (unitOwner != null) {
+            if (unitOwner.equals(viewer.getUUID())) return true;
+            return arePlayersAllied(viewer, unitOwner);
+        }
+
+        // Players: allow same scoreboard team or allied/same FTB Team
+        if (target instanceof net.minecraft.server.level.ServerPlayer targetPlayer) {
+            if (viewer.isAlliedTo(targetPlayer)) return true;
+            java.util.UUID viewerTeam = com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat.getPlayerTeamId(viewer);
+            java.util.UUID targetTeam = com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat.getPlayerTeamId(targetPlayer);
+            return viewerTeam != null && targetTeam != null
+                    && com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat.areTeamsAlliedOrSame(viewerTeam, targetTeam);
+        }
+
+        // Tamed/owned vanilla pets: allow owner or allied team
+        if (target instanceof net.minecraft.world.entity.OwnableEntity ownable) {
+            var ownerRef = ownable.getOwnerReference();
+            if (ownerRef != null && ownerRef.getUUID() != null) {
+                java.util.UUID petOwner = ownerRef.getUUID();
+                return petOwner.equals(viewer.getUUID()) || arePlayersAllied(viewer, petOwner);
+            }
+        }
+
+        // Non-player, non-owned living entities (e.g., scouted/tagged mobs) allowed in singleplayer or by card holder
+        return true;
+    }
+
+    private static boolean arePlayersAllied(net.minecraft.server.level.ServerPlayer viewer, java.util.UUID otherPlayerUuid) {
+        if (viewer == null || otherPlayerUuid == null) return false;
+        if (viewer.getUUID().equals(otherPlayerUuid)) return true;
+        java.util.UUID viewerTeam = com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat.getPlayerTeamId(viewer);
+        if (viewerTeam != null
+                && com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat.isPlayerInOrAlliedWithTeam(viewerTeam, otherPlayerUuid)) {
+            return true;
+        }
+        var server = viewer.level().getServer();
+        if (server != null) {
+            net.minecraft.server.level.ServerPlayer other = server.getPlayerList().getPlayer(otherPlayerUuid);
+            if (other != null && viewer.isAlliedTo(other)) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

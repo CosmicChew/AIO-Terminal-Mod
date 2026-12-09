@@ -5,11 +5,13 @@ import com.cosmicchew.terminalmod.init.ModItems;
 import com.cosmicchew.terminalmod.init.ModMenuTypes;
 import com.cosmicchew.terminalmod.item.AioMekArmorItem;
 import com.cosmicchew.terminalmod.item.AioMekSwordItem;
+import com.cosmicchew.terminalmod.item.BodycamLinkData;
 import com.cosmicchew.terminalmod.item.MekSuitUpgrade;
 import com.cosmicchew.terminalmod.item.MekSuitUpgradeCardItem;
 import com.cosmicchew.terminalmod.item.MekSuitUpgradeData;
 import com.cosmicchew.terminalmod.item.MekSwordModuleData;
 import com.cosmicchew.terminalmod.item.MindChipItem;
+import com.cosmicchew.terminalmod.item.SquadLinkCardItem;
 import com.cosmicchew.terminalmod.item.SuitChargeModule;
 import com.cosmicchew.terminalmod.item.SwordEnchantModule;
 import com.cosmicchew.terminalmod.item.SwordEnchantModuleCardItem;
@@ -46,6 +48,7 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
     public static final int SLOT_SUIT = 0;
     public static final int SLOT_TIER = 1;
     public static final int MODULE_SLOT_COUNT = 8;
+    public static final int HELMET_SQUAD_LINK_MODULE_INDEX = 7;
     public static final int UPGRADE_SLOT_START = 2;
     public static final int UPGRADE_SLOT_END = UPGRADE_SLOT_START + MODULE_SLOT_COUNT; // 10 (exclusive)
     public static final int PLAYER_INV_START = UPGRADE_SLOT_END; // 10
@@ -164,9 +167,10 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
             this.addSlot(new Slot(this.upgradeMirror, slotIndex, MODULE_SLOT_X[slotIndex], MODULE_SLOT_Y[slotIndex]) {
                 @Override
                 public boolean isActive() {
-                    return isSwordDocked()
-                            ? getSwordModuleForSlot(slotIndex) != null
-                            : getUpgradeForSlot(slotIndex) != null;
+                    if (isSwordDocked()) {
+                        return getSwordModuleForSlot(slotIndex) != null;
+                    }
+                    return isHelmetSquadLinkSlot(slotIndex) || getUpgradeForSlot(slotIndex) != null;
                 }
 
                 @Override
@@ -177,6 +181,11 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
                             return false;
                         }
                         return AioMekSwordItem.getModuleData(getDockedSuit()).canInstall(expected);
+                    }
+                    if (isHelmetSquadLinkSlot(slotIndex)) {
+                        if (!(stack.getItem() instanceof SquadLinkCardItem)) return false;
+                        ItemStack suit = getDockedSuit();
+                        return !suit.isEmpty() && suit.getItem() instanceof AioMekArmorItem;
                     }
                     MekSuitUpgrade expected = getUpgradeForSlot(slotIndex);
                     if (expected == null) return false;
@@ -303,8 +312,13 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
         return MekSuitUpgrade.getAllowedUpgrades(getDockedArmorType());
     }
 
+    public boolean isHelmetSquadLinkSlot(int moduleIndex) {
+        return getDockedArmorType() == ArmorType.HELMET && moduleIndex == HELMET_SQUAD_LINK_MODULE_INDEX;
+    }
+
     @Nullable
     public MekSuitUpgrade getUpgradeForSlot(int moduleIndex) {
+        if (isHelmetSquadLinkSlot(moduleIndex)) return null;
         List<MekSuitUpgrade> allowed = getAllowedUpgradesForDockedSuit();
         return (moduleIndex >= 0 && moduleIndex < allowed.size()) ? allowed.get(moduleIndex) : null;
     }
@@ -340,7 +354,18 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
                 List<MekSuitUpgrade> allowed = getAllowedUpgradesForDockedSuit();
                 MekSuitUpgradeData data = hasArmor ? AioMekArmorItem.getUpgradeData(suit) : MekSuitUpgradeData.EMPTY;
                 for (int i = 0; i < MODULE_SLOT_COUNT; i++) {
-                    if (i < allowed.size() && data.isInstalled(allowed.get(i))) {
+                    if (hasArmor && isHelmetSquadLinkSlot(i)) {
+                        BodycamLinkData linkData = AioMekArmorItem.getBodycamLinkData(suit);
+                        if (linkData.cardInstalled()) {
+                            ItemStack cardStack = new ItemStack(linkData.dimensional()
+                                    ? ModItems.DIMENSIONAL_SQUAD_LINK_CARD.get()
+                                    : ModItems.SQUAD_LINK_CARD.get());
+                            SquadLinkCardItem.setCardData(cardStack, linkData);
+                            this.upgradeMirror.setItem(i, cardStack);
+                        } else {
+                            this.upgradeMirror.setItem(i, ItemStack.EMPTY);
+                        }
+                    } else if (i < allowed.size() && data.isInstalled(allowed.get(i))) {
                         this.upgradeMirror.setItem(i, allowed.get(i).createStack());
                     } else {
                         this.upgradeMirror.setItem(i, ItemStack.EMPTY);
@@ -406,6 +431,31 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
             return;
         }
         if (!(suit.getItem() instanceof AioMekArmorItem)) {
+            return;
+        }
+        if (isHelmetSquadLinkSlot(moduleIndex)) {
+            BodycamLinkData current = AioMekArmorItem.getBodycamLinkData(suit);
+            BodycamLinkData next;
+            if (!slotStack.isEmpty() && slotStack.getItem() instanceof SquadLinkCardItem cardItem) {
+                BodycamLinkData cardData = SquadLinkCardItem.getCardData(slotStack);
+                next = cardData.asInstalledOnHelmet(cardItem.isDimensional());
+            } else {
+                next = BodycamLinkData.EMPTY;
+            }
+            if (!current.equals(next)) {
+                AioMekArmorItem.setBodycamLinkData(suit, next);
+                this.suitContainer.setChanged();
+                if (this.blockEntity != null && this.blockEntity.getLevel() != null && !this.blockEntity.getLevel().isClientSide()) {
+                    this.blockEntity.getLevel().playSound(
+                            null,
+                            this.blockEntity.getBlockPos(),
+                            next.cardInstalled() ? SoundEvents.UI_STONECUTTER_TAKE_RESULT : SoundEvents.ITEM_PICKUP,
+                            SoundSource.BLOCKS,
+                            0.45F,
+                            next.cardInstalled() ? 1.45F : 0.9F
+                    );
+                }
+            }
             return;
         }
         MekSuitUpgrade upgrade = getUpgradeForSlot(moduleIndex);
@@ -485,6 +535,18 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
                 int targetSlotIndex = UPGRADE_SLOT_START + moduleIndex;
                 Slot targetSlot = this.slots.get(targetSlotIndex);
                 if (!targetSlot.isActive() || !targetSlot.mayPlace(stack)) {
+                    return ItemStack.EMPTY;
+                }
+                if (!this.moveItemStackTo(stack, targetSlotIndex, targetSlotIndex + 1, false)) {
+                    return ItemStack.EMPTY;
+                }
+            } else if (stack.getItem() instanceof SquadLinkCardItem) {
+                if (getDockedArmorType() != ArmorType.HELMET) {
+                    return ItemStack.EMPTY;
+                }
+                int targetSlotIndex = UPGRADE_SLOT_START + HELMET_SQUAD_LINK_MODULE_INDEX;
+                Slot targetSlot = this.slots.get(targetSlotIndex);
+                if (!targetSlot.isActive() || targetSlot.hasItem() || !targetSlot.mayPlace(stack)) {
                     return ItemStack.EMPTY;
                 }
                 if (!this.moveItemStackTo(stack, targetSlotIndex, targetSlotIndex + 1, false)) {

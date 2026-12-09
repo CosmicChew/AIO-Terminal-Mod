@@ -10,12 +10,44 @@ public class ClientConfig {
         ALL_TACTICAL
     }
 
+    public enum PipResolution {
+        LOW_96x54(96, 54),
+        MEDIUM_128x72(128, 72),
+        HIGH_160x90(160, 90),
+        ULTRA_192x108(192, 108);
+
+        private final int width;
+        private final int height;
+
+        PipResolution(int width, int height) {
+            this.width = width;
+            this.height = height;
+        }
+
+        public int getWidth() { return width; }
+        public int getHeight() { return height; }
+    }
+
+    public enum PipCorner {
+        TOP_RIGHT,
+        TOP_LEFT,
+        BOTTOM_RIGHT,
+        BOTTOM_LEFT
+    }
+
     public static final ModConfigSpec SPEC;
 
     // [rendering]
     private static final ModConfigSpec.IntValue TANK_FLUID_RENDER_DISTANCE;
     private static final ModConfigSpec.BooleanValue PIP_SHOW_REPAIR_DRONE_WIREFRAME;
     private static final ModConfigSpec.BooleanValue PIP_SHOW_REPAIR_DRONE_GHOST_BLOCKS;
+
+    // [bodycam_pip]
+    private static final ModConfigSpec.EnumValue<PipResolution> BODYCAM_PIP_RESOLUTION;
+    private static final ModConfigSpec.IntValue BODYCAM_PIP_FPS;
+    private static final ModConfigSpec.EnumValue<PipCorner> BODYCAM_PIP_CORNER;
+    private static final ModConfigSpec.DoubleValue BODYCAM_PIP_SCALE;
+    private static final ModConfigSpec.BooleanValue BODYCAM_SHOW_SCANLINES;
 
     // [mek_hud]
     private static final ModConfigSpec.EnumValue<CalloutVerbosity> MEK_HUD_CALLOUT_VERBOSITY;
@@ -51,6 +83,24 @@ public class ClientConfig {
         MEK_MIRROR_CALLOUTS_TO_CHAT = builder
                 .comment("Mirror Mek Follower callouts to the player chat log")
                 .define("mekMirrorCalloutsToChat", false);
+        builder.pop();
+
+        builder.comment("AIO Mek Suit Helmet Tactical Bodycam offscreen PiP HUD preferences").push("bodycam_pip");
+        BODYCAM_PIP_RESOLUTION = builder
+                .comment("Offscreen ray-marched PiP texture resolution (LOW_96x54, MEDIUM_128x72, HIGH_160x90, ULTRA_192x108)")
+                .defineEnum("bodycamPipResolution", PipResolution.MEDIUM_128x72);
+        BODYCAM_PIP_FPS = builder
+                .comment("Maximum offscreen PiP refresh rate in frames per second (FPS cap)")
+                .defineInRange("bodycamPipFps", 15, 5, 30);
+        BODYCAM_PIP_CORNER = builder
+                .comment("Screen corner anchor for the Bodycam PiP HUD viewport (TOP_RIGHT, TOP_LEFT, BOTTOM_RIGHT, BOTTOM_LEFT)")
+                .defineEnum("bodycamPipCorner", PipCorner.TOP_RIGHT);
+        BODYCAM_PIP_SCALE = builder
+                .comment("HUD viewport scale multiplier (0.6 - 2.0)")
+                .defineInRange("bodycamPipScale", 1.0, 0.6, 2.0);
+        BODYCAM_SHOW_SCANLINES = builder
+                .comment("Overlay subtle tactical visor scanlines inside the Bodycam PiP viewport")
+                .define("bodycamShowScanlines", true);
         builder.pop();
 
         SPEC = builder.build();
@@ -103,5 +153,40 @@ public class ClientConfig {
             if (SPEC.isLoaded()) return MEK_MIRROR_CALLOUTS_TO_CHAT.get();
         } catch (Exception ignored) {}
         return false;
+    }
+
+    public static PipResolution getBodycamPipResolution() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_PIP_RESOLUTION.get();
+        } catch (Exception ignored) {}
+        return PipResolution.MEDIUM_128x72;
+    }
+
+    public static int getBodycamPipFps() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_PIP_FPS.get();
+        } catch (Exception ignored) {}
+        return 15;
+    }
+
+    public static PipCorner getBodycamPipCorner() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_PIP_CORNER.get();
+        } catch (Exception ignored) {}
+        return PipCorner.TOP_RIGHT;
+    }
+
+    public static double getBodycamPipScale() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_PIP_SCALE.get();
+        } catch (Exception ignored) {}
+        return 1.0;
+    }
+
+    public static boolean isBodycamShowScanlines() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_SHOW_SCANLINES.get();
+        } catch (Exception ignored) {}
+        return true;
     }
 }

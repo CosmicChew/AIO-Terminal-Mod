@@ -42,6 +42,13 @@ public class MekSuitUpgradeCardItem extends Item {
                     .withStyle(ChatFormatting.GOLD));
             tooltipAdder.accept(Component.translatable("tooltip.aioterminalmod.telemetry_visor_chip.line3")
                     .withStyle(ChatFormatting.GRAY));
+        } else if (upgrade == MekSuitUpgrade.TACTICAL_BODYCAM) {
+            tooltipAdder.accept(Component.translatable("tooltip.aioterminalmod.tactical_bodycam_chip.line1")
+                    .withStyle(ChatFormatting.AQUA));
+            tooltipAdder.accept(Component.translatable("tooltip.aioterminalmod.tactical_bodycam_chip.line2")
+                    .withStyle(ChatFormatting.GOLD));
+            tooltipAdder.accept(Component.translatable("tooltip.aioterminalmod.tactical_bodycam_chip.line3")
+                    .withStyle(ChatFormatting.GRAY));
         } else {
             tooltipAdder.accept(Component.literal(upgrade.getDescription()).withStyle(upgrade.getChatColor()));
         }

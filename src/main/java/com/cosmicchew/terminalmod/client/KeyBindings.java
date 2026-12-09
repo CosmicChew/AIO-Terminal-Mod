@@ -21,6 +21,10 @@ public class KeyBindings {
     public static final String KEY_SQUAD_TACTICAL_ORDER = "key.aioterminalmod.squad_tactical_order";
     public static final String KEY_FOCUS_LAST_CALLOUT = "key.aioterminalmod.focus_last_callout";
     public static final String KEY_TOGGLE_REPAIR_ZONE_WIREFRAME = "key.aioterminalmod.toggle_repair_zone_wireframe";
+    public static final String KEY_BODYCAM_TOGGLE = "key.aioterminalmod.bodycam_toggle";
+    public static final String KEY_BODYCAM_CYCLE_CHANNEL = "key.aioterminalmod.bodycam_cycle_channel";
+    public static final String KEY_BODYCAM_CYCLE_VISION = "key.aioterminalmod.bodycam_cycle_vision";
+    public static final String KEY_BODYCAM_CYCLE_ZOOM = "key.aioterminalmod.bodycam_cycle_zoom";
 
     public static final KeyMapping OPEN_TERMINAL_KEY = new KeyMapping(
             KEY_OPEN_TERMINAL,
@@ -94,6 +98,34 @@ public class KeyBindings {
 
     public static final KeyMapping TOGGLE_REPAIR_ZONE_WIREFRAME_KEY = new KeyMapping(
             KEY_TOGGLE_REPAIR_ZONE_WIREFRAME,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_UNKNOWN,
+            AIO_TERMINAL_CATEGORY
+    );
+
+    public static final KeyMapping BODYCAM_TOGGLE_KEY = new KeyMapping(
+            KEY_BODYCAM_TOGGLE,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_N,
+            AIO_TERMINAL_CATEGORY
+    );
+
+    public static final KeyMapping BODYCAM_CYCLE_CHANNEL_KEY = new KeyMapping(
+            KEY_BODYCAM_CYCLE_CHANNEL,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_UNKNOWN,
+            AIO_TERMINAL_CATEGORY
+    );
+
+    public static final KeyMapping BODYCAM_CYCLE_VISION_KEY = new KeyMapping(
+            KEY_BODYCAM_CYCLE_VISION,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_UNKNOWN,
+            AIO_TERMINAL_CATEGORY
+    );
+
+    public static final KeyMapping BODYCAM_CYCLE_ZOOM_KEY = new KeyMapping(
+            KEY_BODYCAM_CYCLE_ZOOM,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_UNKNOWN,
             AIO_TERMINAL_CATEGORY

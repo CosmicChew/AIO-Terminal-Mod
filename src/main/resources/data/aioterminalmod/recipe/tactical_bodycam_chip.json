@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "T": "#c:plates/titanium",
+    "W": "#c:wafers/silicon",
+    "L": "aioterminalmod:optical_lidar_sensor",
+    "P": "aioterminalmod:positronic_logic_core",
+    "E": "#c:plates/electrum"
+  },
+  "pattern": [
+    "TLT",
+    "WPW",
+    "ETE"
+  ],
+  "result": {
+    "id": "aioterminalmod:tactical_bodycam_chip",
+    "count": 1
+  }
+}

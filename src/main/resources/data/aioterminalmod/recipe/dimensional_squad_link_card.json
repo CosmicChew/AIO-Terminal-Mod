@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "S": "aioterminalmod:squad_link_card",
+    "P": "aioterminalmod:positronic_logic_core",
+    "E": "#c:ender_pearls",
+    "T": "#c:plates/titanium",
+    "O": "minecraft:crying_obsidian"
+  },
+  "pattern": [
+    "OEO",
+    "PSP",
+    "TTT"
+  ],
+  "result": {
+    "id": "aioterminalmod:dimensional_squad_link_card",
+    "count": 1
+  }
+}

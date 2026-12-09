@@ -479,6 +479,9 @@ public final class MekSuitEventHandler {
             AioMekArmorItem.consumeSuitEnergy(player, 5);
         }
 
+        // --- HELMET: Tactical Bodycam Chip (server-authoritative range, security, bandwidth, and FE upkeep) ---
+        BodycamServerManager.tickServerPlayer(player);
+
         // --- LEGGINGS: Speed (1x to 10x selectable in Suit Terminal UI) ---
         boolean speedEnabled = AioMekArmorItem.isUpgradeEnabledInSlot(player, EquipmentSlot.LEGS, MekSuitUpgrade.SPEED);
         int speedLevel = AioMekArmorItem.getSuitSpeedLevel(player);

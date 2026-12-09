@@ -3,6 +3,7 @@ package com.cosmicchew.terminalmod.client;
 import com.cosmicchew.terminalmod.init.ModItems;
 import com.cosmicchew.terminalmod.item.AioMekArmorItem;
 import com.cosmicchew.terminalmod.item.AioMekSwordItem;
+import com.cosmicchew.terminalmod.item.BodycamLinkData;
 import com.cosmicchew.terminalmod.item.MekSuitUpgrade;
 import com.cosmicchew.terminalmod.item.MekSuitUpgradeData;
 import com.cosmicchew.terminalmod.item.MekSwordModuleData;
@@ -184,8 +185,10 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
             drawCenteredText(graphics, feText, leftPanelX + leftPanelW / 2, barY + 11, 0xFF67E8F9);
 
             // Installed module counter (exact per-piece capacity)
-            int modCount = data.installedCount();
-            drawCenteredText(graphics, "Mods: " + modCount + " / " + allowed.size(), leftPanelX + leftPanelW / 2, barY + 22,
+            boolean isHelmet = armorItem.getArmorType() == ArmorType.HELMET;
+            int totalCapacity = isHelmet ? (allowed.size() + 1) : allowed.size();
+            int modCount = data.installedCount() + (isHelmet && AioMekArmorItem.getBodycamLinkData(dockedSuit).cardInstalled() ? 1 : 0);
+            drawCenteredText(graphics, "Mods: " + modCount + " / " + totalCapacity, leftPanelX + leftPanelW / 2, barY + 22,
                     modCount > 0 ? 0xFF2ECC71 : 0xFF7F8C8D);
 
             // Charge tier & Inventory Power Sharing status
@@ -271,8 +274,9 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
             }
         } else {
             ArmorType armorType = ((AioMekArmorItem) dockedSuit.getItem()).getArmorType();
+            int helmetTotal = allowed.size() + 1;
             String header = switch (armorType) {
-                case HELMET -> "HELMET MODULES (" + allowed.size() + ")";
+                case HELMET -> "HELMET MODULES (" + helmetTotal + ")";
                 case CHESTPLATE -> "CHESTPLATE MODULES (" + allowed.size() + ")";
                 case LEGGINGS -> "LEGGINGS MODULES (" + allowed.size() + ")";
                 case BOOTS -> "BOOTS MODULES (" + allowed.size() + ")";
@@ -313,6 +317,36 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
 
                 int labelColor = installed ? upgrade.getAccentColor() : 0xFF8CA0B3;
                 drawCenteredMiniLabel(graphics, upgrade.getShortName(), sx + 8, sy + 20, labelColor);
+            }
+
+            // Dedicated Helmet Slot 8 (index 7): Squad Link Card / Dimensional Squad Link Card Bay
+            if (armorType == ArmorType.HELMET) {
+                int linkIdx = AioWorkbenchMenu.HELMET_SQUAD_LINK_MODULE_INDEX;
+                int sx = x + AioWorkbenchMenu.MODULE_SLOT_X[linkIdx];
+                int sy = y + AioWorkbenchMenu.MODULE_SLOT_Y[linkIdx];
+                BodycamLinkData linkData = AioMekArmorItem.getBodycamLinkData(dockedSuit);
+                boolean installed = linkData.cardInstalled();
+                boolean dim = linkData.dimensional();
+                int accent = dim ? 0xFFC084FC : 0xFF00E5FF;
+                boolean hovered = insideRect(mouseX, mouseY, sx - 13, sy - 6, 42, 38);
+
+                graphics.fill(sx - 13, sy - 6, sx + 29, sy + 32, 0xFF0E141B);
+                drawBoxOutline(graphics, sx - 13, sy - 6, 42, 38,
+                        installed ? accent : (hovered ? 0xFF4A6078 : 0xFF202A36));
+                drawTechSlot(graphics, sx, sy, installed ? accent : (hovered ? accent : 0xFF3A4856));
+
+                if (!installed) {
+                    graphics.item(new ItemStack(ModItems.SQUAD_LINK_CARD.get()), sx, sy);
+                    graphics.fill(sx, sy, sx + 16, sy + 16, 0xA80E141B);
+                } else {
+                    int ledCol = linkData.hasTargets() ? 0xFF2ECC71 : 0xFFFFD43B;
+                    graphics.fill(sx + 14, sy - 2, sx + 17, sy + 1, ledCol);
+                }
+
+                String cardLabel = installed
+                        ? (linkData.targets().size() + "/" + BodycamLinkData.MAX_TARGETS + " CH")
+                        : "Squad Link";
+                drawCenteredMiniLabel(graphics, cardLabel, sx + 8, sy + 20, installed ? accent : 0xFF8CA0B3);
             }
 
             if (allowed.size() <= 3) {
@@ -447,6 +481,25 @@ public class AioWorkbenchScreen extends AbstractContainerScreen<AioWorkbenchMenu
                         tip.add(Component.literal(upgrade.getDescription()).withStyle(ChatFormatting.GRAY));
                         tip.add(Component.literal("Accepts: " + upgrade.getDisplayName())
                                 .withStyle(ChatFormatting.AQUA));
+                        graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                        return;
+                    }
+                }
+            }
+            if (this.menu.getDockedArmorType() == ArmorType.HELMET) {
+                int linkIdx = AioWorkbenchMenu.HELMET_SQUAD_LINK_MODULE_INDEX;
+                int sx = x + AioWorkbenchMenu.MODULE_SLOT_X[linkIdx];
+                int sy = y + AioWorkbenchMenu.MODULE_SLOT_Y[linkIdx];
+                if (insideRect(mouseX, mouseY, sx - 13, sy - 6, 42, 38)) {
+                    ItemStack slotStack = this.menu.getSlot(AioWorkbenchMenu.UPGRADE_SLOT_START + linkIdx).getItem();
+                    if (slotStack.isEmpty()) {
+                        List<Component> tip = new ArrayList<>();
+                        tip.add(Component.literal("Bodycam Squad Link Bay")
+                                .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+                        tip.add(Component.literal("Accepts Squad Link Card or Dimensional Squad Link Card.")
+                                .withStyle(ChatFormatting.GRAY));
+                        tip.add(Component.literal("• Pair with Tactical Bodycam Chip to stream live PiP feeds")
+                                .withStyle(ChatFormatting.YELLOW));
                         graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
                         return;
                     }

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "T": "#c:plates/titanium",
+    "E": "#c:plates/electrum",
+    "W": "#c:wafers/silicon",
+    "C": "aioterminalmod:basic_chip",
+    "R": "#c:dusts/redstone"
+  },
+  "pattern": [
+    "TRT",
+    "WCW",
+    "ETE"
+  ],
+  "result": {
+    "id": "aioterminalmod:squad_link_card",
+    "count": 1
+  }
+}

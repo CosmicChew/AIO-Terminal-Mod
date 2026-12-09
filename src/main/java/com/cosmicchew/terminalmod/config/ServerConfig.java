@@ -118,6 +118,16 @@ public class ServerConfig {
     private static final ModConfigSpec.BooleanValue MEK_SINGLE_PIECE_SOLAR_SUIT_CHARGING;
     private static final ModConfigSpec.DoubleValue MEK_MAX_SAFE_GAP_JUMP_BLOCKS;
 
+    // [bodycam_pip]
+    private static final ModConfigSpec.BooleanValue BODYCAM_ENABLED;
+    private static final ModConfigSpec.IntValue BODYCAM_LOCAL_RANGE;
+    private static final ModConfigSpec.IntValue BODYCAM_RELAY_RANGE_BONUS;
+    private static final ModConfigSpec.BooleanValue BODYCAM_ALLOW_CROSS_DIMENSIONAL;
+    private static final ModConfigSpec.IntValue BODYCAM_FE_PER_TICK;
+    private static final ModConfigSpec.DoubleValue BODYCAM_CROSS_DIM_FE_MULTIPLIER;
+    private static final ModConfigSpec.IntValue BODYCAM_SYNC_INTERVAL_TICKS;
+    private static final ModConfigSpec.IntValue BODYCAM_MAX_PACKETS_PER_SECOND;
+
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
@@ -436,6 +446,34 @@ public class ServerConfig {
         MEK_MAX_SAFE_GAP_JUMP_BLOCKS = builder
                 .comment("Maximum horizontal gap width in blocks a Mek Follower will leap across")
                 .defineInRange("mekMaxSafeGapJumpBlocks", 3.5, 2.0, 5.0);
+        builder.pop();
+
+        // [bodycam_pip]
+        builder.comment("AIO Mek Suit Helmet Tactical Bodycam range, FE upkeep, and multiplayer bandwidth rules").push("bodycam_pip");
+        BODYCAM_ENABLED = builder
+                .comment("Enable AIO Mek Suit Helmet Tactical Bodycam feeds")
+                .define("bodycamEnabled", true);
+        BODYCAM_LOCAL_RANGE = builder
+                .comment("Base same-dimension streaming range in blocks for a standard Squad Link Card")
+                .defineInRange("bodycamLocalRange", 128, 16, 2048);
+        BODYCAM_RELAY_RANGE_BONUS = builder
+                .comment("Additional range in blocks granted per nearby AIO Signal Relay / Terminal / Holographic Pylon relay")
+                .defineInRange("bodycamRelayRangeBonus", 128, 32, 1024);
+        BODYCAM_ALLOW_CROSS_DIMENSIONAL = builder
+                .comment("Allow cross-dimensional bodycam streaming with a Dimensional Squad Link Card or Quantum Subspace relay")
+                .define("bodycamAllowCrossDimensional", true);
+        BODYCAM_FE_PER_TICK = builder
+                .comment("Continuous FE drained per tick from the AIO Mek Suit buffer while streaming a bodycam feed")
+                .defineInRange("bodycamFePerTick", 35, 0, 5000);
+        BODYCAM_CROSS_DIM_FE_MULTIPLIER = builder
+                .comment("FE upkeep multiplier applied during cross-dimensional bodycam streaming")
+                .defineInRange("bodycamCrossDimFeMultiplier", 2.0, 1.0, 10.0);
+        BODYCAM_SYNC_INTERVAL_TICKS = builder
+                .comment("Minimum tick interval between server-to-client bodycam telemetry packets")
+                .defineInRange("bodycamSyncIntervalTicks", 4, 2, 20);
+        BODYCAM_MAX_PACKETS_PER_SECOND = builder
+                .comment("Maximum bodycam control/telemetry packets allowed per player per second (PipBandwidthGovernor)")
+                .defineInRange("bodycamMaxPacketsPerSecond", 8, 1, 20);
         builder.pop();
 
         SPEC = builder.build();
@@ -1087,5 +1125,61 @@ public class ServerConfig {
             if (SPEC.isLoaded()) return MEK_DRONE_SCAN_INTERVAL_TICKS.get();
         } catch (Exception ignored) {}
         return 10;
+    }
+
+    public static boolean isBodycamEnabled() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_ENABLED.get();
+        } catch (Exception ignored) {}
+        return true;
+    }
+
+    public static int getBodycamLocalRange() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_LOCAL_RANGE.get();
+        } catch (Exception ignored) {}
+        return 128;
+    }
+
+    public static int getBodycamRelayRangeBonus() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_RELAY_RANGE_BONUS.get();
+        } catch (Exception ignored) {}
+        return 128;
+    }
+
+    public static boolean isBodycamAllowCrossDimensional() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_ALLOW_CROSS_DIMENSIONAL.get();
+        } catch (Exception ignored) {}
+        return true;
+    }
+
+    public static int getBodycamFePerTick() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_FE_PER_TICK.get();
+        } catch (Exception ignored) {}
+        return 35;
+    }
+
+    public static double getBodycamCrossDimFeMultiplier() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_CROSS_DIM_FE_MULTIPLIER.get();
+        } catch (Exception ignored) {}
+        return 2.0;
+    }
+
+    public static int getBodycamSyncIntervalTicks() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_SYNC_INTERVAL_TICKS.get();
+        } catch (Exception ignored) {}
+        return 4;
+    }
+
+    public static int getBodycamMaxPacketsPerSecond() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_MAX_PACKETS_PER_SECOND.get();
+        } catch (Exception ignored) {}
+        return 8;
     }
 }

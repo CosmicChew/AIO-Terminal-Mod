@@ -129,4 +129,10 @@ public class ModDataComponents {
             DATA_COMPONENTS.registerComponentType("bound_entity_type", builder ->
                     builder.persistent(Identifier.CODEC).networkSynchronized(Identifier.STREAM_CODEC)
             );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.cosmicchew.terminalmod.item.BodycamLinkData>> BODYCAM_LINK_DATA =
+            DATA_COMPONENTS.registerComponentType("bodycam_link_data", builder ->
+                    builder.persistent(com.cosmicchew.terminalmod.item.BodycamLinkData.CODEC)
+                            .networkSynchronized(com.cosmicchew.terminalmod.item.BodycamLinkData.STREAM_CODEC)
+            );
 }

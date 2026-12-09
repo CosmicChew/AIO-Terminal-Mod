@@ -431,6 +431,16 @@ public record GuidebookChapter(
                         "guidebook.aioterminalmod.chapter.mek_followers.p7",
                         "guidebook.aioterminalmod.chapter.mek_followers.p8"
                 )
+        ),
+        new GuidebookChapter(
+                "tactical_bodycam",
+                "guidebook.aioterminalmod.chapter.tactical_bodycam.title",
+                () -> new ItemStack(ModItems.TACTICAL_BODYCAM_CHIP.get()),
+                List.of(
+                        "guidebook.aioterminalmod.chapter.tactical_bodycam.p1",
+                        "guidebook.aioterminalmod.chapter.tactical_bodycam.p2",
+                        "guidebook.aioterminalmod.chapter.tactical_bodycam.p3"
+                )
         )
     );
 }

@@ -153,6 +153,14 @@ public class TerminalMod {
                 }
             }
         });
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class, event -> {
+            if (event.getEntity() instanceof ServerPlayer sp) {
+                com.cosmicchew.terminalmod.item.BodycamServerManager.onPlayerLoggedOut(sp.getUUID());
+            }
+        });
+        NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, event -> {
+            com.cosmicchew.terminalmod.item.BodycamServerManager.onServerStopping();
+        });
         NeoForge.EVENT_BUS.addListener(com.cosmicchew.terminalmod.entity.DeployedUnitTracker::onEntityJoinLevel);
         NeoForge.EVENT_BUS.addListener(com.cosmicchew.terminalmod.entity.DeployedUnitTracker::onEntityLeaveLevel);
         NeoForge.EVENT_BUS.addListener(com.cosmicchew.terminalmod.entity.DeployedUnitTracker::onPlayerLoggedIn);
@@ -233,6 +241,8 @@ public class TerminalMod {
             registrar.playToServer(TelemetryEntityRequestPayload.TYPE, TelemetryEntityRequestPayload.STREAM_CODEC, TelemetryEntityRequestPayload::handle);
             registrar.playToClient(TelemetryEntitySyncPayload.TYPE, TelemetryEntitySyncPayload.STREAM_CODEC, TelemetryEntitySyncPayload::handle);
             registrar.playToClient(RadiationSyncPayload.TYPE, RadiationSyncPayload.STREAM_CODEC, RadiationSyncPayload::handle);
+            registrar.playToServer(BodycamActionPayload.TYPE, BodycamActionPayload.STREAM_CODEC, BodycamActionPayload::handle);
+            registrar.playToClient(BodycamFeedSyncPayload.TYPE, BodycamFeedSyncPayload.STREAM_CODEC, BodycamFeedSyncPayload::handle);
         });
 
         // Register capabilities

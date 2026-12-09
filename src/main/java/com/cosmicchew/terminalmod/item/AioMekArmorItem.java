@@ -286,6 +286,32 @@ public class AioMekArmorItem extends Item {
         return updateInstalledUpgrade(player, MekSuitUpgrade.TELEMETRY_VISOR, data -> data.withTelemetryTargetMode(mode));
     }
 
+    public static BodycamLinkData getBodycamLinkData(ItemStack stack) {
+        if (stack.isEmpty() || !(stack.getItem() instanceof AioMekArmorItem armor) || armor.getArmorType() != ArmorType.HELMET) {
+            return BodycamLinkData.EMPTY;
+        }
+        return stack.getOrDefault(ModDataComponents.BODYCAM_LINK_DATA.get(), BodycamLinkData.EMPTY);
+    }
+
+    public static void setBodycamLinkData(ItemStack stack, BodycamLinkData data) {
+        if (stack.isEmpty() || !(stack.getItem() instanceof AioMekArmorItem armor) || armor.getArmorType() != ArmorType.HELMET) {
+            return;
+        }
+        stack.set(ModDataComponents.BODYCAM_LINK_DATA.get(), data != null ? data : BodycamLinkData.EMPTY);
+    }
+
+    public static boolean hasBodycamHardware(Player player) {
+        if (player == null) return false;
+        ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD);
+        if (!(helmet.getItem() instanceof AioMekArmorItem armor) || armor.getArmorType() != ArmorType.HELMET) {
+            return false;
+        }
+        if (!getUpgradeData(helmet).isInstalled(MekSuitUpgrade.TACTICAL_BODYCAM)) {
+            return false;
+        }
+        return getBodycamLinkData(helmet).cardInstalled();
+    }
+
     public static ItemStack createChargedStack(AioMekArmorItem item, SuitChargeModule module) {
         ItemStack stack = new ItemStack(item);
         setStoredEnergy(stack, MAX_ENERGY);
@@ -497,6 +523,17 @@ public class AioMekArmorItem extends Item {
         } else {
             tooltipAdder.accept(Component.literal("• Modular Slots: 0/" + maxSlots + " Installed (Use AIO Workbench)")
                     .withStyle(ChatFormatting.DARK_GRAY));
+        }
+
+        if (this.armorType == ArmorType.HELMET) {
+            BodycamLinkData linkData = getBodycamLinkData(stack);
+            if (linkData.cardInstalled()) {
+                String cardLabel = linkData.dimensional() ? "Dimensional Squad Link" : "Squad Link Card";
+                tooltipAdder.accept(Component.literal("  • " + cardLabel + " ")
+                        .withStyle(linkData.dimensional() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.AQUA)
+                        .append(Component.literal("[" + linkData.targets().size() + "/" + BodycamLinkData.MAX_TARGETS + " CH]")
+                                .withStyle(linkData.hasTargets() ? ChatFormatting.GREEN : ChatFormatting.YELLOW, ChatFormatting.BOLD)));
+            }
         }
     }
 }

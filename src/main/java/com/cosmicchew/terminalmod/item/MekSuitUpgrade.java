@@ -186,13 +186,23 @@ public enum MekSuitUpgrade {
             ChatFormatting.GREEN,
             () -> ModItems.RADIATION_SHIELDING_MODULE.get(),
             ArmorType.CHESTPLATE
+    ),
+    TACTICAL_BODYCAM(
+            "tactical_bodycam_chip",
+            "Bodycam",
+            "Tactical Bodycam Chip",
+            "Streams decoupled offscreen PiP bodycam feeds from a docked Squad Link Card onto your Helmet HUD.",
+            0xFF00E5FF,
+            ChatFormatting.AQUA,
+            () -> ModItems.TACTICAL_BODYCAM_CHIP.get(),
+            ArmorType.HELMET
     );
 
     public static final int COUNT = values().length;
     public static final int MAX_SLOTS_PER_PIECE = 8;
 
     private static final List<MekSuitUpgrade> HELMET_UPGRADES = List.of(
-            NIGHTVISION, AUTO_FEED, WATERBREATHING, SONAR_PULSE, LUCK, TELEMETRY_VISOR
+            NIGHTVISION, AUTO_FEED, WATERBREATHING, SONAR_PULSE, LUCK, TELEMETRY_VISOR, TACTICAL_BODYCAM
     );
     private static final List<MekSuitUpgrade> CHESTPLATE_UPGRADES = List.of(
             FIRE_RESIST, KNOCKBACK_RESIST, STRENGTH, CREATIVE_FLIGHT, INVISIBILITY, RADIATION_SHIELDING

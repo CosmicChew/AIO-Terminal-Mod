@@ -94,6 +94,8 @@ public class ClientModEvents {
                 com.cosmicchew.terminalmod.client.render.TelemetryVisorClientRenderer::onEntityTelemetrySync;
         com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.clientHandler =
                 com.cosmicchew.terminalmod.client.render.RepairDroneWireframeRenderer::onOverlayReceived;
+        com.cosmicchew.terminalmod.network.BodycamFeedSyncPayload.clientHandler =
+                com.cosmicchew.terminalmod.client.render.BodycamPipClientRenderer::onFeedSync;
         com.cosmicchew.terminalmod.item.StructureBlueprintItem.clientHandler =
                 new com.cosmicchew.terminalmod.item.StructureBlueprintItem.ClientPreviewHandler() {
                     @Override
@@ -122,6 +124,10 @@ public class ClientModEvents {
         event.registerAboveAll(
                 net.minecraft.resources.Identifier.fromNamespaceAndPath(TerminalMod.MODID, "aio_telemetry_visor_hud"),
                 com.cosmicchew.terminalmod.client.render.TelemetryVisorClientRenderer::renderHud
+        );
+        event.registerAboveAll(
+                net.minecraft.resources.Identifier.fromNamespaceAndPath(TerminalMod.MODID, "aio_bodycam_pip_hud"),
+                com.cosmicchew.terminalmod.client.render.BodycamPipClientRenderer::renderHud
         );
     }
 
@@ -216,6 +222,10 @@ public class ClientModEvents {
         event.register(KeyBindings.SQUAD_TACTICAL_ORDER_KEY);
         event.register(KeyBindings.FOCUS_LAST_CALLOUT_KEY);
         event.register(KeyBindings.TOGGLE_REPAIR_ZONE_WIREFRAME_KEY);
+        event.register(KeyBindings.BODYCAM_TOGGLE_KEY);
+        event.register(KeyBindings.BODYCAM_CYCLE_CHANNEL_KEY);
+        event.register(KeyBindings.BODYCAM_CYCLE_VISION_KEY);
+        event.register(KeyBindings.BODYCAM_CYCLE_ZOOM_KEY);
     }
 
     @SubscribeEvent
@@ -332,6 +342,49 @@ public class ClientModEvents {
             if (mc.screen == null && mc.player != null) {
                 ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.SecurityDroneActionPayload(
                         -1, com.cosmicchew.terminalmod.network.SecurityDroneActionPayload.ACTION_TOGGLE_ALL_NEARBY_WIREFRAMES));
+            }
+        }
+        while (KeyBindings.BODYCAM_TOGGLE_KEY.consumeClick()) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen == null && mc.player != null) {
+                boolean ctrl = com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow(), org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL)
+                        || com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow(), org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL);
+                boolean alt = com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow(), org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_ALT)
+                        || com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow(), org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_ALT);
+                int action;
+                if (ctrl) {
+                    action = com.cosmicchew.terminalmod.network.BodycamActionPayload.ACTION_CYCLE_VISION;
+                } else if (alt) {
+                    action = com.cosmicchew.terminalmod.network.BodycamActionPayload.ACTION_CYCLE_ZOOM;
+                } else if (mc.player.isShiftKeyDown()) {
+                    action = com.cosmicchew.terminalmod.network.BodycamActionPayload.ACTION_CYCLE_CHANNEL;
+                } else {
+                    action = com.cosmicchew.terminalmod.network.BodycamActionPayload.ACTION_TOGGLE_FEED;
+                }
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.BodycamActionPayload(action, 1));
+            }
+        }
+        while (KeyBindings.BODYCAM_CYCLE_CHANNEL_KEY.consumeClick()) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen == null && mc.player != null) {
+                int dir = mc.player.isShiftKeyDown() ? -1 : 1;
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.BodycamActionPayload(
+                        com.cosmicchew.terminalmod.network.BodycamActionPayload.ACTION_CYCLE_CHANNEL, dir));
+            }
+        }
+        while (KeyBindings.BODYCAM_CYCLE_VISION_KEY.consumeClick()) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen == null && mc.player != null) {
+                int dir = mc.player.isShiftKeyDown() ? -1 : 1;
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.BodycamActionPayload(
+                        com.cosmicchew.terminalmod.network.BodycamActionPayload.ACTION_CYCLE_VISION, dir));
+            }
+        }
+        while (KeyBindings.BODYCAM_CYCLE_ZOOM_KEY.consumeClick()) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen == null && mc.player != null) {
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.BodycamActionPayload(
+                        com.cosmicchew.terminalmod.network.BodycamActionPayload.ACTION_CYCLE_ZOOM, 1));
             }
         }
     }

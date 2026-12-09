@@ -276,6 +276,8 @@ public class ModCreativeTabs {
                         for (var suitCard : ModItems.ALL_MEK_UPGRADE_CARDS) {
                             output.accept(suitCard.get());
                         }
+                        output.accept(ModItems.SQUAD_LINK_CARD.get());
+                        output.accept(ModItems.DIMENSIONAL_SQUAD_LINK_CARD.get());
                         for (var swordChip : ModItems.ALL_SWORD_MODULE_CHIPS) {
                             output.accept(swordChip.get());
                         }

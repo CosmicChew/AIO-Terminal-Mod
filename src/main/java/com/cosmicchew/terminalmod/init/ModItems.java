@@ -857,11 +857,26 @@ public class ModItems {
             p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.DIMENSIONAL_RIFT, p),
             p -> p.stacksTo(1)
     );
+    public static final DeferredItem<MekSuitUpgradeCardItem> TACTICAL_BODYCAM_CHIP = ITEMS.registerItem(
+            "tactical_bodycam_chip",
+            p -> new MekSuitUpgradeCardItem(MekSuitUpgrade.TACTICAL_BODYCAM, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.SquadLinkCardItem> SQUAD_LINK_CARD = ITEMS.registerItem(
+            "squad_link_card",
+            p -> new com.cosmicchew.terminalmod.item.SquadLinkCardItem(false, p),
+            p -> p.stacksTo(1)
+    );
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.SquadLinkCardItem> DIMENSIONAL_SQUAD_LINK_CARD = ITEMS.registerItem(
+            "dimensional_squad_link_card",
+            p -> new com.cosmicchew.terminalmod.item.SquadLinkCardItem(true, p),
+            p -> p.stacksTo(1)
+    );
 
     public static final java.util.List<DeferredItem<MekSuitUpgradeCardItem>> ALL_MEK_UPGRADE_CARDS = java.util.List.of(
             NIGHTVISION_CARD, WATERBREATHING_CARD, FIRE_RESIST_CARD,
             AUTO_FEED_CARD, KNOCKBACK_RESIST_CARD, CREATIVE_FLIGHT_CARD,
-            LIQUID_WALKING_CARD, SPEED_CARD, STEP_UP_CARD, SONAR_PULSE_CARD, STRENGTH_CARD, SOUL_SPEED_CARD, INVISIBILITY_CARD, LUCK_MODULE_CHIP, TELEMETRY_VISOR_CHIP, AIO_DIMENSIONAL_RIFT_CHIP
+            LIQUID_WALKING_CARD, SPEED_CARD, STEP_UP_CARD, SONAR_PULSE_CARD, STRENGTH_CARD, SOUL_SPEED_CARD, INVISIBILITY_CARD, LUCK_MODULE_CHIP, TELEMETRY_VISOR_CHIP, AIO_DIMENSIONAL_RIFT_CHIP, TACTICAL_BODYCAM_CHIP
     );
 
     // AIO Mek Sword & 7 Sword Enchantment Module Chips
