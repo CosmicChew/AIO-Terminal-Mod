@@ -2,7 +2,7 @@
 
 An all-in-one logistics, storage, fluid, energy, nuclear/steam, robotics, and orbital tech mod built for **Minecraft 26.1.2** on **NeoForge**.
 
-> **Status:** v1.0.9 Release — Actively developed by [CosmicChew](https://github.com/CosmicChew).
+> **Status:** v1.1.0 Release — Actively developed by [CosmicChew](https://github.com/CosmicChew).
 
 ---
 
@@ -66,7 +66,7 @@ Or on Windows:
 
 
 3. Built release artifact:
-   - Output JAR: `build/libs/AIOTerminalMod-1.0.9.jar`
+   - Output JAR: `build/libs/AIOTerminalMod-1.1.0.jar`
 
 ---
 
@@ -74,4 +74,4 @@ Or on Windows:
 
 Detailed release notes and version history are documented in [CHANGELOG.md](CHANGELOG.md). Technical build metadata and checksums can be found in [BUILD_HISTORY.md](BUILD_HISTORY.md).
 
-Output JAR: `build/libs/terminalmod-1.0.9.jar`
+Output JAR: `build/libs/terminalmod-1.1.0.jar`
