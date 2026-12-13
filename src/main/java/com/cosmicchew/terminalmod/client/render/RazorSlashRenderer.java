@@ -34,6 +34,11 @@ public class RazorSlashRenderer extends EntityRenderer<RazorSlashEntity, RazorSl
     }
 
     @Override
+    protected net.minecraft.world.phys.AABB getBoundingBoxForCulling(RazorSlashEntity entity) {
+        return entity.getBoundingBox().inflate(1.2);
+    }
+
+    @Override
     public void extractRenderState(RazorSlashEntity entity, RazorSlashRenderState state, float partialTick) {
         super.extractRenderState(entity, state, partialTick);
         state.yaw = entity.getSlashYaw();

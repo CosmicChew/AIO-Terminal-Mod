@@ -1,32 +1,28 @@
 package com.cosmicchew.terminalmod.client.render;
 
+import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.entity.CargoPodEntity;
-import com.cosmicchew.terminalmod.init.ModBlocks;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.math.Axis;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
-import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
-import net.minecraft.util.RandomSource;
-
-import java.util.ArrayList;
-import java.util.List;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.phys.AABB;
 
 /**
- * Renders the flying 3D Titanium Cargo Pod capsule with glowing cyan stabilizer fins.
+ * Client-only 3D renderer ({@code Dist.CLIENT}) for {@link CargoPodEntity}.
+ * Renders a titanium ballistic capsule hull, nosecone, stabilizer fins, and glowing
+ * cyan electromagnetic tail thruster ring via {@code textures/entity/cargo_pod.png}.
  */
 public class CargoPodRenderer extends EntityRenderer<CargoPodEntity, CargoPodRenderer.PodRenderState> {
+    private static final Identifier TEXTURE =
+            Identifier.fromNamespaceAndPath(TerminalMod.MODID, "textures/entity/cargo_pod.png");
 
     public static class PodRenderState extends EntityRenderState {
         public float yaw = 0.0F;
@@ -35,11 +31,17 @@ public class CargoPodRenderer extends EntityRenderer<CargoPodEntity, CargoPodRen
 
     public CargoPodRenderer(EntityRendererProvider.Context context) {
         super(context);
+        this.shadowRadius = 0.25F;
     }
 
     @Override
     public PodRenderState createRenderState() {
         return new PodRenderState();
+    }
+
+    @Override
+    protected AABB getBoundingBoxForCulling(CargoPodEntity entity) {
+        return entity.getBoundingBox().inflate(0.8);
     }
 
     @Override
@@ -51,50 +53,30 @@ public class CargoPodRenderer extends EntityRenderer<CargoPodEntity, CargoPodRen
 
     @Override
     public void submit(PodRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
-        BlockStateModel model = Minecraft.getInstance().getModelManager()
-                .getBlockStateModelSet().get(ModBlocks.TRANSFORMER_CASING.get().defaultBlockState());
+        int light = state.lightCoords;
+        int full = LightCoordsUtil.FULL_BRIGHT;
 
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotationDegrees(-state.yaw));
         poseStack.mulPose(Axis.XP.rotationDegrees(-state.pitch));
 
-        // Titanium Capsule Hull
-        poseStack.pushPose();
-        poseStack.scale(0.55F, 0.55F, 1.05F);
-        poseStack.translate(-0.5F, -0.5F, -0.5F);
-        submitScaledCube(poseStack, collector, model, ARGB.color(255, 200, 215, 230));
-        poseStack.popPose();
-
-        // Cyan Electromagnetic Tail Ring
-        poseStack.pushPose();
-        poseStack.translate(0.0, 0.0, -0.45);
-        poseStack.scale(0.68F, 0.68F, 0.16F);
-        poseStack.translate(-0.5F, -0.5F, -0.5F);
-        submitScaledCube(poseStack, collector, model, ARGB.color(255, 0, 229, 255));
-        poseStack.popPose();
-
-        poseStack.popPose();
-    }
-
-    private static void submitScaledCube(PoseStack poseStack, SubmitNodeCollector collector, BlockStateModel model, int tint) {
-        RandomSource rand = RandomSource.create(31L);
-        List<BlockStateModelPart> parts = new ArrayList<>();
-        model.collectParts(rand, parts);
-        QuadInstance qi = new QuadInstance();
-        qi.setLightCoords(0x00F000F0);
-        qi.setOverlayCoords(OverlayTexture.NO_OVERLAY);
-        qi.setColor(tint);
-        collector.submitCustomGeometry(poseStack, Sheets.cutoutBlockSheet(), (pose, vc) -> {
-            for (BlockStateModelPart part : parts) {
-                for (Direction dir : Direction.values()) {
-                    for (BakedQuad quad : part.getQuads(dir)) {
-                        vc.putBakedQuad(pose, quad, qi);
-                    }
-                }
-                for (BakedQuad quad : part.getQuads(null)) {
-                    vc.putBakedQuad(pose, quad, qi);
-                }
-            }
+        // Armored Titanium Ballistic Hull, Nosecone & 4 Stabilizer Fins
+        collector.submitCustomGeometry(poseStack, RenderTypes.entityCutout(TEXTURE), (pose, vc) -> {
+            EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, 0.0F, 0.0F, 0.54F, 0.54F, 0.96F, 0xFFFFFFFF, light);
+            EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, 0.0F, 0.56F, 0.36F, 0.36F, 0.24F, ARGB.color(255, 225, 235, 248), light);
+            EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, 0.34F, -0.30F, 0.06F, 0.20F, 0.32F, ARGB.color(255, 130, 145, 165), light);
+            EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, -0.34F, -0.30F, 0.06F, 0.20F, 0.32F, ARGB.color(255, 130, 145, 165), light);
+            EntityMeshHelper.emitCenteredBox(pose, vc, 0.34F, 0.0F, -0.30F, 0.20F, 0.06F, 0.32F, ARGB.color(255, 130, 145, 165), light);
+            EntityMeshHelper.emitCenteredBox(pose, vc, -0.34F, 0.0F, -0.30F, 0.20F, 0.06F, 0.32F, ARGB.color(255, 130, 145, 165), light);
         });
+
+        // Glowing Cyan Electromagnetic Tail Ring & Engine Plume Core
+        collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(TEXTURE), (pose, vc) -> {
+            EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, 0.0F, -0.46F, 0.66F, 0.66F, 0.16F, ARGB.color(240, 0, 229, 255), full);
+            EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, 0.0F, -0.58F, 0.30F, 0.30F, 0.12F, ARGB.color(230, 150, 250, 255), full);
+        });
+
+        poseStack.popPose();
+        super.submit(state, poseStack, collector, camera);
     }
 }

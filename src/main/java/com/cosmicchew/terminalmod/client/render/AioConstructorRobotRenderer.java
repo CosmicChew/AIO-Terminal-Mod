@@ -1,33 +1,29 @@
 package com.cosmicchew.terminalmod.client.render;
 
+import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity;
-import com.cosmicchew.terminalmod.init.ModBlocks;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.math.Axis;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
-import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
-
-import java.util.ArrayList;
-import java.util.List;
+import net.minecraft.world.phys.AABB;
 
 /**
- * Renders {@link AioConstructorRobotEntity} with a titanium chassis, 4 animated spinning
- * thruster rotors, glowing cyan LIDAR sensor visor, and underside gripper assembly.
+ * Client-only 3D renderer ({@code Dist.CLIENT}) for {@link AioConstructorRobotEntity}.
+ * Renders a titanium quadcopter chassis, 4 rotor struts + animated spinning cyan brushless rotors,
+ * fullbright cyan LIDAR sensor visor, and underside micro-hydraulic gripper directly via
+ * entity {@code RenderTypes} and {@code textures/entity/aio_constructor_robot.png}.
  */
 public class AioConstructorRobotRenderer extends EntityRenderer<AioConstructorRobotEntity, AioConstructorRobotRenderState> {
+    private static final Identifier TEXTURE =
+            Identifier.fromNamespaceAndPath(TerminalMod.MODID, "textures/entity/aio_constructor_robot.png");
 
     public AioConstructorRobotRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -37,6 +33,11 @@ public class AioConstructorRobotRenderer extends EntityRenderer<AioConstructorRo
     @Override
     public AioConstructorRobotRenderState createRenderState() {
         return new AioConstructorRobotRenderState();
+    }
+
+    @Override
+    protected AABB getBoundingBoxForCulling(AioConstructorRobotEntity entity) {
+        return entity.getBoundingBox().inflate(0.6);
     }
 
     @Override
@@ -52,22 +53,36 @@ public class AioConstructorRobotRenderer extends EntityRenderer<AioConstructorRo
 
     @Override
     public void submit(AioConstructorRobotRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
-        BlockStateModel chassisModel = Minecraft.getInstance().getModelManager()
-                .getBlockStateModelSet().get(ModBlocks.TRANSFORMER_CASING.get().defaultBlockState());
+        int light = state.lightCoords;
+        int full = LightCoordsUtil.FULL_BRIGHT;
+        int visorTint = state.active ? ARGB.color(255, 0, 240, 255) : ARGB.color(255, 45, 185, 225);
 
         poseStack.pushPose();
-        poseStack.translate(0.0, 0.35 + state.bobOffset, 0.0);
+        poseStack.translate(0.0F, 0.35F + state.bobOffset, 0.0F);
         poseStack.mulPose(Axis.YP.rotationDegrees(-state.yRot));
 
-        // Central Titanium Drone Chassis
-        drawBox(poseStack, collector, chassisModel, 0.0F, 0.0F, 0.0F, 0.44F, 0.26F, 0.48F, ARGB.color(255, 195, 210, 225));
+        // Solid titanium hull, rotor arms, and underside micro-hydraulic gripper
+        collector.submitCustomGeometry(poseStack, RenderTypes.entityCutout(TEXTURE), (pose, vc) -> {
+            // Central Titanium Drone Chassis
+            EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, 0.0F, 0.0F, 0.44F, 0.26F, 0.48F, 0xFFFFFFFF, light);
+            // Top sensor dome + amber beacon collar
+            EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, 0.15F, 0.0F, 0.26F, 0.08F, 0.28F, ARGB.color(255, 220, 232, 245), light);
+            // Diagonal/corner rotor struts
+            EntityMeshHelper.emitCenteredBox(pose, vc, -0.22F, 0.09F, -0.22F, 0.16F, 0.06F, 0.16F, ARGB.color(255, 110, 125, 145), light);
+            EntityMeshHelper.emitCenteredBox(pose, vc, 0.22F, 0.09F, -0.22F, 0.16F, 0.06F, 0.16F, ARGB.color(255, 110, 125, 145), light);
+            EntityMeshHelper.emitCenteredBox(pose, vc, -0.22F, 0.09F, 0.22F, 0.16F, 0.06F, 0.16F, ARGB.color(255, 110, 125, 145), light);
+            EntityMeshHelper.emitCenteredBox(pose, vc, 0.22F, 0.09F, 0.22F, 0.16F, 0.06F, 0.16F, ARGB.color(255, 110, 125, 145), light);
+            // Underside Micro-Hydraulic Gripper
+            EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, -0.18F, 0.0F, 0.18F, 0.14F, 0.18F, ARGB.color(255, 115, 130, 150), light);
+            EntityMeshHelper.emitCenteredBox(pose, vc, -0.09F, -0.28F, 0.0F, 0.05F, 0.12F, 0.06F, ARGB.color(255, 180, 195, 210), light);
+            EntityMeshHelper.emitCenteredBox(pose, vc, 0.09F, -0.28F, 0.0F, 0.05F, 0.12F, 0.06F, ARGB.color(255, 180, 195, 210), light);
+        });
 
-        // Glowing Cyan LIDAR Sensor Visor (front)
-        int visorTint = state.active ? ARGB.color(255, 0, 240, 255) : ARGB.color(255, 40, 175, 220);
-        drawBox(poseStack, collector, chassisModel, 0.0F, 0.02F, 0.24F, 0.30F, 0.10F, 0.06F, visorTint);
-
-        // Underside Micro-Hydraulic Gripper
-        drawBox(poseStack, collector, chassisModel, 0.0F, -0.18F, 0.0F, 0.16F, 0.14F, 0.16F, ARGB.color(255, 95, 110, 130));
+        // Emissive front LIDAR visor & side status LEDs
+        collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(TEXTURE), (pose, vc) -> {
+            EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, 0.02F, 0.245F, 0.32F, 0.10F, 0.05F, visorTint, full);
+            EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, -0.24F, 0.0F, 0.08F, 0.06F, 0.08F, ARGB.color(220, 0, 229, 255), full);
+        });
 
         // 4 Animated Brushless Thruster Rotors at corners
         float[][] corners = {
@@ -80,37 +95,14 @@ public class AioConstructorRobotRenderer extends EntityRenderer<AioConstructorRo
             poseStack.pushPose();
             poseStack.translate(c[0], c[1], c[2]);
             poseStack.mulPose(Axis.YP.rotationDegrees(state.rotorSpin));
-            drawBox(poseStack, collector, chassisModel, 0.0F, 0.0F, 0.0F, 0.24F, 0.03F, 0.05F, ARGB.color(255, 0, 229, 255));
-            drawBox(poseStack, collector, chassisModel, 0.0F, 0.0F, 0.0F, 0.05F, 0.03F, 0.24F, ARGB.color(255, 0, 229, 255));
+            collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(TEXTURE), (pose, vc) -> {
+                EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, 0.0F, 0.0F, 0.26F, 0.03F, 0.05F, ARGB.color(235, 0, 229, 255), full);
+                EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, 0.0F, 0.0F, 0.05F, 0.03F, 0.26F, ARGB.color(235, 0, 229, 255), full);
+            });
             poseStack.popPose();
         }
 
         poseStack.popPose();
-    }
-
-    private static void drawBox(PoseStack poseStack, SubmitNodeCollector collector, BlockStateModel model,
-                                float cx, float cy, float cz, float sx, float sy, float sz, int tint) {
-        poseStack.pushPose();
-        poseStack.translate(cx, cy, cz);
-        poseStack.scale(sx, sy, sz);
-        poseStack.translate(-0.5F, -0.5F, -0.5F);
-
-        RandomSource rand = RandomSource.create(7L);
-        List<BlockStateModelPart> parts = new ArrayList<>();
-        model.collectParts(rand, parts);
-        QuadInstance qi = new QuadInstance();
-        qi.setLightCoords(0x00F000F0);
-        qi.setOverlayCoords(OverlayTexture.NO_OVERLAY);
-        qi.setColor(tint);
-        collector.submitCustomGeometry(poseStack, Sheets.cutoutBlockSheet(), (pose, vc) -> {
-            for (BlockStateModelPart part : parts) {
-                for (Direction d : Direction.values()) {
-                    for (BakedQuad quad : part.getQuads(d)) {
-                        vc.putBakedQuad(pose, quad, qi);
-                    }
-                }
-            }
-        });
-        poseStack.popPose();
+        super.submit(state, poseStack, collector, camera);
     }
 }

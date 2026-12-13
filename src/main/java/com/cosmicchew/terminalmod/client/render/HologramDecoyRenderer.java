@@ -3,9 +3,7 @@ package com.cosmicchew.terminalmod.client.render;
 import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.block.entity.HolographicProjectorPylonBlockEntity;
 import com.cosmicchew.terminalmod.entity.HologramDecoyEntity;
-import com.cosmicchew.terminalmod.init.ModBlocks;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -13,10 +11,7 @@ import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
@@ -26,20 +21,16 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -76,6 +67,11 @@ public class HologramDecoyRenderer extends LivingEntityRenderer<HologramDecoyEnt
     @Override
     public DecoyRenderState createRenderState() {
         return new DecoyRenderState();
+    }
+
+    @Override
+    protected AABB getBoundingBoxForCulling(HologramDecoyEntity entity) {
+        return entity.getBoundingBox().inflate(0.6, 0.3, 0.6);
     }
 
     @Override
@@ -202,39 +198,16 @@ public class HologramDecoyRenderer extends LivingEntityRenderer<HologramDecoyEnt
     }
 
     private void submitTurretHologram(DecoyRenderState state, PoseStack poseStack, SubmitNodeCollector collector) {
-        BlockStateModel model = Minecraft.getInstance().getModelManager()
-                .getBlockStateModelSet().get(ModBlocks.TRANSFORMER_CASING.get().defaultBlockState());
         int holoCol = getModelTint(state);
+        int full = LightCoordsUtil.FULL_BRIGHT;
 
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotationDegrees(-state.bodyRot + (state.ageInTicks * 2.5F)));
-        submitTurretBox(poseStack, collector, model, 0.0F, 0.0F, 0.0F, 0.56F, 0.56F, 0.56F, holoCol);
-        submitTurretBox(poseStack, collector, model, 0.0F, 0.56F, 0.0F, 0.36F, 0.22F, 0.36F, holoCol);
-        submitTurretBox(poseStack, collector, model, -0.18F, 0.44F, 0.32F, 0.12F, 0.12F, 0.72F, holoCol);
-        submitTurretBox(poseStack, collector, model, 0.18F, 0.44F, 0.32F, 0.12F, 0.12F, 0.72F, holoCol);
-        poseStack.popPose();
-    }
-
-    private static void submitTurretBox(PoseStack poseStack, SubmitNodeCollector collector, BlockStateModel model,
-                                        float cx, float y0, float cz, float sx, float sy, float sz, int tint) {
-        poseStack.pushPose();
-        poseStack.translate(cx, y0, cz);
-        poseStack.scale(sx, sy, sz);
-        poseStack.translate(-0.5F, 0.0F, -0.5F);
-        RandomSource rand = RandomSource.create(47L);
-        List<BlockStateModelPart> parts = new ArrayList<>();
-        model.collectParts(rand, parts);
-        QuadInstance qi = new QuadInstance();
-        qi.setLightCoords(LightCoordsUtil.FULL_BRIGHT);
-        qi.setOverlayCoords(OverlayTexture.NO_OVERLAY);
-        qi.setColor(tint);
-        collector.submitCustomGeometry(poseStack, Sheets.translucentItemSheet(), (pose, vc) -> {
-            for (BlockStateModelPart part : parts) {
-                for (Direction dir : Direction.values()) {
-                    for (BakedQuad quad : part.getQuads(dir)) vc.putBakedQuad(pose, quad, qi);
-                }
-                for (BakedQuad quad : part.getQuads(null)) vc.putBakedQuad(pose, quad, qi);
-            }
+        collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(SCANLINE_TEXTURE), (pose, vc) -> {
+            EntityMeshHelper.emitBottomBox(pose, vc, 0.0F, 0.0F, 0.0F, 0.56F, 0.56F, 0.56F, holoCol, full);
+            EntityMeshHelper.emitBottomBox(pose, vc, 0.0F, 0.56F, 0.0F, 0.36F, 0.22F, 0.36F, holoCol, full);
+            EntityMeshHelper.emitBottomBox(pose, vc, -0.18F, 0.44F, 0.32F, 0.12F, 0.12F, 0.72F, holoCol, full);
+            EntityMeshHelper.emitBottomBox(pose, vc, 0.18F, 0.44F, 0.32F, 0.12F, 0.12F, 0.72F, holoCol, full);
         });
         poseStack.popPose();
     }
