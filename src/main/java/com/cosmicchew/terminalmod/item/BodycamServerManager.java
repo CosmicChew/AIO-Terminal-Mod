@@ -114,11 +114,50 @@ public final class BodycamServerManager {
     }
 
     /**
+     * Prunes any invalid or legacy non-squad entries (e.g. vanilla/modded passive or hostile mobs,
+     * self-UUIDs, or unsupported kinds) from a {@link BodycamLinkData} payload on the server.
+     */
+    public static BodycamLinkData pruneInvalidCardTargets(
+            @Nullable MinecraftServer server,
+            @Nullable ServerPlayer viewer,
+            BodycamLinkData data
+    ) {
+        if (data == null || data.targets().isEmpty()) return data != null ? data : BodycamLinkData.EMPTY;
+        List<BodycamLinkData.TargetEntry> valid = new ArrayList<>(data.targets().size());
+        boolean changed = false;
+        for (BodycamLinkData.TargetEntry entry : data.targets()) {
+            if (entry == null || entry.entityUuid() == null
+                    || !NetworkSecurityHelper.isValidSquadLinkKind(entry.entityKind())) {
+                changed = true;
+                continue;
+            }
+            if (viewer != null && entry.entityUuid().equals(viewer.getUUID())) {
+                changed = true;
+                continue;
+            }
+            if (server != null) {
+                LivingEntity live = findLivingTarget(server, entry.entityUuid());
+                if (live != null) {
+                    if (!NetworkSecurityHelper.isValidSquadLinkEntityType(live)) {
+                        changed = true;
+                        continue;
+                    }
+                    if (viewer != null && !NetworkSecurityHelper.canStreamBodycamTarget(viewer, live)) {
+                        changed = true;
+                        continue;
+                    }
+                }
+            }
+            valid.add(entry);
+        }
+        return changed ? data.withFilteredTargets(valid) : data;
+    }
+
+    /**
      * Builds the unified, deduplicated, authorized channel roster for a player in deterministic order:
      * 1) Squad-Linked Players (from Squad Link Cards)
      * 2) Owned/Allied Active AIO Mek Followers
      * 3) Owned/Allied Active Scout / Security Drones
-     * 4) Any other card-linked authorized entities
      */
     public static List<DiscoveredChannel> discoverChannels(
             ServerPlayer viewer,
@@ -132,15 +171,19 @@ public final class BodycamServerManager {
         Map<UUID, DiscoveredChannel> players = new LinkedHashMap<>();
         Map<UUID, DiscoveredChannel> meks = new LinkedHashMap<>();
         Map<UUID, DiscoveredChannel> drones = new LinkedHashMap<>();
-        Map<UUID, DiscoveredChannel> others = new LinkedHashMap<>();
 
-        // 1. Card-linked targets (Squad Link Cards)
+        // 1. Card-linked targets (Squad Link Cards — strictly validated against squad whitelist)
         if (cardTargets != null) {
             for (BodycamLinkData.TargetEntry entry : cardTargets) {
                 if (entry == null || entry.entityUuid() == null) continue;
+                if (entry.entityUuid().equals(viewer.getUUID())) continue;
+                if (!NetworkSecurityHelper.isValidSquadLinkKind(entry.entityKind())) continue;
+
                 LivingEntity live = findLivingTarget(server, entry.entityUuid());
-                if (live != null && !NetworkSecurityHelper.canStreamBodycamTarget(viewer, live)) {
-                    continue;
+                if (live != null) {
+                    if (!NetworkSecurityHelper.canStreamBodycamTarget(viewer, live)) {
+                        continue;
+                    }
                 }
                 String kind = live != null ? classifySourceKind(live)
                         : normalizeKind(entry.entityKind());
@@ -150,7 +193,7 @@ public final class BodycamServerManager {
                     case "PLAYER" -> players.putIfAbsent(entry.entityUuid(), ch);
                     case "MEK" -> meks.putIfAbsent(entry.entityUuid(), ch);
                     case "DRONE" -> drones.putIfAbsent(entry.entityUuid(), ch);
-                    default -> others.putIfAbsent(entry.entityUuid(), ch);
+                    default -> {} // Reject any non-squad entity kind
                 }
             }
         }
@@ -175,11 +218,10 @@ public final class BodycamServerManager {
             }
         }
 
-        List<DiscoveredChannel> combined = new ArrayList<>(players.size() + meks.size() + drones.size() + others.size());
+        List<DiscoveredChannel> combined = new ArrayList<>(players.size() + meks.size() + drones.size());
         combined.addAll(players.values());
         combined.addAll(meks.values());
         combined.addAll(drones.values());
-        combined.addAll(others.values());
         return combined;
     }
 
@@ -213,7 +255,11 @@ public final class BodycamServerManager {
             return;
         }
 
-        BodycamLinkData linkData = AioMekArmorItem.getBodycamLinkData(helmet);
+        BodycamLinkData rawLinkData = AioMekArmorItem.getBodycamLinkData(helmet);
+        BodycamLinkData linkData = pruneInvalidCardTargets(player.level().getServer(), player, rawLinkData);
+        if (!linkData.equals(rawLinkData)) {
+            AioMekArmorItem.setBodycamLinkData(helmet, linkData);
+        }
         List<DiscoveredChannel> channels = discoverChannels(
                 player,
                 linkData.targets(),
@@ -427,7 +473,11 @@ public final class BodycamServerManager {
         }
 
         MekSuitUpgradeData upgrades = AioMekArmorItem.getUpgradeData(helmet);
-        BodycamLinkData linkData = AioMekArmorItem.getBodycamLinkData(helmet);
+        BodycamLinkData rawLinkData = AioMekArmorItem.getBodycamLinkData(helmet);
+        BodycamLinkData linkData = pruneInvalidCardTargets(player.level().getServer(), player, rawLinkData);
+        if (!linkData.equals(rawLinkData)) {
+            AioMekArmorItem.setBodycamLinkData(helmet, linkData);
+        }
         boolean wantsStream = linkData.feedActive();
 
         if (!wantsStream && !hadSession) {

@@ -1,6 +1,5 @@
 package com.cosmicchew.terminalmod.item;
 
-import com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity;
 import com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity;
 import com.cosmicchew.terminalmod.entity.MekFollowerEntity;
 import com.cosmicchew.terminalmod.init.ModDataComponents;
@@ -27,11 +26,11 @@ import java.util.function.Consumer;
 
 /**
  * Squad Link Card (Local RF or Cross-Dimensional Quantum Subspace) for the AIO Mek Suit Helmet
- * Tactical Bodycam module.
- * - Right-Click an allied Player, Mek Follower, Security Drone, Constructor Robot, or entity to bind it.
- * - Shift-Right-Click air to auto-link nearby owned Mek Followers, Security Drones, and Constructor Robots.
+ * Tactical Bodycam module and AIO Tactical Table.
+ * - Right-Click an allied Player, owned/allied AIO Mek Follower, or owned/allied Scout Drone to bind it.
+ * - Shift-Right-Click air to auto-link nearby owned/allied AIO Mek Followers and Scout Drones.
  * - Shift-Right-Click while looking straight down to clear linked channels.
- * - Install into the Helmet's Squad Link Bay (Slot 8) at the AIO Workbench.
+ * - Install into the Helmet's Squad Link Bay (Slot 8) at the AIO Workbench or into the AIO Tactical Table.
  */
 public class SquadLinkCardItem extends Item {
     private final boolean dimensional;
@@ -66,14 +65,25 @@ public class SquadLinkCardItem extends Item {
         if (entity instanceof Player) return "player";
         if (entity instanceof MekFollowerEntity) return "mek";
         if (entity instanceof AioSecurityDroneEntity) return "drone";
-        if (entity instanceof AioConstructorRobotEntity) return "robot";
-        return "entity";
+        return "invalid";
     }
 
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand hand) {
         if (player == null || target == null) return InteractionResult.PASS;
-        if (!player.level().isClientSide() && player instanceof ServerPlayer sp) {
+        // Client-side pre-check avoids misleading interaction swing on invalid mobs
+        if (player.level().isClientSide()) {
+            if (target == player || !NetworkSecurityHelper.isValidSquadLinkEntityType(target)) {
+                return InteractionResult.FAIL;
+            }
+            return InteractionResult.SUCCESS;
+        }
+        if (player instanceof ServerPlayer sp) {
+            if (target == sp || !NetworkSecurityHelper.isValidSquadLinkEntityType(target)) {
+                sp.sendOverlayMessage(Component.translatable("message.aioterminalmod.bodycam.invalid_target")
+                        .withStyle(ChatFormatting.RED));
+                return InteractionResult.FAIL;
+            }
             if (!NetworkSecurityHelper.canLinkBodycamTarget(sp, target)) {
                 sp.sendOverlayMessage(Component.translatable("message.aioterminalmod.bodycam.link_denied")
                         .withStyle(ChatFormatting.RED));
@@ -83,7 +93,7 @@ public class SquadLinkCardItem extends Item {
             if (!(held.getItem() instanceof SquadLinkCardItem)) {
                 return InteractionResult.PASS;
             }
-            BodycamLinkData current = getCardData(held);
+            BodycamLinkData current = BodycamServerManager.pruneInvalidCardTargets(sp.level().getServer(), sp, getCardData(held));
             String dim = target.level().dimension().identifier().toString();
             BodycamLinkData.TargetEntry entry = new BodycamLinkData.TargetEntry(
                     target.getUUID(),
@@ -109,7 +119,11 @@ public class SquadLinkCardItem extends Item {
             return InteractionResult.SUCCESS;
         }
 
-        BodycamLinkData current = getCardData(stack);
+        BodycamLinkData rawCurrent = getCardData(stack);
+        BodycamLinkData current = BodycamServerManager.pruneInvalidCardTargets(serverLevel.getServer(), sp, rawCurrent);
+        if (!current.equals(rawCurrent)) {
+            setCardData(stack, current);
+        }
         if (sp.isShiftKeyDown()) {
             // Looking straight down while sneaking clears the card
             if (sp.getXRot() > 70.0F) {
@@ -120,7 +134,7 @@ public class SquadLinkCardItem extends Item {
                 return InteractionResult.SUCCESS;
             }
 
-            // Shift-Right-Click air: auto-link nearby owned Mek Followers, Security Drones, and Constructor Robots
+            // Shift-Right-Click air: auto-link nearby owned/allied AIO Mek Followers and Scout Drones
             AABB box = sp.getBoundingBox().inflate(64.0);
             BodycamLinkData updated = current;
             int added = 0;
@@ -143,16 +157,6 @@ public class SquadLinkCardItem extends Item {
                 boolean already = updated.targets().stream().anyMatch(t -> t.entityUuid().equals(d.getUUID()));
                 updated = updated.withAddedOrUpdatedTarget(new BodycamLinkData.TargetEntry(
                         d.getUUID(), d.getDisplayName().getString(), "drone", dim));
-                if (!already) added++;
-            }
-
-            List<AioConstructorRobotEntity> bots = serverLevel.getEntitiesOfClass(AioConstructorRobotEntity.class, box,
-                    b -> b.isAlive() && NetworkSecurityHelper.canLinkBodycamTarget(sp, b));
-            for (AioConstructorRobotEntity b : bots) {
-                if (updated.targets().size() >= BodycamLinkData.MAX_TARGETS) break;
-                boolean already = updated.targets().stream().anyMatch(t -> t.entityUuid().equals(b.getUUID()));
-                updated = updated.withAddedOrUpdatedTarget(new BodycamLinkData.TargetEntry(
-                        b.getUUID(), b.getDisplayName().getString(), "robot", dim));
                 if (!already) added++;
             }
 
@@ -213,9 +217,9 @@ public class SquadLinkCardItem extends Item {
                     .withStyle(ChatFormatting.DARK_GRAY));
         }
 
-        tooltipAdder.accept(Component.literal("• Right-Click ally, Mek Follower, or Drone to bind").withStyle(ChatFormatting.GRAY));
-        tooltipAdder.accept(Component.literal("• Shift+Right-Click air to auto-link your nearby squad").withStyle(ChatFormatting.GRAY));
+        tooltipAdder.accept(Component.literal("• Right-Click allied Player, Mek Follower, or Scout Drone to bind").withStyle(ChatFormatting.GRAY));
+        tooltipAdder.accept(Component.literal("• Shift+Right-Click air to auto-link nearby Mek Followers & Scout Drones").withStyle(ChatFormatting.GRAY));
         tooltipAdder.accept(Component.literal("• Shift+Right-Click looking down to clear channels").withStyle(ChatFormatting.DARK_GRAY));
-        tooltipAdder.accept(Component.literal("• Dock in AIO Mek Suit Helmet at the AIO Workbench").withStyle(ChatFormatting.YELLOW));
+        tooltipAdder.accept(Component.literal("• Dock in AIO Mek Suit Helmet (Workbench) or AIO Tactical Table").withStyle(ChatFormatting.YELLOW));
     }
 }

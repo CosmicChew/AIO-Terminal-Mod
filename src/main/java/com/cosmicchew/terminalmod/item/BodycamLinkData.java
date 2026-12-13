@@ -200,6 +200,12 @@ public record BodycamLinkData(
         return new BodycamLinkData(cardInstalled, dimensional, List.of(), 0, visionMode, zoomLevel, false, calloutsEnabled, motionArmedUuids);
     }
 
+    public BodycamLinkData withFilteredTargets(List<TargetEntry> filtered) {
+        List<TargetEntry> safe = filtered != null ? filtered : List.of();
+        int nextIdx = safe.isEmpty() ? 0 : Mth.clamp(activeIndex, 0, safe.size() - 1);
+        return new BodycamLinkData(cardInstalled, dimensional, safe, nextIdx, visionMode, zoomLevel, feedActive, calloutsEnabled, motionArmedUuids);
+    }
+
     public BodycamLinkData withActiveIndex(int index) {
         return new BodycamLinkData(cardInstalled, dimensional, targets, Math.max(0, index), visionMode, zoomLevel, feedActive, calloutsEnabled, motionArmedUuids);
     }

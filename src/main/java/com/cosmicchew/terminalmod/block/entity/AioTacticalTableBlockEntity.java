@@ -263,12 +263,20 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
     }
 
     private List<BodycamLinkData.TargetEntry> collectCardTargets() {
+        MinecraftServer server = (level instanceof ServerLevel sl) ? sl.getServer() : null;
         List<BodycamLinkData.TargetEntry> list = new ArrayList<>();
         for (int s = SLOT_CARD_0; s <= SLOT_CARD_3; s++) {
             ItemStack st = inventory.getItem(s);
             if (st.getItem() instanceof SquadLinkCardItem) {
-                BodycamLinkData data = SquadLinkCardItem.getCardData(st);
-                list.addAll(data.targets());
+                BodycamLinkData raw = SquadLinkCardItem.getCardData(st);
+                // Strip only invalid/legacy non-squad entity types from the shared card;
+                // per-viewer ownership/team checks run in discoverChannels(viewer, ...).
+                BodycamLinkData pruned = BodycamServerManager.pruneInvalidCardTargets(server, null, raw);
+                if (!pruned.equals(raw)) {
+                    SquadLinkCardItem.setCardData(st, pruned);
+                    setChanged();
+                }
+                list.addAll(pruned.targets());
             }
         }
         return list;
