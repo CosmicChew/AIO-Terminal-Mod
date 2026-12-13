@@ -440,7 +440,19 @@ public class AioWorkbenchMenu extends AbstractContainerMenu {
                 BodycamLinkData cardData = SquadLinkCardItem.getCardData(slotStack);
                 next = cardData.asInstalledOnHelmet(cardItem.isDimensional());
             } else {
-                next = BodycamLinkData.EMPTY;
+                // Removing the Squad Link Card clears card-linked targets while preserving
+                // the wearer's vision/zoom/callout/motion-arm preferences for owned bots.
+                next = new BodycamLinkData(
+                        false,
+                        false,
+                        List.of(),
+                        0,
+                        current.visionMode(),
+                        current.zoomLevel(),
+                        false,
+                        current.calloutsEnabled(),
+                        current.motionArmedUuids()
+                );
             }
             if (!current.equals(next)) {
                 AioMekArmorItem.setBodycamLinkData(suit, next);

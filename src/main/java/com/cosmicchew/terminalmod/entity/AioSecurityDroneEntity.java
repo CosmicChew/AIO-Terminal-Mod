@@ -765,12 +765,17 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         if (pilot == null || activePilotUuid == null || !activePilotUuid.equals(pilot.getUUID())) {
             return false;
         }
+        float safeFwd = Float.isFinite(forward) ? forward : 0.0F;
+        float safeStrafe = Float.isFinite(strafe) ? strafe : 0.0F;
+        float safeVert = Float.isFinite(vertical) ? vertical : 0.0F;
+        float safeYaw = Float.isFinite(yawDelta) ? yawDelta : 0.0F;
+        float safePitch = Float.isFinite(pitchDelta) ? pitchDelta : 0.0F;
         this.lastPilotInputTick = level().getGameTime();
-        this.pilotForward = Mth.clamp(forward, -1.0F, 1.0F);
-        this.pilotStrafe = Mth.clamp(strafe, -1.0F, 1.0F);
-        this.pilotVertical = Mth.clamp(vertical, -1.0F, 1.0F);
-        this.pilotYawDelta = Mth.clamp(this.pilotYawDelta + Mth.clamp(yawDelta, -25.0F, 25.0F), -45.0F, 45.0F);
-        this.pilotPitchDelta = Mth.clamp(this.pilotPitchDelta + Mth.clamp(pitchDelta, -20.0F, 20.0F), -35.0F, 35.0F);
+        this.pilotForward = Mth.clamp(safeFwd, -1.0F, 1.0F);
+        this.pilotStrafe = Mth.clamp(safeStrafe, -1.0F, 1.0F);
+        this.pilotVertical = Mth.clamp(safeVert, -1.0F, 1.0F);
+        this.pilotYawDelta = Mth.clamp(this.pilotYawDelta + Mth.clamp(safeYaw, -25.0F, 25.0F), -45.0F, 45.0F);
+        this.pilotPitchDelta = Mth.clamp(this.pilotPitchDelta + Mth.clamp(safePitch, -20.0F, 20.0F), -35.0F, 35.0F);
         return true;
     }
 
@@ -782,13 +787,24 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         }
         var server = serverLevel.getServer();
         ServerPlayer pilot = server != null ? server.getPlayerList().getPlayer(activePilotUuid) : null;
-        if (pilot == null || !pilot.isAlive() || !(pilot.containerMenu instanceof com.cosmicchew.terminalmod.menu.AioTacticalTableMenu)) {
+        if (pilot == null || !pilot.isAlive()
+                || !(pilot.containerMenu instanceof com.cosmicchew.terminalmod.menu.AioTacticalTableMenu tableMenu)) {
             releaseRemotePilot();
             return false;
         }
-        if (activePilotTablePos != null && pilot.distanceToSqr(Vec3.atCenterOf(activePilotTablePos)) > 100.0) {
-            releaseRemotePilot();
-            return false;
+        if (activePilotTablePos != null) {
+            if (!activePilotTablePos.equals(tableMenu.getTablePos())
+                    || pilot.distanceToSqr(Vec3.atCenterOf(activePilotTablePos)) > 100.0) {
+                releaseRemotePilot();
+                return false;
+            }
+            if (!(pilot.level().getBlockEntity(activePilotTablePos)
+                    instanceof com.cosmicchew.terminalmod.block.entity.AioTacticalTableBlockEntity table)
+                    || (table.getStoredEnergy() <= 0 && !pilot.getAbilities().instabuild)
+                    || !table.isDroneInPilotRange(this, now)) {
+                releaseRemotePilot();
+                return false;
+            }
         }
 
         getNavigation().stop();
@@ -815,6 +831,9 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         double vx = (fx * pilotForward + rx * pilotStrafe) * maxSpeed;
         double vz = (fz * pilotForward + rz * pilotStrafe) * maxSpeed;
         double vy = pilotVertical * (maxSpeed * 0.78);
+        if ((getY() <= serverLevel.getMinY() + 1 && vy < 0.0) || (getY() >= serverLevel.getMaxY() - 2 && vy > 0.0)) {
+            vy = 0.0;
+        }
 
         // Soft damping when inputs release
         pilotForward *= 0.65F;
@@ -824,6 +843,12 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         setDeltaMovement(vx, vy, vz);
         this.move(net.minecraft.world.entity.MoverType.SELF, getDeltaMovement());
         return true;
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        releaseRemotePilot();
+        super.remove(reason);
     }
 
     public List<BlockPos> getCustomWaypoints() {

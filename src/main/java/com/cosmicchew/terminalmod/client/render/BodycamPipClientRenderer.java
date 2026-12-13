@@ -93,6 +93,7 @@ public final class BodycamPipClientRenderer {
         lastRenderTimeMs = 0L;
         wasMotionAlertActive = false;
         releasePoolHandle();
+        com.cosmicchew.terminalmod.client.AioTacticalTableScreen.clearClientCache();
         PipRenderEngine.clearState();
         PipStreamPool.releaseAll();
     }

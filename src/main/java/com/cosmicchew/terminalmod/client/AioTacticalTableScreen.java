@@ -83,6 +83,12 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
         }
     }
 
+    public static void clearClientCache() {
+        latestSync = null;
+        wasAlertActive = false;
+        lastAlertChimeMs = 0L;
+    }
+
     public static void onSyncReceived(TacticalTableSyncPayload payload) {
         latestSync = payload;
         if (payload != null && payload.alertActive() && !wasAlertActive && ClientConfig.isBodycamMotionAlertSound()) {
@@ -112,22 +118,34 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
         releaseAllHandles();
     }
 
-    private void releaseAllHandles() {
+    private void releaseGridHandles() {
         for (int i = 0; i < 4; i++) {
             if (gridHandles[i] != null) {
                 PipStreamPool.release(gridHandles[i]);
                 gridHandles[i] = null;
             }
         }
+    }
+
+    private void releaseFocusHandle() {
         if (focusHandle != null) {
             PipStreamPool.release(focusHandle);
             focusHandle = null;
         }
+    }
+
+    private void releaseSnapshotHandle() {
         if (snapshotHandle != null) {
             PipStreamPool.release(snapshotHandle);
             snapshotHandle = null;
         }
         renderedSnapshotId = "";
+    }
+
+    private void releaseAllHandles() {
+        releaseGridHandles();
+        releaseFocusHandle();
+        releaseSnapshotHandle();
     }
 
     @Override
@@ -202,8 +220,20 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
             }
         }
 
+        // Release off-tab pooled DynamicTexture buffers immediately so VRAM is never held unnecessarily
+        if (activeTab != TAB_GRID) {
+            releaseGridHandles();
+        }
+        if (activeTab != TAB_FOCUS) {
+            releaseFocusHandle();
+        }
+        if (activeTab != TAB_SNAPSHOTS || !sync.driveInserted()) {
+            releaseSnapshotHandle();
+        }
+
         // Decode selected snapshot thumbnail if on Snapshots tab
         if (activeTab == TAB_SNAPSHOTS
+                && sync.driveInserted()
                 && !sync.selectedSnapshotId().isEmpty()
                 && sync.selectedSnapshotRgb565().length > 0
                 && !sync.selectedSnapshotId().equals(renderedSnapshotId)) {
@@ -228,9 +258,17 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
             int allowed = Math.min(ClientConfig.getBodycamMaxGridStreams(), sync.maxGridStreams());
             int tileW = 96;
             int tileH = 54;
-            for (int i = 0; i < Math.min(allowed, sync.gridStreams().size()); i++) {
+            for (int i = 0; i < 4; i++) {
+                boolean validTile = i < allowed && i < sync.gridStreams().size() && sync.gridStreams().get(i).active();
+                if (!validTile) {
+                    if (gridHandles[i] != null) {
+                        PipStreamPool.release(gridHandles[i]);
+                        gridHandles[i] = null;
+                    }
+                    gridResults[i] = PipRenderEngine.RenderResult.EMPTY;
+                    continue;
+                }
                 var f = sync.gridStreams().get(i);
-                if (!f.active()) continue;
                 if (gridHandles[i] == null) {
                     gridHandles[i] = PipStreamPool.acquire("tactical_grid_" + i, tileW, tileH);
                 } else {
@@ -271,6 +309,9 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
                     );
                     focusResult = PipRenderEngine.renderFeed(minecraft.level, spec, focusHandle, partialTick);
                 }
+            } else {
+                releaseFocusHandle();
+                focusResult = PipRenderEngine.RenderResult.EMPTY;
             }
         }
     }
@@ -466,17 +507,19 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
 
             if (piloting) {
                 g.fill(vx + 4, vy + vh - 14, vx + vw - 4, vy + vh - 3, 0xCC7C2D12);
-                g.centeredText(font, "[PILOT ACTIVE] WASD/SPACE/SHIFT + DRAG LOOK", vx + vw / 2, vy + vh - 12, 0xFFFDE68A);
+                String pilotHint = PipRenderEngine.truncateToWidth(minecraft, "[PILOT] WASD/SPC/SHFT + DRAG", vw - 12);
+                g.centeredText(font, pilotHint, vx + vw / 2, vy + vh - 12, 0xFFFDE68A);
             } else if (alert) {
                 g.fill(vx + 4, vy + vh - 14, vx + vw - 4, vy + vh - 3, 0xCC991B1B);
-                g.centeredText(font, "[MOTION DETECTED: " + foc.targetName() + "]", vx + vw / 2, vy + vh - 12, 0xFFFDE68A);
+                String alertTxt = PipRenderEngine.truncateToWidth(minecraft, "[MOTION DETECTED: " + foc.targetName() + "]", vw - 12);
+                g.centeredText(font, alertTxt, vx + vw / 2, vy + vh - 12, 0xFFFDE68A);
             } else if (foc.patrolMode() != AioSecurityDroneEntity.PATROL_ROUTE_NONE && foc.patrolTotal() > 0) {
                 String modeStr = switch (foc.patrolMode()) {
                     case AioSecurityDroneEntity.PATROL_ROUTE_LOITER -> "LOITER";
                     case AioSecurityDroneEntity.PATROL_ROUTE_LOOP -> "LOOP";
                     default -> "PING-PONG";
                 };
-                String badge = "[PATROL " + modeStr + ": W" + (foc.patrolIndex() + 1) + "/W" + foc.patrolTotal() + "]";
+                String badge = PipRenderEngine.truncateToWidth(minecraft, "[PATROL " + modeStr + ": W" + (foc.patrolIndex() + 1) + "/W" + foc.patrolTotal() + "]", vw - 12);
                 g.fill(vx + 4, vy + vh - 14, vx + 8 + font.width(badge), vy + vh - 3, 0xAA080E16);
                 g.text(font, badge, vx + 6, vy + vh - 12, 0xFF38BDF8, false);
             }
@@ -527,7 +570,8 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
             g.fill(vx, y + 141, vx + vw, y + 157, 0xFF0D1520);
             PipRenderEngine.drawOutline(g, vx, y + 141, vw, 16, 0xFF1E2D3D);
             if (wps.isEmpty()) {
-                g.text(font, "Waypoints: None (use +WP HERE / +WP AIM)", vx + 4, y + 145, 0xFF64748B, false);
+                String wpHint = PipRenderEngine.truncateToWidth(minecraft, "Waypoints: None (+WP HERE / +WP AIM)", vw - 8);
+                g.text(font, wpHint, vx + 4, y + 145, 0xFF64748B, false);
             } else {
                 int wx = vx + 4;
                 for (int i = 0; i < Math.min(wps.size(), 8); i++) {
@@ -613,11 +657,14 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
         }
         if (activeMeta != null) {
             String timeStr = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date(activeMeta.timestampMs()));
-            g.text(font, activeMeta.sourceName() + " (" + timeStr + ")", px + 5, py + 93, 0xFFE2E8F0, false);
+            String metaHeader = PipRenderEngine.truncateToWidth(minecraft, activeMeta.sourceName() + " (" + timeStr + ")", pw - 10);
+            g.text(font, metaHeader, px + 5, py + 93, 0xFFE2E8F0, false);
             String dimShort = activeMeta.dimension().contains(":") ? activeMeta.dimension().substring(activeMeta.dimension().indexOf(':') + 1) : activeMeta.dimension();
-            g.text(font, dimShort + " @ " + Mth.floor(activeMeta.x()) + "," + Mth.floor(activeMeta.y()) + "," + Mth.floor(activeMeta.z()),
-                    px + 5, py + 103, 0xFF7DD3FC, false);
-            g.text(font, "Targets: " + PipRenderEngine.truncateToWidth(minecraft, activeMeta.targetSummary(), pw - 60),
+            String metaCoord = PipRenderEngine.truncateToWidth(minecraft,
+                    dimShort + " @ " + Mth.floor(activeMeta.x()) + "," + Mth.floor(activeMeta.y()) + "," + Mth.floor(activeMeta.z()),
+                    pw - 10);
+            g.text(font, metaCoord, px + 5, py + 103, 0xFF7DD3FC, false);
+            g.text(font, "Targets: " + PipRenderEngine.truncateToWidth(minecraft, activeMeta.targetSummary(), pw - 62),
                     px + 5, py + 113, 0xFFF59E0B, false);
             drawActionButton(g, px + pw - 52, py + 117, 47, 13, "DELETE", 0xFF451218, 0xFFF87171);
         }
@@ -632,10 +679,10 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
             g.text(font, "Syncing...", x + 5, y + 18, 0xFF64748B, false);
             return;
         }
-        g.text(font, String.format(Locale.US, "FE: %,d / %,d", sync.storedEnergy(), sync.maxEnergy()), x + 5, y + 16, 0xFFFBBF24, false);
-        g.text(font, "Draw: " + sync.fePerTick() + " FE/t", x + 5, y + 26, 0xFF94A3B8, false);
-        g.text(font, "Channels: " + sync.discoveredChannels().size() + " (Grid " + sync.maxGridStreams() + ")", x + 5, y + 36, 0xFF38BDF8, false);
-        g.text(font, "Drive: " + (sync.driveInserted() ? ("OK (" + sync.snapshots().size() + "/" + sync.snapshotCapacity() + ")") : "NONE"),
+        g.text(font, PipRenderEngine.truncateToWidth(minecraft, String.format(Locale.US, "FE: %,d / %,d", sync.storedEnergy(), sync.maxEnergy()), w - 10), x + 5, y + 16, 0xFFFBBF24, false);
+        g.text(font, PipRenderEngine.truncateToWidth(minecraft, "Draw: " + sync.fePerTick() + " FE/t", w - 10), x + 5, y + 26, 0xFF94A3B8, false);
+        g.text(font, PipRenderEngine.truncateToWidth(minecraft, "Channels: " + sync.discoveredChannels().size() + " (Grid " + sync.maxGridStreams() + ")", w - 10), x + 5, y + 36, 0xFF38BDF8, false);
+        g.text(font, PipRenderEngine.truncateToWidth(minecraft, "Drive: " + (sync.driveInserted() ? ("OK (" + sync.snapshots().size() + "/" + sync.snapshotCapacity() + ")") : "NONE"), w - 10),
                 x + 5, y + 46, sync.driveInserted() ? 0xFF34D399 : 0xFF64748B, false);
         g.text(font, "Presets: " + sync.presetNames().size(), x + 5, y + 56, 0xFFCBD5E1, false);
         if (sync.alertActive()) {
@@ -660,6 +707,9 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
 
         // Header tabs
         if (inRect(mx, my, x + 114, y + 4, 54, 14)) {
+            if (activeTab == TAB_FOCUS && sync != null && sync.remotePilotOwnedByViewer()) {
+                sendAction(TacticalTableActionPayload.ACTION_TOGGLE_REMOTE_PILOT, 0, 0, sync.remotePilotDroneUuid(), "");
+            }
             activeTab = TAB_GRID;
             return true;
         }
@@ -668,6 +718,9 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
             return true;
         }
         if (inRect(mx, my, x + 224, y + 4, 68, 14)) {
+            if (activeTab == TAB_FOCUS && sync != null && sync.remotePilotOwnedByViewer()) {
+                sendAction(TacticalTableActionPayload.ACTION_TOGGLE_REMOTE_PILOT, 0, 0, sync.remotePilotDroneUuid(), "");
+            }
             activeTab = TAB_SNAPSHOTS;
             if (sync != null && !sync.snapshots().isEmpty() && renderedSnapshotId.isEmpty()) {
                 sendAction(TacticalTableActionPayload.ACTION_SNAPSHOT_SELECT, 0, 0, TacticalTableActionPayload.ZERO_UUID, sync.snapshots().get(0).id());
@@ -843,6 +896,21 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
             return true;
         }
         return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        TacticalTableSyncPayload sync = getCurrentSync();
+        if (activeTab == TAB_SNAPSHOTS && sync != null && sync.driveInserted() && sync.snapshots().size() > 6) {
+            int lx = this.leftPos + 36;
+            int ly = this.topPos + 24;
+            if (inRect(mouseX, mouseY, lx, ly, 148, 134)) {
+                int maxScroll = Math.max(0, sync.snapshots().size() - 6);
+                snapshotScroll = Mth.clamp(snapshotScroll + (scrollY > 0 ? -1 : 1), 0, maxScroll);
+                return true;
+            }
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override

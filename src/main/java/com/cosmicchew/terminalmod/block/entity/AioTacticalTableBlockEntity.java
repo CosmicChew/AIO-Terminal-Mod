@@ -85,6 +85,7 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
         final Map<UUID, Integer> zoomLevels = new ConcurrentHashMap<>();
         String selectedSnapshotId = "";
         boolean dirtySnapshotPixels = false;
+        int remoteSampleSlotCursor = 0;
     }
 
     private final SimpleContainer inventory = new SimpleContainer(INV_SIZE) {
@@ -160,6 +161,43 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
 
     public int getStoredEnergy() {
         return storedEnergy;
+    }
+
+    public boolean isDroneInPilotRange(AioSecurityDroneEntity drone, long gameTick) {
+        if (drone == null || !(level instanceof ServerLevel serverLevel)) return false;
+        var range = BodycamServerManager.checkRelayAndRange(
+                serverLevel, worldPosition, worldPositionToKey(), drone, hasDimensionalCardInstalled(), gameTick
+        );
+        return range.inRange();
+    }
+
+    private boolean hasOpenTableMenu(ServerPlayer player) {
+        return player != null
+                && player.containerMenu instanceof AioTacticalTableMenu menu
+                && menu.getTablePos().equals(worldPosition);
+    }
+
+    private static String sanitizeText(@Nullable String raw, int maxLen) {
+        if (raw == null || raw.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder(Math.min(raw.length(), maxLen));
+        for (int i = 0; i < raw.length() && sb.length() < maxLen; i++) {
+            char c = raw.charAt(i);
+            if (c >= 0x20 && c != 0x7F) {
+                sb.append(c);
+            }
+        }
+        return sb.toString().trim();
+    }
+
+    private static void ensureFocusedInGrid(ViewerState vs, @Nullable UUID targetUuid, int maxGrid) {
+        if (targetUuid == null || maxGrid <= 0) return;
+        int cap = Math.min(maxGrid, vs.gridBindings.length);
+        for (int i = 0; i < cap; i++) {
+            if (targetUuid.equals(vs.gridBindings[i])) {
+                return;
+            }
+        }
+        vs.gridBindings[cap - 1] = targetUuid;
     }
 
     public void setOwnerUuid(@Nullable UUID ownerUuid) {
@@ -342,6 +380,7 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
 
     public void handleClientAction(ServerPlayer player, TacticalTableActionPayload payload) {
         if (player == null || !(level instanceof ServerLevel serverLevel)) return;
+        if (!hasOpenTableMenu(player)) return;
         if (!canPlayerAccess(player) || player.distanceToSqr(Vec3.atCenterOf(worldPosition)) > 100.0) return;
         if (!PipBandwidthGovernor.allowC2SAction(player.getUUID())) return;
 
@@ -377,7 +416,11 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
                     releaseDronePilot(server, vs.remotePilotDroneUuid, player.getUUID());
                     vs.remotePilotDroneUuid = null;
                 }
-                vs.focusedUuid = isZero(target) ? null : target;
+                boolean authorized = !isZero(target) && channels.stream().anyMatch(c -> c.entityUuid().equals(target));
+                vs.focusedUuid = authorized ? target : null;
+                if (authorized) {
+                    ensureFocusedInGrid(vs, target, ServerConfig.getTacticalTableMaxGridStreams());
+                }
             }
             case TacticalTableActionPayload.ACTION_SET_VISION -> {
                 if (!isZero(payload.targetUuid())) {
@@ -397,7 +440,8 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
                 UUID target = payload.targetUuid();
                 if (!isZero(target)) {
                     if (!motionArmedChannels.remove(target)) {
-                        if (motionArmedChannels.size() < 16) {
+                        boolean authorized = channels.stream().anyMatch(c -> c.entityUuid().equals(target));
+                        if (authorized && motionArmedChannels.size() < 16) {
                             motionArmedChannels.add(target);
                         }
                     }
@@ -508,9 +552,10 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
                 AioSecurityDroneEntity drone = resolveAuthorizedDrone(server, player, payload.targetUuid());
                 ItemStack driveStack = inventory.getItem(SLOT_STORAGE_DRIVE);
                 if (drone != null && driveStack.getItem() instanceof ItemDiskDriveItem && !drone.getCustomWaypoints().isEmpty()) {
-                    String name = (payload.textParam() == null || payload.textParam().isBlank())
+                    String cleaned = sanitizeText(payload.textParam(), 32);
+                    String name = cleaned.isEmpty()
                             ? ("Route-" + (serverLevel.getGameTime() % 1000))
-                            : payload.textParam().trim();
+                            : cleaned;
                     SurveillanceSnapshotData cur = driveStack.getOrDefault(ModDataComponents.SURVEILLANCE_SNAPSHOTS.get(), SurveillanceSnapshotData.EMPTY);
                     SurveillanceSnapshotData updated = cur.withSavedPreset(new SurveillanceSnapshotData.PatrolPreset(
                             name, drone.getCustomPatrolMode(), drone.getCustomWaypoints()
@@ -560,7 +605,12 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
                 long now = serverLevel.getGameTime();
                 for (var ch : channels) {
                     if (BodycamServerManager.isChannelAlertActive(ch.entityUuid(), now)) {
+                        if (vs.remotePilotDroneUuid != null && !vs.remotePilotDroneUuid.equals(ch.entityUuid())) {
+                            releaseDronePilot(server, vs.remotePilotDroneUuid, player.getUUID());
+                            vs.remotePilotDroneUuid = null;
+                        }
                         vs.focusedUuid = ch.entityUuid();
+                        ensureFocusedInGrid(vs, ch.entityUuid(), ServerConfig.getTacticalTableMaxGridStreams());
                         break;
                     }
                 }
@@ -573,6 +623,7 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
 
     public void handlePilotInput(ServerPlayer player, TacticalTablePilotInputPayload payload) {
         if (player == null || !(level instanceof ServerLevel serverLevel)) return;
+        if (!hasOpenTableMenu(player)) return;
         if (!canPlayerAccess(player) || player.distanceToSqr(Vec3.atCenterOf(worldPosition)) > 100.0) return;
         if (!PipBandwidthGovernor.allowPilotInput(player.getUUID())) return;
         if (storedEnergy <= 0 && !player.getAbilities().instabuild) return;
@@ -583,12 +634,18 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
         }
         AioSecurityDroneEntity drone = resolveAuthorizedDrone(serverLevel.getServer(), player, payload.droneUuid());
         if (drone != null) {
-            drone.applyRemotePilotInput(player, payload.forward(), payload.strafe(), payload.vertical(), payload.yawDelta(), payload.pitchDelta());
+            float fwd = Float.isFinite(payload.forward()) ? payload.forward() : 0.0F;
+            float str = Float.isFinite(payload.strafe()) ? payload.strafe() : 0.0F;
+            float vert = Float.isFinite(payload.vertical()) ? payload.vertical() : 0.0F;
+            float yawD = Float.isFinite(payload.yawDelta()) ? payload.yawDelta() : 0.0F;
+            float pitchD = Float.isFinite(payload.pitchDelta()) ? payload.pitchDelta() : 0.0F;
+            drone.applyRemotePilotInput(player, fwd, str, vert, yawD, pitchD);
         }
     }
 
     public void handleSnapshotCapture(ServerPlayer player, TacticalTableSnapshotCapturePayload payload) {
         if (player == null || !(level instanceof ServerLevel serverLevel)) return;
+        if (!hasOpenTableMenu(player)) return;
         if (!canPlayerAccess(player) || player.distanceToSqr(Vec3.atCenterOf(worldPosition)) > 100.0) return;
         if (!PipBandwidthGovernor.allowSnapshotCapture(player.getUUID())) return;
 
@@ -605,6 +662,26 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
             return;
         }
 
+        LivingEntity target = BodycamServerManager.findLivingTarget(serverLevel.getServer(), payload.targetUuid());
+        if (target == null || !target.isAlive() || !NetworkSecurityHelper.canStreamBodycamTarget(player, target)) {
+            return;
+        }
+        var range = BodycamServerManager.checkRelayAndRange(
+                serverLevel, worldPosition, worldPositionToKey(), target, hasDimensionalCardInstalled(), serverLevel.getGameTime()
+        );
+        if (!range.inRange()) {
+            player.sendOverlayMessage(Component.literal("Snapshot failed: target out of signal range.").withStyle(ChatFormatting.RED));
+            return;
+        }
+
+        int w = Mth.clamp(payload.width(), 8, SurveillanceSnapshotData.SNAPSHOT_WIDTH);
+        int h = Mth.clamp(payload.height(), 8, SurveillanceSnapshotData.SNAPSHOT_HEIGHT);
+        byte[] raw = payload.rgb565Bytes();
+        int expectedBytes = w * h * 2;
+        if (raw == null || raw.length != expectedBytes || raw.length > SurveillanceSnapshotData.MAX_SNAPSHOT_BYTES) {
+            return;
+        }
+
         int feCost = ServerConfig.getTacticalTableSnapshotFeCost();
         if (!player.getAbilities().instabuild && feCost > 0) {
             if (storedEnergy < feCost) {
@@ -612,18 +689,6 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
                 return;
             }
             storedEnergy = Math.max(0, storedEnergy - feCost);
-        }
-
-        LivingEntity target = BodycamServerManager.findLivingTarget(serverLevel.getServer(), payload.targetUuid());
-        if (target == null || !NetworkSecurityHelper.canStreamBodycamTarget(player, target)) {
-            return;
-        }
-
-        int w = Mth.clamp(payload.width(), 8, SurveillanceSnapshotData.SNAPSHOT_WIDTH);
-        int h = Mth.clamp(payload.height(), 8, SurveillanceSnapshotData.SNAPSHOT_HEIGHT);
-        byte[] raw = payload.rgb565Bytes();
-        if (raw == null || raw.length == 0 || raw.length > SurveillanceSnapshotData.MAX_SNAPSHOT_BYTES) {
-            return;
         }
 
         String snapId = Long.toHexString(System.currentTimeMillis() ^ target.getUUID().getLeastSignificantBits());
@@ -636,7 +701,7 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
                 BodycamServerManager.classifySourceKind(target),
                 target.getDisplayName().getString(),
                 Mth.clamp(payload.visionMode(), 0, BodycamVisionMode.values().length - 1),
-                payload.targetSummary() != null ? payload.targetSummary() : "",
+                sanitizeText(payload.targetSummary(), 96),
                 w, h,
                 SurveillanceSnapshotData.SnapshotEntry.encodeRgb565(raw)
         );
@@ -759,6 +824,9 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
         // Build up to maxGrid active stream frames
         boolean hasPower = storedEnergy > 0 || viewer.getAbilities().instabuild;
         int clientChunkRadiusBlocks = Math.max(48, server.getPlayerList().getViewDistance() * 14);
+        boolean remoteBudgetGranted = forceRemote || PipBandwidthGovernor.allowRemoteFrameSample(viewer.getUUID(), gameTick);
+        int remoteTargetSlot = Math.floorMod(vs.remoteSampleSlotCursor, Math.max(1, maxGrid));
+        boolean sampledRemoteThisSync = false;
         List<TacticalTableSyncPayload.GridStreamFrame> frames = new ArrayList<>(maxGrid);
 
         for (int s = 0; s < maxGrid; s++) {
@@ -794,12 +862,14 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
             int rw = 0;
             int rh = 0;
             int[] rpix = new int[0];
-            if (needRemote && (forceRemote || PipBandwidthGovernor.allowRemoteFrameSample(viewer.getUUID(), gameTick))) {
+            if (needRemote && remoteBudgetGranted && (forceRemote || (!sampledRemoteThisSync && s >= remoteTargetSlot))) {
                 rw = BodycamServerManager.REMOTE_FRAME_W;
                 rh = BodycamServerManager.REMOTE_FRAME_H;
                 rpix = BodycamServerManager.sampleRemoteServerFrame(
                         (ServerLevel) target.level(), target, BodycamVisionMode.fromOrdinal(vision), zoom
                 );
+                sampledRemoteThisSync = true;
+                vs.remoteSampleSlotCursor = (s + 1) % Math.max(1, maxGrid);
             }
 
             boolean piloted = target instanceof AioSecurityDroneEntity d && d.isRemotePiloted();
@@ -830,6 +900,9 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
                     piloted, pMode, pIdx, pTot,
                     rw, rh, rpix
             ));
+        }
+        if (remoteBudgetGranted && !sampledRemoteThisSync) {
+            vs.remoteSampleSlotCursor = 0;
         }
 
         // Focused drone waypoints & pilot state

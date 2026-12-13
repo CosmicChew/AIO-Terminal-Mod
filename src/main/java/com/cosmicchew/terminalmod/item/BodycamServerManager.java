@@ -216,7 +216,7 @@ public final class BodycamServerManager {
         BodycamLinkData linkData = AioMekArmorItem.getBodycamLinkData(helmet);
         List<DiscoveredChannel> channels = discoverChannels(
                 player,
-                linkData.cardInstalled() ? linkData.targets() : List.of(),
+                linkData.targets(),
                 linkData.cardInstalled() && linkData.dimensional()
         );
         if (channels.isEmpty()) {
@@ -353,14 +353,24 @@ public final class BodycamServerManager {
         BodycamLinkData linkData = AioMekArmorItem.getBodycamLinkData(helmet);
         MinecraftServer server = player.level().getServer();
         LivingEntity live = server != null ? findLivingTarget(server, targetUuid) : null;
-        if (live == null || !NetworkSecurityHelper.canStreamBodycamTarget(player, live)) {
+        if (live == null || !live.isAlive() || !NetworkSecurityHelper.canStreamBodycamTarget(player, live)) {
+            return false;
+        }
+        boolean helmetDimAllowed = linkData.cardInstalled() && linkData.dimensional();
+        RangeCheckResult range = checkRelayAndRange(
+                (ServerLevel) player.level(), player.blockPosition(), player.getUUID(),
+                live, helmetDimAllowed, player.level().getGameTime()
+        );
+        if (!range.inRange()) {
+            player.sendOverlayMessage(Component.literal("Cannot pin feed to Helmet HUD: " + range.failureReason())
+                    .withStyle(ChatFormatting.RED));
             return false;
         }
 
         List<DiscoveredChannel> channels = discoverChannels(
                 player,
-                linkData.cardInstalled() ? linkData.targets() : List.of(),
-                linkData.cardInstalled() && linkData.dimensional()
+                linkData.targets(),
+                helmetDimAllowed
         );
         int idx = -1;
         for (int i = 0; i < channels.size(); i++) {
@@ -379,7 +389,7 @@ public final class BodycamServerManager {
                     live.level().dimension().identifier().toString()
             );
             updated = updated.withAddedOrUpdatedTarget(entry);
-            channels = discoverChannels(player, updated.targets(), updated.dimensional());
+            channels = discoverChannels(player, updated.targets(), helmetDimAllowed);
             for (int i = 0; i < channels.size(); i++) {
                 if (channels.get(i).entityUuid().equals(targetUuid)) {
                     idx = i;
@@ -447,7 +457,7 @@ public final class BodycamServerManager {
 
         List<DiscoveredChannel> channels = discoverChannels(
                 player,
-                linkData.cardInstalled() ? linkData.targets() : List.of(),
+                linkData.targets(),
                 linkData.cardInstalled() && linkData.dimensional()
         );
         if (channels.isEmpty()) {

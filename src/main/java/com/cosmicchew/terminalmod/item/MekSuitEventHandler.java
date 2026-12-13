@@ -55,6 +55,7 @@ import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import java.util.ArrayList;
@@ -104,6 +105,18 @@ public final class MekSuitEventHandler {
         gameBus.addListener(MekSuitEventHandler::onBreakBlock);
         gameBus.addListener(MekSuitEventHandler::onLivingVisibility);
         gameBus.addListener(MekSuitEventHandler::onLivingChangeTarget);
+        gameBus.addListener(MekSuitEventHandler::onPlayerLoggedOut);
+        gameBus.addListener(MekSuitEventHandler::onServerStopping);
+    }
+
+    private static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() != null) {
+            BodycamServerManager.onPlayerLoggedOut(event.getEntity().getUUID());
+        }
+    }
+
+    private static void onServerStopping(ServerStoppingEvent event) {
+        BodycamServerManager.onServerStopping();
     }
 
     public static boolean isTrueInvisibilityActive(Player player) {
