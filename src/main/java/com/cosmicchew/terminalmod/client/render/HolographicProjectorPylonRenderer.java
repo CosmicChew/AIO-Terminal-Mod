@@ -2,11 +2,9 @@ package com.cosmicchew.terminalmod.client.render;
 
 import com.cosmicchew.terminalmod.block.HolographicProjectorPylonBlock;
 import com.cosmicchew.terminalmod.block.entity.HolographicProjectorPylonBlockEntity;
-import com.cosmicchew.terminalmod.init.ModBlocks;
 import com.cosmicchew.terminalmod.item.StructureBlueprintData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
-import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -92,39 +90,9 @@ public class HolographicProjectorPylonRenderer implements BlockEntityRenderer<Ho
         long ms = System.currentTimeMillis();
         if (state.mode == HolographicProjectorPylonBlockEntity.MODE_BLUEPRINT && state.blueprint != null) {
             renderBlueprintHologram(state, poseStack, collector, ms);
-            return;
         }
-
-        float bob = Mth.sin(ms * 0.004F) * 0.08F;
-        int alpha = 155 + Math.round(45.0F * Mth.sin(ms * 0.012F));
-        int holoCol = ARGB.color(alpha, 0, 229, 255);
-
-        BlockStateModel model = Minecraft.getInstance().getModelManager()
-                .getBlockStateModelSet().get(ModBlocks.TRANSFORMER_CASING.get().defaultBlockState());
-
-        poseStack.pushPose();
-        poseStack.translate(
-                0.5 + state.facing.getStepX() * state.range,
-                1.15 + bob,
-                0.5 + state.facing.getStepZ() * state.range
-        );
-
-        if (state.mode == HolographicProjectorPylonBlockEntity.MODE_TURRET) {
-            float rot = (ms % 7200L) * 0.05F;
-            poseStack.mulPose(Axis.YP.rotationDegrees(rot));
-            submitBox(poseStack, collector, model, 0.0F, 0.0F, 0.0F, 0.55F, 0.55F, 0.55F, holoCol);
-            submitBox(poseStack, collector, model, -0.18F, 0.45F, 0.28F, 0.12F, 0.12F, 0.70F, holoCol);
-            submitBox(poseStack, collector, model, 0.18F, 0.45F, 0.28F, 0.12F, 0.12F, 0.70F, holoCol);
-        } else {
-            submitBox(poseStack, collector, model, -0.14F, 0.0F, 0.0F, 0.22F, 0.68F, 0.22F, holoCol);
-            submitBox(poseStack, collector, model, 0.14F, 0.0F, 0.0F, 0.22F, 0.68F, 0.22F, holoCol);
-            submitBox(poseStack, collector, model, 0.0F, 0.68F, 0.0F, 0.50F, 0.68F, 0.26F, holoCol);
-            submitBox(poseStack, collector, model, -0.38F, 0.68F, 0.0F, 0.20F, 0.65F, 0.20F, holoCol);
-            submitBox(poseStack, collector, model, 0.38F, 0.68F, 0.0F, 0.20F, 0.65F, 0.20F, holoCol);
-            submitBox(poseStack, collector, model, 0.0F, 1.36F, 0.0F, 0.46F, 0.46F, 0.46F, holoCol);
-        }
-
-        poseStack.popPose();
+        // Player Decoy & Decoy Turret holograms are rendered directly on HologramDecoyEntity
+        // via HologramDecoyRenderer so they never suffer Pylon BE frustum culling or duplicate silhouettes.
     }
 
     private static void renderBlueprintHologram(PylonRenderState state, PoseStack poseStack, SubmitNodeCollector collector, long ms) {
@@ -195,29 +163,5 @@ public class HolographicProjectorPylonRenderer implements BlockEntityRenderer<Ho
                 localStack.popPose();
             }
         });
-    }
-
-    private static void submitBox(PoseStack poseStack, SubmitNodeCollector collector, BlockStateModel model,
-                                  float cx, float y0, float cz, float sx, float sy, float sz, int tint) {
-        poseStack.pushPose();
-        poseStack.translate(cx, y0, cz);
-        poseStack.scale(sx, sy, sz);
-        poseStack.translate(-0.5F, 0.0F, -0.5F);
-        RandomSource rand = RandomSource.create(47L);
-        List<BlockStateModelPart> parts = new ArrayList<>();
-        model.collectParts(rand, parts);
-        QuadInstance qi = new QuadInstance();
-        qi.setLightCoords(0x00F000F0);
-        qi.setOverlayCoords(OverlayTexture.NO_OVERLAY);
-        qi.setColor(tint);
-        collector.submitCustomGeometry(poseStack, Sheets.translucentItemSheet(), (pose, vc) -> {
-            for (BlockStateModelPart part : parts) {
-                for (Direction dir : Direction.values()) {
-                    for (BakedQuad quad : part.getQuads(dir)) vc.putBakedQuad(pose, quad, qi);
-                }
-                for (BakedQuad quad : part.getQuads(null)) vc.putBakedQuad(pose, quad, qi);
-            }
-        });
-        poseStack.popPose();
     }
 }

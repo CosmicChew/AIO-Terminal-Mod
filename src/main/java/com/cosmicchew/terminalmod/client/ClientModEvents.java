@@ -164,7 +164,7 @@ public class ClientModEvents {
         event.registerEntityRenderer(ModEntities.CARGO_POD.get(),
                 com.cosmicchew.terminalmod.client.render.CargoPodRenderer::new);
         event.registerEntityRenderer(ModEntities.HOLOGRAM_DECOY.get(),
-                net.minecraft.client.renderer.entity.NoopRenderer::new);
+                com.cosmicchew.terminalmod.client.render.HologramDecoyRenderer::new);
         event.registerEntityRenderer(ModEntities.AIO_SECURITY_DRONE.get(),
                 com.cosmicchew.terminalmod.client.render.AioSecurityDroneRenderer::new);
         event.registerEntityRenderer(ModEntities.AIO_DIMENSIONAL_RIFT.get(),

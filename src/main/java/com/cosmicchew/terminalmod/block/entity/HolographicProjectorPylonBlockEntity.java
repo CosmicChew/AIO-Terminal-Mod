@@ -76,6 +76,8 @@ public class HolographicProjectorPylonBlockEntity extends BlockEntity implements
     private long completionPulseUntil = 0L;
 
     @Nullable
+    private UUID ownerUuid = null;
+    @Nullable
     private UUID decoyUuid = null;
     @Nullable
     private StructureBlueprintData clientSyncedBlueprint = null;
@@ -185,6 +187,22 @@ public class HolographicProjectorPylonBlockEntity extends BlockEntity implements
     public long getCompletionPulseUntil() { return completionPulseUntil; }
 
     @Nullable
+    public UUID getOwnerUuid() { return ownerUuid; }
+
+    public void setOwnerUuid(@Nullable UUID ownerUuid) {
+        this.ownerUuid = ownerUuid;
+        setChanged();
+    }
+
+    public void discardDecoy(ServerLevel level) {
+        if (this.decoyUuid != null) {
+            Entity existing = level.getEntity(this.decoyUuid);
+            if (existing != null) existing.discard();
+            this.decoyUuid = null;
+        }
+    }
+
+    @Nullable
     public StructureBlueprintData getBlueprintData() {
         ItemStack st = blueprintInventory.getItem(0);
         if (!st.isEmpty()) {
@@ -262,11 +280,16 @@ public class HolographicProjectorPylonBlockEntity extends BlockEntity implements
         Direction facing = getBlockState().hasProperty(HolographicProjectorPylonBlock.FACING)
                 ? getBlockState().getValue(HolographicProjectorPylonBlock.FACING)
                 : Direction.NORTH;
-        return new Vec3(
-                worldPosition.getX() + 0.5 + facing.getStepX() * projectionRange,
-                worldPosition.getY() + 1.15,
-                worldPosition.getZ() + 0.5 + facing.getStepZ() * projectionRange
-        );
+        double tx = worldPosition.getX() + 0.5 + facing.getStepX() * projectionRange;
+        double tz = worldPosition.getZ() + 0.5 + facing.getStepZ() * projectionRange;
+        double ty = worldPosition.getY() + 0.12;
+        if (level != null) {
+            BlockPos footPos = BlockPos.containing(tx, worldPosition.getY(), tz);
+            if (!level.getBlockState(footPos).isAir() && !level.getBlockState(footPos).canBeReplaced()) {
+                ty = worldPosition.getY() + 1.12;
+            }
+        }
+        return new Vec3(tx, ty, tz);
     }
 
     public void setActive(boolean active) {
@@ -315,58 +338,58 @@ public class HolographicProjectorPylonBlockEntity extends BlockEntity implements
         boolean running = be.isActivePowered();
         if (state.getValue(HolographicProjectorPylonBlock.ACTIVE) != running) {
             serverLevel.setBlock(pos, state.setValue(HolographicProjectorPylonBlock.ACTIVE, running), 3);
+            be.syncState();
         }
 
-        if (!running) return;
+        if (!running) {
+            be.discardDecoy(serverLevel);
+            return;
+        }
         be.storedEnergy -= CONTINUOUS_DRAIN;
 
         if (be.decoyMode == MODE_BLUEPRINT) {
-            if (be.decoyUuid != null) {
-                Entity existing = serverLevel.getEntity(be.decoyUuid);
-                if (existing != null) existing.discard();
-                be.decoyUuid = null;
-            }
+            be.discardDecoy(serverLevel);
             be.setChanged();
             return;
         }
 
-        if (serverLevel.getGameTime() % 20 == 0) {
-            HologramDecoyEntity decoy = be.ensureDecoy(serverLevel);
-            if (decoy != null) {
-                Vec3 center = be.getProjectedWorldPos();
-                AABB box = new AABB(center.x - TAUNT_RADIUS, center.y - 12, center.z - TAUNT_RADIUS,
-                        center.x + TAUNT_RADIUS, center.y + 12, center.z + TAUNT_RADIUS);
-                List<Monster> mobs = serverLevel.getEntitiesOfClass(Monster.class, box);
-                boolean tauntedAny = false;
-                for (Monster mob : mobs) {
-                    if (mob.isAlive()) {
-                        if (mob.getTarget() != decoy) {
-                            mob.setTarget(decoy);
-                        }
-                        tauntedAny = true;
-                        Vec3 mobPos = mob.position().add(0, mob.getBbHeight() * 0.6, 0);
-                        Vec3 dir = mobPos.subtract(center);
-                        int steps = 5;
-                        for (int s = 1; s <= steps; s++) {
-                            double t = s / (double) steps;
-                            serverLevel.sendParticles(
-                                    new DustParticleOptions(0xFF00E5FF, 0.85F),
-                                    center.x + dir.x * t, center.y + dir.y * t, center.z + dir.z * t,
-                                    1, 0.04, 0.04, 0.04, 0.0
-                            );
-                        }
+        // Ensure the visible Hard-Light Decoy exists immediately once powered
+        HologramDecoyEntity decoy = be.ensureDecoy(serverLevel);
+
+        if (serverLevel.getGameTime() % 20 == 0 && decoy != null) {
+            Vec3 center = be.getProjectedWorldPos();
+            AABB box = new AABB(center.x - TAUNT_RADIUS, center.y - 12, center.z - TAUNT_RADIUS,
+                    center.x + TAUNT_RADIUS, center.y + 12, center.z + TAUNT_RADIUS);
+            List<Monster> mobs = serverLevel.getEntitiesOfClass(Monster.class, box);
+            boolean tauntedAny = false;
+            for (Monster mob : mobs) {
+                if (mob.isAlive()) {
+                    if (mob.getTarget() != decoy) {
+                        mob.setTarget(decoy);
+                    }
+                    tauntedAny = true;
+                    Vec3 mobPos = mob.position().add(0, mob.getBbHeight() * 0.6, 0);
+                    Vec3 dir = mobPos.subtract(center);
+                    int steps = 5;
+                    for (int s = 1; s <= steps; s++) {
+                        double t = s / (double) steps;
+                        serverLevel.sendParticles(
+                                new DustParticleOptions(0xFF00E5FF, 0.85F),
+                                center.x + dir.x * t, center.y + 0.9 + dir.y * t, center.z + dir.z * t,
+                                1, 0.04, 0.04, 0.04, 0.0
+                        );
                     }
                 }
-                int ringPts = tauntedAny ? 12 : 6;
-                double radius = tauntedAny ? 1.35 : 0.85;
-                for (int i = 0; i < ringPts; i++) {
-                    double ang = (Math.PI * 2.0 * i) / ringPts;
-                    serverLevel.sendParticles(
-                            new DustParticleOptions(tauntedAny ? 0xFFA855F7 : 0xFF00E5FF, 0.75F),
-                            center.x + Math.cos(ang) * radius, center.y + 0.15, center.z + Math.sin(ang) * radius,
-                            1, 0.0, 0.02, 0.0, 0.0
-                    );
-                }
+            }
+            int ringPts = tauntedAny ? 12 : 6;
+            double radius = tauntedAny ? 1.35 : 0.85;
+            for (int i = 0; i < ringPts; i++) {
+                double ang = (Math.PI * 2.0 * i) / ringPts;
+                serverLevel.sendParticles(
+                        new DustParticleOptions(tauntedAny ? 0xFFA855F7 : 0xFF00E5FF, 0.75F),
+                        center.x + Math.cos(ang) * radius, center.y + 0.15, center.z + Math.sin(ang) * radius,
+                        1, 0.0, 0.02, 0.0, 0.0
+                );
             }
         }
         be.setChanged();
@@ -377,13 +400,28 @@ public class HolographicProjectorPylonBlockEntity extends BlockEntity implements
         if (decoyUuid != null) {
             Entity existing = level.getEntity(decoyUuid);
             if (existing instanceof HologramDecoyEntity decoy && decoy.isAlive()) {
+                decoy.setDecoyMode(this.decoyMode);
+                if (this.ownerUuid != null) {
+                    decoy.setOwnerUuid(this.ownerUuid);
+                }
                 return decoy;
             }
         }
         HologramDecoyEntity decoy = new HologramDecoyEntity(ModEntities.HOLOGRAM_DECOY.get(), level);
         decoy.setPylonPos(worldPosition);
+        decoy.setDecoyMode(this.decoyMode);
+        if (this.ownerUuid != null) {
+            decoy.setOwnerUuid(this.ownerUuid);
+        }
+        Direction facing = getBlockState().hasProperty(HolographicProjectorPylonBlock.FACING)
+                ? getBlockState().getValue(HolographicProjectorPylonBlock.FACING)
+                : Direction.NORTH;
+        float yaw = facing.toYRot();
         Vec3 p = getProjectedWorldPos();
         decoy.setPos(p.x, p.y, p.z);
+        decoy.setYRot(yaw);
+        decoy.setYHeadRot(yaw);
+        decoy.yBodyRot = yaw;
         level.addFreshEntity(decoy);
         this.decoyUuid = decoy.getUUID();
         return decoy;
@@ -417,6 +455,9 @@ public class HolographicProjectorPylonBlockEntity extends BlockEntity implements
         output.putInt("OffsetZ", offsetZ);
         output.putBoolean("BroadcastRobots", broadcastToRobots);
         output.putLong("CompletionPulseUntil", completionPulseUntil);
+        if (ownerUuid != null) {
+            output.putString("OwnerUUID", ownerUuid.toString());
+        }
         ItemStack bpStack = blueprintInventory.getItem(0);
         if (!bpStack.isEmpty()) {
             output.store("BlueprintSlot", ItemStack.OPTIONAL_CODEC, bpStack);
@@ -436,6 +477,12 @@ public class HolographicProjectorPylonBlockEntity extends BlockEntity implements
         this.offsetZ = Mth.clamp(input.getIntOr("OffsetZ", 2), -16, 16);
         this.broadcastToRobots = input.getBooleanOr("BroadcastRobots", true);
         this.completionPulseUntil = input.getLongOr("CompletionPulseUntil", 0L);
+        String ownerStr = input.getStringOr("OwnerUUID", "");
+        if (!ownerStr.isEmpty()) {
+            try {
+                this.ownerUuid = UUID.fromString(ownerStr);
+            } catch (IllegalArgumentException ignored) {}
+        }
         input.read("BlueprintSlot", ItemStack.OPTIONAL_CODEC).ifPresent(st -> this.blueprintInventory.setItem(0, st));
     }
 
