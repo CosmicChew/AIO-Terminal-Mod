@@ -19,6 +19,9 @@ public record BodycamActionPayload(int action, int value) implements CustomPacke
     public static final int ACTION_CYCLE_CHANNEL = 1;
     public static final int ACTION_CYCLE_VISION = 2;
     public static final int ACTION_CYCLE_ZOOM = 3;
+    public static final int ACTION_JUMP_ALERT = 4;
+    public static final int ACTION_TOGGLE_MOTION_ARM = 5;
+    public static final int ACTION_TOGGLE_CALLOUTS = 6;
 
     public static final Type<BodycamActionPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(TerminalMod.MODID, "bodycam_action"));

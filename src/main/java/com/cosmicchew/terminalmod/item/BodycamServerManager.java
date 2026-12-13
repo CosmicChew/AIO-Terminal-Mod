@@ -4,6 +4,10 @@ import com.cosmicchew.terminalmod.block.entity.AioSpaceElevatorControllerBlockEn
 import com.cosmicchew.terminalmod.block.entity.HolographicProjectorPylonBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity;
 import com.cosmicchew.terminalmod.config.ServerConfig;
+import com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity;
+import com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity;
+import com.cosmicchew.terminalmod.entity.MekFollowerEntity;
+import com.cosmicchew.terminalmod.mobgrind.DynamicMobCatalog;
 import com.cosmicchew.terminalmod.network.BodycamActionPayload;
 import com.cosmicchew.terminalmod.network.BodycamFeedSyncPayload;
 import com.cosmicchew.terminalmod.network.PipBandwidthGovernor;
@@ -20,8 +24,11 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.equipment.ArmorType;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -29,25 +36,48 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Server-authoritative controller for AIO Mek Suit Helmet Tactical Bodycam feeds.
- * Validates equipped hardware, Squad Link Card bindings, NetworkSecurityHelper permissions,
- * range/relay/cross-dimensional rules, continuous FE upkeep, and PipBandwidthGovernor budgets.
+ * Server-authoritative surveillance hub for both the AIO Mek Suit Helmet Tactical Bodycam
+ * and the AIO Tactical Table multi-feed grid.
+ * Handles unified channel discovery (Squad-Linked Players -> AIO Mek Followers -> Scout Drones),
+ * range/relay/cross-dimensional checks, continuous FE upkeep, throttled server-side motion detection,
+ * and PipBandwidthGovernor budgets.
  */
 public final class BodycamServerManager {
-    private static final int RELAY_SCAN_RADIUS_CHUNKS = 3; // 48 blocks around viewer or target
+    private static final int RELAY_SCAN_RADIUS_CHUNKS = 3; // 48 blocks around viewer/table or target
     private static final int RELAY_CACHE_TICKS = 20;
-    private static final int REMOTE_FRAME_W = 24;
-    private static final int REMOTE_FRAME_H = 14;
+    public static final int REMOTE_FRAME_W = 24;
+    public static final int REMOTE_FRAME_H = 14;
+    private static final long MOTION_ALERT_BANNER_TICKS = 100L; // 5s active banner
+
+    public record DiscoveredChannel(
+            UUID entityUuid,
+            String sourceKind,
+            String displayName,
+            boolean dimensionalAllowed,
+            @Nullable LivingEntity liveEntity
+    ) {}
+
+    public record RangeCheckResult(
+            boolean inRange,
+            String failureReason,
+            boolean sameDimension,
+            boolean crossDimensionalLink,
+            float distance,
+            int signalStrength
+    ) {}
 
     private static final class RelayStatus {
         int localRelayCount = 0;
@@ -55,10 +85,112 @@ public final class BodycamServerManager {
         long lastScanTick = Long.MIN_VALUE;
     }
 
+    private static final class MotionChannelState {
+        long lastScanTick = Long.MIN_VALUE;
+        long lastAlertTriggeredTick = Long.MIN_VALUE;
+        long alertExpiresTick = Long.MIN_VALUE;
+        String lastThreatName = "";
+    }
+
+    private static final class PlayerAlertMemory {
+        @Nullable UUID lastAlertTargetUuid = null;
+        String lastAlertSourceName = "";
+        long alertExpiresTick = Long.MIN_VALUE;
+    }
+
     private static final Map<UUID, Boolean> ACTIVE_SESSIONS = new ConcurrentHashMap<>();
     private static final Map<UUID, RelayStatus> RELAY_CACHE = new ConcurrentHashMap<>();
+    private static final Map<UUID, MotionChannelState> MOTION_STATES = new ConcurrentHashMap<>();
+    private static final Map<UUID, PlayerAlertMemory> PLAYER_ALERTS = new ConcurrentHashMap<>();
 
     private BodycamServerManager() {}
+
+    public static String classifySourceKind(@Nullable LivingEntity entity) {
+        if (entity instanceof Player) return "PLAYER";
+        if (entity instanceof MekFollowerEntity) return "MEK";
+        if (entity instanceof AioSecurityDroneEntity) return "DRONE";
+        if (entity instanceof AioConstructorRobotEntity) return "ROBOT";
+        return "UNIT";
+    }
+
+    /**
+     * Builds the unified, deduplicated, authorized channel roster for a player in deterministic order:
+     * 1) Squad-Linked Players (from Squad Link Cards)
+     * 2) Owned/Allied Active AIO Mek Followers
+     * 3) Owned/Allied Active Scout / Security Drones
+     * 4) Any other card-linked authorized entities
+     */
+    public static List<DiscoveredChannel> discoverChannels(
+            ServerPlayer viewer,
+            List<BodycamLinkData.TargetEntry> cardTargets,
+            boolean hasDimensionalCard
+    ) {
+        if (viewer == null) return List.of();
+        MinecraftServer server = viewer.level().getServer();
+        if (server == null) return List.of();
+
+        Map<UUID, DiscoveredChannel> players = new LinkedHashMap<>();
+        Map<UUID, DiscoveredChannel> meks = new LinkedHashMap<>();
+        Map<UUID, DiscoveredChannel> drones = new LinkedHashMap<>();
+        Map<UUID, DiscoveredChannel> others = new LinkedHashMap<>();
+
+        // 1. Card-linked targets (Squad Link Cards)
+        if (cardTargets != null) {
+            for (BodycamLinkData.TargetEntry entry : cardTargets) {
+                if (entry == null || entry.entityUuid() == null) continue;
+                LivingEntity live = findLivingTarget(server, entry.entityUuid());
+                if (live != null && !NetworkSecurityHelper.canStreamBodycamTarget(viewer, live)) {
+                    continue;
+                }
+                String kind = live != null ? classifySourceKind(live)
+                        : normalizeKind(entry.entityKind());
+                String name = live != null ? live.getDisplayName().getString() : entry.displayName();
+                DiscoveredChannel ch = new DiscoveredChannel(entry.entityUuid(), kind, name, hasDimensionalCard, live);
+                switch (kind) {
+                    case "PLAYER" -> players.putIfAbsent(entry.entityUuid(), ch);
+                    case "MEK" -> meks.putIfAbsent(entry.entityUuid(), ch);
+                    case "DRONE" -> drones.putIfAbsent(entry.entityUuid(), ch);
+                    default -> others.putIfAbsent(entry.entityUuid(), ch);
+                }
+            }
+        }
+
+        // 2. Auto-discover owned & allied active AIO Mek Followers and Scout/Security Drones
+        for (ServerLevel sl : server.getAllLevels()) {
+            for (Entity e : sl.getAllEntities()) {
+                if (!e.isAlive() || e.isRemoved()) continue;
+                if (e instanceof MekFollowerEntity mek) {
+                    if (NetworkSecurityHelper.canStreamBodycamTarget(viewer, mek)) {
+                        meks.putIfAbsent(mek.getUUID(), new DiscoveredChannel(
+                                mek.getUUID(), "MEK", mek.getDisplayName().getString(), hasDimensionalCard, mek
+                        ));
+                    }
+                } else if (e instanceof AioSecurityDroneEntity drone) {
+                    if (drone.canAccess(viewer) || NetworkSecurityHelper.canStreamBodycamTarget(viewer, drone)) {
+                        drones.putIfAbsent(drone.getUUID(), new DiscoveredChannel(
+                                drone.getUUID(), "DRONE", drone.getDisplayName().getString(), hasDimensionalCard, drone
+                        ));
+                    }
+                }
+            }
+        }
+
+        List<DiscoveredChannel> combined = new ArrayList<>(players.size() + meks.size() + drones.size() + others.size());
+        combined.addAll(players.values());
+        combined.addAll(meks.values());
+        combined.addAll(drones.values());
+        combined.addAll(others.values());
+        return combined;
+    }
+
+    private static String normalizeKind(String raw) {
+        if (raw == null) return "UNIT";
+        String u = raw.toUpperCase(java.util.Locale.ROOT);
+        if (u.contains("PLAYER")) return "PLAYER";
+        if (u.contains("MEK")) return "MEK";
+        if (u.contains("DRONE")) return "DRONE";
+        return "UNIT";
+    }
 
     public static void handleClientAction(ServerPlayer player, BodycamActionPayload payload) {
         if (player == null || player.level().isClientSide()) return;
@@ -82,12 +214,13 @@ public final class BodycamServerManager {
         }
 
         BodycamLinkData linkData = AioMekArmorItem.getBodycamLinkData(helmet);
-        if (!linkData.cardInstalled()) {
-            shutOffFeed(player, "NO SQUAD LINK CARD", true);
-            return;
-        }
-        if (!linkData.hasTargets()) {
-            shutOffFeed(player, "NO LINKED TARGETS", true);
+        List<DiscoveredChannel> channels = discoverChannels(
+                player,
+                linkData.cardInstalled() ? linkData.targets() : List.of(),
+                linkData.cardInstalled() && linkData.dimensional()
+        );
+        if (channels.isEmpty()) {
+            shutOffFeed(player, "NO FEED SOURCES", true);
             return;
         }
 
@@ -106,12 +239,14 @@ public final class BodycamServerManager {
                             .withStyle(ChatFormatting.GRAY));
                 } else {
                     ACTIVE_SESSIONS.put(player.getUUID(), Boolean.TRUE);
-                    evaluateAndSync(player, helmet, updated, true);
+                    evaluateAndSync(player, helmet, updated, channels, true);
                 }
             }
             case BodycamActionPayload.ACTION_CYCLE_CHANNEL -> {
                 int delta = payload.value() < 0 ? -1 : 1;
-                BodycamLinkData updated = linkData.withCycledChannel(delta);
+                int n = channels.size();
+                int nextIdx = ((linkData.activeIndex() + delta) % n + n) % n;
+                BodycamLinkData updated = linkData.withActiveIndex(nextIdx);
                 if (!updated.feedActive()) {
                     if (!upgrades.isEnabled(MekSuitUpgrade.TACTICAL_BODYCAM)) {
                         AioMekArmorItem.setUpgradeData(helmet, upgrades.withEnabled(MekSuitUpgrade.TACTICAL_BODYCAM, true));
@@ -120,7 +255,7 @@ public final class BodycamServerManager {
                 }
                 AioMekArmorItem.setBodycamLinkData(helmet, updated);
                 ACTIVE_SESSIONS.put(player.getUUID(), Boolean.TRUE);
-                evaluateAndSync(player, helmet, updated, true);
+                evaluateAndSync(player, helmet, updated, channels, true);
             }
             case BodycamActionPayload.ACTION_CYCLE_VISION -> {
                 BodycamVisionMode next = payload.value() < 0
@@ -131,7 +266,7 @@ public final class BodycamServerManager {
                 player.sendOverlayMessage(Component.translatable("message.aioterminalmod.bodycam.vision_mode", next.getDisplayName())
                         .withStyle(next.getChatColor()));
                 if (updated.feedActive()) {
-                    evaluateAndSync(player, helmet, updated, true);
+                    evaluateAndSync(player, helmet, updated, channels, true);
                 }
             }
             case BodycamActionPayload.ACTION_CYCLE_ZOOM -> {
@@ -141,11 +276,128 @@ public final class BodycamServerManager {
                 player.sendOverlayMessage(Component.translatable("message.aioterminalmod.bodycam.zoom_level", nextZoom)
                         .withStyle(ChatFormatting.AQUA));
                 if (updated.feedActive()) {
-                    evaluateAndSync(player, helmet, updated, true);
+                    evaluateAndSync(player, helmet, updated, channels, true);
+                }
+            }
+            case BodycamActionPayload.ACTION_JUMP_ALERT -> {
+                PlayerAlertMemory mem = PLAYER_ALERTS.get(player.getUUID());
+                if (mem == null || mem.lastAlertTargetUuid == null) {
+                    player.sendOverlayMessage(Component.literal("No active motion alert to jump to.").withStyle(ChatFormatting.GRAY));
+                    return;
+                }
+                int foundIdx = -1;
+                for (int i = 0; i < channels.size(); i++) {
+                    if (channels.get(i).entityUuid().equals(mem.lastAlertTargetUuid)) {
+                        foundIdx = i;
+                        break;
+                    }
+                }
+                if (foundIdx < 0) {
+                    player.sendOverlayMessage(Component.literal("Alerted feed source is no longer available.").withStyle(ChatFormatting.RED));
+                    return;
+                }
+                if (!upgrades.isEnabled(MekSuitUpgrade.TACTICAL_BODYCAM)) {
+                    AioMekArmorItem.setUpgradeData(helmet, upgrades.withEnabled(MekSuitUpgrade.TACTICAL_BODYCAM, true));
+                }
+                BodycamLinkData updated = linkData.withActiveIndex(foundIdx).withFeedActive(true);
+                AioMekArmorItem.setBodycamLinkData(helmet, updated);
+                ACTIVE_SESSIONS.put(player.getUUID(), Boolean.TRUE);
+                player.sendOverlayMessage(Component.literal("Switched HUD to alerted feed: " + channels.get(foundIdx).displayName())
+                        .withStyle(ChatFormatting.GOLD));
+                evaluateAndSync(player, helmet, updated, channels, true);
+            }
+            case BodycamActionPayload.ACTION_TOGGLE_MOTION_ARM -> {
+                int idx = Mth.clamp(linkData.activeIndex(), 0, channels.size() - 1);
+                DiscoveredChannel activeCh = channels.get(idx);
+                BodycamLinkData updated = linkData.withToggledMotionArmed(activeCh.entityUuid());
+                AioMekArmorItem.setBodycamLinkData(helmet, updated);
+                boolean nowArmed = updated.isMotionArmed(activeCh.entityUuid());
+                player.sendOverlayMessage(Component.literal("Motion Alert [" + activeCh.displayName() + "]: " + (nowArmed ? "ARMED" : "DISARMED"))
+                        .withStyle(nowArmed ? ChatFormatting.GOLD : ChatFormatting.GRAY));
+                if (updated.feedActive()) {
+                    evaluateAndSync(player, helmet, updated, channels, true);
+                }
+            }
+            case BodycamActionPayload.ACTION_TOGGLE_CALLOUTS -> {
+                BodycamLinkData updated = linkData.withCalloutsEnabled(!linkData.calloutsEnabled());
+                AioMekArmorItem.setBodycamLinkData(helmet, updated);
+                player.sendOverlayMessage(Component.literal("Tactical Callouts: " + (updated.calloutsEnabled() ? "ON" : "OFF"))
+                        .withStyle(updated.calloutsEnabled() ? ChatFormatting.AQUA : ChatFormatting.GRAY));
+                if (updated.feedActive()) {
+                    evaluateAndSync(player, helmet, updated, channels, true);
                 }
             }
             default -> {}
         }
+    }
+
+    /**
+     * Server-validated action invoked by the AIO Tactical Table "[PIN TO HELMET]" button.
+     */
+    public static boolean pinFeedToHelmet(ServerPlayer player, UUID targetUuid, int visionMode, int zoomLevel) {
+        if (player == null || targetUuid == null || player.level().isClientSide()) return false;
+        ItemStack helmet = getEquippedMekHelmet(player);
+        if (helmet.isEmpty()) {
+            player.sendOverlayMessage(Component.literal("Equip an AIO Mek Suit Helmet with a Tactical Bodycam Chip to pin feeds.").withStyle(ChatFormatting.RED));
+            return false;
+        }
+        MekSuitUpgradeData upgrades = AioMekArmorItem.getUpgradeData(helmet);
+        if (!upgrades.isInstalled(MekSuitUpgrade.TACTICAL_BODYCAM)) {
+            player.sendOverlayMessage(Component.literal("Install a Tactical Bodycam Chip in your AIO Mek Suit Helmet first.").withStyle(ChatFormatting.RED));
+            return false;
+        }
+        if (!upgrades.isEnabled(MekSuitUpgrade.TACTICAL_BODYCAM)) {
+            AioMekArmorItem.setUpgradeData(helmet, upgrades.withEnabled(MekSuitUpgrade.TACTICAL_BODYCAM, true));
+        }
+
+        BodycamLinkData linkData = AioMekArmorItem.getBodycamLinkData(helmet);
+        MinecraftServer server = player.level().getServer();
+        LivingEntity live = server != null ? findLivingTarget(server, targetUuid) : null;
+        if (live == null || !NetworkSecurityHelper.canStreamBodycamTarget(player, live)) {
+            return false;
+        }
+
+        List<DiscoveredChannel> channels = discoverChannels(
+                player,
+                linkData.cardInstalled() ? linkData.targets() : List.of(),
+                linkData.cardInstalled() && linkData.dimensional()
+        );
+        int idx = -1;
+        for (int i = 0; i < channels.size(); i++) {
+            if (channels.get(i).entityUuid().equals(targetUuid)) {
+                idx = i;
+                break;
+            }
+        }
+        BodycamLinkData updated = linkData;
+        if (idx < 0) {
+            // Add to helmet targets so pinned Squad Link Card feeds from the Tactical Table remain routable
+            BodycamLinkData.TargetEntry entry = new BodycamLinkData.TargetEntry(
+                    targetUuid,
+                    live.getDisplayName().getString(),
+                    classifySourceKind(live),
+                    live.level().dimension().identifier().toString()
+            );
+            updated = updated.withAddedOrUpdatedTarget(entry);
+            channels = discoverChannels(player, updated.targets(), updated.dimensional());
+            for (int i = 0; i < channels.size(); i++) {
+                if (channels.get(i).entityUuid().equals(targetUuid)) {
+                    idx = i;
+                    break;
+                }
+            }
+        }
+        updated = updated
+                .withActiveIndex(Math.max(0, idx))
+                .withVisionMode(BodycamVisionMode.fromOrdinal(visionMode))
+                .withZoomLevel(zoomLevel)
+                .withFeedActive(true);
+        AioMekArmorItem.setBodycamLinkData(helmet, updated);
+        ACTIVE_SESSIONS.put(player.getUUID(), Boolean.TRUE);
+        evaluateAndSync(player, helmet, updated, channels, true);
+        player.sendOverlayMessage(Component.literal("Pinned feed to Mek Helmet HUD: " + live.getDisplayName().getString())
+                .withStyle(ChatFormatting.AQUA));
+        return true;
     }
 
     /**
@@ -169,6 +421,13 @@ public final class BodycamServerManager {
         boolean wantsStream = linkData.feedActive();
 
         if (!wantsStream && !hadSession) {
+            // Still scan armed motion channels quietly at throttled intervals if chip is enabled
+            if (ServerConfig.isBodycamEnabled()
+                    && upgrades.isInstalled(MekSuitUpgrade.TACTICAL_BODYCAM)
+                    && upgrades.isEnabled(MekSuitUpgrade.TACTICAL_BODYCAM)
+                    && !linkData.motionArmedUuids().isEmpty()) {
+                scanArmedHelmetChannels(player, linkData);
+            }
             return;
         }
 
@@ -180,31 +439,141 @@ public final class BodycamServerManager {
             shutOffFeed(player, "MODULE OFF", hadSession);
             return;
         }
-        if (!linkData.cardInstalled() || !linkData.hasTargets()) {
-            shutOffFeed(player, "NO LINK CARD", true);
-            return;
-        }
         if (!wantsStream) {
             ACTIVE_SESSIONS.remove(uuid);
             PacketDistributor.sendToPlayer(player, BodycamFeedSyncPayload.inactive(""));
             return;
         }
 
-        ACTIVE_SESSIONS.put(uuid, Boolean.TRUE);
-        evaluateAndSync(player, helmet, linkData, false);
-    }
-
-    private static void evaluateAndSync(ServerPlayer viewer, ItemStack helmet, BodycamLinkData linkData, boolean forceSync) {
-        BodycamLinkData.TargetEntry entry = linkData.getActiveTarget();
-        if (entry == null) {
-            shutOffFeed(viewer, "NO TARGET", true);
+        List<DiscoveredChannel> channels = discoverChannels(
+                player,
+                linkData.cardInstalled() ? linkData.targets() : List.of(),
+                linkData.cardInstalled() && linkData.dimensional()
+        );
+        if (channels.isEmpty()) {
+            shutOffFeed(player, "NO FEED SOURCES", true);
             return;
         }
 
+        ACTIVE_SESSIONS.put(uuid, Boolean.TRUE);
+        scanArmedHelmetChannels(player, linkData);
+        evaluateAndSync(player, helmet, linkData, channels, false);
+    }
+
+    private static void scanArmedHelmetChannels(ServerPlayer viewer, BodycamLinkData linkData) {
         MinecraftServer server = viewer.level().getServer();
         if (server == null) return;
+        long gameTick = viewer.level().getGameTime();
+        for (UUID armedUuid : linkData.motionArmedUuids()) {
+            LivingEntity target = findLivingTarget(server, armedUuid);
+            if (target == null || !target.isAlive() || !(target.level() instanceof ServerLevel targetLevel)) continue;
+            if (!NetworkSecurityHelper.canStreamBodycamTarget(viewer, target)) continue;
+            if (evaluateMotionDetection(viewer, target, targetLevel, gameTick)) {
+                recordPlayerAlert(viewer.getUUID(), armedUuid, target.getDisplayName().getString(), gameTick);
+            }
+        }
+    }
 
-        LivingEntity target = findLivingTarget(server, entry.entityUuid());
+    public static void recordPlayerAlert(UUID viewerUuid, UUID sourceUuid, String sourceName, long gameTick) {
+        if (viewerUuid == null || sourceUuid == null) return;
+        PlayerAlertMemory mem = PLAYER_ALERTS.computeIfAbsent(viewerUuid, k -> new PlayerAlertMemory());
+        mem.lastAlertTargetUuid = sourceUuid;
+        mem.lastAlertSourceName = sourceName != null ? sourceName : "CAM";
+        mem.alertExpiresTick = gameTick + MOTION_ALERT_BANNER_TICKS;
+    }
+
+    public static boolean isChannelAlertActive(UUID sourceUuid, long gameTick) {
+        if (sourceUuid == null) return false;
+        MotionChannelState st = MOTION_STATES.get(sourceUuid);
+        return st != null && gameTick <= st.alertExpiresTick;
+    }
+
+    /**
+     * Server-authoritative motion detection evaluation on a camera source (Player / Mek Follower / Scout Drone).
+     * Runs at throttled interval ({@code surveillanceMotionScanIntervalTicks}) with per-channel alert cooldown.
+     * Returns true when a fresh motion alert triggers or while the alert banner window is active.
+     */
+    public static boolean evaluateMotionDetection(ServerPlayer viewer, LivingEntity source, ServerLevel targetLevel, long gameTick) {
+        if (viewer == null || source == null || targetLevel == null || !source.isAlive()) return false;
+        MotionChannelState st = MOTION_STATES.computeIfAbsent(source.getUUID(), k -> new MotionChannelState());
+
+        int scanInterval = ServerConfig.getSurveillanceMotionScanIntervalTicks();
+        if ((gameTick - st.lastScanTick) < scanInterval) {
+            return gameTick <= st.alertExpiresTick;
+        }
+        st.lastScanTick = gameTick;
+
+        int cooldown = ServerConfig.getSurveillanceMotionAlertCooldownTicks();
+        if ((gameTick - st.lastAlertTriggeredTick) < cooldown) {
+            return gameTick <= st.alertExpiresTick;
+        }
+
+        int radius = ServerConfig.getSurveillanceMotionDetectRadius();
+        Vec3 camPos = computeCameraOrigin(source);
+        Vec3 camLook = Vec3.directionFromRotation(source.getXRot(), source.getYHeadRot()).normalize();
+        AABB scanBox = new AABB(camPos.x - radius, camPos.y - radius * 0.6, camPos.z - radius,
+                camPos.x + radius, camPos.y + radius * 0.6, camPos.z + radius);
+
+        List<LivingEntity> candidates = targetLevel.getEntitiesOfClass(LivingEntity.class, scanBox,
+                e -> e.isAlive() && !e.isSpectator() && e != source && isHostileOrUnalliedForSurveillance(viewer, source, e));
+
+        for (LivingEntity cand : candidates) {
+            Vec3 toCand = cand.getEyePosition().subtract(camPos);
+            double distSq = toCand.lengthSqr();
+            if (distSq > (double) radius * radius || distSq < 0.25) continue;
+
+            // Check forward detection cone (~120 deg FOV -> dot > 0.35) or close proximity (< 6m)
+            double dot = toCand.normalize().dot(camLook);
+            if (dot < 0.35 && distSq > 36.0) continue;
+
+            // Require actual movement or close threat presence
+            double speedSq = cand.getDeltaMovement().lengthSqr();
+            boolean moving = speedSq > 0.0004 || cand.walkAnimation.speed() > 0.05F || distSq < 64.0;
+            if (!moving) continue;
+
+            // Visual line-of-sight check
+            HitResult clip = targetLevel.clip(new ClipContext(
+                    camPos, cand.getEyePosition(), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, source
+            ));
+            if (clip.getType() != HitResult.Type.MISS) continue;
+
+            st.lastAlertTriggeredTick = gameTick;
+            st.alertExpiresTick = gameTick + MOTION_ALERT_BANNER_TICKS;
+            st.lastThreatName = cand.getDisplayName().getString();
+            return true;
+        }
+        return gameTick <= st.alertExpiresTick;
+    }
+
+    public static boolean isHostileOrUnalliedForSurveillance(ServerPlayer viewer, LivingEntity source, LivingEntity candidate) {
+        if (candidate == null || candidate == source || candidate == viewer) return false;
+        if (source instanceof AioSecurityDroneEntity drone && drone.isAlliedEntity(candidate)) return false;
+        if (candidate instanceof MekFollowerEntity mek && viewer.getUUID().equals(mek.getOwnerUUID())) return false;
+        if (candidate instanceof AioSecurityDroneEntity d && viewer.getUUID().equals(d.getOwnerUUID())) return false;
+        if (candidate instanceof AioConstructorRobotEntity bot && viewer.getUUID().equals(bot.getOwnerUUID())) return false;
+        if (candidate instanceof Player p) {
+            if (p.isCreative() || p.isSpectator()) return false;
+            return !NetworkSecurityHelper.canStreamBodycamTarget(viewer, p);
+        }
+        return candidate instanceof Monster || candidate instanceof Enemy || DynamicMobCatalog.isHostileMob(candidate);
+    }
+
+    private static void evaluateAndSync(
+            ServerPlayer viewer,
+            ItemStack helmet,
+            BodycamLinkData linkData,
+            List<DiscoveredChannel> channels,
+            boolean forceSync
+    ) {
+        int clampedIdx = Mth.clamp(linkData.activeIndex(), 0, channels.size() - 1);
+        DiscoveredChannel channel = channels.get(clampedIdx);
+        LivingEntity target = channel.liveEntity();
+        if (target == null || !target.isAlive() || target.isRemoved()) {
+            MinecraftServer server = viewer.level().getServer();
+            if (server != null) {
+                target = findLivingTarget(server, channel.entityUuid());
+            }
+        }
         if (target == null || !target.isAlive() || target.isRemoved()) {
             shutOffFeed(viewer, "TARGET OFFLINE", true);
             return;
@@ -217,37 +586,20 @@ public final class BodycamServerManager {
 
         ServerLevel viewerLevel = (ServerLevel) viewer.level();
         ServerLevel targetLevel = (ServerLevel) target.level();
-        boolean sameDim = viewerLevel.dimension().equals(targetLevel.dimension());
+        long gameTick = viewerLevel.getGameTime();
 
-        RelayStatus relay = getRelayStatus(viewer, target, viewerLevel.getGameTime());
-        float distance = sameDim ? (float) viewer.position().distanceTo(target.position()) : -1.0F;
-        int signalStrength;
-
-        if (!sameDim) {
-            boolean allowCross = ServerConfig.isBodycamAllowCrossDimensional()
-                    && (linkData.dimensional() || relay.hasSubspaceRelay);
-            if (!allowCross) {
-                shutOffFeed(viewer, "DIMENSIONAL LINK REQ", true);
-                return;
-            }
-            signalStrength = relay.hasSubspaceRelay ? 96 : 82;
-        } else {
-            int baseRange = ServerConfig.getBodycamLocalRange();
-            int relayBonus = relay.localRelayCount * ServerConfig.getBodycamRelayRangeBonus();
-            int maxRange = linkData.dimensional()
-                    ? Math.max(baseRange + relayBonus, 2048)
-                    : (baseRange + relayBonus);
-            if (distance > maxRange) {
-                shutOffFeed(viewer, "OUT OF RANGE", true);
-                return;
-            }
-            float ratio = maxRange > 0 ? Mth.clamp(1.0F - (distance / (float) maxRange) * 0.78F, 0.20F, 1.0F) : 1.0F;
-            signalStrength = Math.round(ratio * 100.0F);
+        RangeCheckResult range = checkRelayAndRange(
+                viewerLevel, viewer.blockPosition(), viewer.getUUID(),
+                target, channel.dimensionalAllowed(), gameTick
+        );
+        if (!range.inRange()) {
+            shutOffFeed(viewer, range.failureReason(), true);
+            return;
         }
 
         // Continuous server-authoritative FE upkeep drain
         int baseFe = ServerConfig.getBodycamFePerTick();
-        int fePerTick = sameDim
+        int fePerTick = range.sameDimension()
                 ? baseFe
                 : (int) Math.round(baseFe * ServerConfig.getBodycamCrossDimFeMultiplier());
         if (!viewer.getAbilities().instabuild && fePerTick > 0) {
@@ -262,14 +614,13 @@ public final class BodycamServerManager {
             }
         }
 
-        long gameTick = viewerLevel.getGameTime();
         if (!PipBandwidthGovernor.allowS2CTelemetry(viewer.getUUID(), gameTick, forceSync)) {
             return;
         }
 
-        // Determine whether client likely has the target's chunks loaded
+        MinecraftServer server = viewerLevel.getServer();
         int clientChunkRadiusBlocks = Math.max(48, server.getPlayerList().getViewDistance() * 14);
-        boolean needRemoteSample = !sameDim || distance > clientChunkRadiusBlocks;
+        boolean needRemoteSample = !range.sameDimension() || range.distance() > clientChunkRadiusBlocks;
         int remoteW = 0;
         int remoteH = 0;
         int[] remotePixels = new int[0];
@@ -279,11 +630,32 @@ public final class BodycamServerManager {
             remotePixels = sampleRemoteServerFrame(targetLevel, target, linkData.getVisionModeEnum(), linkData.zoomLevel());
         }
 
-        int entityIdForClient = sameDim ? target.getId() : -1;
+        boolean armed = linkData.isMotionArmed(target.getUUID());
+        PlayerAlertMemory alertMem = PLAYER_ALERTS.get(viewer.getUUID());
+        boolean alertActive = isChannelAlertActive(target.getUUID(), gameTick)
+                || (alertMem != null && gameTick <= alertMem.alertExpiresTick);
+        String alertSource = isChannelAlertActive(target.getUUID(), gameTick)
+                ? target.getDisplayName().getString()
+                : (alertMem != null && gameTick <= alertMem.alertExpiresTick ? alertMem.lastAlertSourceName : "");
+
+        int patrolMode = 0;
+        int patrolIndex = 0;
+        int patrolTotal = 0;
+        List<BlockPos> droneWps = List.of();
+        if (target instanceof AioSecurityDroneEntity drone) {
+            patrolMode = drone.getCustomPatrolMode();
+            patrolIndex = drone.getCustomWaypointIndex();
+            droneWps = drone.getCustomWaypoints();
+            patrolTotal = droneWps.size();
+        }
+
+        int entityIdForClient = range.sameDimension() ? target.getId() : -1;
         BodycamFeedSyncPayload sync = new BodycamFeedSyncPayload(
                 true,
                 "",
                 entityIdForClient,
+                target.getUUID(),
+                channel.sourceKind(),
                 target.getDisplayName().getString(),
                 targetLevel.dimension().identifier().toString(),
                 target.getX(),
@@ -292,22 +664,65 @@ public final class BodycamServerManager {
                 target.getYHeadRot(),
                 target.getXRot(),
                 target.getEyeHeight(),
-                distance,
-                signalStrength,
+                range.distance(),
+                range.signalStrength(),
                 linkData.visionMode(),
                 linkData.zoomLevel(),
                 viewer.getAbilities().instabuild ? 0 : fePerTick,
-                linkData.activeIndex(),
-                linkData.targets().size(),
-                !sameDim || linkData.dimensional(),
-                sameDim,
+                clampedIdx,
+                channels.size(),
+                range.crossDimensionalLink(),
+                range.sameDimension(),
                 target.getHealth(),
                 target.getMaxHealth(),
+                armed,
+                alertActive,
+                alertSource,
+                linkData.calloutsEnabled(),
+                patrolMode,
+                patrolIndex,
+                patrolTotal,
+                droneWps,
                 remoteW,
                 remoteH,
                 remotePixels
         );
         PacketDistributor.sendToPlayer(viewer, sync);
+    }
+
+    public static RangeCheckResult checkRelayAndRange(
+            ServerLevel originLevel,
+            BlockPos originPos,
+            UUID cacheKey,
+            LivingEntity target,
+            boolean dimensionalCardAllowed,
+            long gameTick
+    ) {
+        ServerLevel targetLevel = (ServerLevel) target.level();
+        boolean sameDim = originLevel.dimension().equals(targetLevel.dimension());
+        RelayStatus relay = getRelayStatus(cacheKey, originLevel, originPos, target, gameTick);
+        float distance = sameDim ? (float) Vec3.atCenterOf(originPos).distanceTo(target.position()) : -1.0F;
+
+        if (!sameDim) {
+            boolean allowCross = ServerConfig.isBodycamAllowCrossDimensional()
+                    && (dimensionalCardAllowed || relay.hasSubspaceRelay);
+            if (!allowCross) {
+                return new RangeCheckResult(false, "DIMENSIONAL LINK REQ", false, false, -1.0F, 0);
+            }
+            int sig = relay.hasSubspaceRelay ? 96 : 82;
+            return new RangeCheckResult(true, "", false, true, -1.0F, sig);
+        }
+
+        int baseRange = ServerConfig.getBodycamLocalRange();
+        int relayBonus = relay.localRelayCount * ServerConfig.getBodycamRelayRangeBonus();
+        int maxRange = dimensionalCardAllowed
+                ? Math.max(baseRange + relayBonus, 2048)
+                : (baseRange + relayBonus);
+        if (distance > maxRange) {
+            return new RangeCheckResult(false, "OUT OF RANGE", true, dimensionalCardAllowed, distance, 0);
+        }
+        float ratio = maxRange > 0 ? Mth.clamp(1.0F - (distance / (float) maxRange) * 0.78F, 0.20F, 1.0F) : 1.0F;
+        return new RangeCheckResult(true, "", true, dimensionalCardAllowed, distance, Math.round(ratio * 100.0F));
     }
 
     private static void shutOffFeed(ServerPlayer player, String reason, boolean notifyChat) {
@@ -326,7 +741,7 @@ public final class BodycamServerManager {
         }
     }
 
-    private static ItemStack getEquippedMekHelmet(ServerPlayer player) {
+    public static ItemStack getEquippedMekHelmet(ServerPlayer player) {
         ItemStack head = player.getItemBySlot(EquipmentSlot.HEAD);
         if (head.getItem() instanceof AioMekArmorItem armor && armor.getArmorType() == ArmorType.HELMET) {
             return head;
@@ -335,7 +750,8 @@ public final class BodycamServerManager {
     }
 
     @Nullable
-    private static LivingEntity findLivingTarget(MinecraftServer server, UUID targetUuid) {
+    public static LivingEntity findLivingTarget(MinecraftServer server, UUID targetUuid) {
+        if (server == null || targetUuid == null) return null;
         ServerPlayer onlinePlayer = server.getPlayerList().getPlayer(targetUuid);
         if (onlinePlayer != null) return onlinePlayer;
         for (ServerLevel level : server.getAllLevels()) {
@@ -347,12 +763,8 @@ public final class BodycamServerManager {
         return null;
     }
 
-    /**
-     * Scans loaded chunks within 48 blocks of viewer and target (cached every 20 ticks)
-     * for AIO Signal Relays, Terminal networks, Holographic Pylons, or Space Elevator Subspace relays.
-     */
-    private static RelayStatus getRelayStatus(ServerPlayer viewer, LivingEntity target, long gameTick) {
-        RelayStatus cached = RELAY_CACHE.computeIfAbsent(viewer.getUUID(), k -> new RelayStatus());
+    private static RelayStatus getRelayStatus(UUID cacheKey, ServerLevel originLevel, BlockPos originPos, LivingEntity target, long gameTick) {
+        RelayStatus cached = RELAY_CACHE.computeIfAbsent(cacheKey, k -> new RelayStatus());
         if (gameTick - cached.lastScanTick < RELAY_CACHE_TICKS) {
             return cached;
         }
@@ -360,7 +772,7 @@ public final class BodycamServerManager {
         int relays = 0;
         boolean subspace = false;
 
-        int[] viewerScan = scanRelaysNear((ServerLevel) viewer.level(), viewer.blockPosition());
+        int[] viewerScan = scanRelaysNear(originLevel, originPos);
         relays += viewerScan[0];
         subspace |= viewerScan[1] > 0;
 
@@ -408,11 +820,28 @@ public final class BodycamServerManager {
     }
 
     /**
+     * Computes the source-specific camera origin with self-mesh clearance for:
+     * - Squad-Linked Player (eye position clearing helmet)
+     * - AIO Mek Follower (head visor eye offset clearing armor/helmet)
+     * - Scout / Security Drone (forward optic lens offset clearing chassis/rotors)
+     */
+    public static Vec3 computeCameraOrigin(LivingEntity target) {
+        Vec3 forward = Vec3.directionFromRotation(target.getXRot(), target.getYHeadRot()).normalize();
+        double halfW = Math.max(0.30, target.getBbWidth() * 0.5);
+        if (target instanceof AioSecurityDroneEntity) {
+            Vec3 lensBase = new Vec3(target.getX(), target.getY() + target.getBbHeight() * 0.52, target.getZ());
+            return lensBase.add(forward.scale(halfW + 0.24));
+        } else if (target instanceof MekFollowerEntity) {
+            return target.getEyePosition().add(forward.scale(halfW + 0.24));
+        }
+        return target.getEyePosition().add(forward.scale(halfW + 0.18));
+    }
+
+    /**
      * Ultra-lightweight server-side ray-sampled frame (24x14 = 336 pixels) used strictly for
      * cross-dimensional or beyond-client-view-distance bodycam targets, governed by PipBandwidthGovernor.
-     * Excludes the target entity's own bounding box with near-plane hysteresis.
      */
-    private static int[] sampleRemoteServerFrame(ServerLevel level, LivingEntity target, BodycamVisionMode mode, int zoomLevel) {
+    public static int[] sampleRemoteServerFrame(ServerLevel level, LivingEntity target, BodycamVisionMode mode, int zoomLevel) {
         int[] out = new int[REMOTE_FRAME_W * REMOTE_FRAME_H];
         float yawRad = (float) Math.toRadians(target.getYHeadRot());
         float pitchRad = (float) Math.toRadians(target.getXRot());
@@ -430,11 +859,8 @@ public final class BodycamServerManager {
         }
         Vec3 up = right.cross(forward).normalize();
 
-        // Offset camera origin past target's own head/helmet with near-plane hysteresis
-        double halfW = Math.max(0.30, target.getBbWidth() * 0.5);
-        Vec3 eyePos = target.getEyePosition();
-        Vec3 origin = eyePos.add(forward.scale(halfW + 0.18));
-        AABB selfExcludedBox = target.getBoundingBox().inflate(0.10);
+        Vec3 origin = computeCameraOrigin(target);
+        AABB selfExcludedBox = target.getBoundingBox().inflate(0.14);
 
         double maxDist = zoomLevel >= 4 ? 44.0 : (zoomLevel >= 2 ? 36.0 : 28.0);
         double tanHalfFov = Math.tan(Math.toRadians(35.0 / Math.max(1, zoomLevel)));
@@ -467,7 +893,6 @@ public final class BodycamServerManager {
         boolean hitEntity = false;
         boolean hostileEntity = false;
 
-        // Entity ray-AABB intersection (excluding camera bearer)
         for (Entity e : entities) {
             AABB bb = e.getBoundingBox();
             if (bb.intersects(selfExcludedBox)) continue;
@@ -482,7 +907,6 @@ public final class BodycamServerManager {
             }
         }
 
-        // Voxel march with step 0.65m (fast server-safe sampling)
         double step = 0.65;
         for (double t = 0.45; t < hitDist; t += step) {
             double x = origin.x + dir.x * t;
@@ -568,6 +992,7 @@ public final class BodycamServerManager {
         if (playerUuid != null) {
             ACTIVE_SESSIONS.remove(playerUuid);
             RELAY_CACHE.remove(playerUuid);
+            PLAYER_ALERTS.remove(playerUuid);
             PipBandwidthGovernor.clearPlayer(playerUuid);
         }
     }
@@ -575,6 +1000,8 @@ public final class BodycamServerManager {
     public static void onServerStopping() {
         ACTIVE_SESSIONS.clear();
         RELAY_CACHE.clear();
+        MOTION_STATES.clear();
+        PLAYER_ALERTS.clear();
         PipBandwidthGovernor.clearAll();
     }
 }

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "minecraft:tinted_glass",
+    "B": "aioterminalmod:tactical_bodycam_chip",
+    "L": "aioterminalmod:optical_lidar_sensor",
+    "C": "aioterminalmod:positronic_logic_core",
+    "T": "#c:plates/titanium"
+  },
+  "pattern": [
+    "GBG",
+    "LCL",
+    "TTT"
+  ],
+  "result": {
+    "id": "aioterminalmod:aio_tactical_table",
+    "count": 1
+  }
+}

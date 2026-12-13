@@ -335,4 +335,9 @@ public class ModBlockEntities {
             BLOCK_ENTITIES.register("decontamination_scrubber", () ->
                     new BlockEntityType<>(DecontaminationScrubberBlockEntity::new, ModBlocks.DECONTAMINATION_SCRUBBER.get())
             );
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AioTacticalTableBlockEntity>> AIO_TACTICAL_TABLE_BE =
+            BLOCK_ENTITIES.register("aio_tactical_table", () ->
+                    new BlockEntityType<>(AioTacticalTableBlockEntity::new, ModBlocks.AIO_TACTICAL_TABLE.get())
+            );
 }

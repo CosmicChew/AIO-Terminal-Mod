@@ -135,4 +135,10 @@ public class ModDataComponents {
                     builder.persistent(com.cosmicchew.terminalmod.item.BodycamLinkData.CODEC)
                             .networkSynchronized(com.cosmicchew.terminalmod.item.BodycamLinkData.STREAM_CODEC)
             );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.cosmicchew.terminalmod.item.SurveillanceSnapshotData>> SURVEILLANCE_SNAPSHOTS =
+            DATA_COMPONENTS.registerComponentType("surveillance_snapshots", builder ->
+                    builder.persistent(com.cosmicchew.terminalmod.item.SurveillanceSnapshotData.CODEC)
+                            .networkSynchronized(com.cosmicchew.terminalmod.item.SurveillanceSnapshotData.STREAM_CODEC)
+            );
 }

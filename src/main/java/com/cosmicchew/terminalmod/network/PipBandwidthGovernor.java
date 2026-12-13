@@ -17,6 +17,10 @@ public final class PipBandwidthGovernor {
         int packetsInWindow = 0;
         long lastTelemetryTick = Long.MIN_VALUE;
         long lastRemoteFrameTick = Long.MIN_VALUE;
+        long lastTableSyncTick = Long.MIN_VALUE;
+        long lastSnapshotCaptureMs = 0L;
+        long pilotWindowStartMs = 0L;
+        int pilotPacketsInWindow = 0;
     }
 
     private static final Map<UUID, PlayerBudget> BUDGETS = new ConcurrentHashMap<>();
@@ -75,6 +79,49 @@ public final class PipBandwidthGovernor {
                 return false;
             }
             b.lastRemoteFrameTick = gameTick;
+            return true;
+        }
+    }
+
+    public static boolean allowTableSync(UUID playerUuid, long gameTick, boolean force) {
+        if (playerUuid == null) return false;
+        int minInterval = Math.max(3, ServerConfig.getBodycamSyncIntervalTicks());
+        PlayerBudget b = BUDGETS.computeIfAbsent(playerUuid, k -> new PlayerBudget());
+        synchronized (b) {
+            if (!force && (gameTick - b.lastTableSyncTick) < minInterval) {
+                return false;
+            }
+            b.lastTableSyncTick = gameTick;
+            return true;
+        }
+    }
+
+    public static boolean allowPilotInput(UUID playerUuid) {
+        if (playerUuid == null) return false;
+        long nowMs = System.currentTimeMillis();
+        PlayerBudget b = BUDGETS.computeIfAbsent(playerUuid, k -> new PlayerBudget());
+        synchronized (b) {
+            if (nowMs - b.pilotWindowStartMs >= 1000L) {
+                b.pilotWindowStartMs = nowMs;
+                b.pilotPacketsInWindow = 0;
+            }
+            if (b.pilotPacketsInWindow >= 24) {
+                return false;
+            }
+            b.pilotPacketsInWindow++;
+            return true;
+        }
+    }
+
+    public static boolean allowSnapshotCapture(UUID playerUuid) {
+        if (playerUuid == null) return false;
+        long nowMs = System.currentTimeMillis();
+        PlayerBudget b = BUDGETS.computeIfAbsent(playerUuid, k -> new PlayerBudget());
+        synchronized (b) {
+            if (nowMs - b.lastSnapshotCaptureMs < 1500L) {
+                return false; // Rate-limit snapshot writes to 1 per 1.5s
+            }
+            b.lastSnapshotCaptureMs = nowMs;
             return true;
         }
     }

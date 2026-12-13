@@ -92,6 +92,11 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     public static final int FLIGHT_HOVER = 2;
     public static final int FLIGHT_RETURN = 3;
 
+    public static final int PATROL_ROUTE_NONE = 0;
+    public static final int PATROL_ROUTE_LOITER = 1;
+    public static final int PATROL_ROUTE_LOOP = 2;
+    public static final int PATROL_ROUTE_PING_PONG = 3;
+
     public static final int ACCESS_OWNER_ONLY = 0;
     public static final int ACCESS_TEAM_LOCKED = 1;
     public static final int ACCESS_PUBLIC = 2;
@@ -205,6 +210,21 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
     private int alertCooldownTicks = 0;
     private int sonarSyncCooldownTicks = 0;
     @Nullable private LivingEntity activeThreat = null;
+
+    // --- Tactical Table Custom Patrol Route & Server-Authoritative Remote Piloting ---
+    private final List<BlockPos> customWaypoints = new ArrayList<>();
+    private int customPatrolMode = PATROL_ROUTE_NONE;
+    private int customWaypointIndex = 0;
+    private int customPatrolDir = 1;
+
+    @Nullable private UUID activePilotUuid = null;
+    @Nullable private BlockPos activePilotTablePos = null;
+    private long lastPilotInputTick = Long.MIN_VALUE;
+    private float pilotForward = 0.0F;
+    private float pilotStrafe = 0.0F;
+    private float pilotVertical = 0.0F;
+    private float pilotYawDelta = 0.0F;
+    private float pilotPitchDelta = 0.0F;
 
     private final ContainerData menuData = new ContainerData() {
         @Override
@@ -596,8 +616,16 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         }
 
         if (status == STATUS_LOW_BATTERY || flightMode == FLIGHT_RETURN) {
+            releaseRemotePilot();
             handleReturnToPadOrRecall(serverLevel, speedMult);
             return;
+        }
+
+        // 0. Server-Authoritative Remote Pilot Mode (pauses autonomous patrol/combat steering)
+        if (activePilotUuid != null) {
+            if (handleRemotePilotTick(serverLevel, speedMult)) {
+                return;
+            }
         }
 
         // 1. Throttled Perimeter Threat Scan (configurable ServerConfig interval, default 10 ticks)
@@ -672,10 +700,270 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         }
 
         // 4. Active Flight Duty Mode
-        switch (flightMode) {
-            case FLIGHT_FOLLOW -> handleEscortFollow(serverLevel, speedMult);
-            case FLIGHT_HOVER -> handleHoverOverwatch();
-            default -> handlePerimeterPatrol(serverLevel, speedMult);
+        if (customPatrolMode != PATROL_ROUTE_NONE && !customWaypoints.isEmpty()) {
+            handleCustomWaypointPatrol(serverLevel, speedMult);
+        } else {
+            switch (flightMode) {
+                case FLIGHT_FOLLOW -> handleEscortFollow(serverLevel, speedMult);
+                case FLIGHT_HOVER -> handleHoverOverwatch();
+                default -> handlePerimeterPatrol(serverLevel, speedMult);
+            }
+        }
+    }
+
+    // ==================== REMOTE PILOT & CUSTOM WAYPOINT PATROL ====================
+
+    public boolean isRemotePiloted() {
+        return activePilotUuid != null;
+    }
+
+    @Nullable
+    public UUID getActivePilotUuid() {
+        return activePilotUuid;
+    }
+
+    public boolean tryClaimRemotePilot(ServerPlayer pilot, BlockPos tablePos) {
+        if (pilot == null || !canAccess(pilot)) return false;
+        if (status == STATUS_NO_POWER_CELL || status == STATUS_DEPLETED || status == STATUS_LOW_BATTERY) return false;
+        if (activePilotUuid != null && !activePilotUuid.equals(pilot.getUUID())) {
+            // Check if previous pilot went offline or timed out
+            var server = pilot.level().getServer();
+            ServerPlayer prev = server != null ? server.getPlayerList().getPlayer(activePilotUuid) : null;
+            if (prev != null && prev.isAlive() && (level().getGameTime() - lastPilotInputTick) < 40L) {
+                return false; // Single-pilot lock held by another player
+            }
+        }
+        this.activePilotUuid = pilot.getUUID();
+        this.activePilotTablePos = tablePos != null ? tablePos.immutable() : null;
+        this.lastPilotInputTick = level().getGameTime();
+        this.pilotForward = 0.0F;
+        this.pilotStrafe = 0.0F;
+        this.pilotVertical = 0.0F;
+        this.pilotYawDelta = 0.0F;
+        this.pilotPitchDelta = 0.0F;
+        getNavigation().stop();
+        return true;
+    }
+
+    public void releaseRemotePilot() {
+        this.activePilotUuid = null;
+        this.activePilotTablePos = null;
+        this.pilotForward = 0.0F;
+        this.pilotStrafe = 0.0F;
+        this.pilotVertical = 0.0F;
+        this.pilotYawDelta = 0.0F;
+        this.pilotPitchDelta = 0.0F;
+    }
+
+    public void releaseRemotePilotIfOwnedBy(UUID playerUuid) {
+        if (activePilotUuid != null && activePilotUuid.equals(playerUuid)) {
+            releaseRemotePilot();
+        }
+    }
+
+    public boolean applyRemotePilotInput(ServerPlayer pilot, float forward, float strafe, float vertical, float yawDelta, float pitchDelta) {
+        if (pilot == null || activePilotUuid == null || !activePilotUuid.equals(pilot.getUUID())) {
+            return false;
+        }
+        this.lastPilotInputTick = level().getGameTime();
+        this.pilotForward = Mth.clamp(forward, -1.0F, 1.0F);
+        this.pilotStrafe = Mth.clamp(strafe, -1.0F, 1.0F);
+        this.pilotVertical = Mth.clamp(vertical, -1.0F, 1.0F);
+        this.pilotYawDelta = Mth.clamp(this.pilotYawDelta + Mth.clamp(yawDelta, -25.0F, 25.0F), -45.0F, 45.0F);
+        this.pilotPitchDelta = Mth.clamp(this.pilotPitchDelta + Mth.clamp(pitchDelta, -20.0F, 20.0F), -35.0F, 35.0F);
+        return true;
+    }
+
+    private boolean handleRemotePilotTick(ServerLevel serverLevel, float speedMult) {
+        long now = serverLevel.getGameTime();
+        if (activePilotUuid == null || (now - lastPilotInputTick) > 40L) {
+            releaseRemotePilot();
+            return false;
+        }
+        var server = serverLevel.getServer();
+        ServerPlayer pilot = server != null ? server.getPlayerList().getPlayer(activePilotUuid) : null;
+        if (pilot == null || !pilot.isAlive() || !(pilot.containerMenu instanceof com.cosmicchew.terminalmod.menu.AioTacticalTableMenu)) {
+            releaseRemotePilot();
+            return false;
+        }
+        if (activePilotTablePos != null && pilot.distanceToSqr(Vec3.atCenterOf(activePilotTablePos)) > 100.0) {
+            releaseRemotePilot();
+            return false;
+        }
+
+        getNavigation().stop();
+        setStatus(STATUS_PATROL);
+
+        // Apply server-clamped gimbal rotation
+        float newYaw = Mth.wrapDegrees(getYRot() + pilotYawDelta);
+        float newPitch = Mth.clamp(getXRot() + pilotPitchDelta, -75.0F, 75.0F);
+        pilotYawDelta = 0.0F;
+        pilotPitchDelta = 0.0F;
+        setYRot(newYaw);
+        setYHeadRot(newYaw);
+        this.yBodyRot = newYaw;
+        setXRot(newPitch);
+
+        // Compute server-clamped horizontal + vertical flight velocity
+        double yawRad = Math.toRadians(newYaw);
+        double fx = -Math.sin(yawRad);
+        double fz = Math.cos(yawRad);
+        double rx = Math.cos(yawRad);
+        double rz = Math.sin(yawRad);
+
+        double maxSpeed = Mth.clamp(0.42 * speedMult, 0.25, 0.55);
+        double vx = (fx * pilotForward + rx * pilotStrafe) * maxSpeed;
+        double vz = (fz * pilotForward + rz * pilotStrafe) * maxSpeed;
+        double vy = pilotVertical * (maxSpeed * 0.78);
+
+        // Soft damping when inputs release
+        pilotForward *= 0.65F;
+        pilotStrafe *= 0.65F;
+        pilotVertical *= 0.65F;
+
+        setDeltaMovement(vx, vy, vz);
+        this.move(net.minecraft.world.entity.MoverType.SELF, getDeltaMovement());
+        return true;
+    }
+
+    public List<BlockPos> getCustomWaypoints() {
+        return List.copyOf(customWaypoints);
+    }
+
+    public int getCustomPatrolMode() {
+        return customPatrolMode;
+    }
+
+    public int getCustomWaypointIndex() {
+        return customWaypointIndex;
+    }
+
+    public boolean addCustomWaypoint(BlockPos wp, int maxWaypoints) {
+        if (wp == null) return false;
+        int cap = Math.max(1, maxWaypoints);
+        if (customWaypoints.size() >= cap) return false;
+        customWaypoints.add(wp.immutable());
+        if (customPatrolMode == PATROL_ROUTE_NONE) {
+            customPatrolMode = PATROL_ROUTE_LOITER;
+            customWaypointIndex = customWaypoints.size() - 1;
+        }
+        return true;
+    }
+
+    public void setCustomPatrolRoute(int mode, List<BlockPos> waypoints) {
+        customWaypoints.clear();
+        int cap = com.cosmicchew.terminalmod.config.ServerConfig.getDroneMaxWaypoints();
+        if (waypoints != null) {
+            for (BlockPos p : waypoints) {
+                if (p != null && customWaypoints.size() < cap) {
+                    customWaypoints.add(p.immutable());
+                }
+            }
+        }
+        if (customWaypoints.isEmpty()) {
+            this.customPatrolMode = PATROL_ROUTE_NONE;
+            this.customWaypointIndex = 0;
+            this.customPatrolDir = 1;
+        } else {
+            this.customPatrolMode = Mth.clamp(mode, PATROL_ROUTE_NONE, PATROL_ROUTE_PING_PONG);
+            this.customWaypointIndex = Mth.clamp(this.customWaypointIndex, 0, customWaypoints.size() - 1);
+            this.customPatrolDir = 1;
+        }
+    }
+
+    public void setCustomPatrolMode(int mode) {
+        if (customWaypoints.isEmpty()) {
+            this.customPatrolMode = PATROL_ROUTE_NONE;
+            return;
+        }
+        this.customPatrolMode = Mth.clamp(mode, PATROL_ROUTE_NONE, PATROL_ROUTE_PING_PONG);
+        this.customWaypointIndex = Mth.clamp(this.customWaypointIndex, 0, customWaypoints.size() - 1);
+        this.customPatrolDir = 1;
+    }
+
+    public void removeCustomWaypoint(int index) {
+        if (index < 0 || index >= customWaypoints.size()) return;
+        customWaypoints.remove(index);
+        if (customWaypoints.isEmpty()) {
+            customPatrolMode = PATROL_ROUTE_NONE;
+            customWaypointIndex = 0;
+        } else {
+            customWaypointIndex = Mth.clamp(customWaypointIndex, 0, customWaypoints.size() - 1);
+        }
+    }
+
+    public void moveCustomWaypoint(int index, int delta) {
+        int target = index + delta;
+        if (index < 0 || index >= customWaypoints.size() || target < 0 || target >= customWaypoints.size()) return;
+        BlockPos tmp = customWaypoints.get(index);
+        customWaypoints.set(index, customWaypoints.get(target));
+        customWaypoints.set(target, tmp);
+    }
+
+    public void clearCustomWaypoints() {
+        customWaypoints.clear();
+        customPatrolMode = PATROL_ROUTE_NONE;
+        customWaypointIndex = 0;
+        customPatrolDir = 1;
+    }
+
+    private void handleCustomWaypointPatrol(ServerLevel level, float speedMult) {
+        if (customWaypoints.isEmpty()) {
+            customPatrolMode = PATROL_ROUTE_NONE;
+            return;
+        }
+        customWaypointIndex = Mth.clamp(customWaypointIndex, 0, customWaypoints.size() - 1);
+        BlockPos targetBp = customWaypoints.get(customWaypointIndex);
+        Vec3 targetVec = new Vec3(targetBp.getX() + 0.5, targetBp.getY() + 0.5, targetBp.getZ() + 0.5);
+        double distSq = position().distanceToSqr(targetVec);
+
+        if (customPatrolMode == PATROL_ROUTE_LOITER) {
+            if (distSq > 1.5) {
+                if (activeThreat == null) setStatus(STATUS_PATROL);
+                safeMoveTo(level, targetVec, 1.15 * speedMult);
+            } else {
+                if (activeThreat == null) setStatus(STATUS_IDLE);
+                getNavigation().stop();
+                setDeltaMovement(Vec3.ZERO);
+                if (activeThreat == null) {
+                    setYRot(getYRot() + 1.2F);
+                    setYHeadRot(getYRot());
+                }
+            }
+            return;
+        }
+
+        if (activeThreat == null) setStatus(STATUS_PATROL);
+        if (distSq <= 2.25) {
+            if (customWaypoints.size() > 1) {
+                if (customPatrolMode == PATROL_ROUTE_LOOP) {
+                    customWaypointIndex = (customWaypointIndex + 1) % customWaypoints.size();
+                } else if (customPatrolMode == PATROL_ROUTE_PING_PONG) {
+                    int next = customWaypointIndex + customPatrolDir;
+                    if (next >= customWaypoints.size()) {
+                        customPatrolDir = -1;
+                        next = customWaypoints.size() - 2;
+                    } else if (next < 0) {
+                        customPatrolDir = 1;
+                        next = 1;
+                    }
+                    customWaypointIndex = Mth.clamp(next, 0, customWaypoints.size() - 1);
+                }
+            }
+            targetBp = customWaypoints.get(customWaypointIndex);
+            targetVec = new Vec3(targetBp.getX() + 0.5, targetBp.getY() + 0.5, targetBp.getZ() + 0.5);
+            safeMoveTo(level, targetVec, 1.1 * speedMult);
+        } else if (getNavigation().isDone() || level.getGameTime() % 20 == 0) {
+            safeMoveTo(level, targetVec, 1.1 * speedMult);
+        }
+
+        if (activeThreat == null) {
+            Vec3 delta = targetVec.subtract(position());
+            if (delta.horizontalDistanceSqr() > 0.05) {
+                float desiredYaw = (float) (Math.toDegrees(Math.atan2(delta.z, delta.x)) - 90.0);
+                setYRot(Mth.rotLerp(0.18F, getYRot(), desiredYaw));
+                setYHeadRot(getYRot());
+            }
         }
     }
 
@@ -1162,6 +1450,15 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         output.putBoolean("ShowZoneWireframe", showZoneWireframe);
         output.putBoolean("ShowGhostPreview", showGhostPreview);
         output.putBoolean("StrictOverwrite", strictOverwrite);
+        output.putInt("CustomPatrolMode", customPatrolMode);
+        output.putInt("CustomWaypointIndex", customWaypointIndex);
+        output.putInt("CustomPatrolDir", customPatrolDir);
+        if (!customWaypoints.isEmpty()) {
+            ValueOutput.TypedOutputList<BlockPos> wpList = output.list("CustomWaypoints", BlockPos.CODEC);
+            for (BlockPos wp : customWaypoints) {
+                wpList.add(wp);
+            }
+        }
         output.store("DroneData", SecurityDroneData.CODEC, saveToData());
         ItemStack bpStack = getInstalledBlueprint();
         if (!bpStack.isEmpty()) {
@@ -1183,6 +1480,23 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         this.showZoneWireframe = input.getBooleanOr("ShowZoneWireframe", false);
         this.showGhostPreview = input.getBooleanOr("ShowGhostPreview", true);
         this.strictOverwrite = input.getBooleanOr("StrictOverwrite", false);
+        this.customPatrolMode = Mth.clamp(input.getIntOr("CustomPatrolMode", PATROL_ROUTE_NONE), PATROL_ROUTE_NONE, PATROL_ROUTE_PING_PONG);
+        this.customWaypointIndex = Math.max(0, input.getIntOr("CustomWaypointIndex", 0));
+        this.customPatrolDir = input.getIntOr("CustomPatrolDir", 1) < 0 ? -1 : 1;
+        this.customWaypoints.clear();
+        input.list("CustomWaypoints", BlockPos.CODEC).ifPresent(list -> {
+            for (BlockPos wp : list) {
+                if (this.customWaypoints.size() < 16) {
+                    this.customWaypoints.add(wp.immutable());
+                }
+            }
+        });
+        if (this.customWaypoints.isEmpty()) {
+            this.customPatrolMode = PATROL_ROUTE_NONE;
+            this.customWaypointIndex = 0;
+        } else {
+            this.customWaypointIndex = Mth.clamp(this.customWaypointIndex, 0, this.customWaypoints.size() - 1);
+        }
         String ownerStr = input.getStringOr("OwnerUUID", "");
         if (!ownerStr.isEmpty()) {
             try { this.ownerUUID = UUID.fromString(ownerStr); } catch (IllegalArgumentException ignored) {}

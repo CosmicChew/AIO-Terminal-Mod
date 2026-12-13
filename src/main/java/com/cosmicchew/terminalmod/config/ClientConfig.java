@@ -48,6 +48,10 @@ public class ClientConfig {
     private static final ModConfigSpec.EnumValue<PipCorner> BODYCAM_PIP_CORNER;
     private static final ModConfigSpec.DoubleValue BODYCAM_PIP_SCALE;
     private static final ModConfigSpec.BooleanValue BODYCAM_SHOW_SCANLINES;
+    private static final ModConfigSpec.IntValue BODYCAM_MAX_GRID_STREAMS;
+    private static final ModConfigSpec.BooleanValue BODYCAM_SHOW_TARGET_CALLOUTS;
+    private static final ModConfigSpec.BooleanValue BODYCAM_SHOW_NEUTRAL_CALLOUTS;
+    private static final ModConfigSpec.BooleanValue BODYCAM_MOTION_ALERT_SOUND;
 
     // [mek_hud]
     private static final ModConfigSpec.EnumValue<CalloutVerbosity> MEK_HUD_CALLOUT_VERBOSITY;
@@ -101,6 +105,18 @@ public class ClientConfig {
         BODYCAM_SHOW_SCANLINES = builder
                 .comment("Overlay subtle tactical visor scanlines inside the Bodycam PiP viewport")
                 .define("bodycamShowScanlines", true);
+        BODYCAM_MAX_GRID_STREAMS = builder
+                .comment("Maximum simultaneous live PiP streams rendered in the AIO Tactical Table 2x2 grid (1-4)")
+                .defineInRange("bodycamMaxGridStreams", 4, 1, 4);
+        BODYCAM_SHOW_TARGET_CALLOUTS = builder
+                .comment("Draw tactical corner-bracket target callout boxes (Hostile / Squad) inside PiP viewports")
+                .define("bodycamShowTargetCallouts", true);
+        BODYCAM_SHOW_NEUTRAL_CALLOUTS = builder
+                .comment("Include amber callout brackets for neutral/passive living entities inside PiP viewports")
+                .define("bodycamShowNeutralCallouts", false);
+        BODYCAM_MOTION_ALERT_SOUND = builder
+                .comment("Play a subtle client audio chime when an armed Bodycam/Drone motion detector triggers")
+                .define("bodycamMotionAlertSound", true);
         builder.pop();
 
         SPEC = builder.build();
@@ -186,6 +202,34 @@ public class ClientConfig {
     public static boolean isBodycamShowScanlines() {
         try {
             if (SPEC.isLoaded()) return BODYCAM_SHOW_SCANLINES.get();
+        } catch (Exception ignored) {}
+        return true;
+    }
+
+    public static int getBodycamMaxGridStreams() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_MAX_GRID_STREAMS.get();
+        } catch (Exception ignored) {}
+        return 4;
+    }
+
+    public static boolean isBodycamShowTargetCallouts() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_SHOW_TARGET_CALLOUTS.get();
+        } catch (Exception ignored) {}
+        return true;
+    }
+
+    public static boolean isBodycamShowNeutralCallouts() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_SHOW_NEUTRAL_CALLOUTS.get();
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    public static boolean isBodycamMotionAlertSound() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_MOTION_ALERT_SOUND.get();
         } catch (Exception ignored) {}
         return true;
     }

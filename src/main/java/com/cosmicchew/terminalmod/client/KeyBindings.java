@@ -25,6 +25,7 @@ public class KeyBindings {
     public static final String KEY_BODYCAM_CYCLE_CHANNEL = "key.aioterminalmod.bodycam_cycle_channel";
     public static final String KEY_BODYCAM_CYCLE_VISION = "key.aioterminalmod.bodycam_cycle_vision";
     public static final String KEY_BODYCAM_CYCLE_ZOOM = "key.aioterminalmod.bodycam_cycle_zoom";
+    public static final String KEY_BODYCAM_JUMP_ALERT = "key.aioterminalmod.bodycam_jump_alert";
 
     public static final KeyMapping OPEN_TERMINAL_KEY = new KeyMapping(
             KEY_OPEN_TERMINAL,
@@ -126,6 +127,13 @@ public class KeyBindings {
 
     public static final KeyMapping BODYCAM_CYCLE_ZOOM_KEY = new KeyMapping(
             KEY_BODYCAM_CYCLE_ZOOM,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_UNKNOWN,
+            AIO_TERMINAL_CATEGORY
+    );
+
+    public static final KeyMapping BODYCAM_JUMP_ALERT_KEY = new KeyMapping(
+            KEY_BODYCAM_JUMP_ALERT,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_UNKNOWN,
             AIO_TERMINAL_CATEGORY

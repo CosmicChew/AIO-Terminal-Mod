@@ -127,6 +127,16 @@ public class ServerConfig {
     private static final ModConfigSpec.DoubleValue BODYCAM_CROSS_DIM_FE_MULTIPLIER;
     private static final ModConfigSpec.IntValue BODYCAM_SYNC_INTERVAL_TICKS;
     private static final ModConfigSpec.IntValue BODYCAM_MAX_PACKETS_PER_SECOND;
+    private static final ModConfigSpec.IntValue TACTICAL_TABLE_MAX_GRID_STREAMS;
+    private static final ModConfigSpec.IntValue TACTICAL_TABLE_FE_PER_STREAM;
+    private static final ModConfigSpec.IntValue TACTICAL_TABLE_PILOT_EXTRA_FE;
+    private static final ModConfigSpec.IntValue TACTICAL_TABLE_SNAPSHOT_FE_COST;
+    private static final ModConfigSpec.IntValue SURVEILLANCE_MAX_SNAPSHOTS_PER_DRIVE;
+    private static final ModConfigSpec.IntValue SURVEILLANCE_MOTION_SCAN_INTERVAL_TICKS;
+    private static final ModConfigSpec.IntValue SURVEILLANCE_MOTION_DETECT_RADIUS;
+    private static final ModConfigSpec.IntValue SURVEILLANCE_MOTION_ALERT_COOLDOWN_TICKS;
+    private static final ModConfigSpec.IntValue DRONE_MAX_WAYPOINTS;
+    private static final ModConfigSpec.IntValue DRONE_MAX_WAYPOINT_RANGE;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -474,6 +484,36 @@ public class ServerConfig {
         BODYCAM_MAX_PACKETS_PER_SECOND = builder
                 .comment("Maximum bodycam control/telemetry packets allowed per player per second (PipBandwidthGovernor)")
                 .defineInRange("bodycamMaxPacketsPerSecond", 8, 1, 20);
+        TACTICAL_TABLE_MAX_GRID_STREAMS = builder
+                .comment("Maximum simultaneous live PiP streams allowed per AIO Tactical Table 2x2 grid (1-4)")
+                .defineInRange("tacticalTableMaxGridStreams", 4, 1, 4);
+        TACTICAL_TABLE_FE_PER_STREAM = builder
+                .comment("Continuous FE drained per tick from an AIO Tactical Table for each active surveillance stream")
+                .defineInRange("tacticalTableFePerStream", 40, 0, 5000);
+        TACTICAL_TABLE_PILOT_EXTRA_FE = builder
+                .comment("Additional FE drained per tick from an AIO Tactical Table while actively remote-piloting a Scout Drone")
+                .defineInRange("tacticalTablePilotExtraFe", 60, 0, 5000);
+        TACTICAL_TABLE_SNAPSHOT_FE_COST = builder
+                .comment("One-time FE cost drained from an AIO Tactical Table when capturing a snapshot onto an AIO Storage Drive")
+                .defineInRange("tacticalTableSnapshotFeCost", 2500, 0, 100000);
+        SURVEILLANCE_MAX_SNAPSHOTS_PER_DRIVE = builder
+                .comment("Maximum number of surveillance snapshots storable on a single AIO Storage Drive (further scaled by drive tier)")
+                .defineInRange("surveillanceMaxSnapshotsPerDrive", 24, 4, 128);
+        SURVEILLANCE_MOTION_SCAN_INTERVAL_TICKS = builder
+                .comment("Server tick interval between motion-detection scans on armed Bodycam/Follower/Drone channels")
+                .defineInRange("surveillanceMotionScanIntervalTicks", 15, 10, 40);
+        SURVEILLANCE_MOTION_DETECT_RADIUS = builder
+                .comment("Detection cone/radius in blocks for armed channel motion-detection alerts")
+                .defineInRange("surveillanceMotionDetectRadius", 24, 8, 48);
+        SURVEILLANCE_MOTION_ALERT_COOLDOWN_TICKS = builder
+                .comment("Minimum cooldown in ticks between repeated motion-detection alerts on the same channel")
+                .defineInRange("surveillanceMotionAlertCooldownTicks", 120, 40, 600);
+        DRONE_MAX_WAYPOINTS = builder
+                .comment("Maximum number of custom patrol waypoints assignable to a single Scout/Security Drone")
+                .defineInRange("droneMaxWaypoints", 8, 2, 16);
+        DRONE_MAX_WAYPOINT_RANGE = builder
+                .comment("Maximum distance in blocks a custom drone waypoint may be placed from the AIO Tactical Table or relay network")
+                .defineInRange("droneMaxWaypointRange", 128, 24, 512);
         builder.pop();
 
         SPEC = builder.build();
@@ -1181,5 +1221,75 @@ public class ServerConfig {
             if (SPEC.isLoaded()) return BODYCAM_MAX_PACKETS_PER_SECOND.get();
         } catch (Exception ignored) {}
         return 8;
+    }
+
+    public static int getTacticalTableMaxGridStreams() {
+        try {
+            if (SPEC.isLoaded()) return TACTICAL_TABLE_MAX_GRID_STREAMS.get();
+        } catch (Exception ignored) {}
+        return 4;
+    }
+
+    public static int getTacticalTableFePerStream() {
+        try {
+            if (SPEC.isLoaded()) return TACTICAL_TABLE_FE_PER_STREAM.get();
+        } catch (Exception ignored) {}
+        return 40;
+    }
+
+    public static int getTacticalTablePilotExtraFe() {
+        try {
+            if (SPEC.isLoaded()) return TACTICAL_TABLE_PILOT_EXTRA_FE.get();
+        } catch (Exception ignored) {}
+        return 60;
+    }
+
+    public static int getTacticalTableSnapshotFeCost() {
+        try {
+            if (SPEC.isLoaded()) return TACTICAL_TABLE_SNAPSHOT_FE_COST.get();
+        } catch (Exception ignored) {}
+        return 2500;
+    }
+
+    public static int getSurveillanceMaxSnapshotsPerDrive() {
+        try {
+            if (SPEC.isLoaded()) return SURVEILLANCE_MAX_SNAPSHOTS_PER_DRIVE.get();
+        } catch (Exception ignored) {}
+        return 24;
+    }
+
+    public static int getSurveillanceMotionScanIntervalTicks() {
+        try {
+            if (SPEC.isLoaded()) return SURVEILLANCE_MOTION_SCAN_INTERVAL_TICKS.get();
+        } catch (Exception ignored) {}
+        return 15;
+    }
+
+    public static int getSurveillanceMotionDetectRadius() {
+        try {
+            if (SPEC.isLoaded()) return SURVEILLANCE_MOTION_DETECT_RADIUS.get();
+        } catch (Exception ignored) {}
+        return 24;
+    }
+
+    public static int getSurveillanceMotionAlertCooldownTicks() {
+        try {
+            if (SPEC.isLoaded()) return SURVEILLANCE_MOTION_ALERT_COOLDOWN_TICKS.get();
+        } catch (Exception ignored) {}
+        return 120;
+    }
+
+    public static int getDroneMaxWaypoints() {
+        try {
+            if (SPEC.isLoaded()) return DRONE_MAX_WAYPOINTS.get();
+        } catch (Exception ignored) {}
+        return 8;
+    }
+
+    public static int getDroneMaxWaypointRange() {
+        try {
+            if (SPEC.isLoaded()) return DRONE_MAX_WAYPOINT_RANGE.get();
+        } catch (Exception ignored) {}
+        return 128;
     }
 }

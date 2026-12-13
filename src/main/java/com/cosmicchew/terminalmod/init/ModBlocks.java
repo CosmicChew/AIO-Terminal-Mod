@@ -871,4 +871,10 @@ public static final DeferredBlock<Block> TIN_ORE = METAL_ORES.get(MetalType.TIN)
             com.cosmicchew.terminalmod.block.AioBlueprintTableBlock::new,
             p -> p.mapColor(MapColor.METAL).strength(3.0F, 24.0F).sound(SoundType.NETHERITE_BLOCK)
     );
+    public static final DeferredBlock<com.cosmicchew.terminalmod.block.AioTacticalTableBlock> AIO_TACTICAL_TABLE = BLOCKS.registerBlock(
+            "aio_tactical_table",
+            com.cosmicchew.terminalmod.block.AioTacticalTableBlock::new,
+            p -> p.mapColor(MapColor.METAL).strength(3.5F, 30.0F).sound(SoundType.NETHERITE_BLOCK)
+                    .lightLevel(state -> state.getValue(com.cosmicchew.terminalmod.block.AioTacticalTableBlock.ACTIVE) ? 9 : 2)
+    );
 }

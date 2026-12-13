@@ -278,6 +278,7 @@ public class ModCreativeTabs {
                         }
                         output.accept(ModItems.SQUAD_LINK_CARD.get());
                         output.accept(ModItems.DIMENSIONAL_SQUAD_LINK_CARD.get());
+                        output.accept(ModItems.AIO_TACTICAL_TABLE_ITEM.get());
                         for (var swordChip : ModItems.ALL_SWORD_MODULE_CHIPS) {
                             output.accept(swordChip.get());
                         }

@@ -137,4 +137,7 @@ public class ModMenuTypes {
 
     public static final DeferredHolder<MenuType<?>, MenuType<AioCommandTabletMenu>> AIO_COMMAND_TABLET_MENU =
             registerMenu("aio_command_tablet_menu", AioCommandTabletMenu::new);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<AioTacticalTableMenu>> AIO_TACTICAL_TABLE_MENU =
+            registerMenu("aio_tactical_table_menu", AioTacticalTableMenu::new);
 }

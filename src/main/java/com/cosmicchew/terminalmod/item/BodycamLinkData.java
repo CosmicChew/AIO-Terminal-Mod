@@ -25,13 +25,29 @@ public record BodycamLinkData(
         int activeIndex,
         int visionMode,
         int zoomLevel,
-        boolean feedActive
+        boolean feedActive,
+        boolean calloutsEnabled,
+        List<UUID> motionArmedUuids
 ) {
     public static final int MAX_TARGETS = 8;
+    public static final int MAX_ARMED = 16;
 
     public static final BodycamLinkData EMPTY = new BodycamLinkData(
-            false, false, List.of(), 0, BodycamVisionMode.STANDARD.ordinal(), 1, false
+            false, false, List.of(), 0, BodycamVisionMode.STANDARD.ordinal(), 1, false, true, List.of()
     );
+
+    /** Backward-compatible 7-arg constructor. */
+    public BodycamLinkData(
+            boolean cardInstalled,
+            boolean dimensional,
+            List<TargetEntry> targets,
+            int activeIndex,
+            int visionMode,
+            int zoomLevel,
+            boolean feedActive
+    ) {
+        this(cardInstalled, dimensional, targets, activeIndex, visionMode, zoomLevel, feedActive, true, List.of());
+    }
 
     public record TargetEntry(
             UUID entityUuid,
@@ -62,7 +78,9 @@ public record BodycamLinkData(
             Codec.INT.optionalFieldOf("active_index", 0).forGetter(BodycamLinkData::activeIndex),
             Codec.INT.optionalFieldOf("vision_mode", 0).forGetter(BodycamLinkData::visionMode),
             Codec.INT.optionalFieldOf("zoom_level", 1).forGetter(BodycamLinkData::zoomLevel),
-            Codec.BOOL.optionalFieldOf("feed_active", false).forGetter(BodycamLinkData::feedActive)
+            Codec.BOOL.optionalFieldOf("feed_active", false).forGetter(BodycamLinkData::feedActive),
+            Codec.BOOL.optionalFieldOf("callouts_enabled", true).forGetter(BodycamLinkData::calloutsEnabled),
+            UUIDUtil.CODEC.listOf().optionalFieldOf("motion_armed", List.of()).forGetter(BodycamLinkData::motionArmedUuids)
     ).apply(instance, BodycamLinkData::new));
 
     public static final StreamCodec<ByteBuf, BodycamLinkData> STREAM_CODEC = new StreamCodec<>() {
@@ -79,7 +97,13 @@ public record BodycamLinkData(
             int visionMode = ByteBufCodecs.VAR_INT.decode(buf);
             int zoomLevel = ByteBufCodecs.VAR_INT.decode(buf);
             boolean feedActive = buf.readBoolean();
-            return new BodycamLinkData(cardInstalled, dimensional, list, activeIndex, visionMode, zoomLevel, feedActive);
+            boolean calloutsEnabled = buf.readBoolean();
+            int armedCount = Mth.clamp(ByteBufCodecs.VAR_INT.decode(buf), 0, MAX_ARMED);
+            List<UUID> armed = new ArrayList<>(armedCount);
+            for (int i = 0; i < armedCount; i++) {
+                armed.add(UUIDUtil.STREAM_CODEC.decode(buf));
+            }
+            return new BodycamLinkData(cardInstalled, dimensional, list, activeIndex, visionMode, zoomLevel, feedActive, calloutsEnabled, armed);
         }
 
         @Override
@@ -95,6 +119,12 @@ public record BodycamLinkData(
             ByteBufCodecs.VAR_INT.encode(buf, value.visionMode());
             ByteBufCodecs.VAR_INT.encode(buf, value.zoomLevel());
             buf.writeBoolean(value.feedActive());
+            buf.writeBoolean(value.calloutsEnabled());
+            int armedCount = Math.min(value.motionArmedUuids().size(), MAX_ARMED);
+            ByteBufCodecs.VAR_INT.encode(buf, armedCount);
+            for (int i = 0; i < armedCount; i++) {
+                UUIDUtil.STREAM_CODEC.encode(buf, value.motionArmedUuids().get(i));
+            }
         }
     };
 
@@ -108,12 +138,18 @@ public record BodycamLinkData(
             }
         }
         targets = List.copyOf(copy);
-        activeIndex = targets.isEmpty() ? 0 : Mth.clamp(activeIndex, 0, targets.size() - 1);
+        activeIndex = Math.max(0, activeIndex);
         visionMode = Mth.clamp(visionMode, 0, BodycamVisionMode.values().length - 1);
         zoomLevel = normalizeZoom(zoomLevel);
-        if (!cardInstalled || targets.isEmpty()) {
-            feedActive = false;
+        List<UUID> armedCopy = new ArrayList<>();
+        if (motionArmedUuids != null) {
+            for (UUID u : motionArmedUuids) {
+                if (u != null && !armedCopy.contains(u) && armedCopy.size() < MAX_ARMED) {
+                    armedCopy.add(u);
+                }
+            }
         }
+        motionArmedUuids = List.copyOf(armedCopy);
     }
 
     public static int normalizeZoom(int zoom) {
@@ -150,45 +186,69 @@ public record BodycamLinkData(
         for (int i = 0; i < list.size(); i++) {
             if (list.get(i).entityUuid().equals(entry.entityUuid())) {
                 list.set(i, entry);
-                return new BodycamLinkData(cardInstalled, dimensional, list, i, visionMode, zoomLevel, feedActive);
+                return new BodycamLinkData(cardInstalled, dimensional, list, i, visionMode, zoomLevel, feedActive, calloutsEnabled, motionArmedUuids);
             }
         }
         if (list.size() >= MAX_TARGETS) {
             list.remove(0);
         }
         list.add(entry);
-        return new BodycamLinkData(cardInstalled, dimensional, list, list.size() - 1, visionMode, zoomLevel, feedActive);
+        return new BodycamLinkData(cardInstalled, dimensional, list, list.size() - 1, visionMode, zoomLevel, feedActive, calloutsEnabled, motionArmedUuids);
     }
 
     public BodycamLinkData withClearedTargets() {
-        return new BodycamLinkData(cardInstalled, dimensional, List.of(), 0, visionMode, zoomLevel, false);
+        return new BodycamLinkData(cardInstalled, dimensional, List.of(), 0, visionMode, zoomLevel, false, calloutsEnabled, motionArmedUuids);
+    }
+
+    public BodycamLinkData withActiveIndex(int index) {
+        return new BodycamLinkData(cardInstalled, dimensional, targets, Math.max(0, index), visionMode, zoomLevel, feedActive, calloutsEnabled, motionArmedUuids);
     }
 
     public BodycamLinkData withCycledChannel(int delta) {
         if (targets.isEmpty()) return this;
         int n = targets.size();
         int next = ((activeIndex + delta) % n + n) % n;
-        return new BodycamLinkData(cardInstalled, dimensional, targets, next, visionMode, zoomLevel, feedActive);
+        return new BodycamLinkData(cardInstalled, dimensional, targets, next, visionMode, zoomLevel, feedActive, calloutsEnabled, motionArmedUuids);
     }
 
     public BodycamLinkData withVisionMode(BodycamVisionMode mode) {
         BodycamVisionMode safe = mode != null ? mode : BodycamVisionMode.STANDARD;
-        return new BodycamLinkData(cardInstalled, dimensional, targets, activeIndex, safe.ordinal(), zoomLevel, feedActive);
+        return new BodycamLinkData(cardInstalled, dimensional, targets, activeIndex, safe.ordinal(), zoomLevel, feedActive, calloutsEnabled, motionArmedUuids);
     }
 
     public BodycamLinkData withZoomLevel(int zoom) {
-        return new BodycamLinkData(cardInstalled, dimensional, targets, activeIndex, visionMode, normalizeZoom(zoom), feedActive);
+        return new BodycamLinkData(cardInstalled, dimensional, targets, activeIndex, visionMode, normalizeZoom(zoom), feedActive, calloutsEnabled, motionArmedUuids);
     }
 
     public BodycamLinkData withFeedActive(boolean active) {
-        return new BodycamLinkData(cardInstalled, dimensional, targets, activeIndex, visionMode, zoomLevel, active);
+        return new BodycamLinkData(cardInstalled, dimensional, targets, activeIndex, visionMode, zoomLevel, active, calloutsEnabled, motionArmedUuids);
+    }
+
+    public BodycamLinkData withCalloutsEnabled(boolean enabled) {
+        return new BodycamLinkData(cardInstalled, dimensional, targets, activeIndex, visionMode, zoomLevel, feedActive, enabled, motionArmedUuids);
+    }
+
+    public boolean isMotionArmed(UUID targetUuid) {
+        return targetUuid != null && motionArmedUuids.contains(targetUuid);
+    }
+
+    public BodycamLinkData withToggledMotionArmed(UUID targetUuid) {
+        if (targetUuid == null) return this;
+        List<UUID> next = new ArrayList<>(motionArmedUuids);
+        if (next.contains(targetUuid)) {
+            next.remove(targetUuid);
+        } else {
+            if (next.size() >= MAX_ARMED) next.remove(0);
+            next.add(targetUuid);
+        }
+        return new BodycamLinkData(cardInstalled, dimensional, targets, activeIndex, visionMode, zoomLevel, feedActive, calloutsEnabled, next);
     }
 
     public BodycamLinkData asInstalledOnHelmet(boolean isDimensionalCard) {
-        return new BodycamLinkData(true, isDimensionalCard, targets, activeIndex, visionMode, zoomLevel, false);
+        return new BodycamLinkData(true, isDimensionalCard, targets, activeIndex, visionMode, zoomLevel, false, calloutsEnabled, motionArmedUuids);
     }
 
     public BodycamLinkData asStandaloneCard(boolean isDimensionalCard) {
-        return new BodycamLinkData(false, isDimensionalCard, targets, activeIndex, visionMode, zoomLevel, false);
+        return new BodycamLinkData(false, isDimensionalCard, targets, activeIndex, visionMode, zoomLevel, false, calloutsEnabled, motionArmedUuids);
     }
 }

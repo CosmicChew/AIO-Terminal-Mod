@@ -67,6 +67,7 @@ public class ClientModEvents {
         event.register(ModMenuTypes.AIO_COMMAND_TABLET_MENU.get(), AioCommandTabletScreen::new);
         event.register(ModMenuTypes.SPACE_ELEVATOR_MENU.get(), AioOrbitalSpaceElevatorScreen::new);
         event.register(ModMenuTypes.AIO_BLUEPRINT_TABLE_MENU.get(), AioBlueprintTableScreen::new);
+        event.register(ModMenuTypes.AIO_TACTICAL_TABLE_MENU.get(), AioTacticalTableScreen::new);
 
         // Guidebook opener connection, Mek Suit live keybind tooltip supplier & Sonar Pulse client handler
         com.cosmicchew.terminalmod.item.GuidebookItem.clientOpener = com.cosmicchew.terminalmod.client.gui.GuidebookScreen::open;
@@ -96,6 +97,8 @@ public class ClientModEvents {
                 com.cosmicchew.terminalmod.client.render.RepairDroneWireframeRenderer::onOverlayReceived;
         com.cosmicchew.terminalmod.network.BodycamFeedSyncPayload.clientHandler =
                 com.cosmicchew.terminalmod.client.render.BodycamPipClientRenderer::onFeedSync;
+        com.cosmicchew.terminalmod.network.TacticalTableSyncPayload.clientHandler =
+                AioTacticalTableScreen::onSyncReceived;
         com.cosmicchew.terminalmod.item.StructureBlueprintItem.clientHandler =
                 new com.cosmicchew.terminalmod.item.StructureBlueprintItem.ClientPreviewHandler() {
                     @Override
@@ -226,6 +229,7 @@ public class ClientModEvents {
         event.register(KeyBindings.BODYCAM_CYCLE_CHANNEL_KEY);
         event.register(KeyBindings.BODYCAM_CYCLE_VISION_KEY);
         event.register(KeyBindings.BODYCAM_CYCLE_ZOOM_KEY);
+        event.register(KeyBindings.BODYCAM_JUMP_ALERT_KEY);
     }
 
     @SubscribeEvent
@@ -354,6 +358,8 @@ public class ClientModEvents {
                 int action;
                 if (ctrl) {
                     action = com.cosmicchew.terminalmod.network.BodycamActionPayload.ACTION_CYCLE_VISION;
+                } else if (alt && mc.player.isShiftKeyDown()) {
+                    action = com.cosmicchew.terminalmod.network.BodycamActionPayload.ACTION_TOGGLE_MOTION_ARM;
                 } else if (alt) {
                     action = com.cosmicchew.terminalmod.network.BodycamActionPayload.ACTION_CYCLE_ZOOM;
                 } else if (mc.player.isShiftKeyDown()) {
@@ -385,6 +391,13 @@ public class ClientModEvents {
             if (mc.screen == null && mc.player != null) {
                 ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.BodycamActionPayload(
                         com.cosmicchew.terminalmod.network.BodycamActionPayload.ACTION_CYCLE_ZOOM, 1));
+            }
+        }
+        while (KeyBindings.BODYCAM_JUMP_ALERT_KEY.consumeClick()) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen == null && mc.player != null) {
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.BodycamActionPayload(
+                        com.cosmicchew.terminalmod.network.BodycamActionPayload.ACTION_JUMP_ALERT, 0));
             }
         }
     }

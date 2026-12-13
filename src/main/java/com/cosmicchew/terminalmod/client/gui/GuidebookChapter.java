@@ -439,7 +439,9 @@ public record GuidebookChapter(
                 List.of(
                         "guidebook.aioterminalmod.chapter.tactical_bodycam.p1",
                         "guidebook.aioterminalmod.chapter.tactical_bodycam.p2",
-                        "guidebook.aioterminalmod.chapter.tactical_bodycam.p3"
+                        "guidebook.aioterminalmod.chapter.tactical_bodycam.p3",
+                        "guidebook.aioterminalmod.chapter.tactical_bodycam.p4",
+                        "guidebook.aioterminalmod.chapter.tactical_bodycam.p5"
                 )
         )
     );

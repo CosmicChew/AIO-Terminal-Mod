@@ -243,6 +243,10 @@ public class TerminalMod {
             registrar.playToClient(RadiationSyncPayload.TYPE, RadiationSyncPayload.STREAM_CODEC, RadiationSyncPayload::handle);
             registrar.playToServer(BodycamActionPayload.TYPE, BodycamActionPayload.STREAM_CODEC, BodycamActionPayload::handle);
             registrar.playToClient(BodycamFeedSyncPayload.TYPE, BodycamFeedSyncPayload.STREAM_CODEC, BodycamFeedSyncPayload::handle);
+            registrar.playToServer(TacticalTableActionPayload.TYPE, TacticalTableActionPayload.STREAM_CODEC, TacticalTableActionPayload::handle);
+            registrar.playToServer(TacticalTablePilotInputPayload.TYPE, TacticalTablePilotInputPayload.STREAM_CODEC, TacticalTablePilotInputPayload::handle);
+            registrar.playToServer(TacticalTableSnapshotCapturePayload.TYPE, TacticalTableSnapshotCapturePayload.STREAM_CODEC, TacticalTableSnapshotCapturePayload::handle);
+            registrar.playToClient(TacticalTableSyncPayload.TYPE, TacticalTableSyncPayload.STREAM_CODEC, TacticalTableSyncPayload::handle);
         });
 
         // Register capabilities
@@ -692,6 +696,11 @@ public class TerminalMod {
                     Capabilities.Item.BLOCK,
                     ModBlockEntities.AIO_ORBITAL_MATTER_FABRICATOR_BE.get(),
                     (be, side) -> be.getItemResourceHandler(side)
+            );
+            event.registerBlockEntity(
+                    Capabilities.Energy.BLOCK,
+                    ModBlockEntities.AIO_TACTICAL_TABLE_BE.get(),
+                    (be, side) -> be.getEnergyHandler(side)
             );
             event.registerEntity(
                     Capabilities.Energy.ENTITY,
