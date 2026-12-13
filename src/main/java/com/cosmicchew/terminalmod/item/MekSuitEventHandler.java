@@ -48,9 +48,11 @@ import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 import net.neoforged.neoforge.event.entity.living.ArmorHurtEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -60,6 +62,9 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Event hooks for the AIO Mek Suit:
@@ -72,6 +77,11 @@ import java.util.List;
 public final class MekSuitEventHandler {
     private static final int FE_PER_HP_ABSORBED = 500;
     private static final int AUTO_FEED_FE_COST = 100;
+    private static final int PASSIVE_ENERGY_BATCH_TICKS = 10;
+
+    /** Tracks each player's last-seen armor Item instances so component-only updates never spam equip SFX. */
+    private static final Map<UUID, Item[]> LAST_EQUIPPED_ARMOR = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> LAST_REAL_ARMOR_CHANGE_TICK = new ConcurrentHashMap<>();
 
     private static final TagKey<Item> C_POTIONS_TAG =
             TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "potions"));
@@ -105,17 +115,92 @@ public final class MekSuitEventHandler {
         gameBus.addListener(MekSuitEventHandler::onBreakBlock);
         gameBus.addListener(MekSuitEventHandler::onLivingVisibility);
         gameBus.addListener(MekSuitEventHandler::onLivingChangeTarget);
+        gameBus.addListener(MekSuitEventHandler::onLivingEquipmentChange);
+        gameBus.addListener(MekSuitEventHandler::onPlayLevelSoundAtPosition);
         gameBus.addListener(MekSuitEventHandler::onPlayerLoggedOut);
         gameBus.addListener(MekSuitEventHandler::onServerStopping);
     }
 
+    private static void onLivingEquipmentChange(LivingEquipmentChangeEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        EquipmentSlot slot = event.getSlot();
+        if (!slot.isArmor()) return;
+        int idx = armorSlotIndex(slot);
+        if (idx < 0) return;
+
+        Item[] prev = LAST_EQUIPPED_ARMOR.computeIfAbsent(player.getUUID(), k -> new Item[4]);
+        Item toItem = event.getTo().isEmpty() ? null : event.getTo().getItem();
+        if (!ItemStack.isSameItem(event.getFrom(), event.getTo())) {
+            LAST_REAL_ARMOR_CHANGE_TICK.put(player.getUUID(), player.level().getGameTime());
+        }
+        prev[idx] = toItem;
+    }
+
+    /**
+     * Suppresses redundant server-side {@code ARMOR_EQUIP_NETHERITE} sounds emitted by
+     * {@code LivingEntity#onEquipItem} when only an already-equipped AIO Mek Suit piece's
+     * {@code DataComponents} (e.g. energy or module state) changed via slot sync.
+     */
+    private static void onPlayLevelSoundAtPosition(PlayLevelSoundEvent.AtPosition event) {
+        if (event.getLevel().isClientSide()) return;
+        if (!event.getSound().is(SoundEvents.ARMOR_EQUIP_NETHERITE)) return;
+        if (!(event.getLevel() instanceof ServerLevel serverLevel)) return;
+
+        Vec3 pos = event.getPosition();
+        long now = serverLevel.getGameTime();
+        for (ServerPlayer player : serverLevel.players()) {
+            if (player.position().distanceToSqr(pos) > 0.25) continue;
+
+            boolean wearingMek = false;
+            boolean itemTypeChanged = false;
+            Item[] tracked = LAST_EQUIPPED_ARMOR.computeIfAbsent(player.getUUID(), k -> new Item[4]);
+            for (int i = 0; i < AioMekArmorItem.ARMOR_SLOTS.length; i++) {
+                ItemStack cur = player.getItemBySlot(AioMekArmorItem.ARMOR_SLOTS[i]);
+                Item curItem = cur.isEmpty() ? null : cur.getItem();
+                if (curItem instanceof AioMekArmorItem) {
+                    wearingMek = true;
+                }
+                if (tracked[i] != curItem) {
+                    tracked[i] = curItem;
+                    itemTypeChanged = true;
+                }
+            }
+            if (itemTypeChanged) {
+                LAST_REAL_ARMOR_CHANGE_TICK.put(player.getUUID(), now);
+                return;
+            }
+            if (wearingMek) {
+                long lastRealChange = LAST_REAL_ARMOR_CHANGE_TICK.getOrDefault(player.getUUID(), Long.MIN_VALUE);
+                if (now - lastRealChange > 1L) {
+                    event.setCanceled(true);
+                }
+                return;
+            }
+        }
+    }
+
+    private static int armorSlotIndex(EquipmentSlot slot) {
+        return switch (slot) {
+            case HEAD -> 0;
+            case CHEST -> 1;
+            case LEGS -> 2;
+            case FEET -> 3;
+            default -> -1;
+        };
+    }
+
     private static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() != null) {
-            BodycamServerManager.onPlayerLoggedOut(event.getEntity().getUUID());
+            UUID uuid = event.getEntity().getUUID();
+            LAST_EQUIPPED_ARMOR.remove(uuid);
+            LAST_REAL_ARMOR_CHANGE_TICK.remove(uuid);
+            BodycamServerManager.onPlayerLoggedOut(uuid);
         }
     }
 
     private static void onServerStopping(ServerStoppingEvent event) {
+        LAST_EQUIPPED_ARMOR.clear();
+        LAST_REAL_ARMOR_CHANGE_TICK.clear();
         BodycamServerManager.onServerStopping();
     }
 
@@ -235,34 +320,57 @@ public final class MekSuitEventHandler {
         Level level = serverPlayer.level();
         if (!(level instanceof ServerLevel serverLevel)) return;
 
-        // 1. Modular Solar & Nuclear Charging across all 4 equipped AIO Mek Suit pieces
-        for (EquipmentSlot slot : AioMekArmorItem.ARMOR_SLOTS) {
-            ItemStack armor = serverPlayer.getItemBySlot(slot);
-            if (!(armor.getItem() instanceof AioMekArmorItem)) continue;
-
-            SuitChargeModule module = AioMekArmorItem.getChargeModule(armor);
-            if (module == SuitChargeModule.NUCLEAR) {
-                int gen = CommonConfig.getMekSuitNuclearFePerTick();
-                if (gen > 0) {
-                    AioMekArmorItem.distributeSuitEnergy(serverPlayer, gen);
-                }
-            } else if (module == SuitChargeModule.SOLAR) {
-                if (serverLevel.dimensionType().hasSkyLight()
-                        && serverLevel.isBrightOutside()
-                        && serverLevel.canSeeSky(serverPlayer.blockPosition().above())) {
-                    int peak = CommonConfig.getMekSuitSolarFePerTick();
-                    int gen = serverLevel.isThundering()
-                            ? Math.max(1, (int) Math.round(peak * 0.15))
-                            : (serverLevel.isRaining() ? Math.max(1, (int) Math.round(peak * 0.40)) : peak);
-                    if (gen > 0) {
-                        AioMekArmorItem.distributeSuitEnergy(serverPlayer, gen);
-                    }
-                }
+        // Keep equipped armor Item snapshot warm for component-only equip-sound suppression
+        Item[] tracked = LAST_EQUIPPED_ARMOR.computeIfAbsent(serverPlayer.getUUID(), k -> new Item[4]);
+        for (int i = 0; i < AioMekArmorItem.ARMOR_SLOTS.length; i++) {
+            ItemStack cur = serverPlayer.getItemBySlot(AioMekArmorItem.ARMOR_SLOTS[i]);
+            Item curItem = cur.isEmpty() ? null : cur.getItem();
+            if (tracked[i] != curItem) {
+                tracked[i] = curItem;
+                LAST_REAL_ARMOR_CHANGE_TICK.put(serverPlayer.getUUID(), serverLevel.getGameTime());
             }
         }
 
-        // 2. Passive Inventory Power Sharing (strictly gated to Solar tier or higher)
-        tickInventoryPowerSharing(serverPlayer);
+        // Skip passive energy component writes in Creative Mode (prevents CreativeInventoryListener
+        // ClientboundContainerSetSlotPacket <-> ServerboundSetCreativeModeSlotPacket ping-pong
+        // equip-sound spam and cursor-pickup duplication) or while carrying an item on the cursor.
+        boolean allowPassiveEnergyMutation = !serverPlayer.getAbilities().instabuild
+                && serverPlayer.containerMenu.getCarried().isEmpty();
+
+        // 1. Modular Solar & Nuclear Charging across all 4 equipped AIO Mek Suit pieces (batched every 10 ticks)
+        if (allowPassiveEnergyMutation && (serverPlayer.tickCount % PASSIVE_ENERGY_BATCH_TICKS == 0)) {
+            int totalGenerated = 0;
+            for (EquipmentSlot slot : AioMekArmorItem.ARMOR_SLOTS) {
+                ItemStack armor = serverPlayer.getItemBySlot(slot);
+                if (armor.isEmpty() || !(armor.getItem() instanceof AioMekArmorItem)) continue;
+
+                SuitChargeModule module = AioMekArmorItem.getChargeModule(armor);
+                if (module == SuitChargeModule.NUCLEAR) {
+                    int gen = CommonConfig.getMekSuitNuclearFePerTick() * PASSIVE_ENERGY_BATCH_TICKS;
+                    if (gen > 0) {
+                        totalGenerated += gen;
+                    }
+                } else if (module == SuitChargeModule.SOLAR) {
+                    if (serverLevel.dimensionType().hasSkyLight()
+                            && serverLevel.isBrightOutside()
+                            && serverLevel.canSeeSky(serverPlayer.blockPosition().above())) {
+                        int peak = CommonConfig.getMekSuitSolarFePerTick();
+                        int perTick = serverLevel.isThundering()
+                                ? Math.max(1, (int) Math.round(peak * 0.15))
+                                : (serverLevel.isRaining() ? Math.max(1, (int) Math.round(peak * 0.40)) : peak);
+                        if (perTick > 0) {
+                            totalGenerated += perTick * PASSIVE_ENERGY_BATCH_TICKS;
+                        }
+                    }
+                }
+            }
+            if (totalGenerated > 0) {
+                AioMekArmorItem.distributeSuitEnergy(serverPlayer, totalGenerated);
+            }
+
+            // 2. Passive Inventory Power Sharing (strictly gated to Solar tier or higher, batched every 10 ticks)
+            tickInventoryPowerSharing(serverPlayer, PASSIVE_ENERGY_BATCH_TICKS);
+        }
 
         // 3. Per-Armor-Piece Modular Upgrade Cards
         tickSuitUpgradesServer(serverPlayer);
@@ -273,9 +381,11 @@ public final class MekSuitEventHandler {
      * items in the player's main inventory, hotbar, offhand, and Curios slots.
      * Strictly gated to equipped AIO Mek Suit pieces with Solar tier or higher installed.
      */
-    private static void tickInventoryPowerSharing(ServerPlayer player) {
+    private static void tickInventoryPowerSharing(ServerPlayer player, int tickBatch) {
+        if (player.getAbilities().instabuild || !player.containerMenu.getCarried().isEmpty()) return;
         int maxPerTick = CommonConfig.getMekSuitInventoryShareFePerTick();
         if (maxPerTick <= 0) return;
+        long batchCap = (long) maxPerTick * Math.max(1, tickBatch);
 
         // Collect supplying suit pieces that meet the Solar-or-higher tier gate
         List<ItemStack> suppliers = new ArrayList<>(4);
@@ -295,7 +405,7 @@ public final class MekSuitEventHandler {
             return;
         }
 
-        int remainingBudget = (int) Math.min(maxPerTick, totalSupplierFe);
+        int remainingBudget = (int) Math.min(batchCap, totalSupplierFe);
         int totalTransferred = 0;
         boolean touchedInventory = false;
 
@@ -473,23 +583,28 @@ public final class MekSuitEventHandler {
             }
         }
 
-        // --- HELMET: Luck Module Chip (+10.0 Luck attribute, 40 FE/t) ---
+        // --- HELMET: Luck Module Chip (+10.0 Luck attribute, 40 FE/t batched every 10t) ---
         boolean luckRequested = AioMekArmorItem.isUpgradeEnabledInSlot(player, EquipmentSlot.HEAD, MekSuitUpgrade.LUCK);
         boolean luckActive = false;
         if (luckRequested) {
             if (player.getAbilities().instabuild) {
                 luckActive = true;
             } else if (AioMekArmorItem.getTotalSuitEnergy(player) >= 40) {
-                luckActive = AioMekArmorItem.consumeSuitEnergy(player, 40) >= 40;
+                luckActive = true;
+                if (player.tickCount % PASSIVE_ENERGY_BATCH_TICKS == 0 && player.containerMenu.getCarried().isEmpty()) {
+                    AioMekArmorItem.consumeSuitEnergy(player, 40 * PASSIVE_ENERGY_BATCH_TICKS);
+                }
             }
         }
         syncTransientModifier(player, Attributes.LUCK, MOD_LUCK,
                 luckActive, 10.0, AttributeModifier.Operation.ADD_VALUE);
 
-        // --- HELMET: Telemetry Visor Chip (5 FE/t) ---
+        // --- HELMET: Telemetry Visor Chip (5 FE/t batched every 10t) ---
         if (AioMekArmorItem.isUpgradeEnabledInSlot(player, EquipmentSlot.HEAD, MekSuitUpgrade.TELEMETRY_VISOR)
-                && !player.getAbilities().instabuild) {
-            AioMekArmorItem.consumeSuitEnergy(player, 5);
+                && !player.getAbilities().instabuild
+                && player.tickCount % PASSIVE_ENERGY_BATCH_TICKS == 0
+                && player.containerMenu.getCarried().isEmpty()) {
+            AioMekArmorItem.consumeSuitEnergy(player, 5 * PASSIVE_ENERGY_BATCH_TICKS);
         }
 
         // --- HELMET: Tactical Bodycam Chip (server-authoritative range, security, bandwidth, and FE upkeep) ---
@@ -525,8 +640,10 @@ public final class MekSuitEventHandler {
                     : CommonConfig.getMekSuitStandardInvisibilityFePerTick();
             boolean creative = player.getAbilities().instabuild;
             if (creative || AioMekArmorItem.getTotalSuitEnergy(player) >= feCost) {
-                if (!creative && feCost > 0) {
-                    AioMekArmorItem.consumeSuitEnergy(player, feCost);
+                if (!creative && feCost > 0
+                        && player.tickCount % PASSIVE_ENERGY_BATCH_TICKS == 0
+                        && player.containerMenu.getCarried().isEmpty()) {
+                    AioMekArmorItem.consumeSuitEnergy(player, feCost * PASSIVE_ENERGY_BATCH_TICKS);
                 }
                 MobEffectInstance curInvis = player.getEffect(MobEffects.INVISIBILITY);
                 if (curInvis == null || curInvis.getDuration() < 30) {

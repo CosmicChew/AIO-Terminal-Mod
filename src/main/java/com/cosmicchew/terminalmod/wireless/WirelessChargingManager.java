@@ -33,6 +33,7 @@ public class WirelessChargingManager {
 
     public static void tickPlayer(ServerPlayer player) {
         if (!ServerConfig.isWirelessChargingEnabled()) return;
+        if (player.getAbilities().instabuild || !player.containerMenu.getCarried().isEmpty()) return;
         if (player.tickCount % TICK_INTERVAL != 0) return;
 
         // 1. Collect all HandheldTerminalItem instances from inventory and Curios

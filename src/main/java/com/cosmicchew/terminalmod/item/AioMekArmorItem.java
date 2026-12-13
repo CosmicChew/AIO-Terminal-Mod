@@ -96,6 +96,7 @@ public class AioMekArmorItem extends Item {
     public static void setStoredEnergy(ItemStack stack, int energy) {
         if (stack.isEmpty() || !(stack.getItem() instanceof AioMekArmorItem)) return;
         int clamped = Math.max(0, Math.min(energy, MAX_ENERGY));
+        if (getStoredEnergy(stack) == clamped) return;
         stack.set(ModDataComponents.STORED_ENERGY.get(), clamped);
     }
 
@@ -426,6 +427,11 @@ public class AioMekArmorItem extends Item {
             }
         }
         return amount - remaining;
+    }
+
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        return EnergyChargeHelper.shouldReequip(oldStack, newStack, slotChanged);
     }
 
     @Override

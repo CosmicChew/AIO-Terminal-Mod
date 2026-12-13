@@ -46,6 +46,8 @@ public final class BodycamPipClientRenderer {
     private static int[] lastRemotePixels = new int[0];
     private static int lastRemoteW = 0;
     private static int lastRemoteH = 0;
+    private static long lastMekEquipSoundMs = 0L;
+    private static final net.minecraft.world.item.Item[] LAST_CLIENT_ARMOR = new net.minecraft.world.item.Item[4];
 
     private BodycamPipClientRenderer() {}
 
@@ -92,10 +94,53 @@ public final class BodycamPipClientRenderer {
         lastRemoteH = 0;
         lastRenderTimeMs = 0L;
         wasMotionAlertActive = false;
+        lastMekEquipSoundMs = 0L;
+        java.util.Arrays.fill(LAST_CLIENT_ARMOR, null);
         releasePoolHandle();
         com.cosmicchew.terminalmod.client.AioTacticalTableScreen.clearClientCache();
         PipRenderEngine.clearState();
         PipStreamPool.releaseAll();
+    }
+
+    /**
+     * Client-side safety throttle: suppresses duplicate {@code item.armor.equip_netherite} sounds
+     * if Creative Inventory or container slot sync echoes an identical already-equipped AIO Mek Suit piece.
+     */
+    @SubscribeEvent
+    public static void onClientPlaySound(net.neoforged.neoforge.client.event.sound.PlaySoundEvent event) {
+        if (event.getSound() == null) return;
+        String name = event.getName();
+        if (name == null || !name.endsWith("armor.equip_netherite")) return;
+
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.player == null) return;
+
+        boolean wearingMek = false;
+        boolean armorTypeChanged = false;
+        for (int i = 0; i < AioMekArmorItem.ARMOR_SLOTS.length; i++) {
+            var stack = mc.player.getItemBySlot(AioMekArmorItem.ARMOR_SLOTS[i]);
+            var item = stack.isEmpty() ? null : stack.getItem();
+            if (item instanceof AioMekArmorItem) {
+                wearingMek = true;
+            }
+            if (LAST_CLIENT_ARMOR[i] != item) {
+                LAST_CLIENT_ARMOR[i] = item;
+                armorTypeChanged = true;
+            }
+        }
+        if (!wearingMek) return;
+
+        long now = System.currentTimeMillis();
+        if (armorTypeChanged) {
+            lastMekEquipSoundMs = now;
+            return;
+        }
+        // Same armor items already equipped -> suppress redundant Creative/component-update equip SFX
+        if (now - lastMekEquipSoundMs < 350L || mc.player.getAbilities().instabuild) {
+            event.setSound(null);
+        } else {
+            lastMekEquipSoundMs = now;
+        }
     }
 
     private static void releasePoolHandle() {
