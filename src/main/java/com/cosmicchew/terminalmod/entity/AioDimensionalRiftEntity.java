@@ -58,9 +58,12 @@ public class AioDimensionalRiftEntity extends Entity {
             SynchedEntityData.defineId(AioDimensionalRiftEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_TOTAL_TICKS =
             SynchedEntityData.defineId(AioDimensionalRiftEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> DATA_PORTAL_YAW =
+            SynchedEntityData.defineId(AioDimensionalRiftEntity.class, EntityDataSerializers.FLOAT);
 
     private int remainingTicks = DEFAULT_LIFETIME_TICKS;
     private int totalTicks = DEFAULT_LIFETIME_TICKS;
+    private float portalYaw = 0.0F;
     private String targetDimension = "minecraft:the_nether";
     @Nullable
     private UUID ownerUuid = null;
@@ -80,18 +83,21 @@ public class AioDimensionalRiftEntity extends Entity {
         builder.define(DATA_TARGET_DIM, "minecraft:the_nether");
         builder.define(DATA_REMAINING_TICKS, DEFAULT_LIFETIME_TICKS);
         builder.define(DATA_TOTAL_TICKS, DEFAULT_LIFETIME_TICKS);
+        builder.define(DATA_PORTAL_YAW, 0.0F);
     }
 
     public void configure(String targetDim, int lifetimeTicks, float yaw, @Nullable UUID owner) {
         this.targetDimension = targetDim;
         this.remainingTicks = Math.max(20, lifetimeTicks);
         this.totalTicks = this.remainingTicks;
+        this.portalYaw = yaw;
         this.ownerUuid = owner;
         this.setYRot(yaw);
         if (!level().isClientSide()) {
             this.entityData.set(DATA_TARGET_DIM, this.targetDimension);
             this.entityData.set(DATA_REMAINING_TICKS, this.remainingTicks);
             this.entityData.set(DATA_TOTAL_TICKS, this.totalTicks);
+            this.entityData.set(DATA_PORTAL_YAW, this.portalYaw);
         }
     }
 
@@ -110,6 +116,10 @@ public class AioDimensionalRiftEntity extends Entity {
 
     public int getTotalTicks() {
         return level().isClientSide() ? entityData.get(DATA_TOTAL_TICKS) : totalTicks;
+    }
+
+    public float getPortalYaw() {
+        return level().isClientSide() ? entityData.get(DATA_PORTAL_YAW) : portalYaw;
     }
 
     @Override
@@ -274,6 +284,7 @@ public class AioDimensionalRiftEntity extends Entity {
             String sourceDim = sourceLevel.dimension().identifier().toString();
             returnRift.configure(sourceDim, this.remainingTicks, sp.getYRot(), this.ownerUuid);
             returnRift.totalTicks = this.totalTicks;
+            returnRift.entityData.set(DATA_TOTAL_TICKS, this.totalTicks);
             returnRift.setPairedRift(this.getUUID(), sourceDim);
             targetLevel.addFreshEntity(returnRift);
 
@@ -335,6 +346,8 @@ public class AioDimensionalRiftEntity extends Entity {
         this.targetDimension = input.getStringOr("TargetDim", "minecraft:the_nether");
         this.remainingTicks = Math.max(1, input.getIntOr("RemainingTicks", DEFAULT_LIFETIME_TICKS));
         this.totalTicks = Math.max(this.remainingTicks, input.getIntOr("TotalTicks", DEFAULT_LIFETIME_TICKS));
+        this.portalYaw = input.getFloatOr("PortalYaw", this.getYRot());
+        this.setYRot(this.portalYaw);
         String ownerStr = input.getStringOr("OwnerUuid", "");
         if (!ownerStr.isEmpty()) {
             try { this.ownerUuid = UUID.fromString(ownerStr); } catch (IllegalArgumentException ignored) {}
@@ -349,6 +362,7 @@ public class AioDimensionalRiftEntity extends Entity {
         this.entityData.set(DATA_TARGET_DIM, this.targetDimension);
         this.entityData.set(DATA_REMAINING_TICKS, this.remainingTicks);
         this.entityData.set(DATA_TOTAL_TICKS, this.totalTicks);
+        this.entityData.set(DATA_PORTAL_YAW, this.portalYaw);
     }
 
     @Override
@@ -356,6 +370,7 @@ public class AioDimensionalRiftEntity extends Entity {
         output.putString("TargetDim", this.targetDimension);
         output.putInt("RemainingTicks", this.remainingTicks);
         output.putInt("TotalTicks", this.totalTicks);
+        output.putFloat("PortalYaw", this.portalYaw);
         if (this.ownerUuid != null) output.putString("OwnerUuid", this.ownerUuid.toString());
         if (this.pairedRiftUuid != null) output.putString("PairedRiftUuid", this.pairedRiftUuid.toString());
         if (this.pairedRiftDim != null) output.putString("PairedRiftDim", this.pairedRiftDim);
