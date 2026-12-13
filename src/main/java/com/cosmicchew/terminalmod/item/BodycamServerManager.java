@@ -657,7 +657,7 @@ public final class BodycamServerManager {
             return;
         }
 
-        // Continuous server-authoritative FE upkeep drain
+        // Continuous server-authoritative FE upkeep drain (batched every 10 ticks to avoid per-tick armor component churn)
         int baseFe = ServerConfig.getBodycamFePerTick();
         int fePerTick = range.sameDimension()
                 ? baseFe
@@ -667,10 +667,13 @@ public final class BodycamServerManager {
                 shutOffFeed(viewer, "LOW POWER", true);
                 return;
             }
-            int drained = AioMekArmorItem.consumeSuitEnergy(viewer, fePerTick);
-            if (drained < fePerTick) {
-                shutOffFeed(viewer, "LOW POWER", true);
-                return;
+            if (viewer.tickCount % 10 == 0 && viewer.containerMenu.getCarried().isEmpty()) {
+                int batchCost = fePerTick * 10;
+                int drained = AioMekArmorItem.consumeSuitEnergy(viewer, batchCost);
+                if (drained < fePerTick) {
+                    shutOffFeed(viewer, "LOW POWER", true);
+                    return;
+                }
             }
         }
 

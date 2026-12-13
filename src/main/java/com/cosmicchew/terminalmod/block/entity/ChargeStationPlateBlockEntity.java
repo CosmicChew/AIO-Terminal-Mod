@@ -161,22 +161,27 @@ public class ChargeStationPlateBlockEntity extends BlockEntity {
                     }
                 }
             }
-            for (ServerPlayer player : players) {
-                if (budget <= 0 || this.storedEnergy <= 0) break;
-                if (player.isCreative()) continue;
+            // Batch player armor/inventory charging every 10 ticks so equipped armor DataComponents
+            // never churn every tick or race with Creative/cursor slot updates.
+            if (serverLevel.getGameTime() % 10 == 0 && !players.isEmpty()) {
+                int playerBudget = Math.min(getTransferRate() * 10, this.storedEnergy);
+                for (ServerPlayer player : players) {
+                    if (playerBudget <= 0 || this.storedEnergy <= 0) break;
+                    if (player.isCreative() || !player.containerMenu.getCarried().isEmpty()) continue;
 
-                // Read live stacks (main, hotbar, armor, offhand) and mutate them IN PLACE.
-                // Never replace the slot contents: that re-triggers equip logic and races with cursor pickups.
-                int invSize = player.getInventory().getContainerSize();
-                for (int slot = 0; slot < invSize && budget > 0 && this.storedEnergy > 0; slot++) {
-                    ItemStack stack = player.getInventory().getItem(slot);
-                    if (stack == null || stack.isEmpty()) continue;
+                    // Read live stacks (main, hotbar, armor, offhand) and mutate them IN PLACE.
+                    // Never replace the slot contents: that re-triggers equip logic and races with cursor pickups.
+                    int invSize = player.getInventory().getContainerSize();
+                    for (int slot = 0; slot < invSize && playerBudget > 0 && this.storedEnergy > 0; slot++) {
+                        ItemStack stack = player.getInventory().getItem(slot);
+                        if (stack == null || stack.isEmpty()) continue;
 
-                    int accepted = EnergyChargeHelper.chargeInPlace(stack, Math.min(budget, this.storedEnergy));
-                    if (accepted > 0) {
-                        this.storedEnergy -= accepted;
-                        budget -= accepted;
-                        transferredThisTick += accepted;
+                        int accepted = EnergyChargeHelper.chargeInPlace(stack, Math.min(playerBudget, this.storedEnergy));
+                        if (accepted > 0) {
+                            this.storedEnergy -= accepted;
+                            playerBudget -= accepted;
+                            transferredThisTick += accepted;
+                        }
                     }
                 }
             }
