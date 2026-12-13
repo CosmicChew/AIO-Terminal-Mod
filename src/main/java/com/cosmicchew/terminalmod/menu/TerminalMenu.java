@@ -1153,38 +1153,9 @@ public class TerminalMenu extends AbstractContainerMenu {
         }
     }
 
-    private static final sun.misc.Unsafe UNSAFE;
-    private static final long SLOT_X_OFFSET;
-    private static final long SLOT_Y_OFFSET;
-
-    static {
-        sun.misc.Unsafe unsafe = null;
-        long xOff = -1;
-        long yOff = -1;
-        try {
-            java.lang.reflect.Field f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-            f.setAccessible(true);
-            unsafe = (sun.misc.Unsafe) f.get(null);
-            for (java.lang.reflect.Field field : Slot.class.getDeclaredFields()) {
-                if (field.getName().equals("x") || field.getName().equals("f_40218_")) {
-                    xOff = unsafe.objectFieldOffset(field);
-                } else if (field.getName().equals("y") || field.getName().equals("f_40219_")) {
-                    yOff = unsafe.objectFieldOffset(field);
-                }
-            }
-        } catch (Throwable t) {
-            com.cosmicchew.terminalmod.TerminalMod.LOGGER.error("Failed to initialize Unsafe for Slot coordinates", t);
-        }
-        UNSAFE = unsafe;
-        SLOT_X_OFFSET = xOff;
-        SLOT_Y_OFFSET = yOff;
-    }
-
     public static void setSlotCoordinates(Slot slot, int x, int y) {
-        if (UNSAFE != null && SLOT_X_OFFSET != -1 && SLOT_Y_OFFSET != -1) {
-            UNSAFE.putInt(slot, SLOT_X_OFFSET, x);
-            UNSAFE.putInt(slot, SLOT_Y_OFFSET, y);
-        }
+        slot.x = x;
+        slot.y = y;
     }
 
     public void updateSlotPositions() {

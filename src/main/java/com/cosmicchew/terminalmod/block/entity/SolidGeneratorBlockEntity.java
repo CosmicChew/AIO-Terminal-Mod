@@ -30,9 +30,6 @@ import net.minecraft.world.level.block.entity.FuelValues;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.wrapper.SidedInvWrapper;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
@@ -200,54 +197,12 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         }
     };
 
-    private final IEnergyStorage energyStorage = new IEnergyStorage() {
-        @Override
-        public int receiveEnergy(int maxReceive, boolean simulate) {
-            return 0;
-        }
-
-        @Override
-        public int extractEnergy(int maxExtract, boolean simulate) {
-            if (maxExtract <= 0 || storedEnergy <= 0) return 0;
-            int toExtract = Math.min(maxExtract, Math.min(storedEnergy, getMaxExtract()));
-            if (!simulate && toExtract > 0) {
-                storedEnergy -= toExtract;
-                setChanged();
-            }
-            return toExtract;
-        }
-
-        @Override
-        public int getEnergyStored() {
-            return storedEnergy;
-        }
-
-        @Override
-        public int getMaxEnergyStored() {
-            return getMaxEnergy();
-        }
-
-        @Override
-        public boolean canExtract() {
-            return true;
-        }
-
-        @Override
-        public boolean canReceive() {
-            return false;
-        }
-    };
-
     public SolidGeneratorBlockEntity(BlockPos pos, BlockState blockState) {
         super(ModBlockEntities.SOLID_GENERATOR_BLOCK_ENTITY.get(), pos, blockState);
     }
 
     public EnergyHandler getEnergyHandler(@Nullable Direction side) {
         return this.energyHandler;
-    }
-
-    public IEnergyStorage getEnergyStorage(@Nullable Direction side) {
-        return this.energyStorage;
     }
 
     public static boolean isFuelStatic(ItemStack stack, @Nullable Level level) {
@@ -460,10 +415,6 @@ public class SolidGeneratorBlockEntity extends BlockEntity implements MenuProvid
 
     public ResourceHandler<ItemResource> getItemResourceHandler(@Nullable Direction side) {
         return new WorldlyContainerWrapper(this, side != null ? side : Direction.UP);
-    }
-
-    public IItemHandler getItemHandler(@Nullable Direction side) {
-        return new SidedInvWrapper(this, side != null ? side : Direction.UP);
     }
 
     // WorldlyContainer implementation for automation & hoppers

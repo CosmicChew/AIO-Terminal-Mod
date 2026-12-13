@@ -234,27 +234,9 @@ public class FluidPipeScreen extends AbstractContainerScreen<FluidPipeMenu> {
             if (carried.isEmpty()) {
                 this.menu.setFilterFluid(Fluids.EMPTY);
             } else {
-                Fluid found = Fluids.EMPTY;
-                var cap = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(carried.copyWithCount(1))
-                        .getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
-                if (cap != null) {
-                    for (int i = 0; i < cap.size(); i++) {
-                        var res = cap.getResource(i);
-                        if (!res.isEmpty() && cap.getAmountAsLong(i) > 0) {
-                            found = res.getFluid();
-                            break;
-                        }
-                    }
-                }
-                if (found == Fluids.EMPTY) {
-                    var fh = net.neoforged.neoforge.fluids.FluidUtil.getFluidHandler(carried.copyWithCount(1));
-                    if (fh.isPresent()) {
-                        var contained = fh.get().getFluidInTank(0);
-                        if (!contained.isEmpty()) found = contained.getFluid();
-                    }
-                }
-                if (found != Fluids.EMPTY) {
-                    this.menu.setFilterFluid(found);
+                var contained = net.neoforged.neoforge.transfer.fluid.FluidUtil.getFirstStackContained(carried);
+                if (!contained.isEmpty()) {
+                    this.menu.setFilterFluid(contained.getFluid());
                 }
             }
             syncConfig();

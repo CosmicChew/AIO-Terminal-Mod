@@ -64,7 +64,7 @@ public class CrushingRecipeCategory implements IRecipeCategory<CrushingRecipe> {
 
         // Output slot on the right with exact count (82, 13)
         builder.addOutputSlot(82, 13)
-                .addItemStack(recipe.getResult().copy())
+                .add(recipe.getResult().copy())
                 .setOutputSlotBackground();
     }
 

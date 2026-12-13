@@ -18,6 +18,7 @@ import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.drawable.IDrawableAnimated;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
+import mezz.jei.api.neoforge.NeoForgeTypes;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.recipe.types.IRecipeType;
@@ -54,19 +55,19 @@ public final class TieredMachineRecipeCategories {
         IRecipeSlotBuilder slot = builder.addInputSlot(x, y)
                 .setFluidRenderer(Math.max(1000, sized.amount()), false, 14, 44);
         for (var holder : sized.ingredient().fluids()) {
-            slot.addFluidStack(holder.value(), sized.amount());
+            slot.add(holder.value(), sized.amount());
         }
     }
 
     static void addFluidOutput(IRecipeLayoutBuilder builder, int x, int y, FluidStack stack) {
         builder.addOutputSlot(x, y)
                 .setFluidRenderer(Math.max(1000, stack.getAmount()), false, 14, 44)
-                .addFluidStack(stack.getFluid(), stack.getAmount());
+                .add(NeoForgeTypes.FLUID_STACK, stack);
     }
 
     static void addChanceOutput(IRecipeLayoutBuilder builder, int x, int y, ChanceOutput output) {
         IRecipeSlotBuilder slot = builder.addOutputSlot(x, y)
-                .addItemStack(output.createStack())
+                .add(output.createStack())
                 .setOutputSlotBackground();
         if (output.chance() < 1.0F) {
             int pct = Math.round(output.chance() * 100.0F);
@@ -121,7 +122,7 @@ public final class TieredMachineRecipeCategories {
             for (int i = 0; i < ins.size() && i < 3; i++) {
                 addSizedInput(builder, 6 + i * 20, 16, ins.get(i));
             }
-            builder.addOutputSlot(104, 16).addItemStack(recipe.createResult()).setOutputSlotBackground();
+            builder.addOutputSlot(104, 16).add(recipe.createResult()).setOutputSlotBackground();
             recipe.getByproduct().ifPresent(byp -> addChanceOutput(builder, 128, 16, byp));
         }
 
@@ -170,7 +171,7 @@ public final class TieredMachineRecipeCategories {
             }
             ItemStack outItem = recipe.createItemOutput();
             if (!outItem.isEmpty()) {
-                builder.addOutputSlot(130, 18).addItemStack(outItem).setOutputSlotBackground();
+                builder.addOutputSlot(130, 18).add(outItem).setOutputSlotBackground();
             }
         }
 
@@ -257,7 +258,7 @@ public final class TieredMachineRecipeCategories {
             for (int i = 0; i < ins.size() && i < 2; i++) {
                 addSizedInput(builder, 34, 6 + i * 22, ins.get(i));
             }
-            builder.addOutputSlot(108, 18).addItemStack(recipe.createResult()).setOutputSlotBackground();
+            builder.addOutputSlot(108, 18).add(recipe.createResult()).setOutputSlotBackground();
         }
 
         @Override
@@ -293,7 +294,7 @@ public final class TieredMachineRecipeCategories {
         @Override
         public void setRecipe(IRecipeLayoutBuilder builder, SlicingRecipe recipe, IFocusGroup focuses) {
             addSizedInput(builder, 14, 15, recipe.getInput());
-            builder.addOutputSlot(88, 15).addItemStack(recipe.createResult()).setOutputSlotBackground();
+            builder.addOutputSlot(88, 15).add(recipe.createResult()).setOutputSlotBackground();
         }
 
         @Override
@@ -419,7 +420,7 @@ public final class TieredMachineRecipeCategories {
                 int row = i / 3;
                 addSizedInput(builder, 8 + col * 20, 8 + row * 20, ings.get(i));
             }
-            builder.addOutputSlot(128, 18).addItemStack(recipe.createResult()).setOutputSlotBackground();
+            builder.addOutputSlot(128, 18).add(recipe.createResult()).setOutputSlotBackground();
         }
 
         @Override

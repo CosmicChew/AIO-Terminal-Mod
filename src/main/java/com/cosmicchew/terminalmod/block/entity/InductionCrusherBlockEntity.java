@@ -36,7 +36,6 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
@@ -146,45 +145,6 @@ public class InductionCrusherBlockEntity extends BlockEntity implements MenuProv
         }
     };
 
-    private final IEnergyStorage energyStorage = new IEnergyStorage() {
-        @Override
-        public int receiveEnergy(int maxReceive, boolean simulate) {
-            if (maxReceive <= 0 || storedEnergy >= MAX_ENERGY) return 0;
-            int space = MAX_ENERGY - storedEnergy;
-            int toInsert = Math.min(maxReceive, Math.min(space, MAX_RECEIVE));
-            if (!simulate && toInsert > 0) {
-                storedEnergy += toInsert;
-                setChanged();
-            }
-            return toInsert;
-        }
-
-        @Override
-        public int extractEnergy(int maxExtract, boolean simulate) {
-            return 0;
-        }
-
-        @Override
-        public int getEnergyStored() {
-            return storedEnergy;
-        }
-
-        @Override
-        public int getMaxEnergyStored() {
-            return MAX_ENERGY;
-        }
-
-        @Override
-        public boolean canExtract() {
-            return false;
-        }
-
-        @Override
-        public boolean canReceive() {
-            return true;
-        }
-    };
-
     private final ResourceHandler<FluidResource> fluidHandler = new ResourceHandler<>() {
         @Override
         public int size() {
@@ -247,10 +207,6 @@ public class InductionCrusherBlockEntity extends BlockEntity implements MenuProv
 
     public EnergyHandler getEnergyHandler(@Nullable Direction side) {
         return this.energyHandler;
-    }
-
-    public IEnergyStorage getEnergyStorage(@Nullable Direction side) {
-        return this.energyStorage;
     }
 
     public ResourceHandler<FluidResource> getFluidResourceHandler(@Nullable Direction side) {

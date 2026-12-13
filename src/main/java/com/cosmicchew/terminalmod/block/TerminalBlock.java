@@ -67,11 +67,20 @@ public class TerminalBlock extends Block implements EntityBlock {
                 return InteractionResult.FAIL;
             }
         }
-        if (player.isShiftKeyDown() && net.neoforged.neoforge.fluids.FluidUtil.getFluidHandler(stack).isPresent()) {
+        if (player.isShiftKeyDown() && net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack).oneByOne().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM) != null) {
             if (level.getBlockEntity(pos) instanceof TerminalBlockEntity be) {
-                var handler = be.getFluidHandler(hitResult.getDirection());
-                if (handler != null && net.neoforged.neoforge.fluids.FluidUtil.interactWithFluidHandler(player, hand, handler)) {
-                    return InteractionResult.SUCCESS;
+                var handler = be.getFluidResourceHandler(hitResult.getDirection());
+                if (handler != null) {
+                    boolean interacted;
+                    try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                        interacted = net.neoforged.neoforge.transfer.fluid.FluidUtil.interactWithFluidHandler(player, hand, pos, handler, tx);
+                        if (interacted && !level.isClientSide()) {
+                            tx.commit();
+                        }
+                    }
+                    if (interacted) {
+                        return InteractionResult.SUCCESS;
+                    }
                 }
             }
         }

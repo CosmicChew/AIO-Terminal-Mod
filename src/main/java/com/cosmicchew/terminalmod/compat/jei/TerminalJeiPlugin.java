@@ -41,7 +41,7 @@ import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
 import mezz.jei.api.gui.handlers.IGuiClickableArea;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.ingredients.ITypedIngredient;
-import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.types.IRecipeType;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
@@ -66,30 +66,30 @@ public class TerminalJeiPlugin implements IModPlugin {
     public static final Identifier PLUGIN_UID =
             Identifier.fromNamespaceAndPath(TerminalMod.MODID, "jei_plugin");
 
-    public static final RecipeType<CrushingRecipe> CRUSHING_TYPE =
-            RecipeType.create(TerminalMod.MODID, "crushing", CrushingRecipe.class);
-    public static final RecipeType<AlloySmeltingRecipe> ALLOY_SMELTING_TYPE =
-            RecipeType.create(TerminalMod.MODID, "alloy_smelting", AlloySmeltingRecipe.class);
-    public static final RecipeType<LiquidMixingRecipe> LIQUID_MIXING_TYPE =
-            RecipeType.create(TerminalMod.MODID, "liquid_mixing", LiquidMixingRecipe.class);
-    public static final RecipeType<CentrifugingRecipe> CENTRIFUGING_TYPE =
-            RecipeType.create(TerminalMod.MODID, "centrifuging", CentrifugingRecipe.class);
-    public static final RecipeType<CrystallizingRecipe> CRYSTALLIZING_TYPE =
-            RecipeType.create(TerminalMod.MODID, "crystallizing", CrystallizingRecipe.class);
-    public static final RecipeType<SlicingRecipe> SLICING_TYPE =
-            RecipeType.create(TerminalMod.MODID, "slicing", SlicingRecipe.class);
-    public static final RecipeType<ElectrolyzingRecipe> ELECTROLYZING_TYPE =
-            RecipeType.create(TerminalMod.MODID, "electrolyzing", ElectrolyzingRecipe.class);
-    public static final RecipeType<DistillingRecipe> DISTILLING_TYPE =
-            RecipeType.create(TerminalMod.MODID, "distilling", DistillingRecipe.class);
-    public static final RecipeType<MobGrindJeiCategories.EssenceChamberJeiRecipe> ESSENCE_CHAMBER_TYPE =
-            RecipeType.create(TerminalMod.MODID, "essence_chamber", MobGrindJeiCategories.EssenceChamberJeiRecipe.class);
-    public static final RecipeType<MobGrindJeiCategories.CompressionJeiRecipe> COMPRESSION_MACHINE_TYPE =
-            RecipeType.create(TerminalMod.MODID, "compression_machine", MobGrindJeiCategories.CompressionJeiRecipe.class);
-    public static final RecipeType<MobGrindJeiCategories.MobGrinderJeiRecipe> MOB_GRINDER_TYPE =
-            RecipeType.create(TerminalMod.MODID, "mob_grinder", MobGrindJeiCategories.MobGrinderJeiRecipe.class);
-    public static final RecipeType<com.cosmicchew.terminalmod.recipe.RoboticAssemblyRecipe> ROBOTIC_ASSEMBLY_TYPE =
-            RecipeType.create(TerminalMod.MODID, "robotic_assembly", com.cosmicchew.terminalmod.recipe.RoboticAssemblyRecipe.class);
+    public static final IRecipeType<CrushingRecipe> CRUSHING_TYPE =
+            IRecipeType.create(TerminalMod.MODID, "crushing", CrushingRecipe.class);
+    public static final IRecipeType<AlloySmeltingRecipe> ALLOY_SMELTING_TYPE =
+            IRecipeType.create(TerminalMod.MODID, "alloy_smelting", AlloySmeltingRecipe.class);
+    public static final IRecipeType<LiquidMixingRecipe> LIQUID_MIXING_TYPE =
+            IRecipeType.create(TerminalMod.MODID, "liquid_mixing", LiquidMixingRecipe.class);
+    public static final IRecipeType<CentrifugingRecipe> CENTRIFUGING_TYPE =
+            IRecipeType.create(TerminalMod.MODID, "centrifuging", CentrifugingRecipe.class);
+    public static final IRecipeType<CrystallizingRecipe> CRYSTALLIZING_TYPE =
+            IRecipeType.create(TerminalMod.MODID, "crystallizing", CrystallizingRecipe.class);
+    public static final IRecipeType<SlicingRecipe> SLICING_TYPE =
+            IRecipeType.create(TerminalMod.MODID, "slicing", SlicingRecipe.class);
+    public static final IRecipeType<ElectrolyzingRecipe> ELECTROLYZING_TYPE =
+            IRecipeType.create(TerminalMod.MODID, "electrolyzing", ElectrolyzingRecipe.class);
+    public static final IRecipeType<DistillingRecipe> DISTILLING_TYPE =
+            IRecipeType.create(TerminalMod.MODID, "distilling", DistillingRecipe.class);
+    public static final IRecipeType<MobGrindJeiCategories.EssenceChamberJeiRecipe> ESSENCE_CHAMBER_TYPE =
+            IRecipeType.create(TerminalMod.MODID, "essence_chamber", MobGrindJeiCategories.EssenceChamberJeiRecipe.class);
+    public static final IRecipeType<MobGrindJeiCategories.CompressionJeiRecipe> COMPRESSION_MACHINE_TYPE =
+            IRecipeType.create(TerminalMod.MODID, "compression_machine", MobGrindJeiCategories.CompressionJeiRecipe.class);
+    public static final IRecipeType<MobGrindJeiCategories.MobGrinderJeiRecipe> MOB_GRINDER_TYPE =
+            IRecipeType.create(TerminalMod.MODID, "mob_grinder", MobGrindJeiCategories.MobGrinderJeiRecipe.class);
+    public static final IRecipeType<com.cosmicchew.terminalmod.recipe.RoboticAssemblyRecipe> ROBOTIC_ASSEMBLY_TYPE =
+            IRecipeType.create(TerminalMod.MODID, "robotic_assembly", com.cosmicchew.terminalmod.recipe.RoboticAssemblyRecipe.class);
 
     private static mezz.jei.api.runtime.IJeiRuntime jeiRuntime = null;
 
@@ -205,7 +205,7 @@ public class TerminalJeiPlugin implements IModPlugin {
         );
     }
 
-    private static <R> void registerIfNotEmpty(IRecipeRegistration registration, RecipeType<R> type, List<R> list) {
+    private static <R> void registerIfNotEmpty(IRecipeRegistration registration, IRecipeType<R> type, List<R> list) {
         if (!list.isEmpty()) {
             registration.addRecipes(type, list);
         }

@@ -33,8 +33,13 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.fluid.FluidUtil;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -110,9 +115,19 @@ public class TankValveBlock extends Block implements EntityBlock {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
         if (level.getBlockEntity(pos) instanceof TankValveBlockEntity valveBe) {
-            IFluidHandler handler = valveBe.getFluidHandler(hitResult.getDirection());
+            ResourceHandler<FluidResource> handler = valveBe.getFluidResourceHandler(hitResult.getDirection());
 
-            if (handler != null && net.neoforged.neoforge.fluids.FluidUtil.interactWithFluidHandler(player, hand, handler)) {
+            boolean interacted = false;
+            if (handler != null) {
+                try (Transaction tx = Transaction.openRoot()) {
+                    interacted = FluidUtil.interactWithFluidHandler(player, hand, pos, handler, tx);
+                    if (interacted && !level.isClientSide()) {
+                        tx.commit();
+                    }
+                }
+            }
+
+            if (interacted) {
                 if (!level.isClientSide()) {
                     FluidTankBlockEntity ctrl = valveBe.getController();
                     if (ctrl == null) ctrl = valveBe;
@@ -128,7 +143,7 @@ public class TankValveBlock extends Block implements EntityBlock {
             }
 
             // Inspect contents when clicking without a fluid container (container handling is done via FluidUtil above)
-            if (handler != null && !player.isShiftKeyDown() && net.neoforged.neoforge.fluids.FluidUtil.getFluidHandler(stack).isEmpty()) {
+            if (handler != null && !player.isShiftKeyDown() && ItemAccess.forStack(stack).oneByOne().getCapability(Capabilities.Fluid.ITEM) == null) {
                 if (!level.isClientSide()) {
                     FluidTankBlockEntity ctrl = valveBe.getController();
                     if (ctrl == null) ctrl = valveBe;

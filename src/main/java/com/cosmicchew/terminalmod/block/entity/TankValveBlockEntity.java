@@ -19,9 +19,11 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.transaction.RootCommitJournal;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jetbrains.annotations.Nullable;
 
@@ -220,10 +222,14 @@ public class TankValveBlockEntity extends FluidTankBlockEntity {
         FluidStack pumpStack = new FluidStack(sourceFluid, 1000);
         if (!com.cosmicchew.terminalmod.storage.StoredFluidStack.isStorable(pumpStack)) return false;
 
-        IFluidHandler myHandler = getFluidHandler(null);
+        ResourceHandler<FluidResource> myHandler = getFluidResourceHandler(null);
         if (myHandler == null) return false;
 
-        int mySimulated = myHandler.fill(pumpStack, IFluidHandler.FluidAction.SIMULATE);
+        FluidResource pumpResource = FluidResource.of(sourceFluid);
+        int mySimulated;
+        try (Transaction tx = Transaction.openRoot()) {
+            mySimulated = myHandler.insert(pumpResource, 1000, tx);
+        }
         int neededFromNeighbors = 1000 - mySimulated;
 
         if (neededFromNeighbors > 0) {
@@ -250,7 +256,13 @@ public class TankValveBlockEntity extends FluidTankBlockEntity {
                 SoundSource.BLOCKS, 1.0F, 1.0F);
 
         // Fill fluid: first into local/multiblock buffer, any overflow directly into neighbors
-        int acceptedLocal = myHandler.fill(new FluidStack(sourceFluid, 1000), IFluidHandler.FluidAction.EXECUTE);
+        int acceptedLocal;
+        try (Transaction tx = Transaction.openRoot()) {
+            acceptedLocal = myHandler.insert(pumpResource, 1000, tx);
+            if (acceptedLocal > 0) {
+                tx.commit();
+            }
+        }
         int overflow = 1000 - acceptedLocal;
         if (overflow > 0) {
             pushFluidToNeighborsWithStack(level, pos, new FluidStack(sourceFluid, overflow));
@@ -322,10 +334,11 @@ public class TankValveBlockEntity extends FluidTankBlockEntity {
     }
 
     private void pushStoredFluid(Level level, BlockPos pos) {
-        IFluidHandler myHandler = getFluidHandler(null);
+        ResourceHandler<FluidResource> myHandler = getFluidResourceHandler(null);
         if (myHandler == null) return;
-        FluidStack inTank = myHandler.getFluidInTank(0);
-        if (inTank.isEmpty()) return;
+        FluidResource inTankRes = myHandler.getResource(0);
+        int inTankAmount = myHandler.getAmountAsInt(0);
+        if (inTankRes.isEmpty() || inTankAmount <= 0) return;
 
         for (Direction dir : Direction.values()) {
             BlockPos neighborPos = pos.relative(dir);
@@ -337,20 +350,44 @@ public class TankValveBlockEntity extends FluidTankBlockEntity {
             }
 
             var neighbor = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, neighborPos, dir.getOpposite());
-            if (neighbor != null && neighbor != getFluidResourceHandler(null)) {
-                int toPush = Math.min(1000, inTank.getAmount());
-                var res = net.neoforged.neoforge.transfer.fluid.FluidResource.of(inTank);
-                int filled = 0;
-                try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.open(null)) {
-                    filled = neighbor.insert(res, toPush, tx);
-                    if (filled > 0) {
-                        tx.commit();
+            if (neighbor != null && neighbor != myHandler) {
+                int toPush = Math.min(1000, inTankAmount);
+                int moved = 0;
+                try (Transaction tx = Transaction.openRoot()) {
+                    int extracted = myHandler.extract(0, inTankRes, toPush, tx);
+                    if (extracted > 0) {
+                        int inserted = neighbor.insert(inTankRes, extracted, tx);
+                        if (inserted == extracted) {
+                            tx.commit();
+                            moved = inserted;
+                        } else if (inserted > 0) {
+                            // Partial transfer: re-run exact amount in a nested or fresh transaction
+                        }
                     }
                 }
-                if (filled > 0) {
-                    myHandler.drain(inTank.copyWithAmount(filled), IFluidHandler.FluidAction.EXECUTE);
-                    inTank = myHandler.getFluidInTank(0);
-                    if (inTank.isEmpty()) break;
+                if (moved == 0) {
+                    // Try exact accepted amount if neighbor accepted less than toPush
+                    int maxAccepted;
+                    try (Transaction sim = Transaction.openRoot()) {
+                        maxAccepted = neighbor.insert(inTankRes, toPush, sim);
+                    }
+                    if (maxAccepted > 0) {
+                        try (Transaction tx = Transaction.openRoot()) {
+                            int extracted = myHandler.extract(0, inTankRes, maxAccepted, tx);
+                            if (extracted > 0) {
+                                int inserted = neighbor.insert(inTankRes, extracted, tx);
+                                if (inserted == extracted) {
+                                    tx.commit();
+                                    moved = inserted;
+                                }
+                            }
+                        }
+                    }
+                }
+                if (moved > 0) {
+                    inTankRes = myHandler.getResource(0);
+                    inTankAmount = myHandler.getAmountAsInt(0);
+                    if (inTankRes.isEmpty() || inTankAmount <= 0) break;
                 }
             }
         }

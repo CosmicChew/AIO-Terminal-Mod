@@ -30,9 +30,10 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.fluid.FluidUtil;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jetbrains.annotations.Nullable;
 
 public class FluidGeneratorBlock extends Block implements EntityBlock {
@@ -80,10 +81,16 @@ public class FluidGeneratorBlock extends Block implements EntityBlock {
             return InteractionResult.FAIL;
         }
         if (level.getBlockEntity(pos) instanceof FluidGeneratorBlockEntity be) {
-            IFluidHandler handler = be.getFluidHandler(hitResult.getDirection());
+            ResourceHandler<FluidResource> handler = be.getFluidResourceHandler(hitResult.getDirection());
             if (handler != null) {
                 // Handle standard fluid containers / buckets
-                boolean success = FluidUtil.interactWithFluidHandler(player, hand, handler);
+                boolean success;
+                try (Transaction tx = Transaction.openRoot()) {
+                    success = FluidUtil.interactWithFluidHandler(player, hand, pos, handler, tx);
+                    if (success && !level.isClientSide()) {
+                        tx.commit();
+                    }
+                }
                 if (success) {
                     return InteractionResult.SUCCESS;
                 }

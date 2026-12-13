@@ -30,8 +30,13 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.fluid.FluidUtil;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -147,9 +152,19 @@ public class FluidTankBlock extends Block implements EntityBlock {
                 }
                 return InteractionResult.SUCCESS;
             }
-            IFluidHandler handler = tankBe.getFluidHandler(hitResult.getDirection());
+            ResourceHandler<FluidResource> handler = tankBe.getFluidResourceHandler(hitResult.getDirection());
 
-            if (handler != null && net.neoforged.neoforge.fluids.FluidUtil.interactWithFluidHandler(player, hand, handler)) {
+            boolean interacted = false;
+            if (handler != null) {
+                try (Transaction tx = Transaction.openRoot()) {
+                    interacted = FluidUtil.interactWithFluidHandler(player, hand, pos, handler, tx);
+                    if (interacted && !level.isClientSide()) {
+                        tx.commit();
+                    }
+                }
+            }
+
+            if (interacted) {
                 if (!level.isClientSide()) {
                     String fluidName = tankBe.getLockedFluid() == Fluids.EMPTY
                             ? "Empty"
@@ -166,7 +181,7 @@ public class FluidTankBlock extends Block implements EntityBlock {
             }
 
             // Inspect tank contents when clicking without a fluid container (container handling is done via FluidUtil above)
-            if (handler != null && !player.isShiftKeyDown() && net.neoforged.neoforge.fluids.FluidUtil.getFluidHandler(stack).isEmpty()) {
+            if (handler != null && !player.isShiftKeyDown() && ItemAccess.forStack(stack).oneByOne().getCapability(Capabilities.Fluid.ITEM) == null) {
                 if (!level.isClientSide()) {
                     String fluidName = tankBe.getLockedFluid() == Fluids.EMPTY ? "Empty" : new FluidStack(tankBe.getLockedFluid(), 1).getHoverName().getString();
                     if (tankBe.isCreative()) {

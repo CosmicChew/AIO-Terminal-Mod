@@ -29,9 +29,7 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
@@ -199,126 +197,6 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
         }
     };
 
-    private final IEnergyStorage energyStorage = new IEnergyStorage() {
-        @Override
-        public int receiveEnergy(int maxReceive, boolean simulate) {
-            return 0;
-        }
-
-        @Override
-        public int extractEnergy(int maxExtract, boolean simulate) {
-            if (maxExtract <= 0 || storedEnergy <= 0) return 0;
-            int toExtract = Math.min(maxExtract, Math.min(storedEnergy, getMaxExtract()));
-            if (!simulate && toExtract > 0) {
-                storedEnergy -= toExtract;
-                setChanged();
-            }
-            return toExtract;
-        }
-
-        @Override
-        public int getEnergyStored() {
-            return storedEnergy;
-        }
-
-        @Override
-        public int getMaxEnergyStored() {
-            return getMaxEnergy();
-        }
-
-        @Override
-        public boolean canExtract() {
-            return true;
-        }
-
-        @Override
-        public boolean canReceive() {
-            return false;
-        }
-    };
-
-    private final IFluidHandler fluidHandler = new IFluidHandler() {
-        @Override
-        public int getTanks() {
-            return 1;
-        }
-
-        @Override
-        public FluidStack getFluidInTank(int tank) {
-            if (lockedFluid == Fluids.EMPTY || storedAmount <= 0) {
-                return FluidStack.EMPTY;
-            }
-            return new FluidStack(lockedFluid, storedAmount);
-        }
-
-        @Override
-        public int getTankCapacity(int tank) {
-            return FluidGeneratorBlockEntity.this.getTankCapacity();
-        }
-
-        @Override
-        public boolean isFluidValid(int tank, FluidStack stack) {
-            return getFluidFuelRateForTier(stack.getFluid()) > 0;
-        }
-
-        @Override
-        public int fill(FluidStack resource, FluidAction action) {
-            if (resource.isEmpty() || getFluidFuelRateForTier(resource.getFluid()) <= 0) {
-                return 0;
-            }
-            if (lockedFluid != Fluids.EMPTY && storedAmount > 0 && !lockedFluid.isSame(resource.getFluid())) {
-                return 0;
-            }
-
-            int space = FluidGeneratorBlockEntity.this.getTankCapacity() - storedAmount;
-            int toFill = Math.min(resource.getAmount(), space);
-            if (toFill <= 0) return 0;
-
-            if (action.execute()) {
-                lockedFluid = resource.getFluid();
-                storedAmount += toFill;
-                setChanged();
-                if (level != null && !level.isClientSide()) {
-                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-                }
-            }
-            return toFill;
-        }
-
-        @Override
-        public FluidStack drain(FluidStack resource, FluidAction action) {
-            if (resource.isEmpty() || lockedFluid == Fluids.EMPTY || storedAmount <= 0) {
-                return FluidStack.EMPTY;
-            }
-            if (!lockedFluid.isSame(resource.getFluid())) {
-                return FluidStack.EMPTY;
-            }
-            return drain(resource.getAmount(), action);
-        }
-
-        @Override
-        public FluidStack drain(int maxDrain, FluidAction action) {
-            if (lockedFluid == Fluids.EMPTY || storedAmount <= 0 || maxDrain <= 0) {
-                return FluidStack.EMPTY;
-            }
-            int toDrain = Math.min(maxDrain, storedAmount);
-            FluidStack drained = new FluidStack(lockedFluid, toDrain);
-
-            if (action.execute()) {
-                storedAmount -= toDrain;
-                if (storedAmount <= 0) {
-                    storedAmount = 0;
-                    lockedFluid = Fluids.EMPTY;
-                }
-                setChanged();
-                if (level != null && !level.isClientSide()) {
-                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-                }
-            }
-            return drained;
-        }
-    };
-
     private final ResourceHandler<FluidResource> fluidResourceHandler = new ResourceHandler<>() {
         @Override
         public int size() {
@@ -402,14 +280,6 @@ public class FluidGeneratorBlockEntity extends BlockEntity implements MenuProvid
 
     public EnergyHandler getEnergyHandler(@Nullable Direction side) {
         return this.energyHandler;
-    }
-
-    public IEnergyStorage getEnergyStorage(@Nullable Direction side) {
-        return this.energyStorage;
-    }
-
-    public IFluidHandler getFluidHandler(@Nullable Direction side) {
-        return this.fluidHandler;
     }
 
     public ResourceHandler<FluidResource> getFluidResourceHandler(@Nullable Direction side) {

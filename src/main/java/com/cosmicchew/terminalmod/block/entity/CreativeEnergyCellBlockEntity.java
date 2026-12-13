@@ -9,7 +9,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
@@ -36,38 +35,6 @@ public class CreativeEnergyCellBlockEntity extends EnergyCellBlockEntity {
         @Override
         public long getCapacityAsLong() {
             return Long.MAX_VALUE;
-        }
-    };
-
-    private final IEnergyStorage creativeEnergyStorage = new IEnergyStorage() {
-        @Override
-        public int receiveEnergy(int maxReceive, boolean simulate) {
-            return maxReceive;
-        }
-
-        @Override
-        public int extractEnergy(int maxExtract, boolean simulate) {
-            return maxExtract;
-        }
-
-        @Override
-        public int getEnergyStored() {
-            return Integer.MAX_VALUE;
-        }
-
-        @Override
-        public int getMaxEnergyStored() {
-            return Integer.MAX_VALUE;
-        }
-
-        @Override
-        public boolean canExtract() {
-            return true;
-        }
-
-        @Override
-        public boolean canReceive() {
-            return true;
         }
     };
 
@@ -98,11 +65,6 @@ public class CreativeEnergyCellBlockEntity extends EnergyCellBlockEntity {
     @Override
     public EnergyHandler getEnergyHandler(@Nullable Direction side) {
         return this.creativeEnergyHandler;
-    }
-
-    @Override
-    public IEnergyStorage getEnergyStorage(@Nullable Direction side) {
-        return this.creativeEnergyStorage;
     }
 
     @Override

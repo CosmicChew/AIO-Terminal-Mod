@@ -585,44 +585,6 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
         return sidedEnergyHandlers[idx];
     }
 
-    private final net.neoforged.neoforge.energy.IEnergyStorage energyStorage = new net.neoforged.neoforge.energy.IEnergyStorage() {
-        @Override
-        public int receiveEnergy(int maxReceive, boolean simulate) {
-            return insertEnergyToNetwork(maxReceive, simulate);
-        }
-
-        @Override
-        public int extractEnergy(int maxExtract, boolean simulate) {
-            return extractEnergyFromNetwork(maxExtract, simulate);
-        }
-
-        @Override
-        public int getEnergyStored() {
-            long total = getTotalEnergyStored();
-            return (int) Math.min(Integer.MAX_VALUE, total);
-        }
-
-        @Override
-        public int getMaxEnergyStored() {
-            long cap = getTotalEnergyCapacity();
-            return (int) Math.min(Integer.MAX_VALUE, cap);
-        }
-
-        @Override
-        public boolean canExtract() {
-            return true;
-        }
-
-        @Override
-        public boolean canReceive() {
-            return !isCreative();
-        }
-    };
-
-    public net.neoforged.neoforge.energy.IEnergyStorage getEnergyStorage(@Nullable Direction side) {
-        return this.energyStorage;
-    }
-
     // Drive Container: 2 drive bays (Item, Fluid, or Power Bank drives)
     private final SimpleContainer driveContainer = new SimpleContainer(2) {
         @Override
@@ -2037,9 +1999,18 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
 
                         if (type == com.cosmicchew.terminalmod.item.RanchAnimalType.COW) {
                             if (hasNetworkFluidDrive()) {
-                                if (fluidHandler != null && net.neoforged.neoforge.common.NeoForgeMod.MILK.isBound()) {
-                                    fluidHandler.fill(new net.neoforged.neoforge.fluids.FluidStack(net.neoforged.neoforge.common.NeoForgeMod.MILK.get(), 1000), net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
-                                    anyHarvested = true;
+                                if (fluidResourceHandler != null && net.neoforged.neoforge.common.NeoForgeMod.MILK.isBound()) {
+                                    try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                                        int inserted = fluidResourceHandler.insert(
+                                                net.neoforged.neoforge.transfer.fluid.FluidResource.of(net.neoforged.neoforge.common.NeoForgeMod.MILK.get()),
+                                                1000,
+                                                tx
+                                        );
+                                        if (inserted > 0) {
+                                            tx.commit();
+                                            anyHarvested = true;
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -3030,220 +3001,6 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Wo
             this.loadAdditional(in);
             setChanged();
         }
-    }
-
-    private final net.neoforged.neoforge.fluids.capability.IFluidHandler fluidHandler = new net.neoforged.neoforge.fluids.capability.IFluidHandler() {
-        @Override
-        public int getTanks() {
-            List<AvailableDrive> fluidDrives = getAllFluidDrives();
-            int total = 0;
-            for (AvailableDrive d : fluidDrives) {
-                total += FluidDiskDriveItem.loadFluids(d.drive()).size();
-            }
-            return Math.max(1, total);
-        }
-
-        @Override
-        public net.neoforged.neoforge.fluids.FluidStack getFluidInTank(int tank) {
-            List<AvailableDrive> fluidDrives = getAllFluidDrives();
-            int current = 0;
-            for (AvailableDrive d : fluidDrives) {
-                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
-                if (tank < current + fluids.size()) {
-                    var entry = fluids.get(tank - current);
-                    if (!entry.isEmpty() && entry.getAmount() > 0) {
-                        int amount = (int) Math.min(entry.getAmount(), Integer.MAX_VALUE);
-                        return entry.toFluidStack(amount);
-                    }
-                    return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-                }
-                current += fluids.size();
-            }
-            return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-        }
-
-        @Override
-        public int getTankCapacity(int tank) {
-            List<AvailableDrive> fluidDrives = getAllFluidDrives();
-            int current = 0;
-            for (AvailableDrive d : fluidDrives) {
-                if (d.drive().getItem() instanceof FluidDiskDriveItem fluidDrive) {
-                    List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
-                    if (tank < current + fluids.size()) {
-                        if (fluidDrive.getTier().isCreative()) return Integer.MAX_VALUE;
-                        return (int) Math.min(fluidDrive.getTotalBytes() * 1000L, Integer.MAX_VALUE);
-                    }
-                    current += fluids.size();
-                }
-            }
-            return 0;
-        }
-
-        @Override
-        public boolean isFluidValid(int tank, net.neoforged.neoforge.fluids.FluidStack stack) {
-            return !getAllFluidDrives().isEmpty() && com.cosmicchew.terminalmod.storage.StoredFluidStack.isStorable(stack);
-        }
-
-        @Override
-        public int fill(net.neoforged.neoforge.fluids.FluidStack resource, FluidAction action) {
-            if (!hasPower() || !com.cosmicchew.terminalmod.storage.StoredFluidStack.isStorable(resource) || resource.getAmount() <= 0) return 0;
-            List<AvailableDrive> fluidDrives = getAllFluidDrives();
-            if (fluidDrives.isEmpty()) return 0;
-
-            int remaining = resource.getAmount();
-            int totalInserted = 0;
-
-            // Pass 1: Try drives that already hold this fluid (sorted by priority descending)
-            for (AvailableDrive d : fluidDrives) {
-                if (remaining <= 0) break;
-                if (!(d.drive().getItem() instanceof FluidDiskDriveItem fluidDrive)) continue;
-                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
-                long totalCap = getDriveFluidCapacityMb(fluidDrive);
-                long used = 0L;
-                com.cosmicchew.terminalmod.storage.StoredFluidStack matching = null;
-                for (var f : fluids) {
-                    used = saturatingAdd(used, f.getAmount());
-                    if (matching == null && f.matches(resource)) {
-                        matching = f;
-                    }
-                }
-                if (matching != null) {
-                    long space = (totalCap == Long.MAX_VALUE) ? Long.MAX_VALUE : Math.max(0L, totalCap - used);
-                    int toInsert = (int) Math.min((long) remaining, space);
-                    if (toInsert > 0) {
-                        if (action.execute()) {
-                            matching.grow(toInsert);
-                            FluidDiskDriveItem.saveFluids(d.drive(), fluids);
-                            d.saver().accept(d.drive());
-                            d.markDirty().run();
-                        }
-                        remaining -= toInsert;
-                        totalInserted += toInsert;
-                    }
-                }
-            }
-
-            // Pass 2: Try empty / available drives with slot space (sorted by priority descending)
-            for (AvailableDrive d : fluidDrives) {
-                if (remaining <= 0) break;
-                if (!(d.drive().getItem() instanceof FluidDiskDriveItem fluidDrive)) continue;
-                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
-                long totalCap = getDriveFluidCapacityMb(fluidDrive);
-                long used = 0L;
-                boolean alreadyHas = false;
-                for (var f : fluids) {
-                    used = saturatingAdd(used, f.getAmount());
-                    if (f.matches(resource)) alreadyHas = true;
-                }
-                if (!alreadyHas && fluids.size() < fluidDrive.getMaxStorageSlots()) {
-                    long space = (totalCap == Long.MAX_VALUE) ? Long.MAX_VALUE : Math.max(0L, totalCap - used);
-                    int toInsert = (int) Math.min((long) remaining, space);
-                    if (toInsert > 0) {
-                        if (action.execute()) {
-                            int nextSlot = fluids.size();
-                            fluids.add(new com.cosmicchew.terminalmod.storage.StoredFluidStack(nextSlot, resource, toInsert));
-                            FluidDiskDriveItem.saveFluids(d.drive(), fluids);
-                            d.saver().accept(d.drive());
-                            d.markDirty().run();
-                        }
-                        remaining -= toInsert;
-                        totalInserted += toInsert;
-                    }
-                }
-            }
-
-            if (totalInserted > 0 && action.execute()) {
-                consumeOperationEnergy();
-                setChanged();
-                syncAllOpenMenus(null);
-                if (level != null && !level.isClientSide()) {
-                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-                }
-            }
-            return totalInserted;
-        }
-
-        @Override
-        public net.neoforged.neoforge.fluids.FluidStack drain(net.neoforged.neoforge.fluids.FluidStack resource, FluidAction action) {
-            if (!isExternalAutomationAllowed()) {
-                return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-            }
-            if (!hasPower() || resource == null || resource.isEmpty() || resource.getAmount() <= 0) {
-                return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-            }
-            List<AvailableDrive> fluidDrives = getAllFluidDrives();
-            int remaining = resource.getAmount();
-            int totalDrained = 0;
-            com.cosmicchew.terminalmod.storage.StoredFluidStack template = null;
-
-            for (AvailableDrive d : fluidDrives) {
-                if (remaining <= 0) break;
-                boolean isCreativeDrive = d.drive().getItem() instanceof FluidDiskDriveItem fDrive && fDrive.getTier().isCreative();
-                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
-                boolean driveModified = false;
-                for (int i = 0; i < fluids.size() && remaining > 0; i++) {
-                    var f = fluids.get(i);
-                    if (f.matches(resource) && f.getAmount() > 0) {
-                        int toDrain = (int) Math.min((long) remaining, f.getAmount());
-                        if (toDrain > 0) {
-                            if (template == null) template = f;
-                            if (action.execute() && !isCreativeDrive) {
-                                f.shrink(toDrain);
-                                if (f.getAmount() <= 0) {
-                                    fluids.remove(i);
-                                    i--;
-                                }
-                                driveModified = true;
-                            }
-                            remaining -= toDrain;
-                            totalDrained += toDrain;
-                        }
-                    }
-                }
-                if (driveModified && action.execute()) {
-                    FluidDiskDriveItem.saveFluids(d.drive(), fluids);
-                    d.saver().accept(d.drive());
-                    d.markDirty().run();
-                }
-            }
-
-            if (totalDrained > 0 && template != null) {
-                if (action.execute()) {
-                    consumeOperationEnergy();
-                    setChanged();
-                    syncAllOpenMenus(null);
-                    if (level != null && !level.isClientSide()) {
-                        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-                    }
-                }
-                return template.toFluidStack(totalDrained);
-            }
-            return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-        }
-
-        @Override
-        public net.neoforged.neoforge.fluids.FluidStack drain(int maxDrain, FluidAction action) {
-            if (!isExternalAutomationAllowed()) {
-                return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-            }
-            if (!hasPower() || maxDrain <= 0) {
-                return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-            }
-            List<AvailableDrive> fluidDrives = getAllFluidDrives();
-            for (AvailableDrive d : fluidDrives) {
-                List<com.cosmicchew.terminalmod.storage.StoredFluidStack> fluids = FluidDiskDriveItem.loadFluids(d.drive());
-                for (var f : fluids) {
-                    if (!f.isEmpty() && f.getAmount() > 0) {
-                        return drain(f.toFluidStack(maxDrain), action);
-                    }
-                }
-            }
-            return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-        }
-    };
-
-    public net.neoforged.neoforge.fluids.capability.IFluidHandler getFluidHandler(@Nullable Direction side) {
-        return this.fluidHandler;
     }
 
     private static long getDriveFluidCapacityMb(FluidDiskDriveItem fluidDrive) {

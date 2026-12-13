@@ -68,7 +68,7 @@ public final class MobGrindJeiCategories {
         public void setRecipe(IRecipeLayoutBuilder builder, EssenceChamberJeiRecipe recipe, IFocusGroup focuses) {
             builder.addInputSlot(10, 12).add(recipe.essenceInput().copy()).setStandardSlotBackground();
             builder.addInputSlot(34, 12).add(recipe.signatureDrop().copy()).setStandardSlotBackground();
-            builder.addOutputSlot(114, 12).addItemStack(recipe.coreOutput().copy()).setOutputSlotBackground();
+            builder.addOutputSlot(114, 12).add(recipe.coreOutput().copy()).setOutputSlotBackground();
         }
 
         @Override
@@ -108,7 +108,7 @@ public final class MobGrindJeiCategories {
         public void setRecipe(IRecipeLayoutBuilder builder, CompressionJeiRecipe recipe, IFocusGroup focuses) {
             builder.addInputSlot(10, 12).add(recipe.input1().copy()).setStandardSlotBackground();
             builder.addInputSlot(34, 12).add(recipe.input2().copy()).setStandardSlotBackground();
-            builder.addOutputSlot(114, 12).addItemStack(recipe.output().copy()).setOutputSlotBackground();
+            builder.addOutputSlot(114, 12).add(recipe.output().copy()).setOutputSlotBackground();
         }
 
         @Override
@@ -138,8 +138,8 @@ public final class MobGrindJeiCategories {
         @Override
         public void setRecipe(IRecipeLayoutBuilder builder, MobGrinderJeiRecipe recipe, IFocusGroup focuses) {
             builder.addInputSlot(12, 14).add(recipe.canisterInput().copy()).setStandardSlotBackground();
-            builder.addOutputSlot(98, 14).addItemStack(recipe.primaryDrop().copy()).setOutputSlotBackground();
-            builder.addOutputSlot(124, 14).addItemStack(recipe.bonusEssence().copy()).setOutputSlotBackground();
+            builder.addOutputSlot(98, 14).add(recipe.primaryDrop().copy()).setOutputSlotBackground();
+            builder.addOutputSlot(124, 14).add(recipe.bonusEssence().copy()).setOutputSlotBackground();
         }
 
         @Override

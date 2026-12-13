@@ -12,8 +12,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
@@ -73,40 +71,9 @@ public class AttachedStorageBus {
         this.valid = valid;
     }
 
-    @Nullable
-    public IItemHandler getHandler(Level level) {
-        if (level == null || !level.isLoaded(targetPos)) {
-            return null;
-        }
-        BlockEntity be = level.getBlockEntity(targetPos);
-        if (be instanceof TerminalBlockEntity || be instanceof IItemConduit) {
-            // Safety: Skip self-referencing grid inventories and conduit nodes
-            return null;
-        }
-
-        // Explicit handling for Basic Crusher and Induction Crusher:
-        // Terminal network ONLY interacts with the Output slot (read & extract only; reject deposits).
-        if (be instanceof BasicCrusherBlockEntity basic) {
-            return new CrusherOutputItemHandler(basic, BasicCrusherBlockEntity.SLOT_OUTPUT);
-        }
-        if (be instanceof InductionCrusherBlockEntity induction) {
-            return new CrusherOutputItemHandler(induction, InductionCrusherBlockEntity.SLOT_OUTPUT);
-        }
-
-        ResourceHandler<ItemResource> resHandler = level.getCapability(Capabilities.Item.BLOCK, targetPos, targetSide);
-        if (resHandler != null) {
-            return IItemHandler.of(resHandler);
-        }
-        if (be instanceof Container container) {
-            return new InvWrapper(container);
-        }
-        return null;
-    }
-
     /**
-     * Returns the direct NeoForge Transfer API ResourceHandler for transaction-safe item transfers,
-     * avoiding ItemResourceHandlerAdapter (which opens root transactions internally).
-     * Returns null for Crusher block entities (which use CrusherOutputItemHandler for output-only access).
+     * Returns the direct NeoForge Transfer API ResourceHandler for transaction-safe item access.
+     * Crusher block entities expose an output-only ResourceHandler (read & extract only; reject deposits).
      */
     @Nullable
     public ResourceHandler<ItemResource> getResourceHandler(Level level) {
@@ -118,8 +85,11 @@ public class AttachedStorageBus {
             // Safety: Skip self-referencing grid inventories and conduit nodes
             return null;
         }
-        if (be instanceof BasicCrusherBlockEntity || be instanceof InductionCrusherBlockEntity) {
-            return null;
+        if (be instanceof BasicCrusherBlockEntity basic) {
+            return new CrusherOutputItemHandler(basic, BasicCrusherBlockEntity.SLOT_OUTPUT);
+        }
+        if (be instanceof InductionCrusherBlockEntity induction) {
+            return new CrusherOutputItemHandler(induction, InductionCrusherBlockEntity.SLOT_OUTPUT);
         }
 
         ResourceHandler<ItemResource> resHandler = level.getCapability(Capabilities.Item.BLOCK, targetPos, targetSide);
@@ -162,7 +132,7 @@ public class AttachedStorageBus {
             }
             return false;
         }
-        IItemHandler handler = getHandler(level);
+        ResourceHandler<ItemResource> handler = getResourceHandler(level);
         if (handler == null) {
             if (valid) {
                 valid = false;
@@ -179,17 +149,18 @@ public class AttachedStorageBus {
         return false;
     }
 
-    public static long computeHash(IItemHandler handler) {
+    public static long computeHash(ResourceHandler<ItemResource> handler) {
         if (handler == null) return 0;
         long hash = 1;
-        int slots = handler.getSlots();
+        int slots = handler.size();
         hash = 31 * hash + slots;
         for (int i = 0; i < slots; i++) {
-            ItemStack stack = handler.getStackInSlot(i);
-            if (!stack.isEmpty()) {
+            ItemResource res = handler.getResource(i);
+            long amount = handler.getAmountAsLong(i);
+            if (!res.isEmpty() && amount > 0L) {
                 hash = 31 * hash + i;
-                hash = 31 * hash + ItemStack.hashItemAndComponents(stack);
-                hash = 31 * hash + stack.getCount();
+                hash = 31 * hash + res.hashCode();
+                hash = 31 * hash + Long.hashCode(amount);
             }
         }
         return hash;

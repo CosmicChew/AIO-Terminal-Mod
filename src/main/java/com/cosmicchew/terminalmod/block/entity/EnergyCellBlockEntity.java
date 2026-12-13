@@ -25,7 +25,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.transaction.RootCommitJournal;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
@@ -182,66 +181,12 @@ public class EnergyCellBlockEntity extends BlockEntity implements MenuProvider, 
         };
     }
 
-    private final IEnergyStorage energyStorage = new IEnergyStorage() {
-        @Override
-        public int receiveEnergy(int maxReceive, boolean simulate) {
-            int max = getMaxEnergy();
-            int maxTransfer = getMaxTransfer();
-            if (maxReceive <= 0 || storedEnergy >= max) return 0;
-            int space = max - storedEnergy;
-            int toInsert = Math.min(maxReceive, Math.min(space, maxTransfer));
-            if (!simulate && toInsert > 0) {
-                storedEnergy += toInsert;
-                currentInput += toInsert;
-                setChanged();
-            }
-            return toInsert;
-        }
-
-        @Override
-        public int extractEnergy(int maxExtract, boolean simulate) {
-            int maxTransfer = getMaxTransfer();
-            if (maxExtract <= 0 || storedEnergy <= 0) return 0;
-            int toExtract = Math.min(maxExtract, Math.min(storedEnergy, maxTransfer));
-            if (!simulate && toExtract > 0) {
-                storedEnergy -= toExtract;
-                currentOutput += toExtract;
-                setChanged();
-            }
-            return toExtract;
-        }
-
-        @Override
-        public int getEnergyStored() {
-            return storedEnergy;
-        }
-
-        @Override
-        public int getMaxEnergyStored() {
-            return getMaxEnergy();
-        }
-
-        @Override
-        public boolean canExtract() {
-            return true;
-        }
-
-        @Override
-        public boolean canReceive() {
-            return true;
-        }
-    };
-
     public EnergyHandler getEnergyHandler(@Nullable Direction side) {
         int idx = (side != null) ? side.ordinal() : 6;
         if (sidedEnergyHandlers[idx] == null) {
             sidedEnergyHandlers[idx] = createSidedEnergyHandler(side);
         }
         return sidedEnergyHandlers[idx];
-    }
-
-    public IEnergyStorage getEnergyStorage(@Nullable Direction side) {
-        return this.energyStorage;
     }
 
     public void tick(Level level, BlockPos pos, BlockState state) {

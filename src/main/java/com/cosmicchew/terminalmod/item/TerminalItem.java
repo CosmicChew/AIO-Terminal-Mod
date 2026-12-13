@@ -113,40 +113,6 @@ public class TerminalItem extends Item {
         );
     }
 
-    public net.neoforged.neoforge.energy.IEnergyStorage getEnergyStorage(ItemStack stack) {
-        return new net.neoforged.neoforge.energy.IEnergyStorage() {
-            @Override
-            public int receiveEnergy(int toReceive, boolean simulate) {
-                return TerminalItem.receiveEnergy(stack, toReceive, simulate);
-            }
-
-            @Override
-            public int extractEnergy(int toExtract, boolean simulate) {
-                return 0; // Handheld terminal is an energy sink
-            }
-
-            @Override
-            public int getEnergyStored() {
-                return TerminalItem.getEnergy(stack);
-            }
-
-            @Override
-            public int getMaxEnergyStored() {
-                return TerminalItem.getMaxEnergy(stack);
-            }
-
-            @Override
-            public boolean canExtract() {
-                return false;
-            }
-
-            @Override
-            public boolean canReceive() {
-                return true;
-            }
-        };
-    }
-
     @Override
     public boolean isBarVisible(ItemStack stack) {
         return true;

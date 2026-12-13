@@ -18,7 +18,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
@@ -252,7 +251,7 @@ public class StorageNetwork {
                     changed = true;
                     continue;
                 }
-                IItemHandler handler = bus.getHandler(level);
+                ResourceHandler<ItemResource> handler = bus.getResourceHandler(level);
                 if (handler == null) {
                     it.remove();
                     changed = true;
@@ -292,15 +291,19 @@ public class StorageNetwork {
                 if (!bus.isConduitAccessible(level)) {
                     continue;
                 }
-                IItemHandler handler = bus.getHandler(level);
+                ResourceHandler<ItemResource> handler = bus.getResourceHandler(level);
                 if (handler == null) continue;
 
-                int slots = handler.getSlots();
+                int slots = handler.size();
                 for (int s = 0; s < slots; s++) {
-                    ItemStack inSlot = handler.getStackInSlot(s);
-                    if (!inSlot.isEmpty() && bus.shouldTransfer(inSlot, level)) {
-                        ItemStackKey key = new ItemStackKey(inSlot);
-                        map.merge(key, (long) inSlot.getCount(), Long::sum);
+                    ItemResource res = handler.getResource(s);
+                    long amt = handler.getAmountAsLong(s);
+                    if (!res.isEmpty() && amt > 0L) {
+                        ItemStack inSlot = res.toStack(1);
+                        if (bus.shouldTransfer(inSlot, level)) {
+                            ItemStackKey key = new ItemStackKey(inSlot);
+                            map.merge(key, amt, Long::sum);
+                        }
                     }
                 }
             }
@@ -323,18 +326,20 @@ public class StorageNetwork {
                     continue;
                 }
                 if (!bus.shouldTransfer(prototype, level)) continue;
-                IItemHandler handler = bus.getHandler(level);
+                ResourceHandler<ItemResource> handler = bus.getResourceHandler(level);
                 if (handler == null) continue;
 
-                int slots = handler.getSlots();
+                int slots = handler.size();
                 for (int s = 0; s < slots; s++) {
-                    ItemStack inSlot = handler.getStackInSlot(s);
-                    if (!inSlot.isEmpty()) {
+                    ItemResource res = handler.getResource(s);
+                    long amt = handler.getAmountAsLong(s);
+                    if (!res.isEmpty() && amt > 0L) {
+                        ItemStack inSlot = res.toStack(1);
                         boolean match = matchComponents
                                 ? ItemStack.isSameItemSameComponents(inSlot, prototype)
                                 : ItemStack.isSameItem(inSlot, prototype);
                         if (match) {
-                            total += inSlot.getCount();
+                            total = (int) Math.min(Integer.MAX_VALUE, (long) total + amt);
                         }
                     }
                 }
@@ -457,36 +462,6 @@ public class StorageNetwork {
                         continue;
                     }
                     if (!bus.shouldTransfer(prototype, level)) continue;
-
-                    BlockEntity targetBe = level.getBlockEntity(bus.getTargetPos());
-                    if (targetBe instanceof BasicCrusherBlockEntity || targetBe instanceof InductionCrusherBlockEntity) {
-                        IItemHandler crusherHandler = bus.getHandler(level);
-                        if (crusherHandler == null) continue;
-                        ItemStack inSlot = crusherHandler.getStackInSlot(0);
-                        if (!inSlot.isEmpty()) {
-                            boolean match = matchComponents
-                                    ? ItemStack.isSameItemSameComponents(inSlot, prototype)
-                                    : ItemStack.isSameItem(inSlot, prototype);
-                            if (match) {
-                                ItemStack extracted = crusherHandler.extractItem(0, needed, simulate);
-                                if (!extracted.isEmpty()) {
-                                    if (totalExtracted.isEmpty()) {
-                                        totalExtracted = extracted.copy();
-                                    } else {
-                                        totalExtracted.grow(extracted.getCount());
-                                    }
-                                    needed -= extracted.getCount();
-                                    if (modifiedBuses != null) {
-                                        modifiedBuses.add(bus);
-                                    }
-                                    if (needed <= 0) {
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                        continue;
-                    }
 
                     ResourceHandler<ItemResource> handler = bus.getResourceHandler(level);
                     if (handler == null) continue;

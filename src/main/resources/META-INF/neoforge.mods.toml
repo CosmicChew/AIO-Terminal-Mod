@@ -29,3 +29,6 @@ type="optional"
 versionRange="[15.0.0,)"
 ordering="AFTER"
 side="CLIENT"
+
+[[accessTransformers]]
+file="META-INF/accesstransformer.cfg"

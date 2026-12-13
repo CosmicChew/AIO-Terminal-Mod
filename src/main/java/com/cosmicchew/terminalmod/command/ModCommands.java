@@ -30,6 +30,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -40,9 +41,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jetbrains.annotations.Nullable;
 
@@ -265,19 +267,33 @@ public class ModCommands {
         BlockEntity be = level.getBlockEntity(pos);
 
         if (be instanceof FluidTankBlockEntity tankBe) {
-            var handler = tankBe.getFluidHandler(null);
+            ResourceHandler<FluidResource> handler = tankBe.getFluidResourceHandler(null);
             if (handler != null) {
-                int filled = handler.fill(new net.neoforged.neoforge.fluids.FluidStack(fluid, amountMb), IFluidHandler.FluidAction.EXECUTE);
+                int filled;
+                try (Transaction tx = Transaction.openRoot()) {
+                    filled = handler.insert(FluidResource.of(fluid), amountMb, tx);
+                    if (filled > 0) {
+                        tx.commit();
+                    }
+                }
+                int finalFilled = filled;
                 source.sendSuccess(() -> Component.literal(String.format("§a[TerminalMod] Filled %,d mB of %s into tank at %s (Total: %,d / %,d mB).",
-                        filled, BuiltInRegistries.FLUID.getKey(fluid), pos.toShortString(), tankBe.getStoredAmount(), tankBe.getCapacity())), true);
+                        finalFilled, BuiltInRegistries.FLUID.getKey(fluid), pos.toShortString(), tankBe.getStoredAmount(), tankBe.getCapacity())), true);
                 return 1;
             }
         } else if (be instanceof FluidGeneratorBlockEntity fbe) {
-            var handler = fbe.getFluidHandler(null);
+            ResourceHandler<FluidResource> handler = fbe.getFluidResourceHandler(null);
             if (handler != null) {
-                int filled = handler.fill(new net.neoforged.neoforge.fluids.FluidStack(fluid, amountMb), IFluidHandler.FluidAction.EXECUTE);
+                int filled;
+                try (Transaction tx = Transaction.openRoot()) {
+                    filled = handler.insert(FluidResource.of(fluid), amountMb, tx);
+                    if (filled > 0) {
+                        tx.commit();
+                    }
+                }
+                int finalFilled = filled;
                 source.sendSuccess(() -> Component.literal(String.format("§a[TerminalMod] Filled %,d mB of %s into generator tank at %s (Total: %,d / %,d mB).",
-                        filled, BuiltInRegistries.FLUID.getKey(fluid), pos.toShortString(), fbe.getStoredAmount(), FluidGeneratorBlockEntity.TANK_CAPACITY)), true);
+                        finalFilled, BuiltInRegistries.FLUID.getKey(fluid), pos.toShortString(), fbe.getStoredAmount(), FluidGeneratorBlockEntity.TANK_CAPACITY)), true);
                 return 1;
             }
         }
@@ -292,16 +308,16 @@ public class ModCommands {
         BlockEntity be = level.getBlockEntity(pos);
 
         if (be instanceof FluidTankBlockEntity tankBe) {
-            var handler = tankBe.getFluidHandler(null);
+            ResourceHandler<FluidResource> handler = tankBe.getFluidResourceHandler(null);
             if (handler != null) {
-                handler.drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.EXECUTE);
+                clearFluidHandler(handler);
                 source.sendSuccess(() -> Component.literal("§e[TerminalMod] Cleared all fluid from tank at " + pos.toShortString() + "."), true);
                 return 1;
             }
         } else if (be instanceof FluidGeneratorBlockEntity fbe) {
-            var handler = fbe.getFluidHandler(null);
+            ResourceHandler<FluidResource> handler = fbe.getFluidResourceHandler(null);
             if (handler != null) {
-                handler.drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.EXECUTE);
+                clearFluidHandler(handler);
                 source.sendSuccess(() -> Component.literal("§e[TerminalMod] Cleared all fluid from generator tank at " + pos.toShortString() + "."), true);
                 return 1;
             }
@@ -309,6 +325,24 @@ public class ModCommands {
 
         source.sendFailure(Component.literal("§c[TerminalMod] Block at " + pos.toShortString() + " is not a valid fluid container."));
         return 0;
+    }
+
+    private static void clearFluidHandler(ResourceHandler<FluidResource> handler) {
+        try (Transaction tx = Transaction.openRoot()) {
+            boolean extractedAny = false;
+            for (int i = 0; i < handler.size(); i++) {
+                FluidResource res = handler.getResource(i);
+                int amt = handler.getAmountAsInt(i);
+                if (!res.isEmpty() && amt > 0) {
+                    if (handler.extract(i, res, amt, tx) > 0) {
+                        extractedAny = true;
+                    }
+                }
+            }
+            if (extractedAny) {
+                tx.commit();
+            }
+        }
     }
 
     private static int executeInspect(CommandSourceStack source, @Nullable BlockPos specifiedPos) throws CommandSyntaxException {
@@ -437,12 +471,14 @@ public class ModCommands {
             return 0;
         }
 
-        // Verify the held item is a tank item/block-item from terminalmod supporting either Capabilities.FluidHandler.ITEM or custom fluid DataComponentType
+        // Verify the held item is a tank item/block-item from terminalmod supporting either Capabilities.Fluid.ITEM or custom fluid DataComponentType
+        var itemAccess = ItemAccess.forPlayerInteraction(player, InteractionHand.MAIN_HAND).oneByOne();
+        ResourceHandler<FluidResource> itemFluidHandler = itemAccess.getCapability(Capabilities.Fluid.ITEM);
         boolean isTankItem = heldStack.is(com.cosmicchew.terminalmod.init.ModItems.FLUID_TANK_ITEM.get())
                 || heldStack.is(com.cosmicchew.terminalmod.init.ModItems.TANK_VALVE_ITEM.get())
                 || (heldStack.getItem() instanceof BlockItem bi && (bi.getBlock() instanceof com.cosmicchew.terminalmod.block.FluidTankBlock || bi.getBlock() instanceof com.cosmicchew.terminalmod.block.TankValveBlock))
                 || heldStack.has(com.cosmicchew.terminalmod.init.ModDataComponents.STORED_FLUID.get())
-                || FluidUtil.getFluidHandler(heldStack).isPresent();
+                || itemFluidHandler != null;
 
         if (!isTankItem) {
             source.sendFailure(Component.literal("§c[TerminalMod] Held item '" + heldStack.getHoverName().getString() + "' is not a valid TerminalMod fluid tank."));
@@ -460,10 +496,10 @@ public class ModCommands {
             return 0;
         }
 
+        FluidResource fluidResource = FluidResource.of(fluid);
         int maxCapacity = (int) FluidTankBlockEntity.BASE_CAPACITY_MB;
-        var optHandler = FluidUtil.getFluidHandler(heldStack);
-        if (optHandler.isPresent()) {
-            int cap = optHandler.get().getTankCapacity(0);
+        if (itemFluidHandler != null && itemFluidHandler.size() > 0) {
+            int cap = itemFluidHandler.getCapacityAsInt(0, fluidResource);
             if (cap > 0) maxCapacity = cap;
         }
 
@@ -479,9 +515,18 @@ public class ModCommands {
         heldStack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
 
         // 3. Update Item Capability handler if present
-        if (optHandler.isPresent()) {
-            optHandler.get().drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.EXECUTE);
-            optHandler.get().fill(filledStack, IFluidHandler.FluidAction.EXECUTE);
+        if (itemFluidHandler != null) {
+            try (Transaction tx = Transaction.openRoot()) {
+                for (int i = 0; i < itemFluidHandler.size(); i++) {
+                    FluidResource existing = itemFluidHandler.getResource(i);
+                    int amt = itemFluidHandler.getAmountAsInt(i);
+                    if (!existing.isEmpty() && amt > 0) {
+                        itemFluidHandler.extract(i, existing, amt, tx);
+                    }
+                }
+                itemFluidHandler.insert(fluidResource, maxCapacity, tx);
+                tx.commit();
+            }
         }
 
         player.containerMenu.broadcastChanges();
