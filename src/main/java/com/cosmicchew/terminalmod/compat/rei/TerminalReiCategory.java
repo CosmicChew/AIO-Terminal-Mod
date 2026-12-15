@@ -1,14 +1,19 @@
 package com.cosmicchew.terminalmod.compat.rei;
 
+import dev.architectury.fluid.FluidStack;
 import me.shedaniel.math.Point;
 import me.shedaniel.math.Rectangle;
 import me.shedaniel.rei.api.client.gui.Renderer;
+import me.shedaniel.rei.api.client.gui.widgets.Slot;
 import me.shedaniel.rei.api.client.gui.widgets.Widget;
 import me.shedaniel.rei.api.client.gui.widgets.Widgets;
 import me.shedaniel.rei.api.client.registry.display.DisplayCategory;
 import me.shedaniel.rei.api.common.category.CategoryIdentifier;
 import me.shedaniel.rei.api.common.entry.EntryIngredient;
+import me.shedaniel.rei.api.common.entry.EntryStack;
+import me.shedaniel.rei.api.common.entry.type.VanillaEntryTypes;
 import me.shedaniel.rei.api.common.util.EntryStacks;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.ItemLike;
 
@@ -18,6 +23,7 @@ import java.util.Locale;
 
 /**
  * Reusable REI DisplayCategory for AIO Terminal custom machines, crusher, robotic assembly, and mob grinding.
+ * Renders dedicated cyan-bordered fluid tank slots with mB tooltips alongside standard item slots.
  */
 public class TerminalReiCategory implements DisplayCategory<TerminalReiDisplay> {
     private final CategoryIdentifier<TerminalReiDisplay> id;
@@ -54,12 +60,12 @@ public class TerminalReiCategory implements DisplayCategory<TerminalReiDisplay> 
 
     @Override
     public int getDisplayHeight() {
-        return 64;
+        return 68;
     }
 
     @Override
     public int getDisplayWidth(TerminalReiDisplay display) {
-        return 164;
+        return 172;
     }
 
     @Override
@@ -67,32 +73,68 @@ public class TerminalReiCategory implements DisplayCategory<TerminalReiDisplay> 
         List<Widget> widgets = new ArrayList<>();
         widgets.add(Widgets.createRecipeBase(bounds));
 
-        int startX = bounds.x + 8;
-        int startY = bounds.y + 10;
-
-        List<EntryIngredient> inputs = display.getInputEntries();
-        int inCols = inputs.size() > 3 ? 3 : Math.max(1, inputs.size());
-        for (int i = 0; i < inputs.size() && i < 6; i++) {
-            int col = i % inCols;
-            int row = i / inCols;
-            widgets.add(Widgets.createSlot(new Point(startX + col * 18, startY + row * 18))
-                    .entries(inputs.get(i))
-                    .markInput());
+        List<EntryIngredient> fluidIns = new ArrayList<>();
+        List<EntryIngredient> itemIns = new ArrayList<>();
+        for (EntryIngredient ing : display.getInputEntries()) {
+            if (isFluidIngredient(ing)) {
+                fluidIns.add(ing);
+            } else {
+                itemIns.add(ing);
+            }
         }
 
-        int arrowX = startX + Math.max(1, inCols) * 18 + 6;
+        List<EntryIngredient> fluidOuts = new ArrayList<>();
+        List<EntryIngredient> itemOuts = new ArrayList<>();
+        for (EntryIngredient ing : display.getOutputEntries()) {
+            if (isFluidIngredient(ing)) {
+                fluidOuts.add(ing);
+            } else {
+                itemOuts.add(ing);
+            }
+        }
+
+        int curX = bounds.x + 8;
+        int topY = bounds.y + 8;
+
+        // Input Fluid Tanks (cyan-teal tank frame + mB tooltip)
+        for (int i = 0; i < fluidIns.size() && i < 2; i++) {
+            addFluidTankSlot(widgets, curX, topY, fluidIns.get(i), true);
+            curX += 20;
+        }
+
+        // Input Item Slots
+        int inCols = itemIns.size() > 3 ? 3 : Math.max(1, itemIns.size());
+        if (!itemIns.isEmpty()) {
+            for (int i = 0; i < itemIns.size() && i < 6; i++) {
+                int col = i % inCols;
+                int row = i / inCols;
+                widgets.add(Widgets.createSlot(new Point(curX + col * 18, topY + row * 18))
+                        .entries(itemIns.get(i))
+                        .markInput());
+            }
+            curX += inCols * 18;
+        }
+
+        int arrowX = curX + 4;
         int arrowY = bounds.y + 18;
         widgets.add(Widgets.createArrow(new Point(arrowX, arrowY))
                 .animationDurationTicks(Math.max(20, display.getProcessingTime())));
 
         int outX = arrowX + 28;
-        List<EntryIngredient> outputs = display.getOutputEntries();
-        for (int i = 0; i < outputs.size() && i < 4; i++) {
-            int col = i % 2;
-            int row = i / 2;
-            widgets.add(Widgets.createSlot(new Point(outX + col * 18, startY + row * 18))
-                    .entries(outputs.get(i))
-                    .markOutput());
+        // Output Item Slots
+        if (!itemOuts.isEmpty()) {
+            for (int i = 0; i < itemOuts.size() && i < 2; i++) {
+                widgets.add(Widgets.createSlot(new Point(outX, topY + i * 18))
+                        .entries(itemOuts.get(i))
+                        .markOutput());
+            }
+            outX += 20;
+        }
+
+        // Output Fluid Tanks
+        for (int i = 0; i < fluidOuts.size() && i < 3; i++) {
+            addFluidTankSlot(widgets, outX, topY, fluidOuts.get(i), false);
+            outX += 20;
         }
 
         StringBuilder info = new StringBuilder();
@@ -122,5 +164,50 @@ public class TerminalReiCategory implements DisplayCategory<TerminalReiDisplay> 
         }
 
         return widgets;
+    }
+
+    private static boolean isFluidIngredient(EntryIngredient ing) {
+        return ing != null && !ing.isEmpty() && ing.get(0).getType() == VanillaEntryTypes.FLUID;
+    }
+
+    private static void addFluidTankSlot(
+            List<Widget> widgets,
+            int x,
+            int y,
+            EntryIngredient ing,
+            boolean isInput
+    ) {
+        // Metallic cyan-teal tank frame matching AIO Terminal 1.1.0 aesthetic
+        widgets.add(Widgets.createDrawableWidget((graphics, mouseX, mouseY, delta) -> {
+            graphics.fill(x - 1, y - 1, x + 17, y + 37, 0xFF0B121B);
+            graphics.fill(x - 1, y - 1, x + 17, y, 0xFF00E5FF);
+            graphics.fill(x - 1, y + 36, x + 17, y + 37, 0xFF283748);
+            graphics.fill(x - 1, y, x, y + 36, 0xFF283748);
+            graphics.fill(x + 16, y, x + 17, y + 36, 0xFF283748);
+        }));
+
+        List<EntryStack<?>> withTooltip = new ArrayList<>(ing.size());
+        for (EntryStack<?> es : ing) {
+            if (es.getType() == VanillaEntryTypes.FLUID) {
+                FluidStack fs = es.castValue();
+                long mb = fs.getAmount();
+                withTooltip.add(es.copy().tooltip(Component.translatable(
+                        "rei.tooltip.aioterminalmod.fluid_amount",
+                        String.format(Locale.US, "%,d", mb)
+                ).withStyle(ChatFormatting.AQUA)));
+            } else {
+                withTooltip.add(es);
+            }
+        }
+
+        Slot slot = Widgets.createSlot(new Rectangle(x, y + 10, 16, 16))
+                .entries(EntryIngredient.of(withTooltip))
+                .disableBackground();
+        if (isInput) {
+            slot.markInput();
+        } else {
+            slot.markOutput();
+        }
+        widgets.add(slot);
     }
 }

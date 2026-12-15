@@ -182,9 +182,36 @@ public class TerminalReiClientPlugin implements REIClientPlugin {
                 Display display = context.getDisplay();
                 List<EntryIngredient> inputs = display.getInputEntries();
                 List<List<ItemStack>> slotCandidates = new ArrayList<>(TerminalMenu.CRAFTING_GRID_SLOT_COUNT);
+
+                // Build a simulated available-item pool from synced AIO Terminal drives + player inventory + current grid
+                List<ItemStack> availablePool = new ArrayList<>();
+                for (TerminalMenu.StoredEntry entry : menu.getActiveEntries()) {
+                    if (!entry.isFluid && entry.count > 0 && !entry.itemPrototype.isEmpty()) {
+                        int capped = (int) Math.min(entry.count, 4096L);
+                        availablePool.add(entry.itemPrototype.copyWithCount(capped));
+                    }
+                }
+                var player = context.getMinecraft().player;
+                if (player != null) {
+                    var inv = player.getInventory();
+                    for (int s = 0; s < inv.getContainerSize(); s++) {
+                        ItemStack st = inv.getItem(s);
+                        if (!st.isEmpty()) {
+                            availablePool.add(st.copy());
+                        }
+                    }
+                }
+                for (int g = 0; g < TerminalMenu.CRAFTING_GRID_SLOT_COUNT; g++) {
+                    ItemStack st = menu.getSlot(TerminalMenu.CRAFTING_GRID_SLOT_START + g).getItem();
+                    if (!st.isEmpty()) {
+                        availablePool.add(st.copy());
+                    }
+                }
+
+                List<EntryIngredient> missing = new ArrayList<>();
                 for (int i = 0; i < TerminalMenu.CRAFTING_GRID_SLOT_COUNT; i++) {
                     List<ItemStack> cands = new ArrayList<>();
-                    if (i < inputs.size()) {
+                    if (i < inputs.size() && !inputs.get(i).isEmpty()) {
                         for (EntryStack<?> es : inputs.get(i)) {
                             if (es.getType() == VanillaEntryTypes.ITEM) {
                                 ItemStack st = es.castValue();
@@ -194,13 +221,39 @@ public class TerminalReiClientPlugin implements REIClientPlugin {
                                 }
                             }
                         }
+                        if (!cands.isEmpty() && !consumeOneFromPool(availablePool, cands)) {
+                            missing.add(inputs.get(i));
+                        }
                     }
                     slotCandidates.add(cands);
                 }
+
+                if (!missing.isEmpty()) {
+                    return Result.createFailed(Component.translatable("rei.error.aioterminalmod.missing_ingredients"))
+                            .tooltipMissing(missing);
+                }
+
                 if (context.isActuallyCrafting()) {
-                    ClientPacketDistributor.sendToServer(new TerminalReiTransferPayload(menu.containerId, slotCandidates));
+                    ClientPacketDistributor.sendToServer(new TerminalReiTransferPayload(
+                            menu.containerId,
+                            display.getDisplayLocation(),
+                            slotCandidates,
+                            context.isStackedCrafting()
+                    ));
                 }
                 return Result.createSuccessful();
+            }
+
+            private static boolean consumeOneFromPool(List<ItemStack> pool, List<ItemStack> candidates) {
+                for (ItemStack cand : candidates) {
+                    for (ItemStack avail : pool) {
+                        if (!avail.isEmpty() && ItemStack.isSameItemSameComponents(avail, cand)) {
+                            avail.shrink(1);
+                            return true;
+                        }
+                    }
+                }
+                return false;
             }
         });
 

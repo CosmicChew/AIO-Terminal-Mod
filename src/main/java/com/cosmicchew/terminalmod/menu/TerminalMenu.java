@@ -7381,7 +7381,7 @@ public class TerminalMenu extends AbstractContainerMenu {
         return depositItemToStorage(stack);
     }
 
-    private boolean depositItemToStorage(ItemStack source) {
+    public boolean depositItemToStorage(ItemStack source) {
         return depositItemToStorage(source, true, null);
     }
 
