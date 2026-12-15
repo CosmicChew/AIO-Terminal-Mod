@@ -100,8 +100,15 @@ public class RoboticConstructorBlockEntity extends BlockEntity implements MenuPr
             int toInsert = Math.min(amount, Math.min(space, 2000));
             if (toInsert <= 0) return 0;
             new RootCommitJournal(() -> {
+                boolean wasEmpty = storedEnergy <= 0;
+                boolean wasFull = storedEnergy >= MAX_ENERGY;
                 storedEnergy += toInsert;
                 setChanged();
+                if (level != null && !level.isClientSide()
+                        && (wasEmpty != (storedEnergy <= 0) || wasFull != (storedEnergy >= MAX_ENERGY))) {
+                    BlockState st = getBlockState();
+                    level.sendBlockUpdated(worldPosition, st, st, 2);
+                }
             }).updateSnapshots(transaction);
             return toInsert;
         }
@@ -164,10 +171,14 @@ public class RoboticConstructorBlockEntity extends BlockEntity implements MenuPr
                 this.maxProgress = Math.max(1, recipe.getProcessingTime());
                 int fePerTick = Math.max(1, recipe.getEnergy() / this.maxProgress);
                 if (this.storedEnergy >= fePerTick) {
+                    boolean wasFull = this.storedEnergy >= MAX_ENERGY;
                     this.storedEnergy -= fePerTick;
                     this.progress++;
                     this.crafting = true;
                     changed = true;
+                    if (wasFull || this.storedEnergy <= 0) {
+                        level.sendBlockUpdated(pos, state, state, 2);
+                    }
                     if (this.progress >= this.maxProgress) {
                         consumeRecipeInputs(recipe);
                         insertOutput(outPreview);
@@ -292,6 +303,7 @@ public class RoboticConstructorBlockEntity extends BlockEntity implements MenuPr
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
+        tag.putInt("StoredEnergy", storedEnergy);
         tag.putBoolean("Crafting", crafting);
         tag.putInt("Progress", progress);
         tag.putInt("MaxProgress", maxProgress);

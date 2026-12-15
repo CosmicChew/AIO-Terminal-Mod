@@ -19,6 +19,8 @@ import com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity;
 import com.cosmicchew.terminalmod.item.AioMekArmorItem;
 import com.cosmicchew.terminalmod.item.MekSuitUpgrade;
 import com.cosmicchew.terminalmod.item.TelemetryTargetMode;
+import com.cosmicchew.terminalmod.network.RequestBlockTelemetryPayload;
+import com.cosmicchew.terminalmod.network.SyncBlockTelemetryPayload;
 import com.cosmicchew.terminalmod.network.TelemetryEntityRequestPayload;
 import com.cosmicchew.terminalmod.network.TelemetryEntitySyncPayload;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -143,6 +145,13 @@ public final class TelemetryVisorClientRenderer {
     private static final List<TelemetryTarget> TARGETS = new ArrayList<>();
     private static final Set<BlockPos> PIPE_CABLE_POSITIONS = new HashSet<>();
     private static final Map<BlockPos, Long> PREV_FE_MAP = new HashMap<>();
+    private static final Map<BlockPos, CachedBlockTelemetry> SERVER_BLOCK_CACHE = new HashMap<>();
+
+    private record CachedBlockTelemetry(boolean hasEnergy, long storedFe, long maxFe, String fluidLabel, long receivedMs) {}
+
+    @Nullable
+    private static BlockPos lastProbedPos = null;
+    private static int probeCooldown = 0;
 
     @Nullable
     private static TelemetryTarget hoveredTarget = null;
@@ -160,6 +169,31 @@ public final class TelemetryVisorClientRenderer {
     public static void onEntityTelemetrySync(TelemetryEntitySyncPayload payload) {
         if (hoveredLiving != null && hoveredLiving.entityId() == payload.entityId()) {
             syncedLiving = payload;
+        }
+    }
+
+    public static void onBlockTelemetrySync(SyncBlockTelemetryPayload payload) {
+        if (payload == null) return;
+        BlockPos key = payload.pos().immutable();
+        SERVER_BLOCK_CACHE.put(key, new CachedBlockTelemetry(
+                payload.hasEnergy(), payload.storedFe(), payload.maxFe(), payload.fluidLabel(), System.currentTimeMillis()
+        ));
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.level != null && mc.level.isLoaded(key)) {
+            BlockEntity be = mc.level.getBlockEntity(key);
+            if (be != null) {
+                var blockId = BuiltInRegistries.BLOCK.getKey(be.getBlockState().getBlock());
+                TelemetryTarget updated = classifyBlockEntity(mc.level, key, be, blockId.getPath(), new HashMap<>(PREV_FE_MAP));
+                for (int i = 0; i < TARGETS.size(); i++) {
+                    if (TARGETS.get(i).pos().equals(key)) {
+                        TARGETS.set(i, updated);
+                        break;
+                    }
+                }
+                if (hoveredTarget != null && hoveredTarget.pos().equals(key)) {
+                    hoveredTarget = updated;
+                }
+            }
         }
     }
 
@@ -194,6 +228,9 @@ public final class TelemetryVisorClientRenderer {
         TARGETS.clear();
         PIPE_CABLE_POSITIONS.clear();
         PREV_FE_MAP.clear();
+        SERVER_BLOCK_CACHE.clear();
+        lastProbedPos = null;
+        probeCooldown = 0;
         hoveredTarget = null;
         hoveredEntity = null;
         hoveredLiving = null;
@@ -220,6 +257,9 @@ public final class TelemetryVisorClientRenderer {
         if (!isVisorActive(player)) {
             TARGETS.clear();
             PIPE_CABLE_POSITIONS.clear();
+            SERVER_BLOCK_CACHE.clear();
+            lastProbedPos = null;
+            probeCooldown = 0;
             hoveredTarget = null;
             hoveredEntity = null;
             hoveredLiving = null;
@@ -533,19 +573,27 @@ public final class TelemetryVisorClientRenderer {
         }
 
         // Generic capability-based inspection for machines, generators, cables, pipes
-        var fh = level.getCapability(Capabilities.Fluid.BLOCK, pos, null);
-        if (fh != null && fh.size() > 0) {
-            long fAmt = fh.getAmountAsLong(0);
-            long fCap = fh.getCapacityAsLong(0, fh.getResource(0));
-            if (fCap > 0) {
-                fluidLabel = String.format(Locale.US, "Fluid: %,d / %,d mB", fAmt, fCap);
+        // Prefer authoritative server-synced telemetry when available
+        CachedBlockTelemetry serverCached = SERVER_BLOCK_CACHE.get(pos);
+        boolean useServerCache = serverCached != null && (System.currentTimeMillis() - serverCached.receivedMs()) < 5000L;
+
+        if (useServerCache && !serverCached.fluidLabel().isEmpty()) {
+            fluidLabel = serverCached.fluidLabel();
+        } else {
+            var fh = queryFluidHandlerClient(level, pos, null);
+            if (fh != null && fh.size() > 0) {
+                long fAmt = fh.getAmountAsLong(0);
+                long fCap = fh.getCapacityAsLong(0, fh.getResource(0));
+                if (fCap > 0) {
+                    fluidLabel = String.format(Locale.US, "Fluid: %,d / %,d mB", fAmt, fCap);
+                }
             }
         }
 
-        EnergyHandler energy = level.getCapability(Capabilities.Energy.BLOCK, pos, null);
-        if (energy != null) {
-            storedFe = energy.getAmountAsInt();
-            maxFe = energy.getCapacityAsInt();
+        EnergyHandler energy = queryEnergyHandlerClient(level, pos, null);
+        if ((useServerCache && serverCached.hasEnergy()) || energy != null) {
+            storedFe = (useServerCache && serverCached.hasEnergy()) ? serverCached.storedFe() : energy.getAmountAsInt();
+            maxFe = (useServerCache && serverCached.hasEnergy()) ? serverCached.maxFe() : energy.getCapacityAsInt();
             int net = computeNetFe(pos, storedFe, nextFeMap);
             if (path.contains("generator") || path.contains("solar")) {
                 if (maxFe > 0 && storedFe >= maxFe) {
@@ -568,16 +616,16 @@ public final class TelemetryVisorClientRenderer {
             }
             if (maxFe > 0 && storedFe <= 0) {
                 return new TelemetryTarget(pos.immutable(), StatusColor.RED, name,
-                        "NO POWER (0 FE)", "Machine starved of Forge Energy",
+                        "NO POWER (0 FE)", Component.translatable("status.aioterminalmod.visor.starved_fe").getString(),
                         storedFe, maxFe, net, fluidLabel, false);
             }
             if (maxFe > 0 && storedFe >= maxFe) {
                 return new TelemetryTarget(pos.immutable(), StatusColor.AMBER, name,
-                        "BUFFER FULL", "Energy buffer full / output stalled",
+                        "BUFFER FULL", Component.translatable("status.aioterminalmod.visor.buffer_full").getString(),
                         storedFe, maxFe, net, fluidLabel, false);
             }
             return new TelemetryTarget(pos.immutable(), StatusColor.CYAN, name,
-                    null, "Machine powered and nominal",
+                    null, Component.translatable("status.aioterminalmod.visor.nominal").getString(),
                     storedFe, maxFe, net, fluidLabel, false);
         }
 
@@ -695,10 +743,63 @@ public final class TelemetryVisorClientRenderer {
             if (syncedLiving != null && syncedLiving.entityId() != bestLiving.entityId()) {
                 syncedLiving = null;
             }
+            lastProbedPos = null;
             ClientPacketDistributor.sendToServer(new TelemetryEntityRequestPayload(bestLiving.entityId()));
         } else {
             syncedLiving = null;
+            BlockPos probePos = bestBlock != null ? bestBlock.pos() : null;
+            Direction probeFace = Direction.UP;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult bhr
+                    && bhr.getType() == HitResult.Type.BLOCK) {
+                if (probePos == null || probePos.equals(bhr.getBlockPos())) {
+                    probePos = bhr.getBlockPos();
+                    probeFace = bhr.getDirection();
+                }
+            }
+            if (probePos != null && level.getBlockEntity(probePos) != null) {
+                if (!probePos.equals(lastProbedPos) || ++probeCooldown >= 2) {
+                    lastProbedPos = probePos.immutable();
+                    probeCooldown = 0;
+                    ClientPacketDistributor.sendToServer(new RequestBlockTelemetryPayload(probePos, probeFace));
+                }
+            } else {
+                lastProbedPos = null;
+                probeCooldown = 0;
+            }
         }
+    }
+
+    @Nullable
+    private static EnergyHandler queryEnergyHandlerClient(Level level, BlockPos pos, @Nullable Direction hitFace) {
+        if (hitFace != null) {
+            EnergyHandler eh = level.getCapability(Capabilities.Energy.BLOCK, pos, hitFace);
+            if (eh != null) return eh;
+        }
+        EnergyHandler internal = level.getCapability(Capabilities.Energy.BLOCK, pos, null);
+        if (internal != null) return internal;
+        for (Direction dir : Direction.values()) {
+            EnergyHandler eh = level.getCapability(Capabilities.Energy.BLOCK, pos, dir);
+            if (eh != null) return eh;
+        }
+        return null;
+    }
+
+    @Nullable
+    private static net.neoforged.neoforge.transfer.ResourceHandler<net.neoforged.neoforge.transfer.fluid.FluidResource> queryFluidHandlerClient(
+            Level level, BlockPos pos, @Nullable Direction hitFace
+    ) {
+        if (hitFace != null) {
+            var fh = level.getCapability(Capabilities.Fluid.BLOCK, pos, hitFace);
+            if (fh != null) return fh;
+        }
+        var internal = level.getCapability(Capabilities.Fluid.BLOCK, pos, null);
+        if (internal != null) return internal;
+        for (Direction dir : Direction.values()) {
+            var fh = level.getCapability(Capabilities.Fluid.BLOCK, pos, dir);
+            if (fh != null) return fh;
+        }
+        return null;
     }
 
     private static boolean matchesTargetMode(Entity e, TelemetryTargetMode mode) {
@@ -789,19 +890,19 @@ public final class TelemetryVisorClientRenderer {
 
         bufferSource.endBatch(lineType);
 
-        // Floating world-space warning billboard tags for RED and AMBER targets
-        var camRot = mc.gameRenderer.getMainCamera().rotation();
-        for (TelemetryTarget target : TARGETS) {
-            if (target.warningTag() == null) continue;
-            if (target.pos().distSqr(mc.player.blockPosition()) > 24 * 24) continue;
+        // Floating world-space status billboard only for the currently crosshaired/targeted block
+        // so adjacent machines never overlap floating labels on screen
+        if (hoveredTarget != null && hoveredTarget.warningTag() != null
+                && hoveredTarget.pos().distSqr(mc.player.blockPosition()) <= 24 * 24) {
+            var camRot = mc.gameRenderer.getMainCamera().rotation();
             poseStack.pushPose();
-            poseStack.translate(target.pos().getX() + 0.5, target.pos().getY() + 1.38, target.pos().getZ() + 0.5);
+            poseStack.translate(hoveredTarget.pos().getX() + 0.5, hoveredTarget.pos().getY() + 1.38, hoveredTarget.pos().getZ() + 0.5);
             poseStack.mulPose(camRot);
             poseStack.scale(0.022F, -0.022F, 0.022F);
-            String label = target.warningTag();
+            String label = hoveredTarget.warningTag();
             float tx = -mc.font.width(label) / 2.0F;
             mc.font.drawInBatch(
-                    label, tx, 0, target.color().argb, false,
+                    label, tx, 0, hoveredTarget.color().argb, false,
                     poseStack.last().pose(), bufferSource, Font.DisplayMode.SEE_THROUGH, 0x990A0E14, 0x00F000F0
             );
             poseStack.popPose();

@@ -240,6 +240,8 @@ public class TerminalMod {
             registrar.playToServer(AioDimensionalRiftActionPayload.TYPE, AioDimensionalRiftActionPayload.STREAM_CODEC, AioDimensionalRiftActionPayload::handle);
             registrar.playToServer(TelemetryEntityRequestPayload.TYPE, TelemetryEntityRequestPayload.STREAM_CODEC, TelemetryEntityRequestPayload::handle);
             registrar.playToClient(TelemetryEntitySyncPayload.TYPE, TelemetryEntitySyncPayload.STREAM_CODEC, TelemetryEntitySyncPayload::handle);
+            registrar.playToServer(RequestBlockTelemetryPayload.TYPE, RequestBlockTelemetryPayload.STREAM_CODEC, RequestBlockTelemetryPayload::handle);
+            registrar.playToClient(SyncBlockTelemetryPayload.TYPE, SyncBlockTelemetryPayload.STREAM_CODEC, SyncBlockTelemetryPayload::handle);
             registrar.playToClient(RadiationSyncPayload.TYPE, RadiationSyncPayload.STREAM_CODEC, RadiationSyncPayload::handle);
             registrar.playToServer(BodycamActionPayload.TYPE, BodycamActionPayload.STREAM_CODEC, BodycamActionPayload::handle);
             registrar.playToClient(BodycamFeedSyncPayload.TYPE, BodycamFeedSyncPayload.STREAM_CODEC, BodycamFeedSyncPayload::handle);

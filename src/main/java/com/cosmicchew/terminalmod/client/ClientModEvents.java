@@ -93,6 +93,8 @@ public class ClientModEvents {
                 SeismicThumperScreen::onSyncReceived;
         com.cosmicchew.terminalmod.network.TelemetryEntitySyncPayload.clientHandler =
                 com.cosmicchew.terminalmod.client.render.TelemetryVisorClientRenderer::onEntityTelemetrySync;
+        com.cosmicchew.terminalmod.network.SyncBlockTelemetryPayload.clientHandler =
+                com.cosmicchew.terminalmod.client.render.TelemetryVisorClientRenderer::onBlockTelemetrySync;
         com.cosmicchew.terminalmod.network.RepairSnapshotOverlayPayload.clientHandler =
                 com.cosmicchew.terminalmod.client.render.RepairDroneWireframeRenderer::onOverlayReceived;
         com.cosmicchew.terminalmod.network.BodycamFeedSyncPayload.clientHandler =
