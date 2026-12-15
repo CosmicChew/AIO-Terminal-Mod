@@ -306,7 +306,7 @@ public final class BodycamPipClientRenderer {
                 }
             }
             if (png.length > 0 && png.length <= BodycamRelayFramePayload.MAX_RELAY_BYTES) {
-                ClientPacketDistributor.sendToServer(new BodycamRelayFramePayload(
+                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.BodycamRelayUploadPayload(
                         mc.player.getUUID(), capW, capH, png
                 ));
             }

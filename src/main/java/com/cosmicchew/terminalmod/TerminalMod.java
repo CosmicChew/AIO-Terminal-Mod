@@ -196,6 +196,7 @@ public class TerminalMod {
             registrar.playToServer(TerminalEnchantPayload.TYPE, TerminalEnchantPayload.STREAM_CODEC, TerminalEnchantPayload::handle);
             registrar.playToServer(TerminalCraftMultiplierPayload.TYPE, TerminalCraftMultiplierPayload.STREAM_CODEC, TerminalCraftMultiplierPayload::handle);
             registrar.playToServer(TerminalClearGridPayload.TYPE, TerminalClearGridPayload.STREAM_CODEC, TerminalClearGridPayload::handle);
+            registrar.playToServer(TerminalReiTransferPayload.TYPE, TerminalReiTransferPayload.STREAM_CODEC, TerminalReiTransferPayload::handle);
             registrar.playToServer(TerminalAnvilNamePayload.TYPE, TerminalAnvilNamePayload.STREAM_CODEC, TerminalAnvilNamePayload::handle);
             registrar.playToServer(TerminalHeightPayload.TYPE, TerminalHeightPayload.STREAM_CODEC, TerminalHeightPayload::handle);
             registrar.playToServer(TerminalMagnetTogglePayload.TYPE, TerminalMagnetTogglePayload.STREAM_CODEC, TerminalMagnetTogglePayload::handle);
@@ -246,14 +247,8 @@ public class TerminalMod {
             registrar.playToServer(BodycamActionPayload.TYPE, BodycamActionPayload.STREAM_CODEC, BodycamActionPayload::handle);
             registrar.playToClient(BodycamFeedSyncPayload.TYPE, BodycamFeedSyncPayload.STREAM_CODEC, BodycamFeedSyncPayload::handle);
             registrar.playToClient(BodycamRelayRequestPayload.TYPE, BodycamRelayRequestPayload.STREAM_CODEC, BodycamRelayRequestPayload::handle);
-            registrar.playBidirectional(BodycamRelayFramePayload.TYPE, BodycamRelayFramePayload.STREAM_CODEC,
-                    (payload, ctx) -> {
-                        if (ctx.flow().isServerbound()) {
-                            BodycamRelayFramePayload.handleServer(payload, ctx);
-                        } else {
-                            BodycamRelayFramePayload.handleClient(payload, ctx);
-                        }
-                    });
+            registrar.playToServer(BodycamRelayUploadPayload.TYPE, BodycamRelayUploadPayload.STREAM_CODEC, BodycamRelayUploadPayload::handle);
+            registrar.playToClient(BodycamRelayFramePayload.TYPE, BodycamRelayFramePayload.STREAM_CODEC, BodycamRelayFramePayload::handle);
             registrar.playToServer(TacticalTableActionPayload.TYPE, TacticalTableActionPayload.STREAM_CODEC, TacticalTableActionPayload::handle);
             registrar.playToServer(TacticalTablePilotInputPayload.TYPE, TacticalTablePilotInputPayload.STREAM_CODEC, TacticalTablePilotInputPayload::handle);
             registrar.playToServer(TacticalTableSnapshotCapturePayload.TYPE, TacticalTableSnapshotCapturePayload.STREAM_CODEC, TacticalTableSnapshotCapturePayload::handle);

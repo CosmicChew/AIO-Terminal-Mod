@@ -7,16 +7,13 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * Compressed PNG snapshot relay packet (<= 32 KB) for cross-dimension SIGNAL RELAY bodycam feeds.
- * Sent C2S by the target wearer's client upon server request, validated on the server, and
- * forwarded S2C to authorized viewers in other dimensions.
+ * S2C compressed PNG snapshot relay packet (<= 32 KB) for cross-dimension SIGNAL RELAY bodycam feeds.
  */
 public record BodycamRelayFramePayload(
         UUID targetUuid,
@@ -66,15 +63,7 @@ public record BodycamRelayFramePayload(
         return TYPE;
     }
 
-    public static void handleServer(BodycamRelayFramePayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> {
-            if (context.player() instanceof ServerPlayer sender) {
-                BodycamServerManager.handleRelayFrameFromTarget(sender, payload);
-            }
-        });
-    }
-
-    public static void handleClient(BodycamRelayFramePayload payload, IPayloadContext context) {
+    public static void handle(BodycamRelayFramePayload payload, IPayloadContext context) {
         context.enqueueWork(() -> clientHandler.accept(payload));
     }
 }

@@ -1107,7 +1107,7 @@ public final class BodycamServerManager {
         return 0xFF000000 | (nr << 16) | (ng << 8) | nb;
     }
 
-    public static void handleRelayFrameFromTarget(ServerPlayer sender, BodycamRelayFramePayload payload) {
+    public static void handleRelayFrameFromTarget(ServerPlayer sender, com.cosmicchew.terminalmod.network.BodycamRelayUploadPayload payload) {
         if (sender == null || sender.level().isClientSide() || payload == null) return;
         byte[] bytes = payload.imageBytes();
         int maxBytes = Math.min(BodycamRelayFramePayload.MAX_RELAY_BYTES, ServerConfig.getBodycamRelayMaxBytes());
