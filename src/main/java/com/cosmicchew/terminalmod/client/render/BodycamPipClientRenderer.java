@@ -54,6 +54,23 @@ public final class BodycamPipClientRenderer {
     private static long lastSyncReceivedMs = 0L;
     private static boolean wasMotionAlertActive = false;
     private static long lastAlertChimeMs = 0L;
+    public record RelayFrame(int width, int height, int[] pixels) {}
+
+    private static final java.util.Map<UUID, RelayFrame> RELAY_FRAME_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @Nullable
+    public static RelayFrame getCachedRelayFrame(@Nullable UUID targetUuid) {
+        return targetUuid != null ? RELAY_FRAME_CACHE.get(targetUuid) : null;
+    }
+
+    public static boolean isRenderingBodycam() {
+        return isRenderingBodycam;
+    }
+
+    public static void setRenderingBodycam(boolean active) {
+        isRenderingBodycam = active;
+    }
+
     private static int[] lastRemotePixels = new int[0];
     private static int lastRemoteW = 0;
     private static int lastRemoteH = 0;
@@ -123,6 +140,7 @@ public final class BodycamPipClientRenderer {
         lastRelayPixels = new int[0];
         lastRelayW = 0;
         lastRelayH = 0;
+        RELAY_FRAME_CACHE.clear();
         lastRenderTimeMs = 0L;
         isRenderingBodycam = false;
         wasMotionAlertActive = false;
@@ -300,8 +318,6 @@ public final class BodycamPipClientRenderer {
 
     public static void onRelayFrameReceived(BodycamRelayFramePayload payload) {
         if (payload == null || payload.imageBytes() == null || payload.imageBytes().length == 0) return;
-        if (latestSync == null || !latestSync.active()) return;
-        if (!payload.targetUuid().equals(latestSync.targetUuid())) return;
         try (NativeImage decoded = NativeImage.read(new ByteArrayInputStream(payload.imageBytes()))) {
             int w = decoded.getWidth();
             int h = decoded.getHeight();
@@ -312,10 +328,13 @@ public final class BodycamPipClientRenderer {
                     pixels[y * w + x] = decoded.getPixel(x, y);
                 }
             }
-            lastRelayTargetUuid = payload.targetUuid();
-            lastRelayW = w;
-            lastRelayH = h;
-            lastRelayPixels = pixels;
+            RELAY_FRAME_CACHE.put(payload.targetUuid(), new RelayFrame(w, h, pixels));
+            if (latestSync != null && latestSync.active() && payload.targetUuid().equals(latestSync.targetUuid())) {
+                lastRelayTargetUuid = payload.targetUuid();
+                lastRelayW = w;
+                lastRelayH = h;
+                lastRelayPixels = pixels;
+            }
         } catch (IOException ignored) {
         }
     }

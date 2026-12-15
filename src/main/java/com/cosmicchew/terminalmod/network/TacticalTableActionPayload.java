@@ -45,6 +45,7 @@ public record TacticalTableActionPayload(
     public static final int ACTION_SNAPSHOT_SELECT = 17;      // textParam = snapshot id (request pixels)
     public static final int ACTION_JUMP_ALERT = 18;           // jump focus to alerted channel
     public static final int ACTION_REQUEST_REFRESH = 19;      // force immediate sync
+    public static final int ACTION_SET_VIEW_MODE = 20;        // paramA = 0 (2x2 grid), 1 (1x1 focus), 2 (snapshots)
 
     public static final UUID ZERO_UUID = new UUID(0L, 0L);
 

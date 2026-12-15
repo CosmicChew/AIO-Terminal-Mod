@@ -6,6 +6,7 @@ import com.cosmicchew.terminalmod.config.ServerConfig;
 import com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity;
 import com.cosmicchew.terminalmod.init.ModBlockEntities;
 import com.cosmicchew.terminalmod.init.ModDataComponents;
+import com.cosmicchew.terminalmod.item.AioMekArmorItem;
 import com.cosmicchew.terminalmod.item.BodycamLinkData;
 import com.cosmicchew.terminalmod.item.BodycamServerManager;
 import com.cosmicchew.terminalmod.item.BodycamVisionMode;
@@ -86,6 +87,7 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
         String selectedSnapshotId = "";
         boolean dirtySnapshotPixels = false;
         int remoteSampleSlotCursor = 0;
+        int viewMode = 0; // 0 = 2x2 grid, 1 = 1x1 focus, 2 = snapshots
     }
 
     private final SimpleContainer inventory = new SimpleContainer(INV_SIZE) {
@@ -308,6 +310,7 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
                 if (entry.getValue().remotePilotDroneUuid != null) {
                     releaseDronePilot(serverLevel.getServer(), entry.getValue().remotePilotDroneUuid, entry.getKey());
                 }
+                BodycamServerManager.clearTableRelaySubscriptions(entry.getKey());
                 it.remove();
             }
         }
@@ -618,10 +621,14 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
                             vs.remotePilotDroneUuid = null;
                         }
                         vs.focusedUuid = ch.entityUuid();
+                        vs.viewMode = 1;
                         ensureFocusedInGrid(vs, ch.entityUuid(), ServerConfig.getTacticalTableMaxGridStreams());
                         break;
                     }
                 }
+            }
+            case TacticalTableActionPayload.ACTION_SET_VIEW_MODE -> {
+                vs.viewMode = Mth.clamp(payload.paramA(), 0, 2);
             }
             default -> {}
         }
@@ -836,9 +843,15 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
         int remoteTargetSlot = Math.floorMod(vs.remoteSampleSlotCursor, Math.max(1, maxGrid));
         boolean sampledRemoteThisSync = false;
         List<TacticalTableSyncPayload.GridStreamFrame> frames = new ArrayList<>(maxGrid);
+        Set<UUID> relayTargets = new HashSet<>();
+        int viewerFePct = Math.max(0, AioMekArmorItem.getSuitEnergyPercent(viewer));
 
         for (int s = 0; s < maxGrid; s++) {
             UUID boundUuid = vs.gridBindings[s];
+            if (vs.viewMode == 2 || (vs.viewMode == 1 && !isZero(vs.focusedUuid) && !vs.focusedUuid.equals(boundUuid))) {
+                frames.add(inactiveFrame(s, "PAUSED"));
+                continue;
+            }
             if (boundUuid == null) {
                 frames.add(inactiveFrame(s, "NO FEED ASSIGNED"));
                 continue;
@@ -870,7 +883,13 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
             int rw = 0;
             int rh = 0;
             int[] rpix = new int[0];
-            if (needRemote && remoteBudgetGranted && (forceRemote || (!sampledRemoteThisSync && s >= remoteTargetSlot))) {
+            if (!range.sameDimension() && target instanceof ServerPlayer targetSp) {
+                relayTargets.add(targetSp.getUUID());
+                if (PipBandwidthGovernor.allowRelayRequestToTarget(targetSp.getUUID(), gameTick)) {
+                    PacketDistributor.sendToPlayer(targetSp,
+                            new com.cosmicchew.terminalmod.network.BodycamRelayRequestPayload(vision, zoom));
+                }
+            } else if (needRemote && remoteBudgetGranted && (forceRemote || (!sampledRemoteThisSync && s >= remoteTargetSlot))) {
                 rw = BodycamServerManager.REMOTE_FRAME_W;
                 rh = BodycamServerManager.REMOTE_FRAME_H;
                 rpix = BodycamServerManager.sampleRemoteServerFrame(
@@ -888,6 +907,12 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
                 pTot = d.getCustomWaypoints().size();
             }
 
+            int targetSuitPct = (target instanceof net.minecraft.world.entity.player.Player tp)
+                    ? Math.max(0, AioMekArmorItem.getSuitEnergyPercent(tp)) : 0;
+            String targetLookAt = BodycamServerManager.resolveTargetLookAt((ServerLevel) target.level(), target, 16.0);
+            int threatCount = BodycamServerManager.countNearbyThreats(
+                    (ServerLevel) target.level(), target, ServerConfig.getSurveillanceMotionDetectRadius());
+
             frames.add(new TacticalTableSyncPayload.GridStreamFrame(
                     s, true, "",
                     range.sameDimension() ? target.getId() : -1,
@@ -903,12 +928,14 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
                     range.crossDimensionalLink(),
                     range.sameDimension(),
                     target.getHealth(), target.getMaxHealth(),
+                    targetSuitPct, viewerFePct, targetLookAt, threatCount,
                     motionArmedChannels.contains(boundUuid),
                     BodycamServerManager.isChannelAlertActive(boundUuid, gameTick),
                     piloted, pMode, pIdx, pTot,
                     rw, rh, rpix
             ));
         }
+        BodycamServerManager.setTableRelaySubscriptions(viewer.getUUID(), relayTargets);
         if (remoteBudgetGranted && !sampledRemoteThisSync) {
             vs.remoteSampleSlotCursor = 0;
         }
@@ -1003,7 +1030,7 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
         return new TacticalTableSyncPayload.GridStreamFrame(
                 slot, false, reason, -1, TacticalTableSyncPayload.ZERO_UUID,
                 "UNIT", "", "", 0, 0, 0, 0, 0, 1.6F, -1.0F, 0, 0, 1,
-                false, false, 0, 0, false, false, false, 0, 0, 0, 0, 0, new int[0]
+                false, false, 0, 0, 0, 0, "—", 0, false, false, false, 0, 0, 0, 0, 0, new int[0]
         );
     }
 

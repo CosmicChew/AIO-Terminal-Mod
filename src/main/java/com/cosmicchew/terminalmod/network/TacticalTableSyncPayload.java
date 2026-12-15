@@ -82,6 +82,10 @@ public record TacticalTableSyncPayload(
             boolean crossDimensional,
             boolean sameDimension,
             float health, float maxHealth,
+            int suitPct,
+            int viewerFePct,
+            String targetLookAt,
+            int threatCount,
             boolean motionArmed,
             boolean motionAlert,
             boolean remotePiloted,
@@ -163,6 +167,10 @@ public record TacticalTableSyncPayload(
                 boolean sdim = buf.readBoolean();
                 float hp = buf.readFloat();
                 float maxHp = buf.readFloat();
+                int suitPct = buf.readVarInt();
+                int viewerFePct = buf.readVarInt();
+                String targetLookAt = buf.readUtf(64);
+                int threatCount = buf.readVarInt();
                 boolean armed = buf.readBoolean();
                 boolean alerted = buf.readBoolean();
                 boolean piloted = buf.readBoolean();
@@ -177,7 +185,8 @@ public record TacticalTableSyncPayload(
                 streams.add(new GridStreamFrame(
                         slotIdx, active, reason, entityId, tUuid, kind, name, dim,
                         x, y, z, yaw, pitch, eyeH, dist, sig, vis, zoom, xdim, sdim,
-                        hp, maxHp, armed, alerted, piloted, pMode, pIdx, pTot, rw, rh, pix
+                        hp, maxHp, suitPct, viewerFePct, targetLookAt, threatCount,
+                        armed, alerted, piloted, pMode, pIdx, pTot, rw, rh, pix
                 ));
             }
 
@@ -280,6 +289,10 @@ public record TacticalTableSyncPayload(
                 buf.writeBoolean(f.sameDimension());
                 buf.writeFloat(f.health());
                 buf.writeFloat(f.maxHealth());
+                buf.writeVarInt(f.suitPct());
+                buf.writeVarInt(f.viewerFePct());
+                buf.writeUtf(f.targetLookAt() != null ? f.targetLookAt() : "—", 64);
+                buf.writeVarInt(f.threatCount());
                 buf.writeBoolean(f.motionArmed());
                 buf.writeBoolean(f.motionAlert());
                 buf.writeBoolean(f.remotePiloted());

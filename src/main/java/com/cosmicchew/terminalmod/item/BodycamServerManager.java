@@ -115,6 +115,7 @@ public final class BodycamServerManager {
     }
 
     private static final Map<UUID, BodycamSession> ACTIVE_SESSIONS = new ConcurrentHashMap<>();
+    private static final Map<UUID, java.util.Set<UUID>> TABLE_RELAY_SUBSCRIPTIONS = new ConcurrentHashMap<>();
     private static final Map<UUID, RelayStatus> RELAY_CACHE = new ConcurrentHashMap<>();
     private static final Map<UUID, MotionChannelState> MOTION_STATES = new ConcurrentHashMap<>();
     private static final Map<UUID, PlayerAlertMemory> PLAYER_ALERTS = new ConcurrentHashMap<>();
@@ -1120,9 +1121,24 @@ public final class BodycamServerManager {
         MinecraftServer server = sender.level().getServer();
         if (server == null) return;
 
+        java.util.Set<UUID> deliveredViewers = new java.util.HashSet<>();
         for (BodycamSession session : ACTIVE_SESSIONS.values()) {
             if (!session.targetUuid.equals(sender.getUUID())) continue;
             ServerPlayer viewer = server.getPlayerList().getPlayer(session.viewerUuid);
+            if (viewer == null || !viewer.isAlive()) continue;
+            if (viewer.level().dimension().equals(sender.level().dimension())) continue;
+            if (!NetworkSecurityHelper.canStreamBodycamTarget(viewer, sender)) continue;
+
+            deliveredViewers.add(viewer.getUUID());
+            PacketDistributor.sendToPlayer(viewer, new BodycamRelayFramePayload(
+                    sender.getUUID(), payload.width(), payload.height(), bytes
+            ));
+        }
+
+        for (var entry : TABLE_RELAY_SUBSCRIPTIONS.entrySet()) {
+            UUID viewerUuid = entry.getKey();
+            if (deliveredViewers.contains(viewerUuid) || !entry.getValue().contains(sender.getUUID())) continue;
+            ServerPlayer viewer = server.getPlayerList().getPlayer(viewerUuid);
             if (viewer == null || !viewer.isAlive()) continue;
             if (viewer.level().dimension().equals(sender.level().dimension())) continue;
             if (!NetworkSecurityHelper.canStreamBodycamTarget(viewer, sender)) continue;
@@ -1133,7 +1149,22 @@ public final class BodycamServerManager {
         }
     }
 
-    private static String resolveTargetLookAt(ServerLevel level, LivingEntity target, double range) {
+    public static void setTableRelaySubscriptions(UUID viewerUuid, java.util.Set<UUID> targetUuids) {
+        if (viewerUuid == null) return;
+        if (targetUuids == null || targetUuids.isEmpty()) {
+            TABLE_RELAY_SUBSCRIPTIONS.remove(viewerUuid);
+        } else {
+            TABLE_RELAY_SUBSCRIPTIONS.put(viewerUuid, java.util.Set.copyOf(targetUuids));
+        }
+    }
+
+    public static void clearTableRelaySubscriptions(UUID viewerUuid) {
+        if (viewerUuid != null) {
+            TABLE_RELAY_SUBSCRIPTIONS.remove(viewerUuid);
+        }
+    }
+
+    public static String resolveTargetLookAt(ServerLevel level, LivingEntity target, double range) {
         if (level == null || target == null) return "—";
         Vec3 eye = target.getEyePosition();
         Vec3 look = Vec3.directionFromRotation(target.getXRot(), target.getYHeadRot()).normalize();
@@ -1158,7 +1189,7 @@ public final class BodycamServerManager {
         return "—";
     }
 
-    private static int countNearbyThreats(ServerLevel level, LivingEntity target, int radius) {
+    public static int countNearbyThreats(ServerLevel level, LivingEntity target, int radius) {
         if (level == null || target == null || radius <= 0) return 0;
         AABB box = target.getBoundingBox().inflate(radius);
         double maxDistSq = (double) radius * radius;
@@ -1172,6 +1203,7 @@ public final class BodycamServerManager {
     public static void onPlayerLoggedOut(UUID playerUuid) {
         if (playerUuid != null) {
             ACTIVE_SESSIONS.remove(playerUuid);
+            TABLE_RELAY_SUBSCRIPTIONS.remove(playerUuid);
             RELAY_CACHE.remove(playerUuid);
             PLAYER_ALERTS.remove(playerUuid);
             PipBandwidthGovernor.clearPlayer(playerUuid);
@@ -1180,6 +1212,7 @@ public final class BodycamServerManager {
 
     public static void onServerStopping() {
         ACTIVE_SESSIONS.clear();
+        TABLE_RELAY_SUBSCRIPTIONS.clear();
         RELAY_CACHE.clear();
         MOTION_STATES.clear();
         PLAYER_ALERTS.clear();

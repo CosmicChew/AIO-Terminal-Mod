@@ -1,5 +1,6 @@
 package com.cosmicchew.terminalmod.client;
 
+import com.cosmicchew.terminalmod.client.render.BodycamPipClientRenderer;
 import com.cosmicchew.terminalmod.client.render.PipRenderEngine;
 import com.cosmicchew.terminalmod.client.render.PipStreamPool;
 import com.cosmicchew.terminalmod.config.ClientConfig;
@@ -251,68 +252,81 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
         long nowMs = System.currentTimeMillis();
         int fpsCap = Math.max(5, ClientConfig.getBodycamPipFps());
         long intervalMs = Math.max(40L, 1000L / fpsCap);
-        if (nowMs - lastRenderMs < intervalMs) return;
+        if (nowMs - lastRenderMs < intervalMs || BodycamPipClientRenderer.isRenderingBodycam()) return;
         lastRenderMs = nowMs;
 
-        if (activeTab == TAB_GRID) {
-            int allowed = Math.min(ClientConfig.getBodycamMaxGridStreams(), sync.maxGridStreams());
-            int tileW = 96;
-            int tileH = 54;
-            for (int i = 0; i < 4; i++) {
-                boolean validTile = i < allowed && i < sync.gridStreams().size() && sync.gridStreams().get(i).active();
-                if (!validTile) {
-                    if (gridHandles[i] != null) {
-                        PipStreamPool.release(gridHandles[i]);
-                        gridHandles[i] = null;
+        BodycamPipClientRenderer.setRenderingBodycam(true);
+        try {
+            if (activeTab == TAB_GRID) {
+                int allowed = Math.min(ClientConfig.getBodycamMaxGridStreams(), sync.maxGridStreams());
+                int tileW = 96;
+                int tileH = 54;
+                for (int i = 0; i < 4; i++) {
+                    boolean validTile = i < allowed && i < sync.gridStreams().size() && sync.gridStreams().get(i).active();
+                    if (!validTile) {
+                        if (gridHandles[i] != null) {
+                            PipStreamPool.release(gridHandles[i]);
+                            gridHandles[i] = null;
+                        }
+                        gridResults[i] = PipRenderEngine.RenderResult.EMPTY;
+                        continue;
                     }
-                    gridResults[i] = PipRenderEngine.RenderResult.EMPTY;
-                    continue;
+                    var f = sync.gridStreams().get(i);
+                    if (gridHandles[i] == null) {
+                        gridHandles[i] = PipStreamPool.acquire("tactical_grid_" + i, tileW, tileH);
+                    } else {
+                        gridHandles[i] = PipStreamPool.ensureResolution(gridHandles[i], tileW, tileH);
+                    }
+                    if (gridHandles[i] != null) {
+                        var relay = !f.sameDimension() ? BodycamPipClientRenderer.getCachedRelayFrame(f.targetUuid()) : null;
+                        int rw = relay != null ? relay.width() : cachedRemoteW[i];
+                        int rh = relay != null ? relay.height() : cachedRemoteH[i];
+                        int[] rpix = relay != null ? relay.pixels() : cachedRemotePixels[i];
+                        PipRenderEngine.FeedSpec spec = new PipRenderEngine.FeedSpec(
+                                "tactical_grid_" + i,
+                                f.entityId(), f.sourceKind(),
+                                f.x(), f.y(), f.z(), f.yaw(), f.pitch(), f.eyeHeight(),
+                                f.sameDimension(), f.visionMode(), f.zoomLevel(),
+                                sync.calloutsEnabled(),
+                                List.of(),
+                                rw, rh, rpix
+                        );
+                        gridResults[i] = PipRenderEngine.renderFeed(minecraft.level, spec, gridHandles[i], partialTick);
+                    }
                 }
-                var f = sync.gridStreams().get(i);
-                if (gridHandles[i] == null) {
-                    gridHandles[i] = PipStreamPool.acquire("tactical_grid_" + i, tileW, tileH);
+            } else if (activeTab == TAB_FOCUS) {
+                var foc = findFocusedFrame(sync);
+                if (foc != null && foc.active()) {
+                    ClientConfig.PipResolution res = ClientConfig.getBodycamPipResolution();
+                    if (focusHandle == null) {
+                        focusHandle = PipStreamPool.acquire("tactical_focus", res.getWidth(), res.getHeight());
+                    } else {
+                        focusHandle = PipStreamPool.ensureResolution(focusHandle, res.getWidth(), res.getHeight());
+                    }
+                    if (focusHandle != null) {
+                        int s = Mth.clamp(foc.slotIndex(), 0, 3);
+                        var relay = !foc.sameDimension() ? BodycamPipClientRenderer.getCachedRelayFrame(foc.targetUuid()) : null;
+                        int rw = relay != null ? relay.width() : cachedRemoteW[s];
+                        int rh = relay != null ? relay.height() : cachedRemoteH[s];
+                        int[] rpix = relay != null ? relay.pixels() : cachedRemotePixels[s];
+                        PipRenderEngine.FeedSpec spec = new PipRenderEngine.FeedSpec(
+                                "tactical_focus",
+                                foc.entityId(), foc.sourceKind(),
+                                foc.x(), foc.y(), foc.z(), foc.yaw(), foc.pitch(), foc.eyeHeight(),
+                                foc.sameDimension(), foc.visionMode(), foc.zoomLevel(),
+                                sync.calloutsEnabled(),
+                                sync.focusedDroneWaypoints(),
+                                rw, rh, rpix
+                        );
+                        focusResult = PipRenderEngine.renderFeed(minecraft.level, spec, focusHandle, partialTick);
+                    }
                 } else {
-                    gridHandles[i] = PipStreamPool.ensureResolution(gridHandles[i], tileW, tileH);
-                }
-                if (gridHandles[i] != null) {
-                    PipRenderEngine.FeedSpec spec = new PipRenderEngine.FeedSpec(
-                            "tactical_grid_" + i,
-                            f.entityId(), f.sourceKind(),
-                            f.x(), f.y(), f.z(), f.yaw(), f.pitch(), f.eyeHeight(),
-                            f.sameDimension(), f.visionMode(), f.zoomLevel(),
-                            sync.calloutsEnabled(),
-                            List.of(),
-                            cachedRemoteW[i], cachedRemoteH[i], cachedRemotePixels[i]
-                    );
-                    gridResults[i] = PipRenderEngine.renderFeed(minecraft.level, spec, gridHandles[i], partialTick);
+                    releaseFocusHandle();
+                    focusResult = PipRenderEngine.RenderResult.EMPTY;
                 }
             }
-        } else if (activeTab == TAB_FOCUS) {
-            var foc = findFocusedFrame(sync);
-            if (foc != null && foc.active()) {
-                ClientConfig.PipResolution res = ClientConfig.getBodycamPipResolution();
-                if (focusHandle == null) {
-                    focusHandle = PipStreamPool.acquire("tactical_focus", res.getWidth(), res.getHeight());
-                } else {
-                    focusHandle = PipStreamPool.ensureResolution(focusHandle, res.getWidth(), res.getHeight());
-                }
-                if (focusHandle != null) {
-                    int s = Mth.clamp(foc.slotIndex(), 0, 3);
-                    PipRenderEngine.FeedSpec spec = new PipRenderEngine.FeedSpec(
-                            "tactical_focus",
-                            foc.entityId(), foc.sourceKind(),
-                            foc.x(), foc.y(), foc.z(), foc.yaw(), foc.pitch(), foc.eyeHeight(),
-                            foc.sameDimension(), foc.visionMode(), foc.zoomLevel(),
-                            sync.calloutsEnabled(),
-                            sync.focusedDroneWaypoints(),
-                            cachedRemoteW[s], cachedRemoteH[s], cachedRemotePixels[s]
-                    );
-                    focusResult = PipRenderEngine.renderFeed(minecraft.level, spec, focusHandle, partialTick);
-                }
-            } else {
-                releaseFocusHandle();
-                focusResult = PipRenderEngine.RenderResult.EMPTY;
-            }
+        } finally {
+            BodycamPipClientRenderer.setRenderingBodycam(false);
         }
     }
 
@@ -433,12 +447,19 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
                 continue;
             }
 
-            String headerLabel = "[" + frame.sourceKind() + "] " + frame.targetName();
-            headerLabel = PipRenderEngine.truncateToWidth(minecraft, headerLabel, tileW - 36);
-            g.text(font, headerLabel, tx + 11, ty + 3, 0xFFE2E8F0, false);
+            boolean isBodycam = "PLAYER".equals(frame.sourceKind());
+            boolean liveCam = frame.sameDimension() && minecraft.level != null
+                    && frame.entityId() >= 0 && minecraft.level.getEntity(frame.entityId()) != null;
+            String kindTag = isBodycam ? "[BODYCAM]" : ("[" + frame.sourceKind() + "]");
+            String headerLabel = kindTag + " " + frame.targetName();
+            headerLabel = PipRenderEngine.truncateToWidth(minecraft, headerLabel, tileW - 38);
+            g.text(font, headerLabel, tx + 11, ty + 3, isBodycam ? 0xFF7DD3FC : 0xFFE2E8F0, false);
 
-            String distStr = frame.sameDimension() ? String.format(Locale.US, "%.0fm", Math.max(0.0F, frame.distance())) : "XD";
-            g.text(font, distStr, tx + tileW - 10 - font.width(distStr), ty + 3, 0xFF38BDF8, false);
+            String rightTag = isBodycam
+                    ? (liveCam ? "LIVE" : "RLY")
+                    : (frame.sameDimension() ? String.format(Locale.US, "%.0fm", Math.max(0.0F, frame.distance())) : "XD");
+            g.text(font, rightTag, tx + tileW - 10 - font.width(rightTag), ty + 3,
+                    (isBodycam && !liveCam) ? 0xFFD8B4FE : 0xFF38BDF8, false);
 
             // PiP Viewport inside tile
             int vx = tx + 2;
@@ -453,7 +474,28 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
             }
             PipRenderEngine.renderOverlays(g, minecraft, vx, vy, vw, vh, gridResults[i], frame.patrolIndex(), true);
 
-            if (frame.remotePiloted()) {
+            if (isBodycam) {
+                int tyOff = vy + 2;
+                if (!liveCam) {
+                    String dimTag = "[" + formatDimBadge(frame.targetDim()) + "]";
+                    g.fill(vx + 2, tyOff, vx + 6 + font.width(dimTag), tyOff + 9, 0xAA080E16);
+                    g.text(font, dimTag, vx + 4, tyOff + 1, 0xFFD8B4FE, false);
+                    tyOff += 10;
+                }
+                String hpSuit = String.format(Locale.US, "HP %.0f | SUIT %d%%",
+                        Math.max(0.0F, frame.health()), Mth.clamp(frame.suitPct(), 0, 100));
+                String hpSuitTrim = PipRenderEngine.truncateToWidth(minecraft, hpSuit, vw - 6);
+                g.fill(vx + 2, tyOff, vx + 5 + font.width(hpSuitTrim), tyOff + 9, 0x99080E16);
+                g.text(font, hpSuitTrim, vx + 4, tyOff + 1, 0xFFE2E8F0, false);
+
+                String botBar = String.format(Locale.US, "TGT:%s | FE:%d%% T:%d",
+                        frame.targetLookAt() != null ? frame.targetLookAt() : "—",
+                        Mth.clamp(frame.viewerFePct(), 0, 100),
+                        Math.max(0, frame.threatCount()));
+                String botTrim = PipRenderEngine.truncateToWidth(minecraft, botBar, vw - 6);
+                g.fill(vx + 2, vy + vh - 10, vx + vw - 2, vy + vh - 1, 0xAA080E16);
+                g.text(font, botTrim, vx + 4, vy + vh - 9, frame.threatCount() > 0 ? 0xFFF59E0B : 0xFF94A3B8, false);
+            } else if (frame.remotePiloted()) {
                 g.fill(vx + 2, vy + 2, vx + 48, vy + 11, 0xBB7C2D12);
                 g.text(font, "PILOT", vx + 5, vy + 3, 0xFFFDBA74, false);
             } else if (frame.patrolMode() != AioSecurityDroneEntity.PATROL_ROUTE_NONE && frame.patrolTotal() > 0) {
@@ -490,11 +532,37 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
                     focusResult, sync != null ? sync.focusedDronePatrolIndex() : 0, false);
 
             // Overlay header strip
+            boolean isBodycam = "PLAYER".equals(foc.sourceKind());
+            boolean liveCam = foc.sameDimension() && minecraft.level != null
+                    && foc.entityId() >= 0 && minecraft.level.getEntity(foc.entityId()) != null;
             g.fill(vx + 2, vy + 2, vx + vw - 2, vy + 13, 0xB0080E16);
-            String titleStr = "[" + foc.sourceKind() + "] " + PipRenderEngine.truncateToWidth(minecraft, foc.targetName(), 110);
-            g.text(font, titleStr, vx + 5, vy + 4, 0xFFE2E8F0, false);
+            String titleStr = isBodycam
+                    ? ((liveCam ? "LIVE CAM | " : "SIGNAL RELAY | ") + PipRenderEngine.truncateToWidth(minecraft, foc.targetName(), 96))
+                    : ("[" + foc.sourceKind() + "] " + PipRenderEngine.truncateToWidth(minecraft, foc.targetName(), 110));
+            g.text(font, titleStr, vx + 5, vy + 4, (isBodycam && !liveCam) ? 0xFFD8B4FE : 0xFFE2E8F0, false);
             String coordStr = String.format(Locale.US, "%d,%d,%d", Mth.floor(foc.x()), Mth.floor(foc.y()), Mth.floor(foc.z()));
             g.text(font, coordStr, vx + vw - 5 - font.width(coordStr), vy + 4, 0xFF7DD3FC, false);
+
+            if (isBodycam) {
+                int telY = vy + 15;
+                if (!liveCam) {
+                    String dimBadge = "[" + formatDimBadge(foc.targetDim()) + "]";
+                    g.fill(vx + 4, telY, vx + 8 + font.width(dimBadge), telY + 10, 0xAA080E16);
+                    g.text(font, dimBadge, vx + 6, telY + 1, 0xFFD8B4FE, false);
+                    telY += 11;
+                }
+                String hpSuit = String.format(Locale.US, "HP %.0f/%.0f | SUIT %d%%",
+                        Math.max(0.0F, foc.health()), Math.max(1.0F, foc.maxHealth()), Mth.clamp(foc.suitPct(), 0, 100));
+                String hpSuitTrim = PipRenderEngine.truncateToWidth(minecraft, hpSuit, vw - 12);
+                g.fill(vx + 4, telY, vx + 8 + font.width(hpSuitTrim), telY + 10, 0x99080E16);
+                g.text(font, hpSuitTrim, vx + 6, telY + 1, 0xFFE2E8F0, false);
+                telY += 11;
+
+                String tgtStr = "TGT: " + (foc.targetLookAt() != null && !foc.targetLookAt().isEmpty() ? foc.targetLookAt() : "—");
+                String tgtTrim = PipRenderEngine.truncateToWidth(minecraft, tgtStr, vw - 12);
+                g.fill(vx + 4, telY, vx + 8 + font.width(tgtTrim), telY + 10, 0x99080E16);
+                g.text(font, tgtTrim, vx + 6, telY + 1, 0xFF00E5FF, false);
+            }
 
             // Center reticle (amber expanded reticle when piloting)
             int cx = vx + vw / 2;
@@ -513,6 +581,15 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
                 g.fill(vx + 4, vy + vh - 14, vx + vw - 4, vy + vh - 3, 0xCC991B1B);
                 String alertTxt = PipRenderEngine.truncateToWidth(minecraft, "[MOTION DETECTED: " + foc.targetName() + "]", vw - 12);
                 g.centeredText(font, alertTxt, vx + vw / 2, vy + vh - 12, 0xFFFDE68A);
+            } else if (isBodycam) {
+                String botStats = String.format(Locale.US, "HP %.0f/%.0f | FE %d%% | Threats %d",
+                        Math.max(0.0F, foc.health()),
+                        Math.max(1.0F, foc.maxHealth()),
+                        Mth.clamp(foc.viewerFePct(), 0, 100),
+                        Math.max(0, foc.threatCount()));
+                String botTrim = PipRenderEngine.truncateToWidth(minecraft, botStats, vw - 12);
+                g.fill(vx + 4, vy + vh - 14, vx + vw - 4, vy + vh - 3, 0xAA080E16);
+                g.text(font, botTrim, vx + 6, vy + vh - 12, foc.threatCount() > 0 ? 0xFFF59E0B : 0xFF94A3B8, false);
             } else if (foc.patrolMode() != AioSecurityDroneEntity.PATROL_ROUTE_NONE && foc.patrolTotal() > 0) {
                 String modeStr = switch (foc.patrolMode()) {
                     case AioSecurityDroneEntity.PATROL_ROUTE_LOITER -> "LOITER";
@@ -711,10 +788,12 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
                 sendAction(TacticalTableActionPayload.ACTION_TOGGLE_REMOTE_PILOT, 0, 0, sync.remotePilotDroneUuid(), "");
             }
             activeTab = TAB_GRID;
+            sendAction(TacticalTableActionPayload.ACTION_SET_VIEW_MODE, TAB_GRID, 0, TacticalTableActionPayload.ZERO_UUID, "");
             return true;
         }
         if (inRect(mx, my, x + 170, y + 4, 52, 14)) {
             activeTab = TAB_FOCUS;
+            sendAction(TacticalTableActionPayload.ACTION_SET_VIEW_MODE, TAB_FOCUS, 0, TacticalTableActionPayload.ZERO_UUID, "");
             return true;
         }
         if (inRect(mx, my, x + 224, y + 4, 68, 14)) {
@@ -722,6 +801,7 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
                 sendAction(TacticalTableActionPayload.ACTION_TOGGLE_REMOTE_PILOT, 0, 0, sync.remotePilotDroneUuid(), "");
             }
             activeTab = TAB_SNAPSHOTS;
+            sendAction(TacticalTableActionPayload.ACTION_SET_VIEW_MODE, TAB_SNAPSHOTS, 0, TacticalTableActionPayload.ZERO_UUID, "");
             if (sync != null && !sync.snapshots().isEmpty() && renderedSnapshotId.isEmpty()) {
                 sendAction(TacticalTableActionPayload.ACTION_SNAPSHOT_SELECT, 0, 0, TacticalTableActionPayload.ZERO_UUID, sync.snapshots().get(0).id());
             }
@@ -951,5 +1031,12 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
 
     private static boolean inRect(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    private static String formatDimBadge(String dimId) {
+        if (dimId == null || dimId.isEmpty()) return "UNKNOWN";
+        int colon = dimId.indexOf(':');
+        String path = colon >= 0 ? dimId.substring(colon + 1) : dimId;
+        return path.toUpperCase(Locale.ROOT);
     }
 }
