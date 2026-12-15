@@ -43,6 +43,10 @@ public record BodycamFeedSyncPayload(
         boolean sameDimension,
         float targetHealth,
         float targetMaxHealth,
+        int targetSuitPct,
+        int viewerFePct,
+        String targetLookAt,
+        int threatCount,
         boolean motionArmed,
         boolean motionAlertActive,
         String motionAlertSource,
@@ -92,6 +96,10 @@ public record BodycamFeedSyncPayload(
             boolean sameDimension = buf.readBoolean();
             float targetHealth = buf.readFloat();
             float targetMaxHealth = buf.readFloat();
+            int targetSuitPct = buf.readVarInt();
+            int viewerFePct = buf.readVarInt();
+            String targetLookAt = buf.readUtf(64);
+            int threatCount = buf.readVarInt();
             boolean motionArmed = buf.readBoolean();
             boolean motionAlertActive = buf.readBoolean();
             String motionAlertSource = buf.readUtf(64);
@@ -117,6 +125,7 @@ public record BodycamFeedSyncPayload(
                     distance, signalStrength, visionMode, zoomLevel, fePerTick,
                     activeIndex, totalChannels, crossDimensional, sameDimension,
                     targetHealth, targetMaxHealth,
+                    targetSuitPct, viewerFePct, targetLookAt, threatCount,
                     motionArmed, motionAlertActive, motionAlertSource, calloutsEnabled,
                     patrolMode, patrolIndex, patrolTotal, List.copyOf(waypoints),
                     remoteW, remoteH, pixels
@@ -149,6 +158,10 @@ public record BodycamFeedSyncPayload(
             buf.writeBoolean(v.sameDimension());
             buf.writeFloat(v.targetHealth());
             buf.writeFloat(v.targetMaxHealth());
+            buf.writeVarInt(v.targetSuitPct());
+            buf.writeVarInt(v.viewerFePct());
+            buf.writeUtf(v.targetLookAt() != null ? v.targetLookAt() : "—", 64);
+            buf.writeVarInt(v.threatCount());
             buf.writeBoolean(v.motionArmed());
             buf.writeBoolean(v.motionAlertActive());
             buf.writeUtf(v.motionAlertSource() != null ? v.motionAlertSource() : "", 64);
@@ -180,6 +193,7 @@ public record BodycamFeedSyncPayload(
                 -1.0F, 0, 0, 1, 0,
                 0, 0, false, false,
                 0.0F, 0.0F,
+                0, 0, "—", 0,
                 false, false, "", true,
                 0, 0, 0, List.of(),
                 0, 0, new int[0]

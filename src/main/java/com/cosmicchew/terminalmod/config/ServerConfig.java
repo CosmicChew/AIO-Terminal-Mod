@@ -127,6 +127,8 @@ public class ServerConfig {
     private static final ModConfigSpec.DoubleValue BODYCAM_CROSS_DIM_FE_MULTIPLIER;
     private static final ModConfigSpec.IntValue BODYCAM_SYNC_INTERVAL_TICKS;
     private static final ModConfigSpec.IntValue BODYCAM_MAX_PACKETS_PER_SECOND;
+    private static final ModConfigSpec.IntValue BODYCAM_RELAY_INTERVAL_TICKS;
+    private static final ModConfigSpec.IntValue BODYCAM_RELAY_MAX_BYTES;
     private static final ModConfigSpec.IntValue TACTICAL_TABLE_MAX_GRID_STREAMS;
     private static final ModConfigSpec.IntValue TACTICAL_TABLE_FE_PER_STREAM;
     private static final ModConfigSpec.IntValue TACTICAL_TABLE_PILOT_EXTRA_FE;
@@ -484,6 +486,12 @@ public class ServerConfig {
         BODYCAM_MAX_PACKETS_PER_SECOND = builder
                 .comment("Maximum bodycam control/telemetry packets allowed per player per second (PipBandwidthGovernor)")
                 .defineInRange("bodycamMaxPacketsPerSecond", 8, 1, 20);
+        BODYCAM_RELAY_INTERVAL_TICKS = builder
+                .comment("Minimum tick interval between cross-dimension SIGNAL RELAY snapshot frames (40 ticks = 2.0s)")
+                .defineInRange("bodycamRelayIntervalTicks", 40, 30, 100);
+        BODYCAM_RELAY_MAX_BYTES = builder
+                .comment("Maximum compressed byte size allowed for a cross-dimension SIGNAL RELAY frame packet")
+                .defineInRange("bodycamRelayMaxBytes", 32768, 4096, 32768);
         TACTICAL_TABLE_MAX_GRID_STREAMS = builder
                 .comment("Maximum simultaneous live PiP streams allowed per AIO Tactical Table 2x2 grid (1-4)")
                 .defineInRange("tacticalTableMaxGridStreams", 4, 1, 4);
@@ -1221,6 +1229,20 @@ public class ServerConfig {
             if (SPEC.isLoaded()) return BODYCAM_MAX_PACKETS_PER_SECOND.get();
         } catch (Exception ignored) {}
         return 8;
+    }
+
+    public static int getBodycamRelayIntervalTicks() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_RELAY_INTERVAL_TICKS.get();
+        } catch (Exception ignored) {}
+        return 40;
+    }
+
+    public static int getBodycamRelayMaxBytes() {
+        try {
+            if (SPEC.isLoaded()) return BODYCAM_RELAY_MAX_BYTES.get();
+        } catch (Exception ignored) {}
+        return 32768;
     }
 
     public static int getTacticalTableMaxGridStreams() {

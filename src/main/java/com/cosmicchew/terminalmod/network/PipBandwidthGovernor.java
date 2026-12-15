@@ -17,6 +17,8 @@ public final class PipBandwidthGovernor {
         int packetsInWindow = 0;
         long lastTelemetryTick = Long.MIN_VALUE;
         long lastRemoteFrameTick = Long.MIN_VALUE;
+        long lastRelayRequestTick = Long.MIN_VALUE;
+        long lastRelayUploadTick = Long.MIN_VALUE;
         long lastTableSyncTick = Long.MIN_VALUE;
         long lastSnapshotCaptureMs = 0L;
         long pilotWindowStartMs = 0L;
@@ -79,6 +81,32 @@ public final class PipBandwidthGovernor {
                 return false;
             }
             b.lastRemoteFrameTick = gameTick;
+            return true;
+        }
+    }
+
+    public static boolean allowRelayRequestToTarget(UUID targetUuid, long gameTick) {
+        if (targetUuid == null) return false;
+        int minTicks = Math.max(30, ServerConfig.getBodycamRelayIntervalTicks());
+        PlayerBudget b = BUDGETS.computeIfAbsent(targetUuid, k -> new PlayerBudget());
+        synchronized (b) {
+            if ((gameTick - b.lastRelayRequestTick) < minTicks) {
+                return false;
+            }
+            b.lastRelayRequestTick = gameTick;
+            return true;
+        }
+    }
+
+    public static boolean allowRelayUploadFromTarget(UUID targetUuid, long gameTick) {
+        if (targetUuid == null) return false;
+        int minTicks = Math.max(25, ServerConfig.getBodycamRelayIntervalTicks() - 5);
+        PlayerBudget b = BUDGETS.computeIfAbsent(targetUuid, k -> new PlayerBudget());
+        synchronized (b) {
+            if ((gameTick - b.lastRelayUploadTick) < minTicks) {
+                return false;
+            }
+            b.lastRelayUploadTick = gameTick;
             return true;
         }
     }

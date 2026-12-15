@@ -241,6 +241,10 @@ public final class NetworkSecurityHelper {
      * Followers, and owned/allied Scout Drones) BEFORE any OP/team checks.
      */
     public static boolean canLinkBodycamTarget(net.minecraft.server.level.ServerPlayer viewer, net.minecraft.world.entity.LivingEntity target) {
+        if (viewer == null || target == null) return false;
+        if (target instanceof net.minecraft.world.entity.player.Player tp && viewer.getUUID().equals(tp.getUUID())) {
+            return false;
+        }
         return canStreamBodycamTarget(viewer, target);
     }
 
@@ -249,11 +253,12 @@ public final class NetworkSecurityHelper {
         // Strict entity whitelist FIRST (even OPs/singleplayer cannot link/stream passive or hostile mobs)
         if (!isValidSquadLinkEntityType(target)) return false;
 
-        // Players: exclude self; allow OP, same scoreboard team, or allied/same FTB Team
+        // Players: allow self by default; otherwise allow OP, same scoreboard team, FTB Team, or bound Biometric Access Card
         if (target instanceof net.minecraft.world.entity.player.Player targetPlayer) {
-            if (viewer.getUUID().equals(targetPlayer.getUUID())) return false;
+            if (viewer.getUUID().equals(targetPlayer.getUUID())) return true;
             if (isOp(viewer)) return true;
             if (viewer.isAlliedTo(targetPlayer)) return true;
+            if (hasBiometricAccessCardFor(viewer, targetPlayer.getUUID())) return true;
             if (targetPlayer instanceof net.minecraft.server.level.ServerPlayer targetSp) {
                 java.util.UUID viewerTeam = com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat.getPlayerTeamId(viewer);
                 java.util.UUID targetTeam = com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat.getPlayerTeamId(targetSp);
@@ -294,6 +299,25 @@ public final class NetworkSecurityHelper {
             net.minecraft.server.level.ServerPlayer other = server.getPlayerList().getPlayer(otherPlayerUuid);
             if (other != null && viewer.isAlliedTo(other)) {
                 return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Checks whether the viewer carries a bound Biometric Access Card for the given player UUID.
+     */
+    public static boolean hasBiometricAccessCardFor(net.minecraft.server.level.ServerPlayer viewer, java.util.UUID targetPlayerUuid) {
+        if (viewer == null || targetPlayerUuid == null) return false;
+        var inv = viewer.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack.getItem() instanceof com.cosmicchew.terminalmod.item.AccessCardItem
+                    && com.cosmicchew.terminalmod.item.AccessCardItem.isBound(stack)) {
+                java.util.UUID bound = com.cosmicchew.terminalmod.item.AccessCardItem.getBoundUUID(stack);
+                if (targetPlayerUuid.equals(bound)) {
+                    return true;
+                }
             }
         }
         return false;

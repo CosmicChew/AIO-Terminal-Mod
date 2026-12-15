@@ -7,6 +7,9 @@ import com.cosmicchew.terminalmod.item.AioMekArmorItem;
 import com.cosmicchew.terminalmod.item.BodycamVisionMode;
 import com.cosmicchew.terminalmod.item.MekSuitUpgrade;
 import com.cosmicchew.terminalmod.network.BodycamFeedSyncPayload;
+import com.cosmicchew.terminalmod.network.BodycamRelayFramePayload;
+import com.cosmicchew.terminalmod.network.BodycamRelayRequestPayload;
+import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -19,9 +22,17 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.util.Locale;
+import java.util.UUID;
+import java.util.zip.CRC32;
+import java.util.zip.DeflaterOutputStream;
 
 /**
  * Decoupled client-side offscreen PiP renderer & AE2/Mek-styled HUD frame
@@ -46,6 +57,12 @@ public final class BodycamPipClientRenderer {
     private static int[] lastRemotePixels = new int[0];
     private static int lastRemoteW = 0;
     private static int lastRemoteH = 0;
+    @Nullable
+    private static UUID lastRelayTargetUuid = null;
+    private static int[] lastRelayPixels = new int[0];
+    private static int lastRelayW = 0;
+    private static int lastRelayH = 0;
+    private static volatile boolean isRenderingBodycam = false;
     private static long lastMekEquipSoundMs = 0L;
     private static final net.minecraft.world.item.Item[] LAST_CLIENT_ARMOR = new net.minecraft.world.item.Item[4];
 
@@ -59,8 +76,18 @@ public final class BodycamPipClientRenderer {
             lastRemotePixels = new int[0];
             lastRemoteW = 0;
             lastRemoteH = 0;
+            lastRelayTargetUuid = null;
+            lastRelayPixels = new int[0];
+            lastRelayW = 0;
+            lastRelayH = 0;
             wasMotionAlertActive = false;
             return;
+        }
+        if (lastRelayTargetUuid != null && !lastRelayTargetUuid.equals(payload.targetUuid())) {
+            lastRelayTargetUuid = payload.targetUuid();
+            lastRelayPixels = new int[0];
+            lastRelayW = 0;
+            lastRelayH = 0;
         }
         latestSync = payload;
         lastSyncReceivedMs = System.currentTimeMillis();
@@ -92,7 +119,12 @@ public final class BodycamPipClientRenderer {
         lastRemotePixels = new int[0];
         lastRemoteW = 0;
         lastRemoteH = 0;
+        lastRelayTargetUuid = null;
+        lastRelayPixels = new int[0];
+        lastRelayW = 0;
+        lastRelayH = 0;
         lastRenderTimeMs = 0L;
+        isRenderingBodycam = false;
         wasMotionAlertActive = false;
         lastMekEquipSoundMs = 0L;
         java.util.Arrays.fill(LAST_CLIENT_ARMOR, null);
@@ -185,9 +217,13 @@ public final class BodycamPipClientRenderer {
 
         int fpsCap = Math.max(5, ClientConfig.getBodycamPipFps());
         long frameIntervalMs = Math.max(33L, 1000L / fpsCap);
-        if (nowMs - lastRenderTimeMs >= frameIntervalMs) {
+        if (nowMs - lastRenderTimeMs >= frameIntervalMs && !isRenderingBodycam) {
             lastRenderTimeMs = nowMs;
             float partialTick = deltaTracker.getGameTimeDeltaPartialTick(false);
+            boolean hasRelay = lastRelayPixels.length > 0 && lastRelayW > 0 && lastRelayH > 0;
+            int[] fallbackPixels = hasRelay ? lastRelayPixels : lastRemotePixels;
+            int fallbackW = hasRelay ? lastRelayW : lastRemoteW;
+            int fallbackH = hasRelay ? lastRelayH : lastRemoteH;
             PipRenderEngine.FeedSpec spec = new PipRenderEngine.FeedSpec(
                     POOL_KEY,
                     sync.targetEntityId(),
@@ -199,28 +235,153 @@ public final class BodycamPipClientRenderer {
                     sync.zoomLevel(),
                     sync.calloutsEnabled(),
                     sync.droneWaypoints(),
-                    lastRemoteW,
-                    lastRemoteH,
-                    lastRemotePixels
+                    fallbackW,
+                    fallbackH,
+                    fallbackPixels
             );
-            latestRenderResult = PipRenderEngine.renderFeed(mc.level, spec, streamHandle, partialTick);
+            isRenderingBodycam = true;
+            try {
+                latestRenderResult = PipRenderEngine.renderFeed(mc.level, spec, streamHandle, partialTick);
+            } finally {
+                isRenderingBodycam = false;
+            }
         }
 
-        renderHudFrame(graphics, mc, sync, streamHandle);
+        renderHudFrame(graphics, mc, sync, streamHandle, texW, texH);
+    }
+
+    public static void onRelayRequest(BodycamRelayRequestPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.player == null || mc.level == null || isRenderingBodycam) return;
+
+        int capW = 128;
+        int capH = 72;
+        PipStreamPool.StreamHandle capHandle = PipStreamPool.acquire("relay_capture", capW, capH);
+        if (capHandle == null) return;
+        isRenderingBodycam = true;
+        try {
+            PipRenderEngine.FeedSpec spec = new PipRenderEngine.FeedSpec(
+                    "relay_capture",
+                    mc.player.getId(),
+                    "PLAYER",
+                    mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                    mc.player.getYHeadRot(), mc.player.getXRot(), mc.player.getEyeHeight(),
+                    true,
+                    payload.visionMode(),
+                    payload.zoomLevel(),
+                    false,
+                    java.util.List.of(),
+                    0, 0, new int[0]
+            );
+            PipRenderEngine.renderFeed(mc.level, spec, capHandle, 1.0F);
+            NativeImage img = capHandle.getPixels();
+            if (img == null) return;
+            byte[] png = encodeNativeImageToPng(img, capW, capH);
+            if (png.length > BodycamRelayFramePayload.MAX_RELAY_BYTES) {
+                capHandle = PipStreamPool.ensureResolution(capHandle, 96, 54);
+                PipRenderEngine.renderFeed(mc.level, spec, capHandle, 1.0F);
+                NativeImage smallImg = capHandle.getPixels();
+                if (smallImg != null) {
+                    png = encodeNativeImageToPng(smallImg, 96, 54);
+                    capW = 96;
+                    capH = 54;
+                }
+            }
+            if (png.length > 0 && png.length <= BodycamRelayFramePayload.MAX_RELAY_BYTES) {
+                ClientPacketDistributor.sendToServer(new BodycamRelayFramePayload(
+                        mc.player.getUUID(), capW, capH, png
+                ));
+            }
+        } finally {
+            isRenderingBodycam = false;
+            PipStreamPool.release(capHandle);
+        }
+    }
+
+    public static void onRelayFrameReceived(BodycamRelayFramePayload payload) {
+        if (payload == null || payload.imageBytes() == null || payload.imageBytes().length == 0) return;
+        if (latestSync == null || !latestSync.active()) return;
+        if (!payload.targetUuid().equals(latestSync.targetUuid())) return;
+        try (NativeImage decoded = NativeImage.read(new ByteArrayInputStream(payload.imageBytes()))) {
+            int w = decoded.getWidth();
+            int h = decoded.getHeight();
+            if (w <= 0 || h <= 0) return;
+            int[] pixels = new int[w * h];
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    pixels[y * w + x] = decoded.getPixel(x, y);
+                }
+            }
+            lastRelayTargetUuid = payload.targetUuid();
+            lastRelayW = w;
+            lastRelayH = h;
+            lastRelayPixels = pixels;
+        } catch (IOException ignored) {
+        }
+    }
+
+    private static byte[] encodeNativeImageToPng(NativeImage img, int w, int h) {
+        try {
+            ByteArrayOutputStream raw = new ByteArrayOutputStream(h * (1 + w * 3));
+            for (int y = 0; y < h; y++) {
+                raw.write(0); // filter type 0
+                for (int x = 0; x < w; x++) {
+                    int argb = img.getPixel(x, y);
+                    raw.write((argb >> 16) & 0xFF);
+                    raw.write((argb >> 8) & 0xFF);
+                    raw.write(argb & 0xFF);
+                }
+            }
+            ByteArrayOutputStream compressed = new ByteArrayOutputStream();
+            try (DeflaterOutputStream def = new DeflaterOutputStream(compressed)) {
+                def.write(raw.toByteArray());
+            }
+            ByteArrayOutputStream png = new ByteArrayOutputStream();
+            DataOutputStream out = new DataOutputStream(png);
+            out.write(new byte[]{(byte) 137, 80, 78, 71, 13, 10, 26, 10});
+            ByteArrayOutputStream ihdr = new ByteArrayOutputStream(13);
+            DataOutputStream ihdrOut = new DataOutputStream(ihdr);
+            ihdrOut.writeInt(w);
+            ihdrOut.writeInt(h);
+            ihdrOut.writeByte(8); // bit depth
+            ihdrOut.writeByte(2); // RGB
+            ihdrOut.writeByte(0);
+            ihdrOut.writeByte(0);
+            ihdrOut.writeByte(0);
+            writePngChunk(out, "IHDR", ihdr.toByteArray());
+            writePngChunk(out, "IDAT", compressed.toByteArray());
+            writePngChunk(out, "IEND", new byte[0]);
+            return png.toByteArray();
+        } catch (IOException e) {
+            return new byte[0];
+        }
+    }
+
+    private static void writePngChunk(DataOutputStream out, String type, byte[] data) throws IOException {
+        out.writeInt(data.length);
+        byte[] typeBytes = type.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        out.write(typeBytes);
+        out.write(data);
+        CRC32 crc = new CRC32();
+        crc.update(typeBytes);
+        crc.update(data);
+        out.writeInt((int) crc.getValue());
     }
 
     private static void renderHudFrame(
             GuiGraphicsExtractor graphics,
             Minecraft mc,
             BodycamFeedSyncPayload sync,
-            PipStreamPool.StreamHandle handle
+            PipStreamPool.StreamHandle handle,
+            int texW,
+            int texH
     ) {
         int screenW = mc.getWindow().getGuiScaledWidth();
         int screenH = mc.getWindow().getGuiScaledHeight();
 
         double scale = Mth.clamp(ClientConfig.getBodycamPipScale(), 0.6, 2.0);
-        int viewW = Mth.clamp((int) Math.round(156.0 * scale), 104, Math.max(104, screenW / 2 - 20));
-        int viewH = Mth.clamp((int) Math.round(viewW * 9.0 / 16.0), 58, Math.max(58, screenH / 2 - 40));
+        int viewW = Mth.clamp((int) Math.round(200.0 * scale), 120, Math.max(120, screenW / 2 - 20));
+        int viewH = Mth.clamp((int) Math.round(viewW * 9.0 / 16.0), 68, Math.max(68, screenH / 2 - 40));
 
         int headerH = 14;
         int footerH = 13;
@@ -266,39 +427,24 @@ public final class BodycamPipClientRenderer {
             curY += alertBannerH;
         }
 
-        // --- TOP HEADER BAR ([KIND] Target Name + Distance + Signal Bars) ---
+        // --- TOP HEADER BAR (LIVE CAM | Name [WxH] or SIGNAL RELAY | Name + Signal Bars) ---
         int headY = curY;
+        boolean liveCamMode = sync.sameDimension() && mc.level != null
+                && sync.targetEntityId() >= 0 && mc.level.getEntity(sync.targetEntityId()) != null;
         boolean blinkOn = ((System.currentTimeMillis() / 550L) & 1L) == 0L;
-        int recColor = blinkOn ? 0xFFEF4444 : 0xFF7F1D1D;
+        int recColor = liveCamMode
+                ? (blinkOn ? 0xFFEF4444 : 0xFF7F1D1D)
+                : (blinkOn ? 0xFFC084FC : 0xFF581C87);
         graphics.fill(fx + pad + 1, headY + 3, fx + pad + 5, headY + 7, recColor);
 
-        String kindTag = "[" + (sync.sourceKind() != null && !sync.sourceKind().isEmpty() ? sync.sourceKind() : "UNIT") + "]";
-        int kindCol = switch (sync.sourceKind() != null ? sync.sourceKind() : "") {
-            case "DRONE" -> 0xFF38BDF8;
-            case "MEK" -> 0xFF34D399;
-            case "PLAYER" -> 0xFFFBBF24;
-            default -> 0xFF94A3B8;
-        };
-        int kindW = mc.font.width(kindTag);
-
-        String distStr = sync.sameDimension()
-                ? String.format(Locale.US, "%.0fm", Math.max(0.0F, sync.distance()))
-                : "X-DIM";
-        int distW = mc.font.width(distStr);
+        String headerTitle = liveCamMode
+                ? ("LIVE CAM | " + sync.targetName() + " [" + texW + "x" + texH + "]")
+                : ("SIGNAL RELAY | " + sync.targetName());
         int barsW = 14;
-        int rightBlockW = distW + barsW + 4;
-
-        int kindX = fx + pad + 7;
-        graphics.text(mc.font, kindTag, kindX, headY + 1, kindCol, false);
-
-        int nameX = kindX + kindW + 3;
-        int maxNameW = Math.max(20, viewW - (nameX - (fx + pad)) - rightBlockW - 3);
-        String targetLabel = PipRenderEngine.truncateToWidth(mc, sync.targetName(), maxNameW);
-        graphics.text(mc.font, targetLabel, nameX, headY + 1, 0xFFE2E8F0, false);
-
-        int distX = fx + frameW - pad - distW - barsW - 3;
-        graphics.text(mc.font, distStr, distX, headY + 1,
-                sync.sameDimension() ? 0xFF7DD3FC : 0xFFD8B4FE, false);
+        int maxHeaderW = Math.max(40, viewW - 7 - barsW - 4);
+        String headerLabel = PipRenderEngine.truncateToWidth(mc, headerTitle, maxHeaderW);
+        graphics.text(mc.font, headerLabel, fx + pad + 7, headY + 1,
+                liveCamMode ? 0xFFE2E8F0 : 0xFFD8B4FE, false);
 
         int sig = Mth.clamp(sync.signalStrength(), 0, 100);
         int activeBars = sig >= 80 ? 4 : (sig >= 55 ? 3 : (sig >= 30 ? 2 : (sig > 0 ? 1 : 0)));
@@ -348,11 +494,29 @@ public final class BodycamPipClientRenderer {
         graphics.fill(cx, cy - 4, cx + 1, cy - 1, brkCol);
         graphics.fill(cx, cy + 2, cx + 1, cy + 5, brkCol);
 
-        // Zoom badge top-left + Motion Armed pill
-        String zoomTag = Math.max(1, sync.zoomLevel()) + "x" + (sync.motionArmed() ? " [ARM]" : "");
-        int zW = mc.font.width(zoomTag) + 4;
-        graphics.fill(vx + 4, vy + 4, vx + 4 + zW, vy + 14, 0x99080E16);
-        graphics.text(mc.font, zoomTag, vx + 6, vy + 5, sync.motionArmed() ? 0xFFF59E0B : accent, false);
+        // Top-left viewport telemetry: [DIMENSION] (in SIGNAL RELAY), HP/SUIT %, and TGT: <target>
+        int telY = vy + 4;
+        if (!liveCamMode) {
+            String dimBadge = "[" + formatDimensionBadge(sync.targetDim()) + "]";
+            int dimW = mc.font.width(dimBadge) + 4;
+            graphics.fill(vx + 4, telY, vx + 4 + dimW, telY + 10, 0xAA080E16);
+            graphics.text(mc.font, dimBadge, vx + 6, telY + 1, 0xFFD8B4FE, false);
+            telY += 11;
+        }
+        String hpSuitLine = String.format(Locale.US, "HP %.0f/%.0f | SUIT %d%%",
+                Math.max(0.0F, sync.targetHealth()),
+                Math.max(1.0F, sync.targetMaxHealth()),
+                Mth.clamp(sync.targetSuitPct(), 0, 100));
+        int hsW = Math.min(viewW - 40, mc.font.width(hpSuitLine) + 4);
+        graphics.fill(vx + 4, telY, vx + 4 + hsW, telY + 10, 0x99080E16);
+        graphics.text(mc.font, PipRenderEngine.truncateToWidth(mc, hpSuitLine, viewW - 44), vx + 6, telY + 1, 0xFFE2E8F0, false);
+        telY += 11;
+
+        String tgtLine = "TGT: " + (sync.targetLookAt() != null && !sync.targetLookAt().isEmpty() ? sync.targetLookAt() : "—");
+        String tgtTrimmed = PipRenderEngine.truncateToWidth(mc, tgtLine, viewW - 12);
+        int tgtW = mc.font.width(tgtTrimmed) + 4;
+        graphics.fill(vx + 4, telY, vx + 4 + tgtW, telY + 10, 0x99080E16);
+        graphics.text(mc.font, tgtTrimmed, vx + 6, telY + 1, accent, false);
 
         // Patrol status pill bottom-left inside viewport for patrolling Scout Drones
         if (sync.patrolMode() != AioSecurityDroneEntity.PATROL_ROUTE_NONE && sync.patrolTotal() > 0) {
@@ -376,24 +540,22 @@ public final class BodycamPipClientRenderer {
             }
         }
 
-        // --- BOTTOM FOOTER BAR (Vision Mode + Channel + FE Draw) ---
+        // --- BOTTOM FOOTER BAR (HP <hp>/<maxHp> | FE <fePct>% | Threats <threatCount>) ---
         int footY = vy + viewH + 2;
-        String modeTag = "[" + vision.getShortTag() + "]";
-        String chTag = "CH " + (sync.activeIndex() + 1) + "/" + Math.max(1, sync.totalChannels());
-        String feTag = sync.fePerTick() > 0 ? (sync.fePerTick() + " FE/t") : "CREATIVE";
+        String footerText = String.format(Locale.US, "HP %.0f/%.0f | FE %d%% | Threats %d",
+                Math.max(0.0F, sync.targetHealth()),
+                Math.max(1.0F, sync.targetMaxHealth()),
+                Mth.clamp(sync.viewerFePct(), 0, 100),
+                Math.max(0, sync.threatCount()));
+        String footerTrimmed = PipRenderEngine.truncateToWidth(mc, footerText, viewW - 2);
+        int threatCol = sync.threatCount() > 0 ? 0xFFF59E0B : 0xFF94A3B8;
+        graphics.text(mc.font, footerTrimmed, vx + 1, footY + 1, threatCol, false);
+    }
 
-        int modeW = mc.font.width(modeTag);
-        int chW = mc.font.width(chTag);
-        int feW = mc.font.width(feTag);
-
-        graphics.text(mc.font, modeTag, vx + 1, footY + 1, vision.getAccentColor(), false);
-        graphics.text(mc.font, feTag, vx + viewW - feW - 1, footY + 1, 0xFFFBBF24, false);
-
-        int leftEdge = vx + 1 + modeW + 4;
-        int rightEdge = vx + viewW - feW - 5;
-        if (rightEdge - leftEdge >= chW) {
-            int chX = leftEdge + (rightEdge - leftEdge - chW) / 2;
-            graphics.text(mc.font, chTag, chX, footY + 1, 0xFF94A3B8, false);
-        }
+    private static String formatDimensionBadge(String dimId) {
+        if (dimId == null || dimId.isEmpty()) return "UNKNOWN";
+        int colon = dimId.indexOf(':');
+        String path = colon >= 0 ? dimId.substring(colon + 1) : dimId;
+        return path.toUpperCase(Locale.ROOT);
     }
 }

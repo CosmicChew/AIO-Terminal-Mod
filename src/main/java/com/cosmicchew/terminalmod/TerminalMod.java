@@ -243,6 +243,15 @@ public class TerminalMod {
             registrar.playToClient(RadiationSyncPayload.TYPE, RadiationSyncPayload.STREAM_CODEC, RadiationSyncPayload::handle);
             registrar.playToServer(BodycamActionPayload.TYPE, BodycamActionPayload.STREAM_CODEC, BodycamActionPayload::handle);
             registrar.playToClient(BodycamFeedSyncPayload.TYPE, BodycamFeedSyncPayload.STREAM_CODEC, BodycamFeedSyncPayload::handle);
+            registrar.playToClient(BodycamRelayRequestPayload.TYPE, BodycamRelayRequestPayload.STREAM_CODEC, BodycamRelayRequestPayload::handle);
+            registrar.playBidirectional(BodycamRelayFramePayload.TYPE, BodycamRelayFramePayload.STREAM_CODEC,
+                    (payload, ctx) -> {
+                        if (ctx.flow().isServerbound()) {
+                            BodycamRelayFramePayload.handleServer(payload, ctx);
+                        } else {
+                            BodycamRelayFramePayload.handleClient(payload, ctx);
+                        }
+                    });
             registrar.playToServer(TacticalTableActionPayload.TYPE, TacticalTableActionPayload.STREAM_CODEC, TacticalTableActionPayload::handle);
             registrar.playToServer(TacticalTablePilotInputPayload.TYPE, TacticalTablePilotInputPayload.STREAM_CODEC, TacticalTablePilotInputPayload::handle);
             registrar.playToServer(TacticalTableSnapshotCapturePayload.TYPE, TacticalTableSnapshotCapturePayload.STREAM_CODEC, TacticalTableSnapshotCapturePayload::handle);

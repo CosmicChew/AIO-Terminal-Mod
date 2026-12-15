@@ -14,7 +14,8 @@ public class ClientConfig {
         LOW_96x54(96, 54),
         MEDIUM_128x72(128, 72),
         HIGH_160x90(160, 90),
-        ULTRA_192x108(192, 108);
+        ULTRA_192x108(192, 108),
+        DEFAULT_200x112(200, 112);
 
         private final int width;
         private final int height;
@@ -91,8 +92,8 @@ public class ClientConfig {
 
         builder.comment("AIO Mek Suit Helmet Tactical Bodycam offscreen PiP HUD preferences").push("bodycam_pip");
         BODYCAM_PIP_RESOLUTION = builder
-                .comment("Offscreen ray-marched PiP texture resolution (LOW_96x54, MEDIUM_128x72, HIGH_160x90, ULTRA_192x108)")
-                .defineEnum("bodycamPipResolution", PipResolution.MEDIUM_128x72);
+                .comment("Offscreen ray-marched PiP texture resolution (LOW_96x54, MEDIUM_128x72, HIGH_160x90, ULTRA_192x108, DEFAULT_200x112)")
+                .defineEnum("bodycamPipResolution", PipResolution.DEFAULT_200x112);
         BODYCAM_PIP_FPS = builder
                 .comment("Maximum offscreen PiP refresh rate in frames per second (FPS cap)")
                 .defineInRange("bodycamPipFps", 15, 5, 30);
@@ -175,7 +176,7 @@ public class ClientConfig {
         try {
             if (SPEC.isLoaded()) return BODYCAM_PIP_RESOLUTION.get();
         } catch (Exception ignored) {}
-        return PipResolution.MEDIUM_128x72;
+        return PipResolution.DEFAULT_200x112;
     }
 
     public static int getBodycamPipFps() {

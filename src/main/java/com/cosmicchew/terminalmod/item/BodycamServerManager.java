@@ -10,6 +10,8 @@ import com.cosmicchew.terminalmod.entity.MekFollowerEntity;
 import com.cosmicchew.terminalmod.mobgrind.DynamicMobCatalog;
 import com.cosmicchew.terminalmod.network.BodycamActionPayload;
 import com.cosmicchew.terminalmod.network.BodycamFeedSyncPayload;
+import com.cosmicchew.terminalmod.network.BodycamRelayFramePayload;
+import com.cosmicchew.terminalmod.network.BodycamRelayRequestPayload;
 import com.cosmicchew.terminalmod.network.PipBandwidthGovernor;
 import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
 import net.minecraft.ChatFormatting;
@@ -98,7 +100,21 @@ public final class BodycamServerManager {
         long alertExpiresTick = Long.MIN_VALUE;
     }
 
-    private static final Map<UUID, Boolean> ACTIVE_SESSIONS = new ConcurrentHashMap<>();
+    private static final class BodycamSession {
+        final UUID viewerUuid;
+        UUID targetUuid;
+        String lastDimension;
+        long lastUpdatedTick;
+
+        BodycamSession(UUID viewerUuid, UUID targetUuid, String lastDimension, long lastUpdatedTick) {
+            this.viewerUuid = viewerUuid;
+            this.targetUuid = targetUuid;
+            this.lastDimension = lastDimension;
+            this.lastUpdatedTick = lastUpdatedTick;
+        }
+    }
+
+    private static final Map<UUID, BodycamSession> ACTIVE_SESSIONS = new ConcurrentHashMap<>();
     private static final Map<UUID, RelayStatus> RELAY_CACHE = new ConcurrentHashMap<>();
     private static final Map<UUID, MotionChannelState> MOTION_STATES = new ConcurrentHashMap<>();
     private static final Map<UUID, PlayerAlertMemory> PLAYER_ALERTS = new ConcurrentHashMap<>();
@@ -172,6 +188,15 @@ public final class BodycamServerManager {
         Map<UUID, DiscoveredChannel> meks = new LinkedHashMap<>();
         Map<UUID, DiscoveredChannel> drones = new LinkedHashMap<>();
 
+        // 0. Default Self channel so toggling Bodycam ON binds to self by default
+        players.put(viewer.getUUID(), new DiscoveredChannel(
+                viewer.getUUID(),
+                "PLAYER",
+                viewer.getDisplayName().getString(),
+                true,
+                viewer
+        ));
+
         // 1. Card-linked targets (Squad Link Cards — strictly validated against squad whitelist)
         if (cardTargets != null) {
             for (BodycamLinkData.TargetEntry entry : cardTargets) {
@@ -194,6 +219,23 @@ public final class BodycamServerManager {
                     case "MEK" -> meks.putIfAbsent(entry.entityUuid(), ch);
                     case "DRONE" -> drones.putIfAbsent(entry.entityUuid(), ch);
                     default -> {} // Reject any non-squad entity kind
+                }
+            }
+        }
+
+        // 1b. Biometric Access Cards carried in viewer inventory (online & authorized targets)
+        var inv = viewer.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack cardStack = inv.getItem(i);
+            if (cardStack.getItem() instanceof AccessCardItem && AccessCardItem.isBound(cardStack)) {
+                UUID boundUuid = AccessCardItem.getBoundUUID(cardStack);
+                if (boundUuid == null || boundUuid.equals(viewer.getUUID()) || players.containsKey(boundUuid)) continue;
+                ServerPlayer targetPlayer = server.getPlayerList().getPlayer(boundUuid);
+                if (targetPlayer != null && targetPlayer.isAlive()
+                        && NetworkSecurityHelper.canStreamBodycamTarget(viewer, targetPlayer)) {
+                    players.put(boundUuid, new DiscoveredChannel(
+                            boundUuid, "PLAYER", targetPlayer.getDisplayName().getString(), hasDimensionalCard, targetPlayer
+                    ));
                 }
             }
         }
@@ -284,7 +326,8 @@ public final class BodycamServerManager {
                     player.sendOverlayMessage(Component.translatable("message.aioterminalmod.bodycam.feed_off")
                             .withStyle(ChatFormatting.GRAY));
                 } else {
-                    ACTIVE_SESSIONS.put(player.getUUID(), Boolean.TRUE);
+                    player.sendOverlayMessage(Component.translatable("message.aioterminalmod.bodycam.feed_on")
+                            .withStyle(ChatFormatting.AQUA));
                     evaluateAndSync(player, helmet, updated, channels, true);
                 }
             }
@@ -300,7 +343,6 @@ public final class BodycamServerManager {
                     updated = updated.withFeedActive(true);
                 }
                 AioMekArmorItem.setBodycamLinkData(helmet, updated);
-                ACTIVE_SESSIONS.put(player.getUUID(), Boolean.TRUE);
                 evaluateAndSync(player, helmet, updated, channels, true);
             }
             case BodycamActionPayload.ACTION_CYCLE_VISION -> {
@@ -347,7 +389,6 @@ public final class BodycamServerManager {
                 }
                 BodycamLinkData updated = linkData.withActiveIndex(foundIdx).withFeedActive(true);
                 AioMekArmorItem.setBodycamLinkData(helmet, updated);
-                ACTIVE_SESSIONS.put(player.getUUID(), Boolean.TRUE);
                 player.sendOverlayMessage(Component.literal("Switched HUD to alerted feed: " + channels.get(foundIdx).displayName())
                         .withStyle(ChatFormatting.GOLD));
                 evaluateAndSync(player, helmet, updated, channels, true);
@@ -449,7 +490,6 @@ public final class BodycamServerManager {
                 .withZoomLevel(zoomLevel)
                 .withFeedActive(true);
         AioMekArmorItem.setBodycamLinkData(helmet, updated);
-        ACTIVE_SESSIONS.put(player.getUUID(), Boolean.TRUE);
         evaluateAndSync(player, helmet, updated, channels, true);
         player.sendOverlayMessage(Component.literal("Pinned feed to Mek Helmet HUD: " + live.getDisplayName().getString())
                 .withStyle(ChatFormatting.AQUA));
@@ -515,7 +555,6 @@ public final class BodycamServerManager {
             return;
         }
 
-        ACTIVE_SESSIONS.put(uuid, Boolean.TRUE);
         scanArmedHelmetChannels(player, linkData);
         evaluateAndSync(player, helmet, linkData, channels, false);
     }
@@ -681,17 +720,29 @@ public final class BodycamServerManager {
             return;
         }
 
+        // Track active viewer-to-target session on server
+        String targetDimStr = targetLevel.dimension().identifier().toString();
+        ACTIVE_SESSIONS.put(viewer.getUUID(), new BodycamSession(viewer.getUUID(), target.getUUID(), targetDimStr, gameTick));
+
         MinecraftServer server = viewerLevel.getServer();
         int clientChunkRadiusBlocks = Math.max(48, server.getPlayerList().getViewDistance() * 14);
         boolean needRemoteSample = !range.sameDimension() || range.distance() > clientChunkRadiusBlocks;
         int remoteW = 0;
         int remoteH = 0;
         int[] remotePixels = new int[0];
-        if (needRemoteSample && (forceSync || PipBandwidthGovernor.allowRemoteFrameSample(viewer.getUUID(), gameTick))) {
+        if (!range.sameDimension() && target instanceof ServerPlayer targetSp
+                && PipBandwidthGovernor.allowRelayRequestToTarget(targetSp.getUUID(), gameTick)) {
+            PacketDistributor.sendToPlayer(targetSp, new BodycamRelayRequestPayload(linkData.visionMode(), linkData.zoomLevel()));
+        } else if (needRemoteSample && (forceSync || PipBandwidthGovernor.allowRemoteFrameSample(viewer.getUUID(), gameTick))) {
             remoteW = REMOTE_FRAME_W;
             remoteH = REMOTE_FRAME_H;
             remotePixels = sampleRemoteServerFrame(targetLevel, target, linkData.getVisionModeEnum(), linkData.zoomLevel());
         }
+
+        int targetSuitPct = (target instanceof Player tp) ? Math.max(0, AioMekArmorItem.getSuitEnergyPercent(tp)) : 0;
+        int viewerFePct = Math.max(0, AioMekArmorItem.getSuitEnergyPercent(viewer));
+        String targetLookAt = resolveTargetLookAt(targetLevel, target, 16.0);
+        int threatCount = countNearbyThreats(targetLevel, target, ServerConfig.getSurveillanceMotionDetectRadius());
 
         boolean armed = linkData.isMotionArmed(target.getUUID());
         PlayerAlertMemory alertMem = PLAYER_ALERTS.get(viewer.getUUID());
@@ -738,6 +789,10 @@ public final class BodycamServerManager {
                 range.sameDimension(),
                 target.getHealth(),
                 target.getMaxHealth(),
+                targetSuitPct,
+                viewerFePct,
+                targetLookAt,
+                threatCount,
                 armed,
                 alertActive,
                 alertSource,
@@ -1049,6 +1104,69 @@ public final class BodycamServerManager {
         int ng = Mth.clamp((int) (g * shade * keep + 52 * fog * 0.45F), 0, 255);
         int nb = Mth.clamp((int) (b * shade * keep + 72 * fog * 0.45F), 0, 255);
         return 0xFF000000 | (nr << 16) | (ng << 8) | nb;
+    }
+
+    public static void handleRelayFrameFromTarget(ServerPlayer sender, BodycamRelayFramePayload payload) {
+        if (sender == null || sender.level().isClientSide() || payload == null) return;
+        byte[] bytes = payload.imageBytes();
+        int maxBytes = Math.min(BodycamRelayFramePayload.MAX_RELAY_BYTES, ServerConfig.getBodycamRelayMaxBytes());
+        if (bytes == null || bytes.length == 0 || bytes.length > maxBytes) return;
+        if (payload.width() <= 0 || payload.width() > 384 || payload.height() <= 0 || payload.height() > 216) return;
+
+        long gameTick = sender.level().getGameTime();
+        if (!PipBandwidthGovernor.allowRelayUploadFromTarget(sender.getUUID(), gameTick)) {
+            return;
+        }
+        MinecraftServer server = sender.level().getServer();
+        if (server == null) return;
+
+        for (BodycamSession session : ACTIVE_SESSIONS.values()) {
+            if (!session.targetUuid.equals(sender.getUUID())) continue;
+            ServerPlayer viewer = server.getPlayerList().getPlayer(session.viewerUuid);
+            if (viewer == null || !viewer.isAlive()) continue;
+            if (viewer.level().dimension().equals(sender.level().dimension())) continue;
+            if (!NetworkSecurityHelper.canStreamBodycamTarget(viewer, sender)) continue;
+
+            PacketDistributor.sendToPlayer(viewer, new BodycamRelayFramePayload(
+                    sender.getUUID(), payload.width(), payload.height(), bytes
+            ));
+        }
+    }
+
+    private static String resolveTargetLookAt(ServerLevel level, LivingEntity target, double range) {
+        if (level == null || target == null) return "—";
+        Vec3 eye = target.getEyePosition();
+        Vec3 look = Vec3.directionFromRotation(target.getXRot(), target.getYHeadRot()).normalize();
+        Vec3 end = eye.add(look.scale(range));
+
+        HitResult blockHit = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, target));
+        double blockDistSq = blockHit.getType() != HitResult.Type.MISS ? blockHit.getLocation().distanceToSqr(eye) : range * range;
+
+        AABB box = target.getBoundingBox().expandTowards(look.scale(range)).inflate(1.0);
+        var entityHit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(
+                target, eye, end, box, e -> !e.isSpectator() && e.isPickable() && e != target, blockDistSq
+        );
+        if (entityHit != null) {
+            return entityHit.getEntity().getDisplayName().getString();
+        }
+        if (blockHit instanceof net.minecraft.world.phys.BlockHitResult bhr && blockHit.getType() == HitResult.Type.BLOCK) {
+            BlockState st = level.getBlockState(bhr.getBlockPos());
+            if (!st.isAir()) {
+                return st.getBlock().getName().getString();
+            }
+        }
+        return "—";
+    }
+
+    private static int countNearbyThreats(ServerLevel level, LivingEntity target, int radius) {
+        if (level == null || target == null || radius <= 0) return 0;
+        AABB box = target.getBoundingBox().inflate(radius);
+        double maxDistSq = (double) radius * radius;
+        List<LivingEntity> list = level.getEntitiesOfClass(LivingEntity.class, box,
+                e -> e.isAlive() && !e.isSpectator() && e != target
+                        && e.distanceToSqr(target) <= maxDistSq
+                        && (e instanceof Monster || e instanceof Enemy || DynamicMobCatalog.isHostileMob(e)));
+        return list.size();
     }
 
     public static void onPlayerLoggedOut(UUID playerUuid) {
