@@ -390,6 +390,8 @@ public class TerminalScreen<T extends TerminalMenu> extends AbstractContainerScr
         this.searchBox.setTextColorUneditable(0xFF7F8C8D);
         this.searchBox.setTextShadow(false);
         this.searchBox.setResponder(text -> {
+            updateSearchBoxBounds();
+            updateScrollRow(0);
             updateFilteredEntries();
             if (jeiSyncMode != JeiSyncMode.OFF && net.neoforged.fml.ModList.get().isLoaded("jei")) {
                 com.cosmicchew.terminalmod.compat.jei.TerminalJeiPlugin.setJeiFilterText(text);
@@ -429,6 +431,7 @@ public class TerminalScreen<T extends TerminalMenu> extends AbstractContainerScr
         if (this.searchBox != null) {
             this.searchBox.setX(this.leftPos + 10);
             this.searchBox.setY(this.topPos + 7);
+            updateSearchBoxBounds();
         }
         if (this.anvilNameBox != null) {
             this.anvilNameBox.setX(getRightPanelX() + 63);
@@ -576,6 +579,31 @@ public class TerminalScreen<T extends TerminalMenu> extends AbstractContainerScr
 
     private boolean canScroll() {
         return getMaxFilteredScrollRows() > 0;
+    }
+
+    private void updateSearchBoxBounds() {
+        if (this.searchBox == null) return;
+        boolean hasQuery = !this.searchBox.getValue().isEmpty();
+        this.searchBox.setWidth((hasQuery ? 90 : 103) + STORAGE_EXTRA_WIDTH);
+    }
+
+    private void clearSearch() {
+        if (this.searchBox != null) {
+            this.searchBox.setValue("");
+            this.searchBox.setFocused(true);
+            updateSearchBoxBounds();
+        }
+        updateScrollRow(0);
+        updateFilteredEntries();
+        if (jeiSyncMode != JeiSyncMode.OFF && net.neoforged.fml.ModList.get().isLoaded("jei")) {
+            com.cosmicchew.terminalmod.compat.jei.TerminalJeiPlugin.setJeiFilterText("");
+        }
+    }
+
+    private boolean isInsideSearchClearButton(double mouseX, double mouseY) {
+        return this.searchBox != null
+                && !this.searchBox.getValue().isEmpty()
+                && insideRect(mouseX, mouseY, this.leftPos + 102 + STORAGE_EXTRA_WIDTH, this.topPos + 4, 13, 14);
     }
 
     private void updateScrollRow(int targetRow) {
@@ -727,13 +755,10 @@ public class TerminalScreen<T extends TerminalMenu> extends AbstractContainerScr
             }
         }
 
-        // Search Bar Click Handling: Focus on Left-Click, Clear on Right-Click
+        // Search Bar Click Handling: Focus on Left-Click, Clear on Right-Click or Inline '×' Button
         if (insideRect(event.x(), event.y(), this.leftPos + 8, this.topPos + 4, 107 + STORAGE_EXTRA_WIDTH, 14)) {
-            if (event.button() == 1) {
-                if (this.searchBox != null) {
-                    this.searchBox.setValue("");
-                    this.searchBox.setFocused(true);
-                }
+            if (event.button() == 1 || (event.button() == 0 && isInsideSearchClearButton(event.x(), event.y()))) {
+                clearSearch();
                 return true;
             } else if (event.button() == 0) {
                 if (this.searchBox != null) {
@@ -2397,6 +2422,14 @@ public class TerminalScreen<T extends TerminalMenu> extends AbstractContainerScr
         if (this.searchBox != null && this.searchBox.getValue().isEmpty()) {
             int hintColor = this.searchBox.isFocused() ? 0xFF8899A6 : 0xFF5D6D7E;
             drawFlatText(graphics, "Search...", this.leftPos + 11, this.topPos + 7, hintColor);
+        } else if (this.searchBox != null) {
+            int clearX = searchRight - 13;
+            int clearY = this.topPos + 5;
+            boolean clearHovered = isInsideSearchClearButton(mouseX, mouseY);
+            if (clearHovered) {
+                graphics.fill(clearX, clearY, clearX + 12, clearY + 12, 0xFF28323E);
+            }
+            drawFlatCenteredText(graphics, "\u00D7", clearX + 6, this.topPos + 7, clearHovered ? 0xFF00E5FF : 0xFF7F8C8D);
         }
 
         // Dedicated Wireless Linking Slot in Top Header (x: 118 + STORAGE_EXTRA_WIDTH, y: 3)
@@ -5208,6 +5241,13 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
     @Override
     protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         super.extractTooltip(graphics, mouseX, mouseY);
+
+        if (isInsideSearchClearButton(mouseX, mouseY)) {
+            graphics.setTooltipForNextFrame(this.font,
+                    Component.translatable("gui.aioterminalmod.clear_search").withStyle(ChatFormatting.AQUA),
+                    mouseX, mouseY);
+            return;
+        }
 
         // Power Gauge & Compact Header Hover Tooltip
         int pbx = this.leftPos + CHASSIS_WIDTH + 2;
