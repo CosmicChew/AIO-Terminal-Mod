@@ -316,6 +316,12 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
     }
 
     public void setCommandMode(MekFollowerCommandMode mode) {
+        if (!level().isClientSide() && !hasCompletedMindChip() && mode != MekFollowerCommandMode.HOLD) {
+            mode = MekFollowerCommandMode.HOLD;
+            this.status = STATUS_NO_MIND_CHIP;
+            this.setTarget(null);
+            this.getNavigation().stop();
+        }
         this.commandMode = mode;
         if (mode == MekFollowerCommandMode.HOLD || mode == MekFollowerCommandMode.GUARD) {
             this.guardAnchor = this.blockPosition();
@@ -323,6 +329,16 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         if (!level().isClientSide()) {
             entityData.set(DATA_COMMAND_MODE, mode.getIndex());
         }
+    }
+
+    /**
+     * Authoritative check: true only when a valid Mind-Chip with 100% Scanner Gun knowledge (50/50)
+     * is installed in {@link #SLOT_MIND_CHIP}.
+     */
+    public boolean hasCompletedMindChip() {
+        ItemStack chip = inventory.getItem(SLOT_MIND_CHIP);
+        if (chip.isEmpty() || !(chip.getItem() instanceof MindChipItem)) return false;
+        return MindChipItem.getChipData(chip).knowledge() >= MindChipData.MAX_KNOWLEDGE;
     }
 
     public boolean isPvpGuard() {
@@ -743,6 +759,18 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
             this.status = STATUS_LOW_BATTERY;
             this.getNavigation().stop();
             if (taskTimer % 10 == 0) syncDataToClient();
+            return;
+        }
+
+        // Strict 100% Mind-Chip gate: empty or < 50/50 scanned chip immobilizes and locks to HOLD/Idle
+        if (!hasCompletedMindChip()) {
+            if (this.commandMode != MekFollowerCommandMode.HOLD) {
+                setCommandMode(MekFollowerCommandMode.HOLD);
+            }
+            this.status = STATUS_NO_MIND_CHIP;
+            this.setTarget(null);
+            this.getNavigation().stop();
+            if (taskTimer % 5 == 0) syncDataToClient();
             return;
         }
 

@@ -345,6 +345,17 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
                 ? activeDrain : IDLE_DRAIN_PER_TICK;
     }
 
+    public boolean returnToChargePadCommand(ServerLevel level) {
+        BlockPos pad = resolveChargePad(level);
+        if (pad == null) {
+            return false;
+        }
+        this.targetChargerPos = pad;
+        setFlightMode(FLIGHT_RETURN);
+        setStatus(STATUS_LOW_BATTERY);
+        return true;
+    }
+
     public void cycleMode() {
         this.mode = (this.mode + 1) % 3;
         if (!level().isClientSide()) entityData.set(DATA_MODE, this.mode);
@@ -600,12 +611,11 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             setDeltaMovement(Vec3.ZERO);
             if (energy >= maxE) {
                 setCellEnergy(maxE);
-                targetChargerPos = null;
-                serverLevel.playSound(null, blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.NEUTRAL, 0.7F, 1.5F);
-                if (flightMode == FLIGHT_RETURN) {
-                    setFlightMode(resumeFlightMode);
+                if (flightMode != FLIGHT_RETURN) {
+                    targetChargerPos = null;
+                    serverLevel.playSound(null, blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.NEUTRAL, 0.7F, 1.5F);
+                    setStatus(STATUS_PATROL);
                 }
-                setStatus(STATUS_PATROL);
             }
             return;
         }

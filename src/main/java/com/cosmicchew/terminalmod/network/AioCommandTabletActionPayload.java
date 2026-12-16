@@ -96,10 +96,19 @@ public record AioCommandTabletActionPayload(int action, int entityId, UUID entit
                     case ACTION_CYCLE_MODE -> {
                         String newModeLabel = null;
                         if (target instanceof MekFollowerEntity f) {
-                            MekFollowerCommandMode nextMode = f.getCommandMode().next();
-                            f.setCommandMode(nextMode);
-                            newModeLabel = nextMode.getLabel();
+                            if (!f.hasCompletedMindChip()) {
+                                f.setCommandMode(MekFollowerCommandMode.HOLD);
+                                sp.sendOverlayMessage(Component.translatable("message.aioterminalmod.mek_follower.requires_full_chip")
+                                        .withStyle(ChatFormatting.RED));
+                            } else {
+                                MekFollowerCommandMode nextMode = f.getCommandMode().next();
+                                f.setCommandMode(nextMode);
+                                newModeLabel = nextMode.getLabel();
+                            }
                         } else if (target instanceof AioSecurityDroneEntity d) {
+                            if (d.getFlightMode() == AioSecurityDroneEntity.FLIGHT_RETURN) {
+                                d.setFlightMode(AioSecurityDroneEntity.FLIGHT_PATROL);
+                            }
                             d.cycleMode();
                             newModeLabel = switch (d.getMode()) {
                                 case AioSecurityDroneEntity.MODE_SENTRY_ONLY -> "Sentry Only";
@@ -123,12 +132,38 @@ public record AioCommandTabletActionPayload(int action, int entityId, UUID entit
                         }
                     }
                     case ACTION_RECALL_CHARGE -> {
+                        String unitName = target.getDisplayName().getString();
                         if (target instanceof MekFollowerEntity f) {
-                            f.setCommandMode(MekFollowerCommandMode.CHARGE);
+                            if (!f.hasCompletedMindChip()) {
+                                f.setCommandMode(MekFollowerCommandMode.HOLD);
+                                sp.sendOverlayMessage(Component.translatable("message.aioterminalmod.mek_follower.requires_full_chip")
+                                        .withStyle(ChatFormatting.RED));
+                            } else {
+                                f.setCommandMode(MekFollowerCommandMode.CHARGE);
+                                sp.sendOverlayMessage(Component.translatable(
+                                        "message.aioterminalmod.command_tablet.returning_to_pad", unitName)
+                                        .withStyle(ChatFormatting.AQUA));
+                            }
                         } else if (target instanceof AioSecurityDroneEntity d) {
-                            d.setFlightMode(AioSecurityDroneEntity.FLIGHT_RETURN);
+                            if (d.returnToChargePadCommand(targetLevel)) {
+                                sp.sendOverlayMessage(Component.translatable(
+                                        "message.aioterminalmod.command_tablet.returning_to_pad", unitName)
+                                        .withStyle(ChatFormatting.AQUA));
+                            } else {
+                                sp.sendOverlayMessage(Component.translatable(
+                                        "message.aioterminalmod.command_tablet.no_charge_pad", unitName)
+                                        .withStyle(ChatFormatting.RED));
+                            }
                         } else if (target instanceof AioConstructorRobotEntity r) {
-                            r.returnToChargePad(targetLevel);
+                            if (r.tryReturnToChargePad(targetLevel)) {
+                                sp.sendOverlayMessage(Component.translatable(
+                                        "message.aioterminalmod.command_tablet.returning_to_pad", unitName)
+                                        .withStyle(ChatFormatting.AQUA));
+                            } else {
+                                sp.sendOverlayMessage(Component.translatable(
+                                        "message.aioterminalmod.command_tablet.no_charge_pad", unitName)
+                                        .withStyle(ChatFormatting.RED));
+                            }
                         }
                     }
                     case ACTION_PING -> {
@@ -206,10 +241,17 @@ public record AioCommandTabletActionPayload(int action, int entityId, UUID entit
                         ownerName, dimName, f.getHealth(), f.getMaxHealth(), f.getEnergy(), f.getMaxEnergy(),
                         f.getCommandMode().getIndex(), f.blockPosition(), 0));
             } else if (e instanceof AioSecurityDroneEntity d && uuid.equals(d.getOwnerUUID())) {
+                int droneMode = d.getMode();
+                if (d.getStatus() == AioSecurityDroneEntity.STATUS_CHARGING) {
+                    droneMode = d.getEnergy() >= d.getMaxEnergy() ? 4 : 3;
+                } else if (d.getFlightMode() == AioSecurityDroneEntity.FLIGHT_RETURN
+                        || d.getStatus() == AioSecurityDroneEntity.STATUS_LOW_BATTERY) {
+                    droneMode = 5;
+                }
                 units.add(new AioCommandTabletSyncPayload.UnitEntry(
                         AioCommandTabletSyncPayload.UNIT_DRONE, d.getId(), d.getUUID(), d.getDisplayName().getString(),
                         ownerName, dimName, d.getHealth(), d.getMaxHealth(), d.getEnergy(), d.getMaxEnergy(),
-                        d.getMode(), d.blockPosition(), d.getMonitoredBlockCount()));
+                        droneMode, d.blockPosition(), d.getMonitoredBlockCount()));
             } else if (e instanceof AioConstructorRobotEntity r && uuid.equals(r.getOwnerUUID())) {
                 units.add(new AioCommandTabletSyncPayload.UnitEntry(
                         AioCommandTabletSyncPayload.UNIT_ROBOT, r.getId(), r.getUUID(), r.getDisplayName().getString(),

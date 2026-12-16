@@ -274,8 +274,30 @@ public class AioConstructorRobotEntity extends PathfinderMob implements MenuProv
     public boolean isRunning() { return running; }
 
     public int getCommandModeIndex() {
-        if (this.status == STATUS_RETURNING || this.status == STATUS_CHARGING) return 2;
+        if (this.status == STATUS_CHARGING) {
+            return this.energy >= getMaxEnergy() ? 4 : 3;
+        }
+        if (this.status == STATUS_RETURNING || this.status == STATUS_LOW_BATTERY) return 2;
         return this.running ? 1 : 0;
+    }
+
+    public boolean tryReturnToChargePad(ServerLevel level) {
+        BlockPos pad = null;
+        if (this.linkedChargePadPos != null && isSameChargePadDimension(level)
+                && isChargePadAvailable(level, this.linkedChargePadPos)) {
+            pad = this.linkedChargePadPos;
+        } else {
+            pad = findNearestAvailableChargePlate(level,
+                    com.cosmicchew.terminalmod.config.ServerConfig.getRobotChargePadSearchRadius());
+        }
+        if (pad == null) {
+            return false;
+        }
+        this.running = false;
+        this.wasRunningBeforeCharge = false;
+        this.targetChargerPos = pad;
+        setStatus(STATUS_RETURNING);
+        return true;
     }
 
     public void cycleCommandMode(ServerLevel serverLevel) {

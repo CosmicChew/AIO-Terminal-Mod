@@ -2,6 +2,8 @@ package com.cosmicchew.terminalmod.client;
 
 import com.cosmicchew.terminalmod.entity.MekFollowerEntity;
 import com.cosmicchew.terminalmod.item.MekFollowerCommandMode;
+import com.cosmicchew.terminalmod.item.MindChipData;
+import com.cosmicchew.terminalmod.item.MindChipItem;
 import com.cosmicchew.terminalmod.item.MindChipType;
 import com.cosmicchew.terminalmod.menu.MekFollowerMenu;
 import com.cosmicchew.terminalmod.network.MekFollowerActionPayload;
@@ -86,10 +88,20 @@ public class MekFollowerScreen extends AbstractContainerScreen<MekFollowerMenu> 
             );
         }
 
-        // Update buttons
+        // Update buttons (Follow/Guard/Charge require a 100% scanned Mind-Chip; Hold stays active)
+        boolean chipReady = isMindChipCompleted();
         for (int i = 0; i < 4; i++) {
             if (modeButtons[i] != null) {
-                modeButtons[i].active = (i != cmdMode);
+                boolean isHold = (i == MekFollowerCommandMode.HOLD.getIndex());
+                modeButtons[i].active = (isHold || chipReady) && (i != cmdMode);
+                if (!isHold && !chipReady && modeButtons[i].isHovered()) {
+                    graphics.setComponentTooltipForNextFrame(
+                            this.font,
+                            java.util.List.of(Component.translatable("tooltip.aioterminalmod.mek_follower.requires_full_chip")
+                                    .withStyle(net.minecraft.ChatFormatting.RED)),
+                            mouseX, mouseY
+                    );
+                }
             }
         }
         if (pvpGuardBtn != null) {
@@ -132,6 +144,13 @@ public class MekFollowerScreen extends AbstractContainerScreen<MekFollowerMenu> 
             header = this.font.plainSubstrByWidth(header, 160) + "...";
         }
         graphics.text(this.font, header, 8, 8, accent, false);
+    }
+
+    private boolean isMindChipCompleted() {
+        if (MekFollowerEntity.SLOT_MIND_CHIP >= this.menu.slots.size()) return false;
+        var stack = this.menu.slots.get(MekFollowerEntity.SLOT_MIND_CHIP).getItem();
+        if (stack.isEmpty() || !(stack.getItem() instanceof MindChipItem)) return false;
+        return MindChipItem.getChipData(stack).knowledge() >= MindChipData.MAX_KNOWLEDGE;
     }
 
     private static String statusLabel(int status) {

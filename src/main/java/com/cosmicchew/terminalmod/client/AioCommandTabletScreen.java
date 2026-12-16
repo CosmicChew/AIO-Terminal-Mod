@@ -340,11 +340,16 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
             case AioCommandTabletSyncPayload.UNIT_DRONE -> switch (modeIdx) {
                 case 1 -> "SENTRY";
                 case 2 -> "REPAIR";
+                case 3 -> "CHARGING";
+                case 4 -> "DOCKED";
+                case 5 -> "RETURN TO PAD";
                 default -> "SENTRY+REP";
             };
             default -> switch (modeIdx) {
                 case 1 -> "ACTIVE";
-                case 2 -> "CHARGE";
+                case 2 -> "RETURN TO PAD";
+                case 3 -> "CHARGING";
+                case 4 -> "DOCKED";
                 default -> "STANDBY";
             };
         };
@@ -360,12 +365,13 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
             };
             case AioCommandTabletSyncPayload.UNIT_DRONE -> switch (modeIdx) {
                 case 1 -> 0xFFEF4444;
-                case 2 -> 0xFF2ECC71;
+                case 2, 4 -> 0xFF2ECC71;
+                case 3, 5 -> 0xFF38BDF8;
                 default -> 0xFF38BDF8;
             };
             default -> switch (modeIdx) {
-                case 1 -> 0xFF2ECC71;
-                case 2 -> 0xFF38BDF8;
+                case 1, 4 -> 0xFF2ECC71;
+                case 2, 3 -> 0xFF38BDF8;
                 default -> 0xFFF59E0B;
             };
         };
@@ -374,16 +380,18 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
     private static Component getModeNameComponent(int unitType, int modeIdx) {
         return switch (unitType) {
             case AioCommandTabletSyncPayload.UNIT_MEK -> Component.translatable("mode.aioterminalmod.mek." + Mth.clamp(modeIdx, 0, 3));
-            case AioCommandTabletSyncPayload.UNIT_DRONE -> Component.translatable("mode.aioterminalmod.drone." + Mth.clamp(modeIdx, 0, 2));
-            default -> Component.translatable("mode.aioterminalmod.robot." + Mth.clamp(modeIdx, 0, 2));
+            case AioCommandTabletSyncPayload.UNIT_DRONE -> Component.translatable("mode.aioterminalmod.drone." + Mth.clamp(modeIdx, 0, 5));
+            default -> Component.translatable("mode.aioterminalmod.robot." + Mth.clamp(modeIdx, 0, 4));
         };
     }
 
     private static List<Component> buildModeTooltip(AioCommandTabletSyncPayload.UnitEntry u) {
         List<Component> lines = new ArrayList<>();
-        int count = u.unitType() == AioCommandTabletSyncPayload.UNIT_MEK ? 4 : 3;
-        int cur = Mth.clamp(u.modeOrStatus(), 0, count - 1);
-        int next = (cur + 1) % count;
+        int cycleCount = u.unitType() == AioCommandTabletSyncPayload.UNIT_MEK ? 4 : 3;
+        int maxState = u.unitType() == AioCommandTabletSyncPayload.UNIT_MEK ? 3
+                : (u.unitType() == AioCommandTabletSyncPayload.UNIT_DRONE ? 5 : 4);
+        int cur = Mth.clamp(u.modeOrStatus(), 0, maxState);
+        int next = (cur < cycleCount ? (cur + 1) % cycleCount : 0);
 
         lines.add(Component.translatable("tooltip.aioterminalmod.command_tablet.mode.title")
                 .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
@@ -394,7 +402,7 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
 
         String prefix = u.unitType() == AioCommandTabletSyncPayload.UNIT_MEK ? "mek"
                 : (u.unitType() == AioCommandTabletSyncPayload.UNIT_DRONE ? "drone" : "robot");
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; i < cycleCount; i++) {
             lines.add(Component.literal("• ")
                     .withStyle(i == cur ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY)
                     .append(Component.translatable("mode.aioterminalmod." + prefix + "." + i)

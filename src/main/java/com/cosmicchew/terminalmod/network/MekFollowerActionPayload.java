@@ -46,6 +46,10 @@ public record MekFollowerActionPayload(int entityId, int action, int value) impl
                 int updated = 0;
                 for (var entity : level.getAllEntities()) {
                     if (entity instanceof MekFollowerEntity follower && sp.getUUID().equals(follower.getOwnerUUID())) {
+                        if (!follower.hasCompletedMindChip()) {
+                            follower.setCommandMode(MekFollowerCommandMode.HOLD);
+                            continue;
+                        }
                         if (nextMode == null) nextMode = follower.getCommandMode().next();
                         follower.setCommandMode(nextMode);
                         updated++;
@@ -54,6 +58,9 @@ public record MekFollowerActionPayload(int entityId, int action, int value) impl
                 if (updated > 0 && nextMode != null) {
                     sp.sendOverlayMessage(Component.translatable("message.aioterminalmod.mek_follower.mode_cycled",
                             nextMode.getLabel(), updated).withStyle(ChatFormatting.AQUA));
+                } else {
+                    sp.sendOverlayMessage(Component.translatable("message.aioterminalmod.mek_follower.requires_full_chip")
+                            .withStyle(ChatFormatting.RED));
                 }
                 return;
             }
@@ -62,7 +69,14 @@ public record MekFollowerActionPayload(int entityId, int action, int value) impl
             if (!sp.getUUID().equals(follower.getOwnerUUID()) && !follower.isAlliedEntity(sp)) return;
 
             if (payload.action() == ACTION_SET_MODE) {
-                follower.setCommandMode(MekFollowerCommandMode.byIndex(payload.value()));
+                MekFollowerCommandMode requested = MekFollowerCommandMode.byIndex(payload.value());
+                if (requested != MekFollowerCommandMode.HOLD && !follower.hasCompletedMindChip()) {
+                    follower.setCommandMode(MekFollowerCommandMode.HOLD);
+                    sp.sendOverlayMessage(Component.translatable("message.aioterminalmod.mek_follower.requires_full_chip")
+                            .withStyle(ChatFormatting.RED));
+                    return;
+                }
+                follower.setCommandMode(requested);
             } else if (payload.action() == ACTION_TOGGLE_PVP_GUARD) {
                 follower.setPvpGuard(!follower.isPvpGuard());
             }
