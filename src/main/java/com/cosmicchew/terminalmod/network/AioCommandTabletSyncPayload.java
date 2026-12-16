@@ -2,6 +2,7 @@ package com.cosmicchew.terminalmod.network;
 
 import com.cosmicchew.terminalmod.TerminalMod;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -11,6 +12,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
@@ -32,7 +34,10 @@ public record AioCommandTabletSyncPayload(
     public record UnitEntry(
             int unitType,
             int entityId,
+            UUID entityUuid,
             String name,
+            String ownerName,
+            String dimension,
             float hp,
             float maxHp,
             int energy,
@@ -56,6 +61,9 @@ public record AioCommandTabletSyncPayload(
                 list.add(new UnitEntry(
                         ByteBufCodecs.VAR_INT.decode(buf),
                         ByteBufCodecs.VAR_INT.decode(buf),
+                        UUIDUtil.STREAM_CODEC.decode(buf),
+                        ByteBufCodecs.STRING_UTF8.decode(buf),
+                        ByteBufCodecs.STRING_UTF8.decode(buf),
                         ByteBufCodecs.STRING_UTF8.decode(buf),
                         buf.readFloat(),
                         buf.readFloat(),
@@ -83,7 +91,10 @@ public record AioCommandTabletSyncPayload(
                 UnitEntry u = val.units().get(i);
                 ByteBufCodecs.VAR_INT.encode(buf, u.unitType());
                 ByteBufCodecs.VAR_INT.encode(buf, u.entityId());
+                UUIDUtil.STREAM_CODEC.encode(buf, u.entityUuid() != null ? u.entityUuid() : new UUID(0L, 0L));
                 ByteBufCodecs.STRING_UTF8.encode(buf, u.name());
+                ByteBufCodecs.STRING_UTF8.encode(buf, u.ownerName() != null ? u.ownerName() : "");
+                ByteBufCodecs.STRING_UTF8.encode(buf, u.dimension() != null ? u.dimension() : "");
                 buf.writeFloat(u.hp());
                 buf.writeFloat(u.maxHp());
                 ByteBufCodecs.VAR_INT.encode(buf, u.energy());

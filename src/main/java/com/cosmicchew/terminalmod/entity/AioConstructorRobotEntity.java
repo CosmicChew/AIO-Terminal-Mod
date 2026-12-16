@@ -272,6 +272,28 @@ public class AioConstructorRobotEntity extends PathfinderMob implements MenuProv
     public int getStatus() { return level().isClientSide() ? entityData.get(DATA_STATUS) : status; }
     public boolean isActiveWork() { return level().isClientSide() ? entityData.get(DATA_ACTIVE) : (running && !tasks.isEmpty()); }
     public boolean isRunning() { return running; }
+
+    public int getCommandModeIndex() {
+        if (this.status == STATUS_RETURNING || this.status == STATUS_CHARGING) return 2;
+        return this.running ? 1 : 0;
+    }
+
+    public void cycleCommandMode(ServerLevel serverLevel) {
+        int next = (getCommandModeIndex() + 1) % 3;
+        switch (next) {
+            case 1 -> {
+                setRunning(true);
+                if (this.status != STATUS_BUILDING && this.status != STATUS_RESTOCKING) {
+                    setStatus(STATUS_BUILDING);
+                }
+            }
+            case 2 -> returnToChargePad(serverLevel);
+            default -> {
+                setRunning(false);
+                setStatus(STATUS_IDLE);
+            }
+        }
+    }
     public void setRunning(boolean running) {
         this.running = running;
         if (!running && status != STATUS_RETURNING && status != STATUS_CHARGING && status != STATUS_LOW_BATTERY) {

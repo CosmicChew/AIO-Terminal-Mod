@@ -5,11 +5,16 @@ import com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity;
 import com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity;
 import com.cosmicchew.terminalmod.entity.MekFollowerEntity;
 import com.cosmicchew.terminalmod.item.MekFollowerCommandMode;
+import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -23,7 +28,13 @@ import java.util.UUID;
 /**
  * Client -> Server action payload for the unified AIO Drone & Mek Command Tablet GUI.
  */
-public record AioCommandTabletActionPayload(int action, int entityId) implements CustomPacketPayload {
+public record AioCommandTabletActionPayload(int action, int entityId, UUID entityUuid) implements CustomPacketPayload {
+    public static final UUID ZERO_UUID = new UUID(0L, 0L);
+
+    public AioCommandTabletActionPayload(int action, int entityId) {
+        this(action, entityId, ZERO_UUID);
+    }
+
     public static final int ACTION_REFRESH = 0;
     public static final int ACTION_CYCLE_MODE = 1;
     public static final int ACTION_RECALL_CHARGE = 2;
@@ -42,6 +53,7 @@ public record AioCommandTabletActionPayload(int action, int entityId) implements
     public static final StreamCodec<FriendlyByteBuf, AioCommandTabletActionPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, AioCommandTabletActionPayload::action,
             ByteBufCodecs.VAR_INT, AioCommandTabletActionPayload::entityId,
+            UUIDUtil.STREAM_CODEC, p -> p.entityUuid() != null ? p.entityUuid() : ZERO_UUID,
             AioCommandTabletActionPayload::new
     );
 
@@ -77,15 +89,37 @@ public record AioCommandTabletActionPayload(int action, int entityId) implements
                 }
             }
 
-            Entity target = payload.entityId() > 0 ? level.getEntity(payload.entityId()) : null;
+            Entity target = resolveTargetEntity(sp, level, payload.entityId(), payload.entityUuid());
 
-            if (target != null && target.isAlive() && target.level() == level && isOwnedBy(target, sp.getUUID())) {
+            if (target != null && target.isAlive() && target.level() instanceof ServerLevel targetLevel && isOwnedBy(target, sp)) {
                 switch (payload.action()) {
                     case ACTION_CYCLE_MODE -> {
+                        String newModeLabel = null;
                         if (target instanceof MekFollowerEntity f) {
-                            f.setCommandMode(f.getCommandMode().next());
+                            MekFollowerCommandMode nextMode = f.getCommandMode().next();
+                            f.setCommandMode(nextMode);
+                            newModeLabel = nextMode.getLabel();
                         } else if (target instanceof AioSecurityDroneEntity d) {
                             d.cycleMode();
+                            newModeLabel = switch (d.getMode()) {
+                                case AioSecurityDroneEntity.MODE_SENTRY_ONLY -> "Sentry Only";
+                                case AioSecurityDroneEntity.MODE_REPAIR_ONLY -> "Repair Only";
+                                default -> "Sentry & Repair";
+                            };
+                        } else if (target instanceof AioConstructorRobotEntity r) {
+                            r.cycleCommandMode(targetLevel);
+                            newModeLabel = switch (r.getCommandModeIndex()) {
+                                case 1 -> "Active / Build";
+                                case 2 -> "Return to Pad";
+                                default -> "Standby";
+                            };
+                        }
+                        if (newModeLabel != null) {
+                            sp.sendOverlayMessage(Component.translatable(
+                                    "message.aioterminalmod.command_tablet.mode_changed",
+                                    target.getDisplayName().getString(),
+                                    newModeLabel
+                            ).withStyle(ChatFormatting.AQUA));
                         }
                     }
                     case ACTION_RECALL_CHARGE -> {
@@ -94,20 +128,28 @@ public record AioCommandTabletActionPayload(int action, int entityId) implements
                         } else if (target instanceof AioSecurityDroneEntity d) {
                             d.setFlightMode(AioSecurityDroneEntity.FLIGHT_RETURN);
                         } else if (target instanceof AioConstructorRobotEntity r) {
-                            r.returnToChargePad(level);
+                            r.returnToChargePad(targetLevel);
                         }
                     }
                     case ACTION_PING -> {
                         var pt = new SonarPulseResultPayload.PulsedPlayerTarget(target.getId(), target.getX(), target.getY(), target.getZ());
                         PacketDistributor.sendToPlayer(sp, new SonarPulseResultPayload(
                                 target.getX(), target.getY() + 1.0, target.getZ(), 12.0F, 200, List.of(), List.of(pt)));
+                        sp.sendOverlayMessage(Component.translatable(
+                                "message.aioterminalmod.command_tablet.pinged",
+                                target.getDisplayName().getString(),
+                                target.blockPosition().getX(),
+                                target.blockPosition().getY(),
+                                target.blockPosition().getZ(),
+                                targetLevel.dimension().identifier().getPath()
+                        ).withStyle(ChatFormatting.AQUA));
                     }
                     case ACTION_RECORD_SNAPSHOT -> {
                         if (target instanceof AioSecurityDroneEntity d) {
-                            int count = d.recordBaseSnapshot(level);
-                            sp.sendOverlayMessage(net.minecraft.network.chat.Component.literal(
+                            int count = d.recordBaseSnapshot(targetLevel);
+                            sp.sendOverlayMessage(Component.literal(
                                     "Recorded Base Snapshot: MONITORING " + count + " BLOCKS")
-                                    .withStyle(net.minecraft.ChatFormatting.GREEN));
+                                    .withStyle(ChatFormatting.GREEN));
                         }
                     }
                     case ACTION_TOGGLE_WIREFRAME -> {
@@ -127,33 +169,52 @@ public record AioCommandTabletActionPayload(int action, int entityId) implements
         });
     }
 
-    private static boolean isOwnedBy(Entity e, UUID ownerUuid) {
+    private static Entity resolveTargetEntity(ServerPlayer sp, ServerLevel currentLevel, int entityId, UUID entityUuid) {
+        if (entityId > 0) {
+            Entity local = currentLevel.getEntity(entityId);
+            if (local != null) return local;
+        }
+        MinecraftServer server = currentLevel.getServer();
+        if (server != null && entityUuid != null && !ZERO_UUID.equals(entityUuid)) {
+            for (ServerLevel sl : server.getAllLevels()) {
+                Entity found = sl.getEntity(entityUuid);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isOwnedBy(Entity e, ServerPlayer sp) {
+        UUID ownerUuid = sp.getUUID();
+        if (NetworkSecurityHelper.isOp(sp)) return true;
         if (e instanceof MekFollowerEntity f) return ownerUuid.equals(f.getOwnerUUID());
-        if (e instanceof AioSecurityDroneEntity d) return ownerUuid.equals(d.getOwnerUUID());
+        if (e instanceof AioSecurityDroneEntity d) return ownerUuid.equals(d.getOwnerUUID()) || d.canAccess(sp);
         if (e instanceof AioConstructorRobotEntity r) return ownerUuid.equals(r.getOwnerUUID());
         return false;
     }
 
     public static void sendSync(ServerPlayer sp, ServerLevel level) {
         UUID uuid = sp.getUUID();
+        String ownerName = sp.getDisplayName().getString();
+        String dimName = level.dimension().identifier().getPath();
         List<AioCommandTabletSyncPayload.UnitEntry> units = new ArrayList<>();
         for (Entity e : level.getAllEntities()) {
             if (!e.isAlive()) continue;
             if (e instanceof MekFollowerEntity f && uuid.equals(f.getOwnerUUID())) {
                 units.add(new AioCommandTabletSyncPayload.UnitEntry(
-                        AioCommandTabletSyncPayload.UNIT_MEK, f.getId(), f.getDisplayName().getString(),
-                        f.getHealth(), f.getMaxHealth(), f.getEnergy(), f.getMaxEnergy(),
+                        AioCommandTabletSyncPayload.UNIT_MEK, f.getId(), f.getUUID(), f.getDisplayName().getString(),
+                        ownerName, dimName, f.getHealth(), f.getMaxHealth(), f.getEnergy(), f.getMaxEnergy(),
                         f.getCommandMode().getIndex(), f.blockPosition(), 0));
             } else if (e instanceof AioSecurityDroneEntity d && uuid.equals(d.getOwnerUUID())) {
                 units.add(new AioCommandTabletSyncPayload.UnitEntry(
-                        AioCommandTabletSyncPayload.UNIT_DRONE, d.getId(), d.getDisplayName().getString(),
-                        d.getHealth(), d.getMaxHealth(), d.getEnergy(), d.getMaxEnergy(),
+                        AioCommandTabletSyncPayload.UNIT_DRONE, d.getId(), d.getUUID(), d.getDisplayName().getString(),
+                        ownerName, dimName, d.getHealth(), d.getMaxHealth(), d.getEnergy(), d.getMaxEnergy(),
                         d.getMode(), d.blockPosition(), d.getMonitoredBlockCount()));
             } else if (e instanceof AioConstructorRobotEntity r && uuid.equals(r.getOwnerUUID())) {
                 units.add(new AioCommandTabletSyncPayload.UnitEntry(
-                        AioCommandTabletSyncPayload.UNIT_ROBOT, r.getId(), r.getDisplayName().getString(),
-                        r.getHealth(), r.getMaxHealth(), r.getEnergy(), r.getMaxEnergy(),
-                        r.getStatus(), r.blockPosition(), 0));
+                        AioCommandTabletSyncPayload.UNIT_ROBOT, r.getId(), r.getUUID(), r.getDisplayName().getString(),
+                        ownerName, dimName, r.getHealth(), r.getMaxHealth(), r.getEnergy(), r.getMaxEnergy(),
+                        r.getCommandModeIndex(), r.blockPosition(), 0));
             }
         }
         int mekDeployed = com.cosmicchew.terminalmod.entity.DeployedUnitTracker.countMekFollowers(level, uuid);

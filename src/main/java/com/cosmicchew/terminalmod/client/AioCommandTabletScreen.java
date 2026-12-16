@@ -3,6 +3,7 @@ package com.cosmicchew.terminalmod.client;
 import com.cosmicchew.terminalmod.menu.AioCommandTabletMenu;
 import com.cosmicchew.terminalmod.network.AioCommandTabletActionPayload;
 import com.cosmicchew.terminalmod.network.AioCommandTabletSyncPayload;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -13,6 +14,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -134,6 +136,7 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
         }
 
         scrollOffset = Mth.clamp(scrollOffset, 0, Math.max(0, units.size() - 4));
+        List<Component> pendingTooltip = null;
         g.enableScissor(innerLeft, listTop, innerRight, listBottom);
         for (int row = 0; row < 4; row++) {
             int idx = scrollOffset + row;
@@ -145,6 +148,14 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
                     : (u.unitType() == AioCommandTabletSyncPayload.UNIT_DRONE ? 0xFFEF4444 : 0xFFF59E0B);
             drawOutline(g, innerLeft, cy, innerWidth, 34, accent);
 
+            String modePill = "[" + getShortModeTag(u.unitType(), u.modeOrStatus()) + "]";
+            int pillW = this.font.width(modePill) + 6;
+            int pillX = innerRight - 4 - pillW;
+            int pillColor = getModeColor(u.unitType(), u.modeOrStatus());
+            g.fill(pillX, cy + 3, pillX + pillW, cy + 13, 0xFF132230);
+            drawOutline(g, pillX, cy + 3, pillW, 10, pillColor);
+            g.text(this.font, modePill, pillX + 3, cy + 4, pillColor, false);
+
             String tag = u.unitType() == 0 ? "[MEK]" : (u.unitType() == 1 ? "[DRONE]" : "[ROBOT]");
             String snapSuffix = "";
             if (u.unitType() == AioCommandTabletSyncPayload.UNIT_DRONE) {
@@ -153,7 +164,7 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
                         : " | NO SNAP";
             }
             String cardHeader = tag + " " + u.name() + snapSuffix;
-            int maxHeaderW = innerWidth - 10;
+            int maxHeaderW = Math.max(24, pillX - (innerLeft + 8));
             if (this.font.width(cardHeader) > maxHeaderW) {
                 cardHeader = this.font.plainSubstrByWidth(cardHeader, Math.max(12, maxHeaderW - 8)) + "...";
             }
@@ -185,8 +196,30 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
             drawBtn(g, modeX, cy + 16, 32, 13, "Mode", mouseX, mouseY);
             drawBtn(g, chgX, cy + 16, 32, 13, "Chg", mouseX, mouseY);
             drawBtn(g, pingX, cy + 16, 26, 13, "Ping", mouseX, mouseY);
+
+            if (pendingTooltip == null && inside(mouseX, mouseY, innerLeft, cy, innerWidth, 34)) {
+                if (inside(mouseX, mouseY, modeX, cy + 16, 32, 13)) {
+                    pendingTooltip = buildModeTooltip(u);
+                } else if (inside(mouseX, mouseY, chgX, cy + 16, 32, 13)) {
+                    pendingTooltip = List.of(
+                            Component.translatable("tooltip.aioterminalmod.command_tablet.chg.title").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                            Component.translatable("tooltip.aioterminalmod.command_tablet.chg.desc").withStyle(ChatFormatting.GRAY)
+                    );
+                } else if (inside(mouseX, mouseY, pingX, cy + 16, 26, 13)) {
+                    pendingTooltip = List.of(
+                            Component.translatable("tooltip.aioterminalmod.command_tablet.ping.title").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                            Component.translatable("tooltip.aioterminalmod.command_tablet.ping.desc").withStyle(ChatFormatting.GRAY)
+                    );
+                } else {
+                    pendingTooltip = buildCardTooltip(u);
+                }
+            }
         }
         g.disableScissor();
+
+        if (pendingTooltip != null) {
+            g.setComponentTooltipForNextFrame(this.font, pendingTooltip, mouseX, mouseY);
+        }
 
         drawBtn(g, innerLeft, y + h - 38, 34, 13, "Prev", mouseX, mouseY);
         drawBtn(g, innerLeft + 36, y + h - 38, 34, 13, "Next", mouseX, mouseY);
@@ -247,27 +280,27 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
                 int snapX = zoneX + 34;
 
                 if (u.unitType() == AioCommandTabletSyncPayload.UNIT_DRONE && inside(mx, my, gX, cy + 16, 18, 13)) {
-                    ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_TOGGLE_GHOST_PREVIEW, u.entityId()));
+                    ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_TOGGLE_GHOST_PREVIEW, u.entityId(), u.entityUuid()));
                     return true;
                 }
                 if (u.unitType() == AioCommandTabletSyncPayload.UNIT_DRONE && inside(mx, my, zoneX, cy + 16, 32, 13)) {
-                    ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_TOGGLE_WIREFRAME, u.entityId()));
+                    ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_TOGGLE_WIREFRAME, u.entityId(), u.entityUuid()));
                     return true;
                 }
                 if (u.unitType() == AioCommandTabletSyncPayload.UNIT_DRONE && inside(mx, my, snapX, cy + 16, 32, 13)) {
-                    ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_RECORD_SNAPSHOT, u.entityId()));
+                    ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_RECORD_SNAPSHOT, u.entityId(), u.entityUuid()));
                     return true;
                 }
                 if (inside(mx, my, modeX, cy + 16, 32, 13)) {
-                    ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_CYCLE_MODE, u.entityId()));
+                    ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_CYCLE_MODE, u.entityId(), u.entityUuid()));
                     return true;
                 }
                 if (inside(mx, my, chgX, cy + 16, 32, 13)) {
-                    ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_RECALL_CHARGE, u.entityId()));
+                    ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_RECALL_CHARGE, u.entityId(), u.entityUuid()));
                     return true;
                 }
                 if (inside(mx, my, pingX, cy + 16, 26, 13)) {
-                    ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_PING, u.entityId()));
+                    ClientPacketDistributor.sendToServer(new AioCommandTabletActionPayload(AioCommandTabletActionPayload.ACTION_PING, u.entityId(), u.entityUuid()));
                     return true;
                 }
             }
@@ -294,6 +327,104 @@ public class AioCommandTabletScreen extends AbstractContainerScreen<AioCommandTa
             }
         }
         return super.mouseClicked(event, doubleClick);
+    }
+
+    private static String getShortModeTag(int unitType, int modeIdx) {
+        return switch (unitType) {
+            case AioCommandTabletSyncPayload.UNIT_MEK -> switch (modeIdx) {
+                case 1 -> "HOLD";
+                case 2 -> "GUARD";
+                case 3 -> "CHARGE";
+                default -> "FOLLOW";
+            };
+            case AioCommandTabletSyncPayload.UNIT_DRONE -> switch (modeIdx) {
+                case 1 -> "SENTRY";
+                case 2 -> "REPAIR";
+                default -> "SENTRY+REP";
+            };
+            default -> switch (modeIdx) {
+                case 1 -> "ACTIVE";
+                case 2 -> "CHARGE";
+                default -> "STANDBY";
+            };
+        };
+    }
+
+    private static int getModeColor(int unitType, int modeIdx) {
+        return switch (unitType) {
+            case AioCommandTabletSyncPayload.UNIT_MEK -> switch (modeIdx) {
+                case 1 -> 0xFFF59E0B;
+                case 2 -> 0xFFEF4444;
+                case 3 -> 0xFF2ECC71;
+                default -> 0xFF00E5FF;
+            };
+            case AioCommandTabletSyncPayload.UNIT_DRONE -> switch (modeIdx) {
+                case 1 -> 0xFFEF4444;
+                case 2 -> 0xFF2ECC71;
+                default -> 0xFF38BDF8;
+            };
+            default -> switch (modeIdx) {
+                case 1 -> 0xFF2ECC71;
+                case 2 -> 0xFF38BDF8;
+                default -> 0xFFF59E0B;
+            };
+        };
+    }
+
+    private static Component getModeNameComponent(int unitType, int modeIdx) {
+        return switch (unitType) {
+            case AioCommandTabletSyncPayload.UNIT_MEK -> Component.translatable("mode.aioterminalmod.mek." + Mth.clamp(modeIdx, 0, 3));
+            case AioCommandTabletSyncPayload.UNIT_DRONE -> Component.translatable("mode.aioterminalmod.drone." + Mth.clamp(modeIdx, 0, 2));
+            default -> Component.translatable("mode.aioterminalmod.robot." + Mth.clamp(modeIdx, 0, 2));
+        };
+    }
+
+    private static List<Component> buildModeTooltip(AioCommandTabletSyncPayload.UnitEntry u) {
+        List<Component> lines = new ArrayList<>();
+        int count = u.unitType() == AioCommandTabletSyncPayload.UNIT_MEK ? 4 : 3;
+        int cur = Mth.clamp(u.modeOrStatus(), 0, count - 1);
+        int next = (cur + 1) % count;
+
+        lines.add(Component.translatable("tooltip.aioterminalmod.command_tablet.mode.title")
+                .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+        lines.add(Component.translatable("tooltip.aioterminalmod.command_tablet.mode.current",
+                getModeNameComponent(u.unitType(), cur)).withStyle(ChatFormatting.GOLD));
+        lines.add(Component.translatable("tooltip.aioterminalmod.command_tablet.mode.next",
+                getModeNameComponent(u.unitType(), next)).withStyle(ChatFormatting.AQUA));
+
+        String prefix = u.unitType() == AioCommandTabletSyncPayload.UNIT_MEK ? "mek"
+                : (u.unitType() == AioCommandTabletSyncPayload.UNIT_DRONE ? "drone" : "robot");
+        for (int i = 0; i < count; i++) {
+            lines.add(Component.literal("• ")
+                    .withStyle(i == cur ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY)
+                    .append(Component.translatable("mode.aioterminalmod." + prefix + "." + i)
+                            .withStyle(i == cur ? ChatFormatting.GOLD : ChatFormatting.WHITE))
+                    .append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
+                    .append(Component.translatable("mode.aioterminalmod." + prefix + "." + i + ".desc")
+                            .withStyle(ChatFormatting.GRAY)));
+        }
+        return lines;
+    }
+
+    private static List<Component> buildCardTooltip(AioCommandTabletSyncPayload.UnitEntry u) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.literal(u.name()).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+        if (u.ownerName() != null && !u.ownerName().isEmpty()) {
+            lines.add(Component.translatable("tooltip.aioterminalmod.command_tablet.card.owner", u.ownerName())
+                    .withStyle(ChatFormatting.GRAY));
+        }
+        if (u.dimension() != null && !u.dimension().isEmpty()) {
+            lines.add(Component.translatable("tooltip.aioterminalmod.command_tablet.card.pos",
+                    u.dimension(), u.pos().getX(), u.pos().getY(), u.pos().getZ())
+                    .withStyle(ChatFormatting.GRAY));
+        }
+        lines.add(Component.translatable("tooltip.aioterminalmod.command_tablet.card.mode",
+                getModeNameComponent(u.unitType(), u.modeOrStatus())).withStyle(ChatFormatting.GOLD));
+        lines.add(Component.translatable("tooltip.aioterminalmod.command_tablet.card.hp",
+                Math.round(u.hp()), Math.round(u.maxHp())).withStyle(ChatFormatting.GREEN));
+        lines.add(Component.translatable("tooltip.aioterminalmod.command_tablet.card.fe",
+                u.energy(), u.maxEnergy()).withStyle(ChatFormatting.AQUA));
+        return lines;
     }
 
     private void drawBtn(GuiGraphicsExtractor g, int x, int y, int w, int h, String label, int mx, int my) {
