@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.1.1] - 2026-12-15
+
+### Added
+- **Server-Authoritative Bodycam Consent & Privacy Guards:** Added a two-step link confirmation handshake (`/aioterminalmod bodycam accept` / `deny` / `revoke` plus clickable chat buttons), persistent viewer allowlist (`BodycamConsentSavedData`), entity-type validation (blocking non-player links), and PvP combat request restrictions.
+- **High-Fidelity Textured LIVE CAM View:** Reworked same-chunk `LIVE CAM` rendering back to a lightweight, zero-lag block-atlas textured raycast viewport inside the compact `200x112` PiP HUD—displaying real block textures, biome foliage/grass tinting, directional shading, and nearby entities while seamlessly handing off to live `SIGNAL RELAY` across dimensions or unloaded chunks.
+- **Unique 3D Fleet Models & Emissive Accents:** Upgraded the **AIO Mek Follower** to an articulated cybernetic exosuit model and added distinct 3D silhouettes, animations, and transparent-mask emissive accents for the **AIO Security Drone**, **AIO Repair Drone**, **AIO Scout Drone**, and **AIO Constructor Robot** (with forward `-Z` flight orientation, cyan/crimson twin laser particles, muzzle glow, and barrel recoil).
+- **Mek Follower Mind-Chip Progress Readout & Admin Commands:** Added a live scan progress bar (`50/50 (100%) — AI ONLINE`) next to the Mek Follower's Mind-Chip slot and added `/aioterminal mindchip` (`max`, `set`, `reset`, `inspect`) and `/aioterminal unit` (`recharge`, `status`) operator commands.
+- **Squad Command Tooltips & `SUIT MODS` Scrollbar:** Added an interactive scrollbar and scissor-clipped viewport to the `SUIT MODS` sidebar and added hover tooltips across all Squad Command and Command Tablet unit buttons.
+
+### Fixed
+- **Three-Tier Terminal Decoupling:** Strictly separated the **AIO Terminal Block**, **AIO Handheld Terminal**, and **AIO Mek Suit Integrated Terminal** storage backends, menus, and independent `9x9x9` Magnet Upgrade vacuum handlers (fixing Mek Suit magnet pulls when no drive is slotted).
+- **100% Mind-Chip AI Gate:** Enforced server-side immobilization on the AIO Mek Follower until a `100%` scanned Mind-Chip is installed.
+- **Drone & Mek Interaction Priority:** Fixed right-clicking Drones and Mek Followers with a Link Card, Access Card, or Command Tablet so it binds/configures instead of auto-picking them up (`Shift + Right-Click` with an empty hand or Wrench is now required for pickup).
+- **Command Tablet & Squad Formation Fixes:** Fixed text overflow on the Command Tablet screen, wired up server-authoritative `Mode` cycling and `Chg` (Return to Charge Pad) actions for Drones/Robots, fixed Drone depth occlusion against first-person held items and solid-white emissive masks, and resolved the Minecraft `26.1.2` missing `LineWidth` vertex crash in `SquadFormationPreviewRenderer` when selecting `RING`, `WEDGE`, or `LINE` formations.
+
+---
+
 ## [1.1.0] - 2026-12-12
 
 > *Note: Mod code, 2D textures, and 3D voxel models were generated with AI assistance based on original mod concepts, mechanics, and feature designs created by CosmicChew.*
