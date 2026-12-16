@@ -2,6 +2,7 @@ package com.cosmicchew.terminalmod.network;
 
 import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.item.AioMekArmorItem;
+import com.cosmicchew.terminalmod.menu.MekSuitTerminalMenu;
 import com.cosmicchew.terminalmod.menu.TerminalMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
@@ -57,7 +58,7 @@ public record OpenMekTerminalPayload() implements CustomPacketPayload {
                 CompoundTag syncTag = TerminalMenu.createFullSyncTag(player.level(), helmet, player);
                 neoforgePlayer.openMenu(
                         new SimpleMenuProvider(
-                                (containerId, playerInventory, p) -> new TerminalMenu(containerId, playerInventory, helmet),
+                                (containerId, playerInventory, p) -> new MekSuitTerminalMenu(containerId, playerInventory, helmet),
                                 Component.translatable("gui.aioterminalmod.mek_terminal")
                         ),
                         buffer -> buffer.writeNbt(syncTag)

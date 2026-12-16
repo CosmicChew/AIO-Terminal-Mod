@@ -272,8 +272,16 @@ public class TerminalReiClientPlugin implements REIClientPlugin {
     }
 
     @Override
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public void registerExclusionZones(ExclusionZones zones) {
-        zones.register(TerminalScreen.class, screen -> {
+        registerTerminalExclusionZones(zones, (Class) TerminalScreen.class);
+        registerTerminalExclusionZones(zones, com.cosmicchew.terminalmod.client.HandheldTerminalScreen.class);
+        registerTerminalExclusionZones(zones, com.cosmicchew.terminalmod.client.MekSuitTerminalScreen.class);
+    }
+
+    private <M extends TerminalMenu, S extends TerminalScreen<M>> void registerTerminalExclusionZones(
+            ExclusionZones zones, Class<S> screenClass) {
+        zones.register(screenClass, screen -> {
             List<Rectangle> rects = new ArrayList<>();
             int left = screen.getScreenLeftPos();
             int top = screen.getScreenTopPos();

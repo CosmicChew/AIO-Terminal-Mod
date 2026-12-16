@@ -310,11 +310,19 @@ public class TerminalJeiPlugin implements IModPlugin {
     }
 
     @Override
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        registerTerminalHandlers(registration, (Class) TerminalScreen.class);
+        registerTerminalHandlers(registration, com.cosmicchew.terminalmod.client.HandheldTerminalScreen.class);
+        registerTerminalHandlers(registration, com.cosmicchew.terminalmod.client.MekSuitTerminalScreen.class);
+    }
+
+    private <M extends TerminalMenu, S extends TerminalScreen<M>> void registerTerminalHandlers(
+            IGuiHandlerRegistration registration, Class<S> screenClass) {
         // Extra GUI Areas, Hovered Storage Items, and Dynamic Recipe Click Areas
-        registration.addGuiContainerHandler(TerminalScreen.class, new IGuiContainerHandler<TerminalScreen>() {
+        registration.addGuiContainerHandler(screenClass, new IGuiContainerHandler<S>() {
             @Override
-            public Collection<IGuiClickableArea> getGuiClickableAreas(TerminalScreen screen, double guiMouseX, double guiMouseY) {
+            public Collection<IGuiClickableArea> getGuiClickableAreas(S screen, double guiMouseX, double guiMouseY) {
                 List<IGuiClickableArea> areas = new ArrayList<>();
                 int offsetY = (screen.getMenu().getTerminalHeight().getRows() - 4) * 18;
                 areas.add(IGuiClickableArea.createBasic(130, 122 + offsetY, 18, 18, RecipeTypes.CRAFTING));
@@ -322,7 +330,7 @@ public class TerminalJeiPlugin implements IModPlugin {
             }
 
             @Override
-            public List<Rect2i> getGuiExtraAreas(TerminalScreen screen) {
+            public List<Rect2i> getGuiExtraAreas(S screen) {
                 List<Rect2i> areas = new ArrayList<>();
                 int left = screen.getScreenLeftPos();
                 int top = screen.getScreenTopPos();
@@ -354,7 +362,7 @@ public class TerminalJeiPlugin implements IModPlugin {
 
             @Override
             public Optional<? extends IClickableIngredient<?>> getClickableIngredientUnderMouse(
-                    IClickableIngredientFactory factory, TerminalScreen screen, double mouseX, double mouseY) {
+                    IClickableIngredientFactory factory, S screen, double mouseX, double mouseY) {
                 Optional<ItemStack> itemOpt = screen.getHoveredStorageItem(mouseX, mouseY);
                 if (itemOpt.isPresent()) {
                     Rect2i area = screen.getHoveredStorageSlotArea(mouseX, mouseY);
@@ -365,9 +373,9 @@ public class TerminalJeiPlugin implements IModPlugin {
         });
 
         // 3. Ghost Ingredient Handler: Drag and drop ANY item from JEI into Autocrafting Target slot
-        registration.addGhostIngredientHandler(TerminalScreen.class, new IGhostIngredientHandler<TerminalScreen>() {
+        registration.addGhostIngredientHandler(screenClass, new IGhostIngredientHandler<S>() {
             @Override
-            public <I> List<Target<I>> getTargetsTyped(TerminalScreen screen, ITypedIngredient<I> ingredient, boolean doStart) {
+            public <I> List<Target<I>> getTargetsTyped(S screen, ITypedIngredient<I> ingredient, boolean doStart) {
                 List<Target<I>> targets = new ArrayList<>();
                 if (screen.getMenu().getActiveModule() == ModuleType.AUTOCRAFTING) {
                     int panelX = screen.getRightPanelX();

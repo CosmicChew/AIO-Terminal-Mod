@@ -31,7 +31,9 @@ public class ClientModEvents {
 
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
-        event.register(ModMenuTypes.TERMINAL_MENU.get(), TerminalScreen::new);
+        event.register(ModMenuTypes.TERMINAL_MENU.get(), TerminalScreen<com.cosmicchew.terminalmod.menu.TerminalMenu>::new);
+        event.register(ModMenuTypes.HANDHELD_TERMINAL_MENU.get(), HandheldTerminalScreen::new);
+        event.register(ModMenuTypes.MEK_SUIT_TERMINAL_MENU.get(), MekSuitTerminalScreen::new);
         event.register(ModMenuTypes.ITEM_PIPE_MENU.get(), ItemPipeScreen::new);
         event.register(ModMenuTypes.FLUID_PIPE_MENU.get(), FluidPipeScreen::new);
         event.register(ModMenuTypes.SOLID_GENERATOR_MENU.get(), SolidGeneratorScreen::new);

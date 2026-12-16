@@ -56,7 +56,7 @@ import java.util.Optional;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.Item;
 
-public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
+public class TerminalScreen<T extends TerminalMenu> extends AbstractContainerScreen<T> {
     @org.jetbrains.annotations.Nullable
     private static com.cosmicchew.terminalmod.network.TerminalLinkedRobotsSyncPayload latestRobotsSync = null;
     private int selectedRobotIndex = 0;
@@ -357,7 +357,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         return this.leftPos + CHASSIS_WIDTH + SIDE_TAB_WIDTH;
     }
 
-    public TerminalScreen(TerminalMenu menu, Inventory playerInventory, Component title) {
+    public TerminalScreen(T menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, CHASSIS_WIDTH, menu.getTerminalHeight().getScreenHeight());
         this.titleLabelX = 1000;
         this.inventoryLabelX = 1000;
@@ -848,12 +848,9 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             boolean isBlock = this.menu.isBlock();
             boolean hasMagnet = isBlock ? this.menu.hasUpgrade(UpgradeType.BLOCK_MAGNET) : this.menu.hasUpgrade(UpgradeType.MAGNET);
             if (hasMagnet && insideRect(event.x(), event.y(), panelX + 10, panelY + 104, 200, 18)) {
-                int nextMode;
-                if (isBlock) {
-                    nextMode = (this.menu.getBlockMagnetMode() + 1) % 2;
-                } else {
-                    nextMode = (this.menu.getHandheldMagnetMode() + 1) % 3;
-                }
+                int nextMode = isBlock
+                        ? (this.menu.getBlockMagnetMode() + 1) % 2
+                        : (this.menu.getMagnetMode() + 1) % 3;
                 this.menu.setMagnetMode(nextMode);
                 ClientPacketDistributor.sendToServer(new TerminalMagnetTogglePayload(this.menu.containerId, nextMode));
                 return true;
@@ -1430,12 +1427,9 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
         // 1.4 Magnet Pickup Toggle Button Click
         boolean hasMag = this.menu.isBlock() ? this.menu.hasUpgrade(UpgradeType.BLOCK_MAGNET) : this.menu.hasUpgrade(UpgradeType.MAGNET);
         if (event.button() == 0 && hasMag && insideMagnetButton(event.x(), event.y())) {
-            int nextMode;
-            if (this.menu.isBlock()) {
-                nextMode = (this.menu.getBlockMagnetMode() + 1) % 2;
-            } else {
-                nextMode = (this.menu.getHandheldMagnetMode() + 1) % 3;
-            }
+            int nextMode = this.menu.isBlock()
+                    ? (this.menu.getBlockMagnetMode() + 1) % 2
+                    : (this.menu.getMagnetMode() + 1) % 3;
             this.menu.setMagnetMode(nextMode);
             ClientPacketDistributor.sendToServer(new TerminalMagnetTogglePayload(this.menu.containerId, nextMode));
             return true;
@@ -2367,8 +2361,24 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
 
         int offsetY = getOffsetY();
 
-        // Section Headers (crisp white font over gunmetal chassis)
-        drawFlatText(graphics, "Terminal", this.leftPos + 4, this.topPos + 7, 0xFFFFFFFF);
+        // Distinct Terminal Header Pill (above topPos when space permits) + compact chassis label
+        String fullHeaderKey = this.menu.isBlock()
+                ? "gui.aioterminalmod.terminal_block"
+                : (this.menu.isMekSuitTerminal() ? "gui.aioterminalmod.mek_terminal" : "gui.aioterminalmod.terminal");
+        Component fullHeader = Component.translatable(fullHeaderKey);
+        if (this.topPos >= 16) {
+            int pillW = Math.min(this.imageWidth - 12, this.font.width(fullHeader) + 14);
+            int pillX = this.leftPos + 4;
+            int pillY = this.topPos - 13;
+            int accent = this.menu.isMekSuitTerminal() ? 0xFF00E5FF : (this.menu.isBlock() ? 0xFF5A6674 : 0xFF22D3EE);
+            graphics.fill(pillX, pillY, pillX + pillW, this.topPos, 0xFF161B22);
+            graphics.fill(pillX, pillY, pillX + pillW, pillY + 1, accent);
+            graphics.fill(pillX, pillY, pillX + 1, this.topPos, accent);
+            graphics.fill(pillX + pillW - 1, pillY, pillX + pillW, this.topPos, accent);
+            drawFlatText(graphics, fullHeader, pillX + 7, pillY + 3, this.menu.isMekSuitTerminal() ? 0xFF00E5FF : 0xFFFFFFFF);
+        }
+        String compactHeader = this.menu.isBlock() ? "AIO Term" : (this.menu.isMekSuitTerminal() ? "Mek Suit" : "Handheld");
+        drawFlatText(graphics, compactHeader, this.leftPos + 4, this.topPos + 7, this.menu.isMekSuitTerminal() ? 0xFF00E5FF : 0xFFFFFFFF);
         drawFlatText(graphics, "Crafting Terminal", this.leftPos + 10 + MIDDLE_SECTION_OFFSET_X, this.topPos + 98 + offsetY, 0xFFFFFFFF);
         // Horizontal compact power header text (⚡ X FE)
         long headerEnergy = this.menu.getEnergyLong();
@@ -2638,7 +2648,7 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             if (this.menu.isBlock()) {
                 magBg = (this.menu.getBlockMagnetMode() == 0) ? 0xFF27AE60 : 0xFFC0392B;
             } else {
-                int mode = this.menu.getHandheldMagnetMode();
+                int mode = this.menu.getMagnetMode();
                 magBg = (mode == 0) ? 0xFF27AE60 : (mode == 1 ? 0xFF2980B9 : 0xFFC0392B);
             }
             drawSmallCustomButton(graphics, utilBtnX, this.topPos + 148 + offsetY, 12, 11, "🧲", magBg, mouseX, mouseY);
@@ -4298,30 +4308,31 @@ public class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
             if (isBlock) {
                 int mode = this.menu.getBlockMagnetMode();
                 if (mode == 0) {
-                    mText = "Vaccum to Terminal Storage: [Enabled]";
+                    mText = "Vacuum to Terminal Storage: [Enabled]";
                     mColor = 0xFF2ECC71;
                     bgFill = 0xFF143022;
                     outlineColor = 0xFF2ECC71;
                 } else {
-                    mText = "Vaccum to Terminal Storage: [Disabled]";
+                    mText = "Vacuum to Terminal Storage: [Disabled]";
                     mColor = 0xFFE74C3C;
                     bgFill = 0xFF2A1616;
                     outlineColor = 0xFFE74C3C;
                 }
             } else {
-                int mode = this.menu.getHandheldMagnetMode();
+                int mode = this.menu.getMagnetMode();
+                String storageLabel = this.menu.isMekSuitTerminal() ? "Mek Suit Storage" : "Handheld Storage";
                 if (mode == 0) {
-                    mText = "Vaccum to Terminal Storage: [Enabled]";
+                    mText = "Vacuum to " + storageLabel + ": [Enabled]";
                     mColor = 0xFF2ECC71;
                     bgFill = 0xFF143022;
                     outlineColor = 0xFF2ECC71;
                 } else if (mode == 1) {
-                    mText = "Vaccum to Player Inventory: [Enabled]";
+                    mText = "Vacuum to Player Inventory: [Enabled]";
                     mColor = 0xFF00E5FF;
                     bgFill = 0xFF162A36;
                     outlineColor = 0xFF00E5FF;
                 } else {
-                    mText = "Vaccum: [Disabled]";
+                    mText = "Vacuum: [Disabled]";
                     mColor = 0xFFE74C3C;
                     bgFill = 0xFF2A1616;
                     outlineColor = 0xFFE74C3C;
@@ -5564,22 +5575,26 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             boolean hasMagnet = isBlock ? this.menu.hasUpgrade(UpgradeType.BLOCK_MAGNET) : this.menu.hasUpgrade(UpgradeType.MAGNET);
             if (hasMagnet && insideRect(mouseX, mouseY, panelX + 10, panelY + 102, 200, 18)) {
                 List<Component> tooltip = new ArrayList<>();
-                tooltip.add(Component.literal(isBlock ? "Terminal Block Magnet" : "Handheld Magnet Upgrade").withStyle(ChatFormatting.GOLD).withStyle(ChatFormatting.BOLD));
+                String magnetTitle = isBlock
+                        ? "Terminal Block Magnet"
+                        : (this.menu.isMekSuitTerminal() ? "Suit Magnet Upgrade" : "Handheld Magnet Upgrade");
+                tooltip.add(Component.literal(magnetTitle).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
                 if (isBlock) {
                     int mode = this.menu.getBlockMagnetMode();
                     if (mode == 0) {
-                        tooltip.add(Component.literal("• Vaccum to Terminal Storage: [Enabled]").withStyle(ChatFormatting.GREEN));
+                        tooltip.add(Component.literal("• Vacuum to Terminal Storage: [Enabled]").withStyle(ChatFormatting.GREEN));
                     } else {
-                        tooltip.add(Component.literal("• Vaccum to Terminal Storage: [Disabled]").withStyle(ChatFormatting.RED));
+                        tooltip.add(Component.literal("• Vacuum to Terminal Storage: [Disabled]").withStyle(ChatFormatting.RED));
                     }
                 } else {
-                    int mode = this.menu.getHandheldMagnetMode();
+                    int mode = this.menu.getMagnetMode();
+                    String storageTarget = this.menu.isMekSuitTerminal() ? "Mek Suit Storage" : "Handheld Storage";
                     if (mode == 0) {
-                        tooltip.add(Component.literal("• Vaccum to Terminal Storage: [Enabled]").withStyle(ChatFormatting.GREEN));
+                        tooltip.add(Component.literal("• Vacuum to " + storageTarget + ": [Enabled]").withStyle(ChatFormatting.GREEN));
                     } else if (mode == 1) {
-                        tooltip.add(Component.literal("• Vaccum to Player Inventory: [Enabled]").withStyle(ChatFormatting.AQUA));
+                        tooltip.add(Component.literal("• Vacuum to Player Inventory: [Enabled]").withStyle(ChatFormatting.AQUA));
                     } else {
-                        tooltip.add(Component.literal("• Vaccum: [Disabled]").withStyle(ChatFormatting.RED));
+                        tooltip.add(Component.literal("• Vacuum: [Disabled]").withStyle(ChatFormatting.RED));
                     }
                 }
                 tooltip.add(Component.literal("• Click to toggle mode").withStyle(ChatFormatting.YELLOW));

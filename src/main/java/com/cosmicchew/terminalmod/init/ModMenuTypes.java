@@ -33,6 +33,12 @@ public class ModMenuTypes {
     public static final DeferredHolder<MenuType<?>, MenuType<TerminalMenu>> TERMINAL_MENU =
             registerMenu("terminal_menu", TerminalMenu::new);
 
+    public static final DeferredHolder<MenuType<?>, MenuType<HandheldTerminalMenu>> HANDHELD_TERMINAL_MENU =
+            registerMenu("handheld_terminal_menu", HandheldTerminalMenu::new);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<MekSuitTerminalMenu>> MEK_SUIT_TERMINAL_MENU =
+            registerMenu("mek_suit_terminal_menu", MekSuitTerminalMenu::new);
+
     public static final DeferredHolder<MenuType<?>, MenuType<ItemPipeMenu>> ITEM_PIPE_MENU =
             registerMenu("item_pipe_menu", ItemPipeMenu::new);
 

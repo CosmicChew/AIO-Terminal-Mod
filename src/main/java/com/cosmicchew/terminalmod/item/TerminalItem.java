@@ -1,5 +1,7 @@
 package com.cosmicchew.terminalmod.item;
 
+import com.cosmicchew.terminalmod.menu.HandheldTerminalMenu;
+import com.cosmicchew.terminalmod.menu.MekSuitTerminalMenu;
 import com.cosmicchew.terminalmod.menu.TerminalMenu;
 import com.cosmicchew.terminalmod.storage.StoredItemStack;
 import net.minecraft.ChatFormatting;
@@ -239,7 +241,7 @@ public class TerminalItem extends Item {
             CompoundTag syncTag = TerminalMenu.createFullSyncTag(player.level(), stack, player);
             neoforgePlayer.openMenu(
                     new SimpleMenuProvider(
-                            (containerId, playerInventory, p) -> new TerminalMenu(containerId, playerInventory, stack),
+                            (containerId, playerInventory, p) -> new HandheldTerminalMenu(containerId, playerInventory, stack),
                             Component.translatable("gui.aioterminalmod.terminal")
                     ),
                     buffer -> {
@@ -256,8 +258,9 @@ public class TerminalItem extends Item {
         super.inventoryTick(stack, level, entity, slot);
         if (entity instanceof ServerPlayer player) {
             if (hasPower(stack)) {
-                tickMagnet(player, stack, level);
-                if (player.containerMenu instanceof TerminalMenu menu && menu.isMenuOpen()) {
+                if (player.containerMenu instanceof HandheldTerminalMenu menu
+                        && menu.isMenuOpen()
+                        && menu.getTerminalStack() == stack) {
                     return;
                 }
                 tickBackgroundProcessing(stack, level);
@@ -266,25 +269,33 @@ public class TerminalItem extends Item {
     }
 
     public static void tickMagnet(Player player, ItemStack terminalStack, Level level) {
-        if (level.isClientSide() || !(level instanceof ServerLevel serverLevel) || terminalStack.isEmpty()) return;
-        CustomData customData = terminalStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        runPortableMagnetVacuum(player, terminalStack, level, false);
+    }
+
+    public static void tickSuitMagnet(Player player, ItemStack suitArmorStack, Level level) {
+        runPortableMagnetVacuum(player, suitArmorStack, level, true);
+    }
+
+    private static void runPortableMagnetVacuum(Player player, ItemStack hostStack, Level level, boolean isSuit) {
+        if (level.isClientSide() || !(level instanceof ServerLevel serverLevel) || hostStack.isEmpty()) return;
+        CustomData customData = hostStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
         CompoundTag tag = customData.copyTag();
 
         if (!hasUpgradeCard(tag, serverLevel.registryAccess(), UpgradeType.MAGNET)) return;
 
-        // Handheld Magnet Modes:
-        // 0 = Vaccum to Terminal Storage: [Enabled]
-        // 1 = Vaccum to Player Inventory: [Enabled]
-        // 2 = Vaccum: [Disabled]
-        int magnetMode = tag.contains("HandheldMagnetMode") ? tag.getIntOr("HandheldMagnetMode", 0) : (tag.getBooleanOr("MagnetPickupToTerminal", true) ? 0 : 1);
+        // Portable Magnet Modes (strictly independent per host type):
+        // 0 = Vacuum to Terminal/Suit Storage, 1 = Vacuum to Player Inventory, 2 = Disabled
+        String modeKey = isSuit ? "SuitMagnetMode" : "HandheldMagnetMode";
+        int magnetMode = tag.contains(modeKey)
+                ? tag.getIntOr(modeKey, 0)
+                : (tag.getBooleanOr("MagnetPickupToTerminal", true) ? 0 : 1);
         if (magnetMode == 2) return; // Disabled
 
-        double radius = com.cosmicchew.terminalmod.config.ServerConfig.getMagnetCardRadius();
+        double radius = Math.max(4.5D, com.cosmicchew.terminalmod.config.ServerConfig.getMagnetCardRadius());
         AABB searchBox = player.getBoundingBox().inflate(radius);
         List<ItemEntity> items = serverLevel.getEntitiesOfClass(ItemEntity.class, searchBox,
                 item -> item.isAlive() && !item.hasPickUpDelay());
 
-        boolean modified = false;
         for (ItemEntity itemEntity : items) {
             Vec3 playerPos = player.position().add(0, 0.75, 0);
             Vec3 itemPos = itemEntity.position();
@@ -292,27 +303,27 @@ public class TerminalItem extends Item {
             double dist = delta.length();
 
             if (dist > 0.1) {
-                // Pull speed so items zoom towards player/terminal promptly
                 Vec3 pull = delta.normalize().scale(Math.min(1.2, 0.5 + (radius - dist) * 0.1));
                 itemEntity.setDeltaMovement(pull);
             }
 
-            // Mode 0: Direct vacuum to Terminal Storage
+            // Mode 0: Direct vacuum to this host's Storage Drives (Handheld or Mek Suit)
             if (magnetMode == 0 && dist <= 3.0) {
                 ItemStack groundStack = itemEntity.getItem();
                 if (!groundStack.isEmpty()) {
-                    if (player.containerMenu instanceof TerminalMenu menu && menu.isMenuOpen()) {
+                    boolean matchesOpenMenu = isSuit
+                            ? (player.containerMenu instanceof MekSuitTerminalMenu suitMenu && suitMenu.isMenuOpen() && suitMenu.getTerminalStack() == hostStack)
+                            : (player.containerMenu instanceof HandheldTerminalMenu handheldMenu && handheldMenu.isMenuOpen() && handheldMenu.getTerminalStack() == hostStack);
+                    if (matchesOpenMenu) {
+                        TerminalMenu activeMenu = (TerminalMenu) player.containerMenu;
                         int before = groundStack.getCount();
-                        menu.depositItemFromMagnet(groundStack);
+                        activeMenu.depositItemFromMagnet(groundStack);
                         if (groundStack.getCount() < before) {
-                            modified = true;
                             serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.2F,
                                     (player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.2F + 1.0F);
                         }
                     } else {
-                        int before = groundStack.getCount();
-                        if (depositToTerminalStack(terminalStack, groundStack, serverLevel.registryAccess())) {
-                            modified = true;
+                        if (depositToTerminalStack(hostStack, groundStack, serverLevel.registryAccess())) {
                             serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.2F,
                                     (player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.2F + 1.0F);
                         }
@@ -327,7 +338,7 @@ public class TerminalItem extends Item {
                 }
             }
 
-            // Mode 1: Vacuum directly to Player Inventory
+            // Mode 1: Vacuum directly to Player Inventory (works even with 0 drives slotted)
             if (magnetMode == 1 && dist <= 2.5) {
                 ItemStack groundStack = itemEntity.getItem();
                 if (!groundStack.isEmpty()) {

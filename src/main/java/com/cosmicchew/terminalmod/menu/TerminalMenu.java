@@ -102,7 +102,8 @@ public class TerminalMenu extends AbstractContainerMenu {
 
     private TerminalHeight terminalHeight = TerminalHeight.SMALL;
     private int blockMagnetMode = 0; // 0 = Enabled, 1 = Disabled
-    private int handheldMagnetMode = 0; // 0 = Terminal Storage, 1 = Player Inventory, 2 = Disabled
+    private int handheldMagnetMode = 0; // 0 = Handheld Storage, 1 = Player Inventory, 2 = Disabled
+    private int suitMagnetMode = 0; // 0 = Mek Suit Storage, 1 = Player Inventory, 2 = Disabled
     private boolean magnetPickupToTerminal = true;
 
     private boolean globalTagBlockEnabled = false;
@@ -181,6 +182,7 @@ public class TerminalMenu extends AbstractContainerMenu {
     private final boolean isServer;
     private final ItemStack terminalStack;
     private final com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity blockEntity;
+    protected final TerminalKind terminalKind;
     private boolean isBlock;
     private boolean isMekSuitTerminal;
     private volatile boolean menuOpen = true;
@@ -704,13 +706,18 @@ public class TerminalMenu extends AbstractContainerMenu {
 
     // Client-side Constructor
     public TerminalMenu(int containerId, Inventory playerInventory, CompoundTag initialData) {
-        super(ModMenuTypes.TERMINAL_MENU.get(), containerId);
+        this(ModMenuTypes.TERMINAL_MENU.get(), containerId, playerInventory, initialData, TerminalKind.BLOCK);
+    }
+
+    protected TerminalMenu(MenuType<?> menuType, int containerId, Inventory playerInventory, CompoundTag initialData, TerminalKind kind) {
+        super(menuType, containerId);
         this.player = playerInventory.player;
         this.isServer = false;
         this.terminalStack = ItemStack.EMPTY;
         this.blockEntity = null;
-        this.isBlock = (initialData != null && initialData.getBooleanOr("IsBlock", false));
-        this.isMekSuitTerminal = (initialData != null && initialData.getBooleanOr("IsMekSuitTerminal", false));
+        this.terminalKind = kind;
+        this.isBlock = (kind == TerminalKind.BLOCK);
+        this.isMekSuitTerminal = (kind == TerminalKind.MEK_SUIT);
 
         this.upgradeContainer = new SimpleContainer(UPGRADE_SLOTS_COUNT);
         this.modularCardContainer = new SimpleContainer(1);
@@ -760,7 +767,8 @@ public class TerminalMenu extends AbstractContainerMenu {
             this.terminalHeight = TerminalHeight.fromOrdinal(initialData.getIntOr("TerminalHeight", 0));
             this.blockMagnetMode = initialData.getIntOr("BlockMagnetMode", 0);
             this.handheldMagnetMode = initialData.getIntOr("HandheldMagnetMode", initialData.getBooleanOr("MagnetPickupToTerminal", true) ? 0 : 1);
-            this.magnetPickupToTerminal = isBlock ? (blockMagnetMode == 0) : (handheldMagnetMode == 0);
+            this.suitMagnetMode = initialData.getIntOr("SuitMagnetMode", initialData.getBooleanOr("MagnetPickupToTerminal", true) ? 0 : 1);
+            this.magnetPickupToTerminal = isBlock ? (blockMagnetMode == 0) : (isMekSuitTerminal ? (suitMagnetMode == 0) : (handheldMagnetMode == 0));
             this.craftMultiplier = initialData.getIntOr("CraftMultiplier", 64);
         }
 
@@ -776,13 +784,19 @@ public class TerminalMenu extends AbstractContainerMenu {
 
     // Server-side Constructor (Handheld Item)
     public TerminalMenu(int containerId, Inventory playerInventory, ItemStack terminalStack) {
-        super(ModMenuTypes.TERMINAL_MENU.get(), containerId);
+        this(ModMenuTypes.TERMINAL_MENU.get(), containerId, playerInventory, terminalStack,
+                (terminalStack.getItem() instanceof AioMekArmorItem) ? TerminalKind.MEK_SUIT : TerminalKind.HANDHELD);
+    }
+
+    protected TerminalMenu(MenuType<?> menuType, int containerId, Inventory playerInventory, ItemStack terminalStack, TerminalKind kind) {
+        super(menuType, containerId);
         this.player = playerInventory.player;
         this.isServer = true;
         this.terminalStack = terminalStack;
         this.blockEntity = null;
+        this.terminalKind = kind;
         this.isBlock = false;
-        this.isMekSuitTerminal = terminalStack.getItem() instanceof AioMekArmorItem;
+        this.isMekSuitTerminal = (kind == TerminalKind.MEK_SUIT);
 
         this.upgradeContainer = new SimpleContainer(UPGRADE_SLOTS_COUNT) {
             @Override
@@ -881,6 +895,7 @@ public class TerminalMenu extends AbstractContainerMenu {
         this.isServer = true;
         this.terminalStack = ItemStack.EMPTY;
         this.blockEntity = blockEntity;
+        this.terminalKind = TerminalKind.BLOCK;
         this.isBlock = true;
         this.isMekSuitTerminal = false;
 
@@ -932,12 +947,20 @@ public class TerminalMenu extends AbstractContainerMenu {
         }
     }
 
+    public TerminalKind getTerminalKind() {
+        return terminalKind;
+    }
+
     public boolean isBlock() {
-        return isBlock;
+        return terminalKind == TerminalKind.BLOCK || isBlock;
+    }
+
+    public boolean isHandheldTerminal() {
+        return terminalKind == TerminalKind.HANDHELD;
     }
 
     public boolean isMekSuitTerminal() {
-        return isMekSuitTerminal;
+        return terminalKind == TerminalKind.MEK_SUIT || isMekSuitTerminal;
     }
 
     public TerminalBlockEntity getBlockEntity() {
@@ -1119,25 +1142,47 @@ public class TerminalMenu extends AbstractContainerMenu {
         }
     }
 
+    public int getSuitMagnetMode() {
+        return suitMagnetMode;
+    }
+
+    public void setSuitMagnetMode(int mode) {
+        this.suitMagnetMode = (mode >= 0 && mode <= 2) ? mode : 0;
+        this.magnetPickupToTerminal = (this.suitMagnetMode == 0);
+        if (isServer) {
+            saveTerminalData();
+            broadcastFullSync();
+            this.broadcastChanges();
+        }
+    }
+
     public int getMagnetMode() {
-        return isBlock ? blockMagnetMode : handheldMagnetMode;
+        if (isBlock()) return blockMagnetMode;
+        if (isMekSuitTerminal()) return suitMagnetMode;
+        return handheldMagnetMode;
     }
 
     public void setMagnetMode(int mode) {
-        if (isBlock) {
+        if (isBlock()) {
             setBlockMagnetMode(mode);
+        } else if (isMekSuitTerminal()) {
+            setSuitMagnetMode(mode);
         } else {
             setHandheldMagnetMode(mode);
         }
     }
 
     public boolean isMagnetPickupToTerminal() {
-        return isBlock ? (blockMagnetMode == 0) : (handheldMagnetMode == 0);
+        if (isBlock()) return blockMagnetMode == 0;
+        if (isMekSuitTerminal()) return suitMagnetMode == 0;
+        return handheldMagnetMode == 0;
     }
 
     public void setMagnetPickupToTerminal(boolean enabled) {
-        if (isBlock) {
+        if (isBlock()) {
             setBlockMagnetMode(enabled ? 0 : 1);
+        } else if (isMekSuitTerminal()) {
+            setSuitMagnetMode(enabled ? 0 : 1);
         } else {
             setHandheldMagnetMode(enabled ? 0 : 1);
         }
@@ -3642,7 +3687,8 @@ public class TerminalMenu extends AbstractContainerMenu {
             this.terminalHeight = TerminalHeight.fromOrdinal(tag.getIntOr("TerminalHeight", 0));
             this.blockMagnetMode = tag.getIntOr("BlockMagnetMode", 0);
             this.handheldMagnetMode = tag.getIntOr("HandheldMagnetMode", tag.getBooleanOr("MagnetPickupToTerminal", true) ? 0 : 1);
-            this.magnetPickupToTerminal = isBlock ? (this.blockMagnetMode == 0) : (this.handheldMagnetMode == 0);
+            this.suitMagnetMode = tag.getIntOr("SuitMagnetMode", tag.getBooleanOr("MagnetPickupToTerminal", true) ? 0 : 1);
+            this.magnetPickupToTerminal = isMagnetPickupToTerminal();
 
             // Load Craft Multiplier
             this.craftMultiplier = tag.getIntOr("CraftMultiplier", 64);
@@ -4010,7 +4056,8 @@ public class TerminalMenu extends AbstractContainerMenu {
         tag.putInt("ActiveLeftPanel", activeLeftPanel.ordinal());
         tag.putInt("BlockMagnetMode", blockMagnetMode);
         tag.putInt("HandheldMagnetMode", handheldMagnetMode);
-        tag.putBoolean("MagnetPickupToTerminal", isBlock ? (blockMagnetMode == 0) : (handheldMagnetMode == 0));
+        tag.putInt("SuitMagnetMode", suitMagnetMode);
+        tag.putBoolean("MagnetPickupToTerminal", isMagnetPickupToTerminal());
         tag.putBoolean("WirelessLinked", isWirelessLinked());
 
         TerminalBlockEntity targetBe = this.remoteBlockEntity != null ? this.remoteBlockEntity : this.blockEntity;
@@ -4075,6 +4122,7 @@ public class TerminalMenu extends AbstractContainerMenu {
         tag.putInt("TerminalHeight", termTag.getIntOr("TerminalHeight", 0));
         tag.putInt("BlockMagnetMode", termTag.getIntOr("BlockMagnetMode", 0));
         tag.putInt("HandheldMagnetMode", termTag.getIntOr("HandheldMagnetMode", termTag.getBooleanOr("MagnetPickupToTerminal", true) ? 0 : 1));
+        tag.putInt("SuitMagnetMode", termTag.getIntOr("SuitMagnetMode", termTag.getBooleanOr("MagnetPickupToTerminal", true) ? 0 : 1));
         tag.putBoolean("MagnetPickupToTerminal", termTag.getBooleanOr("MagnetPickupToTerminal", true));
         termTag.getCompound("WirelessCard").ifPresent(w -> tag.put("WirelessCard", w.copy()));
         termTag.getCompound("ModularCard").ifPresent(m -> tag.put("ModularCard", m.copy()));
@@ -5400,7 +5448,8 @@ public class TerminalMenu extends AbstractContainerMenu {
             }
             this.blockMagnetMode = tag.getIntOr("BlockMagnetMode", 0);
             this.handheldMagnetMode = tag.getIntOr("HandheldMagnetMode", tag.getBooleanOr("MagnetPickupToTerminal", true) ? 0 : 1);
-            this.magnetPickupToTerminal = isBlock ? (this.blockMagnetMode == 0) : (this.handheldMagnetMode == 0);
+            this.suitMagnetMode = tag.getIntOr("SuitMagnetMode", tag.getBooleanOr("MagnetPickupToTerminal", true) ? 0 : 1);
+            this.magnetPickupToTerminal = isMagnetPickupToTerminal();
             this.wirelessLinked = tag.getBooleanOr("WirelessLinked", false);
             this.hasItemDriveSynced = tag.getBooleanOr("HasItemDrive", false);
             this.hasFluidDriveSynced = tag.getBooleanOr("HasFluidDrive", false);
@@ -5817,7 +5866,8 @@ public class TerminalMenu extends AbstractContainerMenu {
         tag.putInt("ActiveLeftPanel", activeLeftPanel.ordinal());
         tag.putInt("BlockMagnetMode", blockMagnetMode);
         tag.putInt("HandheldMagnetMode", handheldMagnetMode);
-        tag.putBoolean("MagnetPickupToTerminal", isBlock ? (blockMagnetMode == 0) : (handheldMagnetMode == 0));
+        tag.putInt("SuitMagnetMode", suitMagnetMode);
+        tag.putBoolean("MagnetPickupToTerminal", isMagnetPickupToTerminal());
         tag.putBoolean("WirelessLinked", isWirelessLinked());
 
         TerminalBlockEntity targetBe = this.remoteBlockEntity != null ? this.remoteBlockEntity : this.blockEntity;

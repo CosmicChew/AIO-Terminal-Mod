@@ -42,6 +42,8 @@ import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import com.cosmicchew.terminalmod.item.AioMekArmorItem;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.EventPriority;
@@ -734,15 +736,37 @@ public class TerminalMod {
                 // Background wireless FE charging to equipped and inventory items
                 WirelessChargingManager.tickPlayer(player);
 
+                boolean runMagnetTick = (player.tickCount % 2 == 0);
+
+                // 1. AIO Mek Suit integrated magnet (independent from Handheld Terminal)
+                if (runMagnetTick) {
+                    ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD);
+                    if (helmet.getItem() instanceof AioMekArmorItem && AioMekArmorItem.getStoredEnergy(helmet) > 0) {
+                        TerminalItem.tickSuitMagnet(player, helmet, player.level());
+                    }
+                }
+
+                // 2. Carried Handheld Terminals (inventory + optional Curios slot)
                 for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
                     ItemStack stack = player.getInventory().getItem(i);
                     if (stack.getItem() instanceof TerminalItem) {
-                        TerminalItem.tickMagnet(player, stack, player.level());
-                        if (player.containerMenu instanceof TerminalMenu menu && menu.isMenuOpen()) {
-                            continue;
+                        if (runMagnetTick && TerminalItem.hasPower(stack)) {
+                            TerminalItem.tickMagnet(player, stack, player.level());
                         }
-                        TerminalItem.tickBackgroundProcessing(stack, (ServerLevel) player.level());
+                        if (TerminalItem.hasPower(stack)) {
+                            if (player.containerMenu instanceof TerminalMenu menu && menu.isMenuOpen() && menu.getTerminalStack() == stack) {
+                                continue;
+                            }
+                            TerminalItem.tickBackgroundProcessing(stack, (ServerLevel) player.level());
+                        }
                     }
+                }
+                if (runMagnetTick && net.neoforged.fml.ModList.get().isLoaded("curios")) {
+                    com.cosmicchew.terminalmod.compat.CuriosCompat.findEquippedTerminal(player).ifPresent(curioStack -> {
+                        if (curioStack.getItem() instanceof TerminalItem && TerminalItem.hasPower(curioStack)) {
+                            TerminalItem.tickMagnet(player, curioStack, player.level());
+                        }
+                    });
                 }
             }
         });
