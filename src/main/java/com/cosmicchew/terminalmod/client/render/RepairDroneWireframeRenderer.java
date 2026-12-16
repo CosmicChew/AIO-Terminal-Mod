@@ -274,7 +274,7 @@ public final class RepairDroneWireframeRenderer {
         float nx = len > 1e-5F ? dx / len : 0.0F;
         float ny = len > 1e-5F ? dy / len : 1.0F;
         float nz = len > 1e-5F ? dz / len : 0.0F;
-        vc.addVertex(pose, x1, y1, z1).setColor(r, g, b, a).setNormal(pose, nx, ny, nz);
-        vc.addVertex(pose, x2, y2, z2).setColor(r, g, b, a).setNormal(pose, nx, ny, nz);
+        vc.addVertex(pose, x1, y1, z1).setColor(r, g, b, a).setNormal(pose, nx, ny, nz).setLineWidth(2.0F);
+        vc.addVertex(pose, x2, y2, z2).setColor(r, g, b, a).setNormal(pose, nx, ny, nz).setLineWidth(2.0F);
     }
 }

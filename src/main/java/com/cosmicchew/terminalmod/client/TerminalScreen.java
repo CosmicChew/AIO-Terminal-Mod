@@ -1091,22 +1091,22 @@ public class TerminalScreen<T extends TerminalMenu> extends AbstractContainerScr
                 if (idx >= followers.size()) break;
                 var f = followers.get(idx);
                 int cy = panelY + 52 + row * 38;
-                if (insideRect(mx, my, panelX + 126, cy + 19, 26, 12)) {
+                if (insideRect(mx, my, panelX + 126, cy + 20, 26, 12)) {
                     playButtonSound();
                     ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSquadActionPayload(
                             com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_FOLLOWER_CYCLE_POSTURE, f.entityId(), 0));
                     return true;
                 }
-                if (insideRect(mx, my, panelX + 154, cy + 19, 26, 12)) {
+                if (insideRect(mx, my, panelX + 154, cy + 20, 26, 12)) {
                     playButtonSound();
                     ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSquadActionPayload(
                             com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_FOLLOWER_OPEN_GUI, f.entityId(), 0));
                     return true;
                 }
-                if (insideRect(mx, my, panelX + 182, cy + 19, 26, 12)) {
+                if (insideRect(mx, my, panelX + 182, cy + 20, 26, 12)) {
                     playButtonSound();
                     ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.TerminalSquadActionPayload(
-                            com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_FOLLOWER_PING, f.entityId(), 0));
+                            com.cosmicchew.terminalmod.network.TerminalSquadActionPayload.ACTION_FOLLOWER_PACKAGE, f.entityId(), 0));
                     return true;
                 }
             }
@@ -3400,10 +3400,12 @@ public class TerminalScreen<T extends TerminalMenu> extends AbstractContainerScr
             }
             drawFlatText(graphics, statsLine, panelX + 12, cy + 12, 0xFF94A3B8);
 
-            String postStr = com.cosmicchew.terminalmod.item.MekFollowerCommandMode.byIndex(f.commandMode()).name().substring(0, 3);
-            drawSmallButton(graphics, panelX + 126, cy + 20, 26, 12, postStr, mouseX, mouseY);
+            boolean isHold = (f.commandMode() == com.cosmicchew.terminalmod.item.MekFollowerCommandMode.HOLD.getIndex());
+            String postStr = isHold ? "HOL" : "FLW";
+            int postBg = isHold ? 0xFF2D2514 : 0xFF123542;
+            drawSmallCustomButton(graphics, panelX + 126, cy + 20, 26, 12, postStr, postBg, mouseX, mouseY);
             drawSmallButton(graphics, panelX + 154, cy + 20, 26, 12, "GUI", mouseX, mouseY);
-            drawSmallButton(graphics, panelX + 182, cy + 20, 26, 12, "Ping", mouseX, mouseY);
+            drawSmallButton(graphics, panelX + 182, cy + 20, 26, 12, "PKG", mouseX, mouseY);
         }
     }
 
@@ -5982,6 +5984,89 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
             return;
         }
+        if (this.menu.getActiveLeftPanel() == LeftPanel.SQUAD && squadDrawerMode == 0) {
+            int panelX = getLeftPanelX();
+            int panelY = this.topPos;
+            int fIdx = latestSquadSync != null ? latestSquadSync.formationIndex() : 0;
+
+            String[] formKeys = {"free", "wedge", "ring", "line"};
+            for (int i = 0; i < 4; i++) {
+                int bx = panelX + 8 + i * 52;
+                if (insideRect(mouseX, mouseY, bx, panelY + 18, 48, 13)) {
+                    List<Component> tip = new ArrayList<>();
+                    tip.add(Component.translatable("gui.aioterminalmod.squad.tip.form." + formKeys[i] + ".title")
+                            .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+                    tip.add(Component.translatable("gui.aioterminalmod.squad.tip.form." + formKeys[i] + ".desc")
+                            .withStyle(ChatFormatting.GRAY));
+                    if (i == fIdx) {
+                        tip.add(Component.translatable("gui.aioterminalmod.squad.tip.active")
+                                .withStyle(ChatFormatting.GREEN));
+                    }
+                    graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                    return;
+                }
+            }
+
+            String[] orderKeys = {"flw", "hld", "grd", "chg", "rly"};
+            for (int i = 0; i < 5; i++) {
+                int bx = panelX + 8 + i * 41;
+                if (insideRect(mouseX, mouseY, bx, panelY + 34, 39, 13)) {
+                    List<Component> tip = new ArrayList<>();
+                    tip.add(Component.translatable("gui.aioterminalmod.squad.tip.order." + orderKeys[i] + ".title")
+                            .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                    tip.add(Component.translatable("gui.aioterminalmod.squad.tip.order." + orderKeys[i] + ".desc")
+                            .withStyle(ChatFormatting.GRAY));
+                    if (i != 1) {
+                        tip.add(Component.translatable("gui.aioterminalmod.squad.tip.requires_chip")
+                                .withStyle(ChatFormatting.YELLOW));
+                    }
+                    graphics.setComponentTooltipForNextFrame(this.font, tip, mouseX, mouseY);
+                    return;
+                }
+            }
+
+            List<com.cosmicchew.terminalmod.network.TerminalSquadSyncPayload.FollowerEntry> followers =
+                    latestSquadSync != null ? latestSquadSync.followers() : List.of();
+            for (int row = 0; row < 3; row++) {
+                int idx = squadScrollOffset + row;
+                if (idx >= followers.size()) break;
+                var f = followers.get(idx);
+                int cy = panelY + 52 + row * 38;
+                if (insideRect(mouseX, mouseY, panelX + 126, cy + 20, 26, 12)) {
+                    boolean isHold = (f.commandMode() == com.cosmicchew.terminalmod.item.MekFollowerCommandMode.HOLD.getIndex());
+                    graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                            Component.translatable("gui.aioterminalmod.squad.tip.unit.hol.title")
+                                    .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                            Component.translatable(isHold
+                                            ? "gui.aioterminalmod.squad.tip.unit.hol.to_follow"
+                                            : "gui.aioterminalmod.squad.tip.unit.hol.to_hold")
+                                    .withStyle(ChatFormatting.GRAY),
+                            Component.translatable("gui.aioterminalmod.squad.tip.requires_chip")
+                                    .withStyle(ChatFormatting.YELLOW)
+                    ), mouseX, mouseY);
+                    return;
+                }
+                if (insideRect(mouseX, mouseY, panelX + 154, cy + 20, 26, 12)) {
+                    graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                            Component.translatable("gui.aioterminalmod.squad.tip.unit.gui.title")
+                                    .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                            Component.translatable("gui.aioterminalmod.squad.tip.unit.gui.desc")
+                                    .withStyle(ChatFormatting.GRAY)
+                    ), mouseX, mouseY);
+                    return;
+                }
+                if (insideRect(mouseX, mouseY, panelX + 182, cy + 20, 26, 12)) {
+                    graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                            Component.translatable("gui.aioterminalmod.squad.tip.unit.pkg.title")
+                                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                            Component.translatable("gui.aioterminalmod.squad.tip.unit.pkg.desc")
+                                    .withStyle(ChatFormatting.GRAY)
+                    ), mouseX, mouseY);
+                    return;
+                }
+            }
+        }
+
         if (!this.menu.isMekSuitTerminal() && insideRobotsButton(mouseX, mouseY)) {
             graphics.setComponentTooltipForNextFrame(this.font, List.of(
                     Component.translatable("gui.aioterminalmod.terminal.linked_robots").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),

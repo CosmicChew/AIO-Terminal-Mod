@@ -38,6 +38,7 @@ public record TerminalSquadActionPayload(int action, int entityId, int value) im
     public static final int ACTION_CYCLE_FORMATION_KEY = 7;
     public static final int ACTION_TOGGLE_TACTICAL_KEY = 8;
     public static final int ACTION_RESET_STATS = 9;
+    public static final int ACTION_FOLLOWER_PACKAGE = 10;
 
     public static final Type<TerminalSquadActionPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(TerminalMod.MODID, "terminal_squad_action"));
@@ -98,7 +99,23 @@ public record TerminalSquadActionPayload(int action, int entityId, int value) im
                 }
                 case ACTION_FOLLOWER_CYCLE_POSTURE -> {
                     if (level.getEntity(payload.entityId()) instanceof MekFollowerEntity f && f.isAlive() && f.isAlliedEntity(sp)) {
-                        f.setCommandMode(f.getCommandMode().next());
+                        if (f.getCommandMode() == MekFollowerCommandMode.HOLD) {
+                            if (!f.hasCompletedMindChip()) {
+                                sp.sendOverlayMessage(Component.translatable("message.aioterminalmod.mek.mind_chip_required")
+                                        .withStyle(ChatFormatting.RED));
+                            } else {
+                                f.setCommandMode(MekFollowerCommandMode.FOLLOW);
+                                sp.sendOverlayMessage(Component.translatable("message.aioterminalmod.squad.unit_mode",
+                                        f.getDisplayName(), "FOLLOW").withStyle(ChatFormatting.AQUA));
+                            }
+                        } else {
+                            f.setGuardAnchor(f.blockPosition());
+                            f.setCommandMode(MekFollowerCommandMode.HOLD);
+                            f.getNavigation().stop();
+                            f.setTarget(null);
+                            sp.sendOverlayMessage(Component.translatable("message.aioterminalmod.squad.unit_mode",
+                                    f.getDisplayName(), "HOLD").withStyle(ChatFormatting.YELLOW));
+                        }
                     }
                 }
                 case ACTION_FOLLOWER_OPEN_GUI -> {
@@ -110,6 +127,20 @@ public record TerminalSquadActionPayload(int action, int entityId, int value) im
                         });
                     }
                     return;
+                }
+                case ACTION_FOLLOWER_PACKAGE -> {
+                    if (level.getEntity(payload.entityId()) instanceof MekFollowerEntity f && f.isAlive()
+                            && (sp.getUUID().equals(f.getOwnerUUID()) || f.isAlliedEntity(sp))) {
+                        net.minecraft.world.item.ItemStack dropped = f.createDroppedChassisItem();
+                        if (!sp.getInventory().add(dropped)) {
+                            sp.drop(dropped, false);
+                        }
+                        Component unitName = f.getDisplayName();
+                        f.discard();
+                        owned = MekSquadManager.getOwnedFollowers(level, sp.getUUID());
+                        sp.sendOverlayMessage(Component.translatable("message.aioterminalmod.squad.unit_packaged", unitName)
+                                .withStyle(ChatFormatting.GREEN));
+                    }
                 }
                 case ACTION_FOLLOWER_PING -> {
                     if (level.getEntity(payload.entityId()) instanceof MekFollowerEntity f && f.isAlive() && f.isAlliedEntity(sp)) {
@@ -130,26 +161,59 @@ public record TerminalSquadActionPayload(int action, int entityId, int value) im
     private static void applySquadOrder(ServerPlayer sp, ServerLevel level, List<MekFollowerEntity> owned,
                                         MekSquadManager.SquadData squad, int order) {
         BlockPos ownerPos = sp.blockPosition();
+        int applied = 0;
+        int unchipped = 0;
         for (MekFollowerEntity f : owned) {
+            if (order != 1 && !f.hasCompletedMindChip()) {
+                unchipped++;
+                continue;
+            }
             switch (order) {
-                case 0 -> f.setCommandMode(MekFollowerCommandMode.FOLLOW);
+                case 0 -> {
+                    f.setCommandMode(MekFollowerCommandMode.FOLLOW);
+                    applied++;
+                }
                 case 1 -> {
                     f.setGuardAnchor(f.blockPosition());
                     f.setCommandMode(MekFollowerCommandMode.HOLD);
+                    f.getNavigation().stop();
+                    f.setTarget(null);
+                    applied++;
                 }
                 case 2 -> {
                     f.setGuardAnchor(ownerPos);
                     f.setCommandMode(MekFollowerCommandMode.GUARD);
+                    applied++;
                 }
-                case 3 -> f.setCommandMode(MekFollowerCommandMode.CHARGE);
+                case 3 -> {
+                    f.setCommandMode(MekFollowerCommandMode.CHARGE);
+                    applied++;
+                }
                 case 4 -> {
+                    f.setTarget(null);
                     f.setCommandMode(MekFollowerCommandMode.FOLLOW);
                     Vec3 dst = MekSquadManager.computeFormationTarget(level, sp, f, owned, squad);
                     if (f.distanceToSqr(dst) > 16.0) {
                         f.teleportTo(dst.x, dst.y, dst.z);
+                    } else {
+                        f.getNavigation().moveTo(dst.x, dst.y, dst.z, 1.25);
                     }
+                    applied++;
                 }
             }
+        }
+        if (unchipped > 0 && applied == 0) {
+            sp.sendOverlayMessage(Component.translatable("message.aioterminalmod.mek.mind_chip_required")
+                    .withStyle(ChatFormatting.RED));
+        } else if (applied > 0) {
+            String key = switch (order) {
+                case 0 -> "message.aioterminalmod.squad.order_follow";
+                case 1 -> "message.aioterminalmod.squad.order_hold";
+                case 2 -> "message.aioterminalmod.squad.order_guard";
+                case 3 -> "message.aioterminalmod.squad.order_charge";
+                default -> "message.aioterminalmod.squad.order_rally";
+            };
+            sp.sendOverlayMessage(Component.translatable(key, applied).withStyle(ChatFormatting.AQUA));
         }
     }
 
