@@ -528,6 +528,23 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         if (!level().isClientSide()) entityData.set(DATA_ENERGY, this.energy);
     }
 
+    public void adminRechargeFull() {
+        int maxE = getMaxEnergy();
+        if (hasPowerCell()) {
+            setCellEnergy(maxE);
+        } else {
+            this.energy = maxE;
+            if (!level().isClientSide()) entityData.set(DATA_ENERGY, this.energy);
+        }
+        this.setHealth(this.getMaxHealth());
+        this.removeAllEffects();
+        if (this.energy > 0 && !this.isNoGravity()) setNoGravity(true);
+        if (this.status == STATUS_LOW_BATTERY || this.status == STATUS_DEPLETED || this.status == STATUS_CHARGING) {
+            setStatus(STATUS_PATROL);
+        }
+        syncAllEntityData();
+    }
+
     public int receiveEnergy(int maxReceive) {
         if (maxReceive <= 0 || !hasPowerCell()) return 0;
         int maxE = getMaxEnergy();

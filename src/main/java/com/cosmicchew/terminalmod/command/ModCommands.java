@@ -8,10 +8,16 @@ import com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.UniversalCableBlockEntity;
 import com.cosmicchew.terminalmod.block.multiblock.FluidTankMultiblock;
 import com.cosmicchew.terminalmod.config.ServerConfig;
+import com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity;
+import com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity;
+import com.cosmicchew.terminalmod.entity.DeployedUnitTracker;
+import com.cosmicchew.terminalmod.entity.MekFollowerEntity;
 import com.cosmicchew.terminalmod.item.BodycamServerManager;
 import com.cosmicchew.terminalmod.item.MindChipData;
 import com.cosmicchew.terminalmod.item.MindChipItem;
 import com.cosmicchew.terminalmod.item.WirelessCardItem;
+import com.cosmicchew.terminalmod.network.AioCommandTabletActionPayload;
+import net.minecraft.ChatFormatting;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -147,6 +153,26 @@ public class ModCommands {
                         .then(Commands.literal("inspect")
                                 .executes(ctx -> executeMindChipInspect(ctx.getSource()))))
 
+                // unit (OP level 2)
+                .then(Commands.literal("unit")
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .then(Commands.literal("recharge")
+                                .executes(ctx -> executeUnitRechargeByType(ctx.getSource(), "all", ctx.getSource().getPlayerOrException()))
+                                .then(Commands.literal("all")
+                                        .executes(ctx -> executeUnitRechargeByType(ctx.getSource(), "all", ctx.getSource().getPlayerOrException())))
+                                .then(Commands.literal("drones")
+                                        .executes(ctx -> executeUnitRechargeByType(ctx.getSource(), "drones", ctx.getSource().getPlayerOrException())))
+                                .then(Commands.literal("meks")
+                                        .executes(ctx -> executeUnitRechargeByType(ctx.getSource(), "meks", ctx.getSource().getPlayerOrException())))
+                                .then(Commands.literal("robots")
+                                        .executes(ctx -> executeUnitRechargeByType(ctx.getSource(), "robots", ctx.getSource().getPlayerOrException())))
+                                .then(Commands.argument("targets", EntityArgument.entities())
+                                        .executes(ctx -> executeUnitRechargeEntities(ctx.getSource(), EntityArgument.getEntities(ctx, "targets")))))
+                        .then(Commands.literal("status")
+                                .executes(ctx -> executeUnitStatus(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                                .then(Commands.argument("player", EntityArgument.player())
+                                        .executes(ctx -> executeUnitStatus(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))))))
+
                 // power
                 .then(Commands.literal("power")
                         .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
@@ -211,6 +237,165 @@ public class ModCommands {
             }
         }
         throw new SimpleCommandExceptionType(Component.literal("§c[TerminalMod] No target block within 10 blocks. Look at a block or specify coordinates [x y z].")).create();
+    }
+
+    private static final SimpleCommandExceptionType ERR_INVALID_UNIT_TARGET =
+            new SimpleCommandExceptionType(Component.translatable("command.aioterminalmod.unit.invalid_target"));
+
+    private static int executeUnitRechargeByType(CommandSourceStack source, String filter, ServerPlayer owner) {
+        var server = source.getServer();
+        java.util.UUID ownerUuid = owner.getUUID();
+        boolean doMeks = filter.equals("all") || filter.equals("meks");
+        boolean doDrones = filter.equals("all") || filter.equals("drones");
+        boolean doRobots = filter.equals("all") || filter.equals("robots");
+
+        int count = 0;
+        for (ServerLevel sl : server.getAllLevels()) {
+            for (var e : sl.getAllEntities()) {
+                if (!e.isAlive()) continue;
+                if (doMeks && e instanceof MekFollowerEntity f && ownerUuid.equals(f.getOwnerUUID())) {
+                    f.adminRechargeFull();
+                    count++;
+                } else if (doDrones && e instanceof AioSecurityDroneEntity d && ownerUuid.equals(d.getOwnerUUID())) {
+                    d.adminRechargeFull();
+                    count++;
+                } else if (doRobots && e instanceof AioConstructorRobotEntity r && ownerUuid.equals(r.getOwnerUUID())) {
+                    r.adminRechargeFull();
+                    count++;
+                }
+            }
+        }
+        if (owner.level() instanceof ServerLevel ownerLevel) {
+            AioCommandTabletActionPayload.sendSync(owner, ownerLevel);
+        }
+        final int finalCount = count;
+        source.sendSuccess(() -> Component.translatable("command.aioterminalmod.unit.recharged", finalCount)
+                .withStyle(ChatFormatting.GREEN), true);
+        return finalCount;
+    }
+
+    private static int executeUnitRechargeEntities(CommandSourceStack source, java.util.Collection<? extends net.minecraft.world.entity.Entity> targets)
+            throws CommandSyntaxException {
+        int count = 0;
+        java.util.Set<java.util.UUID> ownersToSync = new java.util.HashSet<>();
+        for (var e : targets) {
+            if (!e.isAlive()) continue;
+            if (e instanceof MekFollowerEntity f) {
+                f.adminRechargeFull();
+                if (f.getOwnerUUID() != null) ownersToSync.add(f.getOwnerUUID());
+                count++;
+            } else if (e instanceof AioSecurityDroneEntity d) {
+                d.adminRechargeFull();
+                if (d.getOwnerUUID() != null) ownersToSync.add(d.getOwnerUUID());
+                count++;
+            } else if (e instanceof AioConstructorRobotEntity r) {
+                r.adminRechargeFull();
+                if (r.getOwnerUUID() != null) ownersToSync.add(r.getOwnerUUID());
+                count++;
+            }
+        }
+        if (count == 0) {
+            throw ERR_INVALID_UNIT_TARGET.create();
+        }
+        var server = source.getServer();
+        for (java.util.UUID ownerUuid : ownersToSync) {
+            ServerPlayer sp = server.getPlayerList().getPlayer(ownerUuid);
+            if (sp != null && sp.level() instanceof ServerLevel sl) {
+                AioCommandTabletActionPayload.sendSync(sp, sl);
+            }
+        }
+        final int finalCount = count;
+        source.sendSuccess(() -> Component.translatable("command.aioterminalmod.unit.recharged", finalCount)
+                .withStyle(ChatFormatting.GREEN), true);
+        return finalCount;
+    }
+
+    private static int executeUnitStatus(CommandSourceStack source, ServerPlayer targetPlayer) {
+        var server = source.getServer();
+        java.util.UUID ownerUuid = targetPlayer.getUUID();
+        String playerName = targetPlayer.getDisplayName().getString();
+
+        java.util.List<Component> rows = new java.util.ArrayList<>();
+        int mekCount = 0;
+        int droneCount = 0;
+        int robotCount = 0;
+
+        for (ServerLevel sl : server.getAllLevels()) {
+            String dim = sl.dimension().identifier().getPath();
+            for (var e : sl.getAllEntities()) {
+                if (!e.isAlive()) continue;
+                if (e instanceof MekFollowerEntity f && ownerUuid.equals(f.getOwnerUUID())) {
+                    mekCount++;
+                    int hpPct = f.getMaxHealth() > 0 ? Math.round((f.getHealth() * 100.0F) / f.getMaxHealth()) : 0;
+                    int fePct = f.getMaxEnergy() > 0 ? Math.round((f.getEnergy() * 100.0F) / f.getMaxEnergy()) : 0;
+                    String chipInfo;
+                    if (f.hasCompletedMindChip()) {
+                        chipInfo = "Chip: 100%";
+                    } else if (f.getInstalledMindChip() != null) {
+                        chipInfo = "Chip: " + f.getInstalledMindChipData().knowledge() + "/" + MindChipData.MAX_KNOWLEDGE;
+                    } else {
+                        chipInfo = "Chip: Missing";
+                    }
+                    rows.add(Component.translatable("command.aioterminalmod.unit.status_row_mek",
+                            f.getDisplayName().getString(),
+                            f.getCommandMode().getLabel(),
+                            hpPct, f.getEnergy(), f.getMaxEnergy(), fePct,
+                            dim, f.blockPosition().getX(), f.blockPosition().getY(), f.blockPosition().getZ(),
+                            chipInfo).withStyle(ChatFormatting.AQUA));
+                } else if (e instanceof AioSecurityDroneEntity d && ownerUuid.equals(d.getOwnerUUID())) {
+                    droneCount++;
+                    int hpPct = d.getMaxHealth() > 0 ? Math.round((d.getHealth() * 100.0F) / d.getMaxHealth()) : 0;
+                    int fePct = d.getMaxEnergy() > 0 ? Math.round((d.getEnergy() * 100.0F) / d.getMaxEnergy()) : 0;
+                    String modeStr = switch (d.getMode()) {
+                        case AioSecurityDroneEntity.MODE_SENTRY_ONLY -> "Sentry Only";
+                        case AioSecurityDroneEntity.MODE_REPAIR_ONLY -> "Repair Only";
+                        default -> "Sentry & Repair";
+                    };
+                    rows.add(Component.translatable("command.aioterminalmod.unit.status_row",
+                            "DRONE", d.getDisplayName().getString(), modeStr,
+                            hpPct, d.getEnergy(), d.getMaxEnergy(), fePct,
+                            dim, d.blockPosition().getX(), d.blockPosition().getY(), d.blockPosition().getZ())
+                            .withStyle(ChatFormatting.RED));
+                } else if (e instanceof AioConstructorRobotEntity r && ownerUuid.equals(r.getOwnerUUID())) {
+                    robotCount++;
+                    int hpPct = r.getMaxHealth() > 0 ? Math.round((r.getHealth() * 100.0F) / r.getMaxHealth()) : 0;
+                    int fePct = r.getMaxEnergy() > 0 ? Math.round((r.getEnergy() * 100.0F) / r.getMaxEnergy()) : 0;
+                    String modeStr = switch (r.getCommandModeIndex()) {
+                        case 1 -> "Active / Build";
+                        case 2 -> "Return to Pad";
+                        case 3 -> "Charging";
+                        case 4 -> "Docked / Charged";
+                        default -> "Standby";
+                    };
+                    rows.add(Component.translatable("command.aioterminalmod.unit.status_row",
+                            "ROBOT", r.getDisplayName().getString(), modeStr,
+                            hpPct, r.getEnergy(), r.getMaxEnergy(), fePct,
+                            dim, r.blockPosition().getX(), r.blockPosition().getY(), r.blockPosition().getZ())
+                            .withStyle(ChatFormatting.GOLD));
+                }
+            }
+        }
+
+        int mekMax = DeployedUnitTracker.getMekFollowerCap();
+        int droneMax = DeployedUnitTracker.getSecurityDroneCap();
+        int robotMax = DeployedUnitTracker.getConstructorRobotCap();
+        final int fMek = mekCount;
+        final int fDrone = droneCount;
+        final int fRobot = robotCount;
+
+        source.sendSuccess(() -> Component.translatable("command.aioterminalmod.unit.status_header",
+                playerName, fMek, mekMax, fDrone, droneMax, fRobot, robotMax)
+                .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), false);
+
+        if (rows.isEmpty()) {
+            source.sendSuccess(() -> Component.translatable("command.aioterminalmod.unit.status_empty", playerName)
+                    .withStyle(ChatFormatting.GRAY), false);
+            return 0;
+        }
+        for (Component row : rows) {
+            source.sendSuccess(() -> row, false);
+        }
+        return rows.size();
     }
 
     private static final SimpleCommandExceptionType ERR_NO_MIND_CHIP =

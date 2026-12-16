@@ -451,6 +451,18 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         }
     }
 
+    public void adminRechargeFull() {
+        int maxE = getMaxEnergy();
+        this.energy = maxE;
+        this.disabled = false;
+        this.setHealth(this.getMaxHealth());
+        this.removeAllEffects();
+        if (this.status == STATUS_LOW_BATTERY || this.status == STATUS_DISABLED || this.status == STATUS_CHARGING) {
+            this.status = hasCompletedMindChip() ? STATUS_IDLE : STATUS_NO_MIND_CHIP;
+        }
+        syncDataToClient();
+    }
+
     public int receiveEnergy(int maxReceive) {
         int maxE = getMaxEnergy();
         if (maxReceive <= 0 || energy >= maxE) return 0;
