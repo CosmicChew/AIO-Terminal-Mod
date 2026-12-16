@@ -383,8 +383,8 @@ public class TerminalScreen<T extends TerminalMenu> extends AbstractContainerScr
         }
         this.menu.updateSlotPositions();
 
-        // Search Bar (x: 48, y: 7, w: 65 + STORAGE_EXTRA_WIDTH, h: 11) styled with crisp white text matching the dark tech theme
-        this.searchBox = new EditBox(this.font, this.leftPos + 48, this.topPos + 7, 65 + STORAGE_EXTRA_WIDTH, 11, Component.empty());
+        // Search Bar (x: 10, y: 7, w: 103 + STORAGE_EXTRA_WIDTH, h: 11) styled with crisp white text matching the dark tech theme
+        this.searchBox = new EditBox(this.font, this.leftPos + 10, this.topPos + 7, 103 + STORAGE_EXTRA_WIDTH, 11, Component.empty());
         this.searchBox.setBordered(false);
         this.searchBox.setTextColor(0xFFFFFFFF);
         this.searchBox.setTextColorUneditable(0xFF7F8C8D);
@@ -427,7 +427,7 @@ public class TerminalScreen<T extends TerminalMenu> extends AbstractContainerScr
         }
         this.menu.updateSlotPositions();
         if (this.searchBox != null) {
-            this.searchBox.setX(this.leftPos + 48);
+            this.searchBox.setX(this.leftPos + 10);
             this.searchBox.setY(this.topPos + 7);
         }
         if (this.anvilNameBox != null) {
@@ -728,7 +728,7 @@ public class TerminalScreen<T extends TerminalMenu> extends AbstractContainerScr
         }
 
         // Search Bar Click Handling: Focus on Left-Click, Clear on Right-Click
-        if (insideRect(event.x(), event.y(), this.leftPos + 46, this.topPos + 4, 69 + STORAGE_EXTRA_WIDTH, 14)) {
+        if (insideRect(event.x(), event.y(), this.leftPos + 8, this.topPos + 4, 107 + STORAGE_EXTRA_WIDTH, 14)) {
             if (event.button() == 1) {
                 if (this.searchBox != null) {
                     this.searchBox.setValue("");
@@ -2377,8 +2377,6 @@ public class TerminalScreen<T extends TerminalMenu> extends AbstractContainerScr
             graphics.fill(pillX + pillW - 1, pillY, pillX + pillW, this.topPos, accent);
             drawFlatText(graphics, fullHeader, pillX + 7, pillY + 3, this.menu.isMekSuitTerminal() ? 0xFF00E5FF : 0xFFFFFFFF);
         }
-        String compactHeader = this.menu.isBlock() ? "AIO Term" : (this.menu.isMekSuitTerminal() ? "Mek Suit" : "Handheld");
-        drawFlatText(graphics, compactHeader, this.leftPos + 4, this.topPos + 7, this.menu.isMekSuitTerminal() ? 0xFF00E5FF : 0xFFFFFFFF);
         drawFlatText(graphics, "Crafting Terminal", this.leftPos + 10 + MIDDLE_SECTION_OFFSET_X, this.topPos + 98 + offsetY, 0xFFFFFFFF);
         // Horizontal compact power header text (⚡ X FE)
         long headerEnergy = this.menu.getEnergyLong();
@@ -2389,16 +2387,16 @@ public class TerminalScreen<T extends TerminalMenu> extends AbstractContainerScr
 
         // Search Box Inset Background (Dark Recessed Tech Bar)
         int searchRight = this.leftPos + 115 + STORAGE_EXTRA_WIDTH;
-        graphics.fill(this.leftPos + 46, this.topPos + 4, searchRight, this.topPos + 18, 0xFF1E242C);
-        graphics.fill(this.leftPos + 46, this.topPos + 4, searchRight, this.topPos + 5, 0xFF14181E);
-        graphics.fill(this.leftPos + 46, this.topPos + 4, this.leftPos + 47, this.topPos + 18, 0xFF14181E);
-        graphics.fill(this.leftPos + 47, this.topPos + 17, searchRight, this.topPos + 18, 0xFF3A4450);
+        graphics.fill(this.leftPos + 8, this.topPos + 4, searchRight, this.topPos + 18, 0xFF1E242C);
+        graphics.fill(this.leftPos + 8, this.topPos + 4, searchRight, this.topPos + 5, 0xFF14181E);
+        graphics.fill(this.leftPos + 8, this.topPos + 4, this.leftPos + 9, this.topPos + 18, 0xFF14181E);
+        graphics.fill(this.leftPos + 9, this.topPos + 17, searchRight, this.topPos + 18, 0xFF3A4450);
         graphics.fill(searchRight - 1, this.topPos + 5, searchRight, this.topPos + 18, 0xFF3A4450);
 
         // Flat search placeholder matching standard UI text exactly (crisp, no drop-shadow)
         if (this.searchBox != null && this.searchBox.getValue().isEmpty()) {
             int hintColor = this.searchBox.isFocused() ? 0xFF8899A6 : 0xFF5D6D7E;
-            drawFlatText(graphics, "Search...", this.leftPos + 49, this.topPos + 7, hintColor);
+            drawFlatText(graphics, "Search...", this.leftPos + 11, this.topPos + 7, hintColor);
         }
 
         // Dedicated Wireless Linking Slot in Top Header (x: 118 + STORAGE_EXTRA_WIDTH, y: 3)
