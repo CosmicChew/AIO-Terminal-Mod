@@ -81,8 +81,9 @@ public class SecurityDroneModel extends EntityModel<AioSecurityDroneRenderer.Dro
         float age = state.ageInTicks;
         float bob = Mth.sin(age * 0.16F) * 0.75F;
         this.root.y = 18.0F + bob;
-        this.root.yRot = state.yRot * Mth.DEG_TO_RAD;
-        this.root.xRot = Mth.clamp(state.xRot * 0.3F, -18.0F, 18.0F) * Mth.DEG_TO_RAD;
+        this.root.yRot = 0.0F;
+        float flightTilt = state.horizontalSpeed > 0.05F ? 0.12F : 0.0F;
+        this.root.xRot = (Mth.clamp(state.xRot * 0.3F, -18.0F, 18.0F) * Mth.DEG_TO_RAD) + flightTilt;
 
         float spin = (age * 0.65F) % Mth.TWO_PI;
         this.leftRotor.yRot = spin;

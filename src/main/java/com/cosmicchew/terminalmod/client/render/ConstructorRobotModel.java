@@ -91,7 +91,8 @@ public class ConstructorRobotModel extends EntityModel<AioConstructorRobotRender
     public void setupAnim(AioConstructorRobotRenderState state) {
         super.setupAnim(state);
         this.chassis.y = 17.5F + state.bobOffset * 16.0F;
-        this.chassis.yRot = state.yRot * Mth.DEG_TO_RAD;
+        this.chassis.yRot = 0.0F;
+        this.chassis.xRot = state.horizontalSpeed > 0.05F ? 0.10F : 0.0F;
 
         float spin = (state.rotorSpin * Mth.DEG_TO_RAD) % Mth.TWO_PI;
         this.rotorFl.yRot = spin;

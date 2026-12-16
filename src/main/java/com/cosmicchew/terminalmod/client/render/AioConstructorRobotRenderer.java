@@ -3,6 +3,7 @@ package com.cosmicchew.terminalmod.client.render;
 import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.entity.AioConstructorRobotEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -48,6 +49,7 @@ public class AioConstructorRobotRenderer extends EntityRenderer<AioConstructorRo
     public void extractRenderState(AioConstructorRobotEntity entity, AioConstructorRobotRenderState state, float partialTick) {
         super.extractRenderState(entity, state, partialTick);
         state.yRot = entity.getYRot();
+        state.horizontalSpeed = (float) entity.getDeltaMovement().horizontalDistance();
         float time = (entity.tickCount + partialTick);
         boolean charging = entity.getStatus() == AioConstructorRobotEntity.STATUS_CHARGING;
         state.bobOffset = charging ? Mth.sin(time * 0.08F) * 0.025F : Mth.sin(time * 0.14F) * 0.06F;
@@ -60,6 +62,7 @@ public class AioConstructorRobotRenderer extends EntityRenderer<AioConstructorRo
         int visorTint = state.active ? ARGB.color(255, 0, 240, 255) : ARGB.color(255, 45, 185, 225);
 
         poseStack.pushPose();
+        poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - state.yRot));
         poseStack.scale(-1.0F, -1.0F, 1.0F);
         poseStack.translate(0.0F, -1.45F, 0.0F);
 

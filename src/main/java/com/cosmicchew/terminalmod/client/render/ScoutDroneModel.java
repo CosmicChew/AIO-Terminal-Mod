@@ -79,8 +79,9 @@ public class ScoutDroneModel extends EntityModel<AioSecurityDroneRenderer.DroneR
         super.setupAnim(state);
         float age = state.ageInTicks;
         this.frame.y = 18.0F + Mth.sin(age * 0.18F) * 0.6F;
-        this.frame.yRot = state.yRot * Mth.DEG_TO_RAD;
-        this.frame.xRot = Mth.clamp(state.xRot * 0.35F, -20.0F, 20.0F) * Mth.DEG_TO_RAD;
+        this.frame.yRot = 0.0F;
+        float flightTilt = state.horizontalSpeed > 0.05F ? 0.14F : 0.0F;
+        this.frame.xRot = (Mth.clamp(state.xRot * 0.35F, -20.0F, 20.0F) * Mth.DEG_TO_RAD) + flightTilt;
 
         float spin = (age * 0.85F) % Mth.TWO_PI;
         this.rotorFl.yRot = spin;

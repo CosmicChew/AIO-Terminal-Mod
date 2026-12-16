@@ -87,8 +87,9 @@ public class RepairDroneModel extends EntityModel<AioSecurityDroneRenderer.Drone
         super.setupAnim(state);
         float age = state.ageInTicks;
         this.hull.y = 18.0F + Mth.sin(age * 0.14F) * 0.65F;
-        this.hull.yRot = state.yRot * Mth.DEG_TO_RAD;
-        this.hull.xRot = Mth.clamp(state.xRot * 0.25F, -15.0F, 15.0F) * Mth.DEG_TO_RAD;
+        this.hull.yRot = 0.0F;
+        float flightTilt = state.horizontalSpeed > 0.05F ? 0.10F : 0.0F;
+        this.hull.xRot = (Mth.clamp(state.xRot * 0.25F, -15.0F, 15.0F) * Mth.DEG_TO_RAD) + flightTilt;
 
         float spin = (age * 0.72F) % Mth.TWO_PI;
         this.topRotorA.yRot = spin;

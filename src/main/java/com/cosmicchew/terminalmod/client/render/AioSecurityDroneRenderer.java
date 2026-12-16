@@ -3,6 +3,7 @@ package com.cosmicchew.terminalmod.client.render;
 import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -42,6 +43,7 @@ public class AioSecurityDroneRenderer extends EntityRenderer<AioSecurityDroneEnt
     public static class DroneRenderState extends EntityRenderState {
         public float yRot = 0.0F;
         public float xRot = 0.0F;
+        public float horizontalSpeed = 0.0F;
         public int status = 0;
         public int mode = 0;
         public int patrolMode = 0;
@@ -70,6 +72,7 @@ public class AioSecurityDroneRenderer extends EntityRenderer<AioSecurityDroneEnt
         super.extractRenderState(entity, state, partialTick);
         state.yRot = entity.getViewYRot(partialTick);
         state.xRot = entity.getViewXRot(partialTick);
+        state.horizontalSpeed = (float) entity.getDeltaMovement().horizontalDistance();
         state.status = entity.getStatus();
         state.mode = entity.getMode();
         state.patrolMode = entity.getCustomPatrolMode();
@@ -105,6 +108,7 @@ public class AioSecurityDroneRenderer extends EntityRenderer<AioSecurityDroneEnt
         };
 
         poseStack.pushPose();
+        poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - state.yRot));
         poseStack.scale(-1.0F, -1.0F, 1.0F);
         poseStack.translate(0.0F, -1.45F, 0.0F);
 
