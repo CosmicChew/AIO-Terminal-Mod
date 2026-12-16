@@ -122,7 +122,7 @@ public class AioSecurityDroneRenderer extends EntityRenderer<AioSecurityDroneEnt
                 activeModel,
                 state,
                 poseStack,
-                RenderTypes.eyes(emi),
+                RenderTypes.entityTranslucentEmissive(emi),
                 LightCoordsUtil.FULL_BRIGHT,
                 OverlayTexture.NO_OVERLAY,
                 visorColor,

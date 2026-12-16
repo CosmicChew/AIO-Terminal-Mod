@@ -77,7 +77,7 @@ public class AioConstructorRobotRenderer extends EntityRenderer<AioConstructorRo
                 this.model,
                 state,
                 poseStack,
-                RenderTypes.eyes(EMISSIVE_TEXTURE),
+                RenderTypes.entityTranslucentEmissive(EMISSIVE_TEXTURE),
                 LightCoordsUtil.FULL_BRIGHT,
                 OverlayTexture.NO_OVERLAY,
                 visorTint,
