@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.1.2] - 2026-12-16
+
+### Added
+- **Mods Screen Visuals & Metadata (`neoforge.mods.toml`):** Added a crisp `128x128` nearest-neighbor mod list icon (`aioterminalmod_icon.png`), a `1200x300` 3D AIO Terminal Block banner (`aioterminalmod_banner.png`), CurseForge homepage link (`displayURL`), GitHub issue tracker link (`issueTrackerURL`), and an updated mod description.
+- **In-Game Config Screen (`TerminalModClient`):** Registered NeoForge's built-in `ConfigurationScreen` (`IConfigScreenFactory`, strictly on `Dist.CLIENT`) to enable the Mods screen **Config** button, with full `en_us.json` localization and tooltips for `client`, `server`, and `common` config options.
+- **Terminal Search Clear UX (`TerminalScreen`):** Added right-click-to-clear and a compact inline clear (`×`) button with hover tooltip (`gui.aioterminalmod.clear_search`) to all three Terminal UIs (**AIO Terminal**, **AIO Handheld Terminal**, and **AIO Mek Suit Terminal**).
+
+### Fixed
+- **Terminal Header & Search Bar Layout:** Removed redundant/clipped inline labels (`AIO Term`, `Handheld`, `Mek Suit`) next to the search bar across all three Terminal UIs while keeping the top header tab intact, and widened the search bar to reclaim the freed horizontal space.
+- **`SUIT MODS` Sidebar Scrolling & Clamping (`TerminalScreen`):** Clamped the `SUIT MODS` panel height to the terminal/screen bounds, wrapped rows in `enableScissor` clipping, added a proportional draggable scrollbar, restricted row hitboxes/tooltips to the visible viewport, and added priority hover-to-scroll mouse wheel support.
+
+---
+
 ## [1.1.1] - 2026-12-15
 
 ### Added
