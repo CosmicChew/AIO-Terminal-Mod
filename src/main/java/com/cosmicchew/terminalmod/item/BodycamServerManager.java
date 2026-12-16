@@ -66,6 +66,9 @@ public final class BodycamServerManager {
     public static final int DEFAULT_RELAY_CAPTURE_H = 90;
     private static final long MOTION_ALERT_BANNER_TICKS = 100L; // 5s active banner
 
+    /** Wired on Dist.CLIENT for optional singleplayer solo-testing self-preview. */
+    public static volatile java.util.function.BooleanSupplier selfPreviewAllowed = () -> false;
+
     public record DiscoveredChannel(
             UUID entityUuid,
             String sourceKind,
@@ -188,6 +191,15 @@ public final class BodycamServerManager {
             List<BodycamLinkData.TargetEntry> cardTargets,
             boolean hasDimensionalCard
     ) {
+        return discoverChannels(viewer, cardTargets, hasDimensionalCard, true);
+    }
+
+    public static List<DiscoveredChannel> discoverChannels(
+            ServerPlayer viewer,
+            List<BodycamLinkData.TargetEntry> cardTargets,
+            boolean hasDimensionalCard,
+            boolean includeSelf
+    ) {
         if (viewer == null) return List.of();
         MinecraftServer server = viewer.level().getServer();
         if (server == null) return List.of();
@@ -196,14 +208,16 @@ public final class BodycamServerManager {
         Map<UUID, DiscoveredChannel> meks = new LinkedHashMap<>();
         Map<UUID, DiscoveredChannel> drones = new LinkedHashMap<>();
 
-        // 0. Default Self channel so toggling Bodycam ON binds to self by default
-        players.put(viewer.getUUID(), new DiscoveredChannel(
-                viewer.getUUID(),
-                "PLAYER",
-                viewer.getDisplayName().getString(),
-                true,
-                viewer
-        ));
+        // 0. Optional self channel (Tactical Table or explicit solo-testing self-preview)
+        if (includeSelf) {
+            players.put(viewer.getUUID(), new DiscoveredChannel(
+                    viewer.getUUID(),
+                    "PLAYER",
+                    viewer.getDisplayName().getString(),
+                    true,
+                    viewer
+            ));
+        }
 
         // 1. Card-linked targets (Squad Link Cards — strictly validated against squad whitelist)
         if (cardTargets != null) {
@@ -275,6 +289,18 @@ public final class BodycamServerManager {
         return combined;
     }
 
+    private static boolean isSelfPreviewAllowed(ServerPlayer viewer) {
+        if (viewer == null) return false;
+        MinecraftServer server = viewer.level().getServer();
+        return server != null && server.isSingleplayer() && selfPreviewAllowed.getAsBoolean();
+    }
+
+    private static void enterStandbyNoSquad(ServerPlayer player) {
+        shutOffFeed(player, "STANDBY — NO SQUAD SIGNALS", false);
+        player.sendOverlayMessage(Component.translatable("message.aioterminalmod.bodycam.no_squad_signals")
+                .withStyle(ChatFormatting.YELLOW));
+    }
+
     private static String normalizeKind(String raw) {
         if (raw == null) return "UNIT";
         String u = raw.toUpperCase(java.util.Locale.ROOT);
@@ -313,10 +339,11 @@ public final class BodycamServerManager {
         List<DiscoveredChannel> channels = discoverChannels(
                 player,
                 linkData.targets(),
-                linkData.cardInstalled() && linkData.dimensional()
+                linkData.cardInstalled() && linkData.dimensional(),
+                isSelfPreviewAllowed(player)
         );
         if (channels.isEmpty()) {
-            shutOffFeed(player, "NO FEED SOURCES", true);
+            enterStandbyNoSquad(player);
             return;
         }
 
@@ -562,10 +589,11 @@ public final class BodycamServerManager {
         List<DiscoveredChannel> channels = discoverChannels(
                 player,
                 linkData.targets(),
-                linkData.cardInstalled() && linkData.dimensional()
+                linkData.cardInstalled() && linkData.dimensional(),
+                isSelfPreviewAllowed(player)
         );
         if (channels.isEmpty()) {
-            shutOffFeed(player, "NO FEED SOURCES", true);
+            enterStandbyNoSquad(player);
             return;
         }
 
@@ -689,6 +717,10 @@ public final class BodycamServerManager {
         }
         if (target == null || !target.isAlive() || target.isRemoved()) {
             shutOffFeed(viewer, "TARGET OFFLINE", true);
+            return;
+        }
+        if (target.getUUID().equals(viewer.getUUID()) && !isSelfPreviewAllowed(viewer)) {
+            enterStandbyNoSquad(viewer);
             return;
         }
 

@@ -43,6 +43,9 @@ public class ClientConfig {
     private static final ModConfigSpec.BooleanValue PIP_SHOW_REPAIR_DRONE_WIREFRAME;
     private static final ModConfigSpec.BooleanValue PIP_SHOW_REPAIR_DRONE_GHOST_BLOCKS;
 
+    // [bodycam]
+    public static final ModConfigSpec.BooleanValue ALLOW_SELF_BODYCAM_PREVIEW;
+
     // [bodycam_pip]
     private static final ModConfigSpec.EnumValue<PipResolution> BODYCAM_PIP_RESOLUTION;
     private static final ModConfigSpec.IntValue BODYCAM_PIP_FPS;
@@ -90,6 +93,12 @@ public class ClientConfig {
         MEK_MIRROR_CALLOUTS_TO_CHAT = builder
                 .comment("Mirror Mek Follower callouts to the player chat log")
                 .define("mekMirrorCalloutsToChat", false);
+        builder.pop();
+
+        builder.comment("Personal eye-level Tactical Bodycam HUD settings").push("bodycam");
+        ALLOW_SELF_BODYCAM_PREVIEW = builder
+                .comment("Optional solo-testing toggle: allow viewing your own camera in the personal bodycam HUD pane (default false)")
+                .define("allowSelfBodycamPreview", false);
         builder.pop();
 
         builder.comment("AIO Mek Suit Helmet Tactical Bodycam offscreen PiP HUD preferences").push("bodycam_pip");
@@ -176,6 +185,13 @@ public class ClientConfig {
     public static boolean isMekMirrorCalloutsToChat() {
         try {
             if (SPEC.isLoaded()) return MEK_MIRROR_CALLOUTS_TO_CHAT.get();
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    public static boolean isAllowSelfBodycamPreview() {
+        try {
+            if (SPEC.isLoaded()) return ALLOW_SELF_BODYCAM_PREVIEW.get();
         } catch (Exception ignored) {}
         return false;
     }

@@ -99,6 +99,8 @@ public class ClientModEvents {
                 com.cosmicchew.terminalmod.client.render.RepairDroneWireframeRenderer::onOverlayReceived;
         com.cosmicchew.terminalmod.network.BodycamFeedSyncPayload.clientHandler =
                 com.cosmicchew.terminalmod.client.render.BodycamPipClientRenderer::onFeedSync;
+        com.cosmicchew.terminalmod.item.BodycamServerManager.selfPreviewAllowed =
+                com.cosmicchew.terminalmod.config.ClientConfig::isAllowSelfBodycamPreview;
         com.cosmicchew.terminalmod.network.BodycamRelayRequestPayload.clientHandler =
                 com.cosmicchew.terminalmod.client.render.BodycamPipClientRenderer::onRelayRequest;
         com.cosmicchew.terminalmod.network.SyncBodycamRelayDemandPayload.clientHandler =

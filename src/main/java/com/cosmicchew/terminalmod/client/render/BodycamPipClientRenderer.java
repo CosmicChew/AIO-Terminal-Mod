@@ -138,8 +138,12 @@ public final class BodycamPipClientRenderer {
     private BodycamPipClientRenderer() {}
 
     public static void onFeedSync(BodycamFeedSyncPayload payload) {
-        if (payload == null || !payload.active()) {
-            latestSync = payload;
+        Minecraft mc = Minecraft.getInstance();
+        if (payload == null || !payload.active()
+                || (mc != null && mc.player != null && payload.targetUuid() != null
+                && payload.targetUuid().equals(mc.player.getUUID())
+                && !ClientConfig.ALLOW_SELF_BODYCAM_PREVIEW.get())) {
+            latestSync = (payload != null && !payload.active()) ? payload : null;
             releasePoolHandle();
             latestRenderResult = PipRenderEngine.RenderResult.EMPTY;
             lastRemotePixels = new int[0];
@@ -172,7 +176,6 @@ public final class BodycamPipClientRenderer {
             long now = System.currentTimeMillis();
             if (now - lastAlertChimeMs > 3000L) {
                 lastAlertChimeMs = now;
-                Minecraft mc = Minecraft.getInstance();
                 if (mc != null && mc.getSoundManager() != null) {
                     mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.6F, 0.35F));
                 }
@@ -271,6 +274,11 @@ public final class BodycamPipClientRenderer {
 
         BodycamFeedSyncPayload sync = latestSync;
         if (sync == null || !sync.active()) {
+            releasePoolHandle();
+            return;
+        }
+        if (sync.targetUuid() != null && sync.targetUuid().equals(mc.player.getUUID())
+                && !ClientConfig.ALLOW_SELF_BODYCAM_PREVIEW.get()) {
             releasePoolHandle();
             return;
         }
