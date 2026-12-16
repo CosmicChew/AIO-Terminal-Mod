@@ -247,6 +247,7 @@ public class TerminalMod {
             registrar.playToServer(BodycamActionPayload.TYPE, BodycamActionPayload.STREAM_CODEC, BodycamActionPayload::handle);
             registrar.playToClient(BodycamFeedSyncPayload.TYPE, BodycamFeedSyncPayload.STREAM_CODEC, BodycamFeedSyncPayload::handle);
             registrar.playToClient(BodycamRelayRequestPayload.TYPE, BodycamRelayRequestPayload.STREAM_CODEC, BodycamRelayRequestPayload::handle);
+            registrar.playToClient(SyncBodycamRelayDemandPayload.TYPE, SyncBodycamRelayDemandPayload.STREAM_CODEC, SyncBodycamRelayDemandPayload::handle);
             registrar.playToServer(BodycamRelayUploadPayload.TYPE, BodycamRelayUploadPayload.STREAM_CODEC, BodycamRelayUploadPayload::handle);
             registrar.playToClient(BodycamRelayFramePayload.TYPE, BodycamRelayFramePayload.STREAM_CODEC, BodycamRelayFramePayload::handle);
             registrar.playToServer(TacticalTableActionPayload.TYPE, TacticalTableActionPayload.STREAM_CODEC, TacticalTableActionPayload::handle);

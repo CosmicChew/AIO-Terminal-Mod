@@ -9,11 +9,14 @@ import com.cosmicchew.terminalmod.item.MekSuitUpgrade;
 import com.cosmicchew.terminalmod.network.BodycamFeedSyncPayload;
 import com.cosmicchew.terminalmod.network.BodycamRelayFramePayload;
 import com.cosmicchew.terminalmod.network.BodycamRelayRequestPayload;
+import com.cosmicchew.terminalmod.network.BodycamRelayUploadPayload;
+import com.cosmicchew.terminalmod.network.SyncBodycamRelayDemandPayload;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
@@ -22,6 +25,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -29,9 +33,17 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.CRC32;
+import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 
 /**
@@ -56,11 +68,51 @@ public final class BodycamPipClientRenderer {
     private static long lastAlertChimeMs = 0L;
     public record RelayFrame(int width, int height, int[] pixels) {}
 
-    private static final java.util.Map<UUID, RelayFrame> RELAY_FRAME_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<UUID, RelayFrame> RELAY_FRAME_CACHE = new ConcurrentHashMap<>();
+    private static final Map<UUID, ArrayDeque<Long>> RELAY_FRAME_TIMESTAMPS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> LAST_RELAY_FRAME_MS = new ConcurrentHashMap<>();
+
+    private static final ExecutorService RELAY_ENCODER_EXEC = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "aioterminalmod-relay-encode");
+        t.setDaemon(true);
+        return t;
+    });
+    private static final ExecutorService RELAY_DECODER_EXEC = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "aioterminalmod-relay-decode");
+        t.setDaemon(true);
+        return t;
+    });
+    private static final AtomicBoolean RELAY_ENCODE_IN_FLIGHT = new AtomicBoolean(false);
+
+    private static volatile boolean relayDemandActive = false;
+    private static volatile int relayServerMaxFps = 10;
+    private static volatile int relayBaseW = 160;
+    private static volatile int relayBaseH = 90;
+    private static long lastRelayCaptureMs = 0L;
+    @Nullable
+    private static PipStreamPool.StreamHandle relayCaptureHandle = null;
 
     @Nullable
     public static RelayFrame getCachedRelayFrame(@Nullable UUID targetUuid) {
         return targetUuid != null ? RELAY_FRAME_CACHE.get(targetUuid) : null;
+    }
+
+    public static int getRelayFps(@Nullable UUID targetUuid) {
+        if (targetUuid == null) return 0;
+        long now = System.currentTimeMillis();
+        Long last = LAST_RELAY_FRAME_MS.get(targetUuid);
+        if (last == null || (now - last) > 1500L) {
+            return 0;
+        }
+        ArrayDeque<Long> deque = RELAY_FRAME_TIMESTAMPS.get(targetUuid);
+        if (deque == null) return 0;
+        synchronized (deque) {
+            long cutoff = now - 1000L;
+            while (!deque.isEmpty() && deque.peekFirst() < cutoff) {
+                deque.pollFirst();
+            }
+            return deque.size();
+        }
     }
 
     public static boolean isRenderingBodycam() {
@@ -141,6 +193,12 @@ public final class BodycamPipClientRenderer {
         lastRelayW = 0;
         lastRelayH = 0;
         RELAY_FRAME_CACHE.clear();
+        RELAY_FRAME_TIMESTAMPS.clear();
+        LAST_RELAY_FRAME_MS.clear();
+        relayDemandActive = false;
+        lastRelayCaptureMs = 0L;
+        RELAY_ENCODE_IN_FLIGHT.set(false);
+        releaseRelayCaptureHandle();
         lastRenderTimeMs = 0L;
         isRenderingBodycam = false;
         wasMotionAlertActive = false;
@@ -197,6 +255,13 @@ public final class BodycamPipClientRenderer {
         if (streamHandle != null) {
             PipStreamPool.release(streamHandle);
             streamHandle = null;
+        }
+    }
+
+    private static void releaseRelayCaptureHandle() {
+        if (relayCaptureHandle != null) {
+            PipStreamPool.release(relayCaptureHandle);
+            relayCaptureHandle = null;
         }
     }
 
@@ -268,14 +333,60 @@ public final class BodycamPipClientRenderer {
         renderHudFrame(graphics, mc, sync, streamHandle, texW, texH);
     }
 
-    public static void onRelayRequest(BodycamRelayRequestPayload payload) {
+    public static void onRelayDemandSync(SyncBodycamRelayDemandPayload payload) {
+        if (payload == null || !payload.active()) {
+            relayDemandActive = false;
+            lastRelayCaptureMs = 0L;
+            releaseRelayCaptureHandle();
+            return;
+        }
+        relayServerMaxFps = Mth.clamp(payload.maxFps(), 1, 20);
+        relayBaseW = Mth.clamp(payload.width(), 64, 384);
+        relayBaseH = Mth.clamp(payload.height(), 36, 216);
+        if (!relayDemandActive) {
+            lastRelayCaptureMs = 0L;
+        }
+        relayDemandActive = true;
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        if (!relayDemandActive) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.player == null || mc.level == null || isRenderingBodycam) return;
 
-        int capW = 128;
-        int capH = 72;
-        PipStreamPool.StreamHandle capHandle = PipStreamPool.acquire("relay_capture", capW, capH);
-        if (capHandle == null) return;
+        int effectiveFps = Math.max(1, Math.min(relayServerMaxFps, ClientConfig.getRelayCaptureFps()));
+        long intervalMs = Math.max(50L, 1000L / effectiveFps);
+        long nowMs = System.currentTimeMillis();
+        if (nowMs - lastRelayCaptureMs < intervalMs) return;
+
+        if (!RELAY_ENCODE_IN_FLIGHT.compareAndSet(false, true)) {
+            return;
+        }
+        lastRelayCaptureMs = nowMs;
+
+        double scale = Mth.clamp(ClientConfig.getRelayResolutionScale(), 0.5, 1.0);
+        int capW = Math.max(64, Math.min(384, (int) Math.round(relayBaseW * scale)));
+        int capH = Math.max(36, Math.min(216, (int) Math.round(relayBaseH * scale)));
+
+        if (relayCaptureHandle == null) {
+            relayCaptureHandle = PipStreamPool.acquire("relay_capture", capW, capH);
+        } else {
+            relayCaptureHandle = PipStreamPool.ensureResolution(relayCaptureHandle, capW, capH);
+        }
+        if (relayCaptureHandle == null) {
+            RELAY_ENCODE_IN_FLIGHT.set(false);
+            return;
+        }
+
+        int visionMode = 0;
+        int zoomLevel = 1;
+        if (latestSync != null && latestSync.active() && mc.player.getUUID().equals(latestSync.targetUuid())) {
+            visionMode = latestSync.visionMode();
+            zoomLevel = latestSync.zoomLevel();
+        }
+
+        int[] copiedPixels;
         isRenderingBodycam = true;
         try {
             PipRenderEngine.FeedSpec spec = new PipRenderEngine.FeedSpec(
@@ -285,75 +396,160 @@ public final class BodycamPipClientRenderer {
                     mc.player.getX(), mc.player.getY(), mc.player.getZ(),
                     mc.player.getYHeadRot(), mc.player.getXRot(), mc.player.getEyeHeight(),
                     true,
-                    payload.visionMode(),
-                    payload.zoomLevel(),
+                    visionMode,
+                    zoomLevel,
                     false,
                     java.util.List.of(),
                     0, 0, new int[0]
             );
-            PipRenderEngine.renderFeed(mc.level, spec, capHandle, 1.0F);
-            NativeImage img = capHandle.getPixels();
-            if (img == null) return;
-            byte[] png = encodeNativeImageToPng(img, capW, capH);
-            if (png.length > BodycamRelayFramePayload.MAX_RELAY_BYTES) {
-                capHandle = PipStreamPool.ensureResolution(capHandle, 96, 54);
-                PipRenderEngine.renderFeed(mc.level, spec, capHandle, 1.0F);
-                NativeImage smallImg = capHandle.getPixels();
-                if (smallImg != null) {
-                    png = encodeNativeImageToPng(smallImg, 96, 54);
-                    capW = 96;
-                    capH = 54;
-                }
+            PipRenderEngine.renderFeed(mc.level, spec, relayCaptureHandle, 1.0F);
+            NativeImage img = relayCaptureHandle.getPixels();
+            if (img == null) {
+                RELAY_ENCODE_IN_FLIGHT.set(false);
+                return;
             }
-            if (png.length > 0 && png.length <= BodycamRelayFramePayload.MAX_RELAY_BYTES) {
-                ClientPacketDistributor.sendToServer(new com.cosmicchew.terminalmod.network.BodycamRelayUploadPayload(
-                        mc.player.getUUID(), capW, capH, png
-                ));
+            copiedPixels = new int[capW * capH];
+            for (int y = 0; y < capH; y++) {
+                for (int x = 0; x < capW; x++) {
+                    copiedPixels[y * capW + x] = img.getPixel(x, y);
+                }
             }
         } finally {
             isRenderingBodycam = false;
-            PipStreamPool.release(capHandle);
         }
+
+        final UUID selfUuid = mc.player.getUUID();
+        final int finalCapW = capW;
+        final int finalCapH = capH;
+        CompletableFuture.runAsync(() -> {
+            try {
+                int outW = finalCapW;
+                int outH = finalCapH;
+                byte[] png = encodePixelsToPng(copiedPixels, outW, outH);
+                if (png.length > BodycamRelayUploadPayload.MAX_RELAY_BYTES && outW >= 96 && outH >= 54) {
+                    int halfW = Math.max(48, outW / 2);
+                    int halfH = Math.max(27, outH / 2);
+                    int[] downscaled = downscalePixels(copiedPixels, outW, outH, halfW, halfH);
+                    png = encodePixelsToPng(downscaled, halfW, halfH);
+                    outW = halfW;
+                    outH = halfH;
+                }
+                if (png.length > 0 && png.length <= BodycamRelayUploadPayload.MAX_RELAY_BYTES) {
+                    final byte[] finalPng = png;
+                    final int sendW = outW;
+                    final int sendH = outH;
+                    mc.execute(() -> {
+                        if (relayDemandActive && mc.player != null && mc.getConnection() != null) {
+                            ClientPacketDistributor.sendToServer(
+                                    new BodycamRelayUploadPayload(selfUuid, sendW, sendH, finalPng)
+                            );
+                        }
+                    });
+                }
+            } finally {
+                RELAY_ENCODE_IN_FLIGHT.set(false);
+            }
+        }, RELAY_ENCODER_EXEC);
+    }
+
+    public static void onRelayRequest(BodycamRelayRequestPayload payload) {
+        if (payload == null) return;
+        onRelayDemandSync(new SyncBodycamRelayDemandPayload(true, relayServerMaxFps, relayBaseW, relayBaseH));
     }
 
     public static void onRelayFrameReceived(BodycamRelayFramePayload payload) {
         if (payload == null || payload.imageBytes() == null || payload.imageBytes().length == 0) return;
-        try (NativeImage decoded = NativeImage.read(new ByteArrayInputStream(payload.imageBytes()))) {
-            int w = decoded.getWidth();
-            int h = decoded.getHeight();
-            if (w <= 0 || h <= 0) return;
-            int[] pixels = new int[w * h];
-            for (int y = 0; y < h; y++) {
-                for (int x = 0; x < w; x++) {
-                    pixels[y * w + x] = decoded.getPixel(x, y);
+        final UUID targetUuid = payload.targetUuid();
+        final byte[] bytes = payload.imageBytes();
+        CompletableFuture.runAsync(() -> {
+            try (NativeImage decoded = NativeImage.read(new ByteArrayInputStream(bytes))) {
+                int w = decoded.getWidth();
+                int h = decoded.getHeight();
+                if (w <= 0 || h <= 0) return;
+                int[] pixels = new int[w * h];
+                for (int y = 0; y < h; y++) {
+                    for (int x = 0; x < w; x++) {
+                        pixels[y * w + x] = decoded.getPixel(x, y);
+                    }
                 }
+                Minecraft mc = Minecraft.getInstance();
+                if (mc == null) return;
+                mc.execute(() -> {
+                    long now = System.currentTimeMillis();
+                    LAST_RELAY_FRAME_MS.put(targetUuid, now);
+                    ArrayDeque<Long> deque = RELAY_FRAME_TIMESTAMPS.computeIfAbsent(targetUuid, k -> new ArrayDeque<>());
+                    synchronized (deque) {
+                        deque.addLast(now);
+                        long cutoff = now - 1000L;
+                        while (!deque.isEmpty() && deque.peekFirst() < cutoff) {
+                            deque.pollFirst();
+                        }
+                    }
+
+                    RELAY_FRAME_CACHE.put(targetUuid, new RelayFrame(w, h, pixels));
+                    if (latestSync != null && latestSync.active() && targetUuid.equals(latestSync.targetUuid())) {
+                        lastRelayTargetUuid = targetUuid;
+                        lastRelayW = w;
+                        lastRelayH = h;
+                        lastRelayPixels = pixels;
+                        if (streamHandle != null && mc.level != null) {
+                            boolean liveCamMode = latestSync.sameDimension()
+                                    && latestSync.targetEntityId() >= 0
+                                    && mc.level.getEntity(latestSync.targetEntityId()) != null;
+                            if (!liveCamMode) {
+                                NativeImage dst = streamHandle.getPixels();
+                                if (dst != null) {
+                                    PipRenderEngine.renderUpscaledRemoteFrame(
+                                            dst,
+                                            streamHandle.getWidth(),
+                                            streamHandle.getHeight(),
+                                            pixels,
+                                            w,
+                                            h,
+                                            ClientConfig.isBodycamShowScanlines()
+                                    );
+                                    streamHandle.upload();
+                                }
+                            }
+                        }
+                    }
+                });
+            } catch (IOException ignored) {
             }
-            RELAY_FRAME_CACHE.put(payload.targetUuid(), new RelayFrame(w, h, pixels));
-            if (latestSync != null && latestSync.active() && payload.targetUuid().equals(latestSync.targetUuid())) {
-                lastRelayTargetUuid = payload.targetUuid();
-                lastRelayW = w;
-                lastRelayH = h;
-                lastRelayPixels = pixels;
-            }
-        } catch (IOException ignored) {
-        }
+        }, RELAY_DECODER_EXEC);
     }
 
-    private static byte[] encodeNativeImageToPng(NativeImage img, int w, int h) {
+    private static int[] downscalePixels(int[] src, int srcW, int srcH, int dstW, int dstH) {
+        int[] out = new int[dstW * dstH];
+        for (int y = 0; y < dstH; y++) {
+            int sy = Math.min(srcH - 1, (y * srcH) / dstH);
+            for (int x = 0; x < dstW; x++) {
+                int sx = Math.min(srcW - 1, (x * srcW) / dstW);
+                out[y * dstW + x] = src[sy * srcW + sx];
+            }
+        }
+        return out;
+    }
+
+    private static byte[] encodePixelsToPng(int[] pixels, int w, int h) {
         try {
             ByteArrayOutputStream raw = new ByteArrayOutputStream(h * (1 + w * 3));
             for (int y = 0; y < h; y++) {
                 raw.write(0); // filter type 0
+                int rowOff = y * w;
                 for (int x = 0; x < w; x++) {
-                    int argb = img.getPixel(x, y);
+                    int argb = pixels[rowOff + x];
                     raw.write((argb >> 16) & 0xFF);
                     raw.write((argb >> 8) & 0xFF);
                     raw.write(argb & 0xFF);
                 }
             }
             ByteArrayOutputStream compressed = new ByteArrayOutputStream();
-            try (DeflaterOutputStream def = new DeflaterOutputStream(compressed)) {
+            Deflater deflater = new Deflater(Deflater.BEST_SPEED);
+            try (DeflaterOutputStream def = new DeflaterOutputStream(compressed, deflater)) {
                 def.write(raw.toByteArray());
+            } finally {
+                deflater.end();
             }
             ByteArrayOutputStream png = new ByteArrayOutputStream();
             DataOutputStream out = new DataOutputStream(png);
@@ -456,9 +652,10 @@ public final class BodycamPipClientRenderer {
                 : (blinkOn ? 0xFFC084FC : 0xFF581C87);
         graphics.fill(fx + pad + 1, headY + 3, fx + pad + 5, headY + 7, recColor);
 
+        int relayFps = liveCamMode ? 0 : getRelayFps(sync.targetUuid());
         String headerTitle = liveCamMode
                 ? ("LIVE CAM | " + sync.targetName() + " [" + texW + "x" + texH + "]")
-                : ("SIGNAL RELAY | " + sync.targetName());
+                : I18n.get("hud.aioterminalmod.bodycam.signal_relay_fps", sync.targetName(), relayFps);
         int barsW = 14;
         int maxHeaderW = Math.max(40, viewW - 7 - barsW - 4);
         String headerLabel = PipRenderEngine.truncateToWidth(mc, headerTitle, maxHeaderW);

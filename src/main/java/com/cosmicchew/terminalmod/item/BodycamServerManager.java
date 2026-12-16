@@ -11,8 +11,8 @@ import com.cosmicchew.terminalmod.mobgrind.DynamicMobCatalog;
 import com.cosmicchew.terminalmod.network.BodycamActionPayload;
 import com.cosmicchew.terminalmod.network.BodycamFeedSyncPayload;
 import com.cosmicchew.terminalmod.network.BodycamRelayFramePayload;
-import com.cosmicchew.terminalmod.network.BodycamRelayRequestPayload;
 import com.cosmicchew.terminalmod.network.PipBandwidthGovernor;
+import com.cosmicchew.terminalmod.network.SyncBodycamRelayDemandPayload;
 import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -62,6 +62,8 @@ public final class BodycamServerManager {
     private static final int RELAY_CACHE_TICKS = 20;
     public static final int REMOTE_FRAME_W = 24;
     public static final int REMOTE_FRAME_H = 14;
+    public static final int DEFAULT_RELAY_CAPTURE_W = 160;
+    public static final int DEFAULT_RELAY_CAPTURE_H = 90;
     private static final long MOTION_ALERT_BANNER_TICKS = 100L; // 5s active banner
 
     public record DiscoveredChannel(
@@ -100,22 +102,27 @@ public final class BodycamServerManager {
         long alertExpiresTick = Long.MIN_VALUE;
     }
 
+    private record RelayDemandState(boolean active, int maxFps, int width, int height) {}
+
     private static final class BodycamSession {
         final UUID viewerUuid;
         UUID targetUuid;
         String lastDimension;
+        boolean remoteRelayActive;
         long lastUpdatedTick;
 
-        BodycamSession(UUID viewerUuid, UUID targetUuid, String lastDimension, long lastUpdatedTick) {
+        BodycamSession(UUID viewerUuid, UUID targetUuid, String lastDimension, boolean remoteRelayActive, long lastUpdatedTick) {
             this.viewerUuid = viewerUuid;
             this.targetUuid = targetUuid;
             this.lastDimension = lastDimension;
+            this.remoteRelayActive = remoteRelayActive;
             this.lastUpdatedTick = lastUpdatedTick;
         }
     }
 
     private static final Map<UUID, BodycamSession> ACTIVE_SESSIONS = new ConcurrentHashMap<>();
     private static final Map<UUID, java.util.Set<UUID>> TABLE_RELAY_SUBSCRIPTIONS = new ConcurrentHashMap<>();
+    private static final Map<UUID, RelayDemandState> ACTIVE_RELAY_DEMAND = new ConcurrentHashMap<>();
     private static final Map<UUID, RelayStatus> RELAY_CACHE = new ConcurrentHashMap<>();
     private static final Map<UUID, MotionChannelState> MOTION_STATES = new ConcurrentHashMap<>();
     private static final Map<UUID, PlayerAlertMemory> PLAYER_ALERTS = new ConcurrentHashMap<>();
@@ -322,7 +329,10 @@ public final class BodycamServerManager {
                 BodycamLinkData updated = linkData.withFeedActive(nextActive);
                 AioMekArmorItem.setBodycamLinkData(helmet, updated);
                 if (!nextActive) {
-                    ACTIVE_SESSIONS.remove(player.getUUID());
+                    BodycamSession prev = ACTIVE_SESSIONS.remove(player.getUUID());
+                    if (prev != null) {
+                        updateRelayDemand(player.level().getServer(), prev.targetUuid);
+                    }
                     PacketDistributor.sendToPlayer(player, BodycamFeedSyncPayload.inactive("OFFLINE"));
                     player.sendOverlayMessage(Component.translatable("message.aioterminalmod.bodycam.feed_off")
                             .withStyle(ChatFormatting.GRAY));
@@ -541,7 +551,10 @@ public final class BodycamServerManager {
             return;
         }
         if (!wantsStream) {
-            ACTIVE_SESSIONS.remove(uuid);
+            BodycamSession prev = ACTIVE_SESSIONS.remove(uuid);
+            if (prev != null) {
+                updateRelayDemand(player.level().getServer(), prev.targetUuid);
+            }
             PacketDistributor.sendToPlayer(player, BodycamFeedSyncPayload.inactive(""));
             return;
         }
@@ -722,19 +735,24 @@ public final class BodycamServerManager {
         }
 
         // Track active viewer-to-target session on server
-        String targetDimStr = targetLevel.dimension().identifier().toString();
-        ACTIVE_SESSIONS.put(viewer.getUUID(), new BodycamSession(viewer.getUUID(), target.getUUID(), targetDimStr, gameTick));
-
         MinecraftServer server = viewerLevel.getServer();
         int clientChunkRadiusBlocks = Math.max(48, server.getPlayerList().getViewDistance() * 14);
         boolean needRemoteSample = !range.sameDimension() || range.distance() > clientChunkRadiusBlocks;
+        String targetDimStr = targetLevel.dimension().identifier().toString();
+        BodycamSession prevSession = ACTIVE_SESSIONS.put(
+                viewer.getUUID(),
+                new BodycamSession(viewer.getUUID(), target.getUUID(), targetDimStr, needRemoteSample, gameTick)
+        );
+        if (prevSession != null && !prevSession.targetUuid.equals(target.getUUID())) {
+            updateRelayDemand(server, prevSession.targetUuid);
+        }
+        updateRelayDemand(server, target.getUUID());
+
         int remoteW = 0;
         int remoteH = 0;
         int[] remotePixels = new int[0];
-        if (!range.sameDimension() && target instanceof ServerPlayer targetSp
-                && PipBandwidthGovernor.allowRelayRequestToTarget(targetSp.getUUID(), gameTick)) {
-            PacketDistributor.sendToPlayer(targetSp, new BodycamRelayRequestPayload(linkData.visionMode(), linkData.zoomLevel()));
-        } else if (needRemoteSample && (forceSync || PipBandwidthGovernor.allowRemoteFrameSample(viewer.getUUID(), gameTick))) {
+        if (needRemoteSample && !(target instanceof ServerPlayer)
+                && (forceSync || PipBandwidthGovernor.allowRemoteFrameSample(viewer.getUUID(), gameTick))) {
             remoteW = REMOTE_FRAME_W;
             remoteH = REMOTE_FRAME_H;
             remotePixels = sampleRemoteServerFrame(targetLevel, target, linkData.getVisionModeEnum(), linkData.zoomLevel());
@@ -845,7 +863,10 @@ public final class BodycamServerManager {
     }
 
     private static void shutOffFeed(ServerPlayer player, String reason, boolean notifyChat) {
-        ACTIVE_SESSIONS.remove(player.getUUID());
+        BodycamSession prev = ACTIVE_SESSIONS.remove(player.getUUID());
+        if (prev != null) {
+            updateRelayDemand(player.level().getServer(), prev.targetUuid);
+        }
         ItemStack helmet = getEquippedMekHelmet(player);
         if (!helmet.isEmpty()) {
             BodycamLinkData data = AioMekArmorItem.getBodycamLinkData(helmet);
@@ -1107,60 +1128,145 @@ public final class BodycamServerManager {
         return 0xFF000000 | (nr << 16) | (ng << 8) | nb;
     }
 
+    public static boolean isSignalRelayMode(MinecraftServer server, ServerPlayer viewer, LivingEntity target) {
+        if (server == null || viewer == null || target == null) return false;
+        if (!viewer.level().dimension().equals(target.level().dimension())) return true;
+        int clientChunkRadiusBlocks = Math.max(48, server.getPlayerList().getViewDistance() * 14);
+        return viewer.distanceTo(target) > clientChunkRadiusBlocks;
+    }
+
+    private static boolean hasActiveRemoteRelaySubscribers(MinecraftServer server, ServerPlayer targetSp) {
+        UUID targetUuid = targetSp.getUUID();
+        for (BodycamSession session : ACTIVE_SESSIONS.values()) {
+            if (!session.targetUuid.equals(targetUuid) || !session.remoteRelayActive) continue;
+            ServerPlayer viewer = server.getPlayerList().getPlayer(session.viewerUuid);
+            if (viewer == null || !viewer.isAlive()) continue;
+            if (!NetworkSecurityHelper.canStreamBodycamTarget(viewer, targetSp)) continue;
+            if (isSignalRelayMode(server, viewer, targetSp)) {
+                return true;
+            }
+        }
+        for (var entry : TABLE_RELAY_SUBSCRIPTIONS.entrySet()) {
+            if (!entry.getValue().contains(targetUuid)) continue;
+            ServerPlayer viewer = server.getPlayerList().getPlayer(entry.getKey());
+            if (viewer == null || !viewer.isAlive()) continue;
+            if (!NetworkSecurityHelper.canStreamBodycamTarget(viewer, targetSp)) continue;
+            if (isSignalRelayMode(server, viewer, targetSp)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void updateRelayDemand(@Nullable MinecraftServer server, @Nullable UUID targetUuid) {
+        if (server == null || targetUuid == null) return;
+        ServerPlayer targetSp = server.getPlayerList().getPlayer(targetUuid);
+        if (targetSp == null || !targetSp.isAlive()) {
+            ACTIVE_RELAY_DEMAND.remove(targetUuid);
+            return;
+        }
+        boolean shouldBeActive = hasActiveRemoteRelaySubscribers(server, targetSp);
+        int maxFps = ServerConfig.getRelayMaxFps();
+        int width = DEFAULT_RELAY_CAPTURE_W;
+        int height = DEFAULT_RELAY_CAPTURE_H;
+
+        RelayDemandState prev = ACTIVE_RELAY_DEMAND.get(targetUuid);
+        if (!shouldBeActive) {
+            if (prev != null && prev.active()) {
+                ACTIVE_RELAY_DEMAND.remove(targetUuid);
+                PacketDistributor.sendToPlayer(targetSp, new SyncBodycamRelayDemandPayload(false, maxFps, width, height));
+            }
+            return;
+        }
+        RelayDemandState next = new RelayDemandState(true, maxFps, width, height);
+        if (!next.equals(prev)) {
+            ACTIVE_RELAY_DEMAND.put(targetUuid, next);
+            PacketDistributor.sendToPlayer(targetSp, new SyncBodycamRelayDemandPayload(true, maxFps, width, height));
+        }
+    }
+
     public static void handleRelayFrameFromTarget(ServerPlayer sender, com.cosmicchew.terminalmod.network.BodycamRelayUploadPayload payload) {
         if (sender == null || sender.level().isClientSide() || payload == null) return;
         byte[] bytes = payload.imageBytes();
-        int maxBytes = Math.min(BodycamRelayFramePayload.MAX_RELAY_BYTES, ServerConfig.getBodycamRelayMaxBytes());
+        int maxBytes = Math.min(BodycamRelayFramePayload.MAX_RELAY_BYTES, ServerConfig.getRelayMaxPacketBytes());
         if (bytes == null || bytes.length == 0 || bytes.length > maxBytes) return;
         if (payload.width() <= 0 || payload.width() > 384 || payload.height() <= 0 || payload.height() > 216) return;
 
-        long gameTick = sender.level().getGameTime();
-        if (!PipBandwidthGovernor.allowRelayUploadFromTarget(sender.getUUID(), gameTick)) {
-            return;
-        }
         MinecraftServer server = sender.level().getServer();
         if (server == null) return;
 
-        java.util.Set<UUID> deliveredViewers = new java.util.HashSet<>();
+        java.util.List<ServerPlayer> authorizedRelayViewers = new java.util.ArrayList<>();
+        java.util.Set<UUID> seenViewerUuids = new java.util.HashSet<>();
         for (BodycamSession session : ACTIVE_SESSIONS.values()) {
-            if (!session.targetUuid.equals(sender.getUUID())) continue;
+            if (!session.targetUuid.equals(sender.getUUID()) || !session.remoteRelayActive) continue;
             ServerPlayer viewer = server.getPlayerList().getPlayer(session.viewerUuid);
             if (viewer == null || !viewer.isAlive()) continue;
-            if (viewer.level().dimension().equals(sender.level().dimension())) continue;
+            if (!isSignalRelayMode(server, viewer, sender)) continue;
             if (!NetworkSecurityHelper.canStreamBodycamTarget(viewer, sender)) continue;
-
-            deliveredViewers.add(viewer.getUUID());
-            PacketDistributor.sendToPlayer(viewer, new BodycamRelayFramePayload(
-                    sender.getUUID(), payload.width(), payload.height(), bytes
-            ));
+            if (seenViewerUuids.add(viewer.getUUID())) {
+                authorizedRelayViewers.add(viewer);
+            }
         }
 
         for (var entry : TABLE_RELAY_SUBSCRIPTIONS.entrySet()) {
             UUID viewerUuid = entry.getKey();
-            if (deliveredViewers.contains(viewerUuid) || !entry.getValue().contains(sender.getUUID())) continue;
+            if (seenViewerUuids.contains(viewerUuid) || !entry.getValue().contains(sender.getUUID())) continue;
             ServerPlayer viewer = server.getPlayerList().getPlayer(viewerUuid);
             if (viewer == null || !viewer.isAlive()) continue;
-            if (viewer.level().dimension().equals(sender.level().dimension())) continue;
+            if (!isSignalRelayMode(server, viewer, sender)) continue;
             if (!NetworkSecurityHelper.canStreamBodycamTarget(viewer, sender)) continue;
+            if (seenViewerUuids.add(viewer.getUUID())) {
+                authorizedRelayViewers.add(viewer);
+            }
+        }
 
-            PacketDistributor.sendToPlayer(viewer, new BodycamRelayFramePayload(
-                    sender.getUUID(), payload.width(), payload.height(), bytes
-            ));
+        if (authorizedRelayViewers.isEmpty()) {
+            updateRelayDemand(server, sender.getUUID());
+            return;
+        }
+
+        if (!PipBandwidthGovernor.allowRelayUploadFromTarget(sender.getUUID())) {
+            return;
+        }
+
+        BodycamRelayFramePayload outPayload = new BodycamRelayFramePayload(
+                sender.getUUID(), payload.width(), payload.height(), bytes
+        );
+        for (ServerPlayer viewer : authorizedRelayViewers) {
+            PacketDistributor.sendToPlayer(viewer, outPayload);
         }
     }
 
     public static void setTableRelaySubscriptions(UUID viewerUuid, java.util.Set<UUID> targetUuids) {
         if (viewerUuid == null) return;
+        java.util.Set<UUID> prev;
+        java.util.Set<UUID> next;
         if (targetUuids == null || targetUuids.isEmpty()) {
-            TABLE_RELAY_SUBSCRIPTIONS.remove(viewerUuid);
+            prev = TABLE_RELAY_SUBSCRIPTIONS.remove(viewerUuid);
+            next = java.util.Set.of();
         } else {
-            TABLE_RELAY_SUBSCRIPTIONS.put(viewerUuid, java.util.Set.copyOf(targetUuids));
+            next = java.util.Set.copyOf(targetUuids);
+            prev = TABLE_RELAY_SUBSCRIPTIONS.put(viewerUuid, next);
+        }
+        MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server != null) {
+            java.util.Set<UUID> affected = new java.util.HashSet<>(next);
+            if (prev != null) affected.addAll(prev);
+            for (UUID targetUuid : affected) {
+                updateRelayDemand(server, targetUuid);
+            }
         }
     }
 
     public static void clearTableRelaySubscriptions(UUID viewerUuid) {
         if (viewerUuid != null) {
-            TABLE_RELAY_SUBSCRIPTIONS.remove(viewerUuid);
+            java.util.Set<UUID> prev = TABLE_RELAY_SUBSCRIPTIONS.remove(viewerUuid);
+            MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+            if (server != null && prev != null) {
+                for (UUID targetUuid : prev) {
+                    updateRelayDemand(server, targetUuid);
+                }
+            }
         }
     }
 
@@ -1202,17 +1308,31 @@ public final class BodycamServerManager {
 
     public static void onPlayerLoggedOut(UUID playerUuid) {
         if (playerUuid != null) {
-            ACTIVE_SESSIONS.remove(playerUuid);
-            TABLE_RELAY_SUBSCRIPTIONS.remove(playerUuid);
+            BodycamSession prevSession = ACTIVE_SESSIONS.remove(playerUuid);
+            java.util.Set<UUID> prevTable = TABLE_RELAY_SUBSCRIPTIONS.remove(playerUuid);
+            ACTIVE_RELAY_DEMAND.remove(playerUuid);
             RELAY_CACHE.remove(playerUuid);
             PLAYER_ALERTS.remove(playerUuid);
             PipBandwidthGovernor.clearPlayer(playerUuid);
+
+            MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+            if (server != null) {
+                if (prevSession != null) {
+                    updateRelayDemand(server, prevSession.targetUuid);
+                }
+                if (prevTable != null) {
+                    for (UUID targetUuid : prevTable) {
+                        updateRelayDemand(server, targetUuid);
+                    }
+                }
+            }
         }
     }
 
     public static void onServerStopping() {
         ACTIVE_SESSIONS.clear();
         TABLE_RELAY_SUBSCRIPTIONS.clear();
+        ACTIVE_RELAY_DEMAND.clear();
         RELAY_CACHE.clear();
         MOTION_STATES.clear();
         PLAYER_ALERTS.clear();

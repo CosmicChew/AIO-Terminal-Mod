@@ -756,7 +756,7 @@ public final class PipRenderEngine {
         return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
-    private static void renderUpscaledRemoteFrame(
+    public static void renderUpscaledRemoteFrame(
             NativeImage img, int dstW, int dstH,
             int[] srcPixels, int srcW, int srcH,
             boolean scanlines

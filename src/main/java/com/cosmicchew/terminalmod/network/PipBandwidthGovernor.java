@@ -18,7 +18,7 @@ public final class PipBandwidthGovernor {
         long lastTelemetryTick = Long.MIN_VALUE;
         long lastRemoteFrameTick = Long.MIN_VALUE;
         long lastRelayRequestTick = Long.MIN_VALUE;
-        long lastRelayUploadTick = Long.MIN_VALUE;
+        long lastRelayUploadMs = 0L;
         long lastTableSyncTick = Long.MIN_VALUE;
         long lastSnapshotCaptureMs = 0L;
         long pilotWindowStartMs = 0L;
@@ -98,15 +98,18 @@ public final class PipBandwidthGovernor {
         }
     }
 
-    public static boolean allowRelayUploadFromTarget(UUID targetUuid, long gameTick) {
+    public static boolean allowRelayUploadFromTarget(UUID targetUuid) {
         if (targetUuid == null) return false;
-        int minTicks = Math.max(25, ServerConfig.getBodycamRelayIntervalTicks() - 5);
+        int maxFps = Math.max(1, Math.min(20, ServerConfig.getRelayMaxFps()));
+        // Allow 15% jitter tolerance so 1-2ms OS timer variance does not drop every second frame
+        long minIntervalMs = Math.max(40L, (1000L / maxFps) * 85L / 100L);
+        long nowMs = System.currentTimeMillis();
         PlayerBudget b = BUDGETS.computeIfAbsent(targetUuid, k -> new PlayerBudget());
         synchronized (b) {
-            if ((gameTick - b.lastRelayUploadTick) < minTicks) {
+            if (nowMs - b.lastRelayUploadMs < minIntervalMs) {
                 return false;
             }
-            b.lastRelayUploadTick = gameTick;
+            b.lastRelayUploadMs = nowMs;
             return true;
         }
     }

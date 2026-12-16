@@ -278,7 +278,9 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
                         gridHandles[i] = PipStreamPool.ensureResolution(gridHandles[i], tileW, tileH);
                     }
                     if (gridHandles[i] != null) {
-                        var relay = !f.sameDimension() ? BodycamPipClientRenderer.getCachedRelayFrame(f.targetUuid()) : null;
+                        boolean liveCam = f.sameDimension() && minecraft.level != null
+                                && f.entityId() >= 0 && minecraft.level.getEntity(f.entityId()) != null;
+                        var relay = !liveCam ? BodycamPipClientRenderer.getCachedRelayFrame(f.targetUuid()) : null;
                         int rw = relay != null ? relay.width() : cachedRemoteW[i];
                         int rh = relay != null ? relay.height() : cachedRemoteH[i];
                         int[] rpix = relay != null ? relay.pixels() : cachedRemotePixels[i];
@@ -305,7 +307,9 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
                     }
                     if (focusHandle != null) {
                         int s = Mth.clamp(foc.slotIndex(), 0, 3);
-                        var relay = !foc.sameDimension() ? BodycamPipClientRenderer.getCachedRelayFrame(foc.targetUuid()) : null;
+                        boolean liveCam = foc.sameDimension() && minecraft.level != null
+                                && foc.entityId() >= 0 && minecraft.level.getEntity(foc.entityId()) != null;
+                        var relay = !liveCam ? BodycamPipClientRenderer.getCachedRelayFrame(foc.targetUuid()) : null;
                         int rw = relay != null ? relay.width() : cachedRemoteW[s];
                         int rh = relay != null ? relay.height() : cachedRemoteH[s];
                         int[] rpix = relay != null ? relay.pixels() : cachedRemotePixels[s];
@@ -456,7 +460,7 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
             g.text(font, headerLabel, tx + 11, ty + 3, isBodycam ? 0xFF7DD3FC : 0xFFE2E8F0, false);
 
             String rightTag = isBodycam
-                    ? (liveCam ? "LIVE" : "RLY")
+                    ? (liveCam ? "LIVE" : ("RLY " + BodycamPipClientRenderer.getRelayFps(frame.targetUuid())))
                     : (frame.sameDimension() ? String.format(Locale.US, "%.0fm", Math.max(0.0F, frame.distance())) : "XD");
             g.text(font, rightTag, tx + tileW - 10 - font.width(rightTag), ty + 3,
                     (isBodycam && !liveCam) ? 0xFFD8B4FE : 0xFF38BDF8, false);
@@ -537,7 +541,12 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
                     && foc.entityId() >= 0 && minecraft.level.getEntity(foc.entityId()) != null;
             g.fill(vx + 2, vy + 2, vx + vw - 2, vy + 13, 0xB0080E16);
             String titleStr = isBodycam
-                    ? ((liveCam ? "LIVE CAM | " : "SIGNAL RELAY | ") + PipRenderEngine.truncateToWidth(minecraft, foc.targetName(), 96))
+                    ? (liveCam
+                            ? ("LIVE CAM | " + PipRenderEngine.truncateToWidth(minecraft, foc.targetName(), 96))
+                            : net.minecraft.client.resources.language.I18n.get(
+                                    "hud.aioterminalmod.bodycam.signal_relay_fps",
+                                    PipRenderEngine.truncateToWidth(minecraft, foc.targetName(), 68),
+                                    BodycamPipClientRenderer.getRelayFps(foc.targetUuid())))
                     : ("[" + foc.sourceKind() + "] " + PipRenderEngine.truncateToWidth(minecraft, foc.targetName(), 110));
             g.text(font, titleStr, vx + 5, vy + 4, (isBodycam && !liveCam) ? 0xFFD8B4FE : 0xFFE2E8F0, false);
             String coordStr = String.format(Locale.US, "%d,%d,%d", Mth.floor(foc.x()), Mth.floor(foc.y()), Mth.floor(foc.z()));

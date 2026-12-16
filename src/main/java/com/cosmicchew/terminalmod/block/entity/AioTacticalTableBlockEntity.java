@@ -239,6 +239,7 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
     public void onViewerClosed(ServerPlayer player) {
         if (player == null) return;
         ViewerState vs = activeViewers.remove(player.getUUID());
+        BodycamServerManager.clearTableRelaySubscriptions(player.getUUID());
         if (vs != null && vs.remotePilotDroneUuid != null && level instanceof ServerLevel sl) {
             releaseDronePilot(sl.getServer(), vs.remotePilotDroneUuid, player.getUUID());
         }
@@ -248,6 +249,7 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
         if (level instanceof ServerLevel sl) {
             MinecraftServer server = sl.getServer();
             for (var entry : activeViewers.entrySet()) {
+                BodycamServerManager.clearTableRelaySubscriptions(entry.getKey());
                 if (entry.getValue().remotePilotDroneUuid != null) {
                     releaseDronePilot(server, entry.getValue().remotePilotDroneUuid, entry.getKey());
                 }
@@ -883,12 +885,8 @@ public class AioTacticalTableBlockEntity extends BlockEntity implements MenuProv
             int rw = 0;
             int rh = 0;
             int[] rpix = new int[0];
-            if (!range.sameDimension() && target instanceof ServerPlayer targetSp) {
+            if (needRemote && target instanceof ServerPlayer targetSp) {
                 relayTargets.add(targetSp.getUUID());
-                if (PipBandwidthGovernor.allowRelayRequestToTarget(targetSp.getUUID(), gameTick)) {
-                    PacketDistributor.sendToPlayer(targetSp,
-                            new com.cosmicchew.terminalmod.network.BodycamRelayRequestPayload(vision, zoom));
-                }
             } else if (needRemote && remoteBudgetGranted && (forceRemote || (!sampledRemoteThisSync && s >= remoteTargetSlot))) {
                 rw = BodycamServerManager.REMOTE_FRAME_W;
                 rh = BodycamServerManager.REMOTE_FRAME_H;

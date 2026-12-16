@@ -129,6 +129,8 @@ public class ServerConfig {
     private static final ModConfigSpec.IntValue BODYCAM_MAX_PACKETS_PER_SECOND;
     private static final ModConfigSpec.IntValue BODYCAM_RELAY_INTERVAL_TICKS;
     private static final ModConfigSpec.IntValue BODYCAM_RELAY_MAX_BYTES;
+    private static final ModConfigSpec.IntValue RELAY_MAX_FPS;
+    private static final ModConfigSpec.IntValue RELAY_MAX_PACKET_BYTES;
     private static final ModConfigSpec.IntValue TACTICAL_TABLE_MAX_GRID_STREAMS;
     private static final ModConfigSpec.IntValue TACTICAL_TABLE_FE_PER_STREAM;
     private static final ModConfigSpec.IntValue TACTICAL_TABLE_PILOT_EXTRA_FE;
@@ -492,6 +494,12 @@ public class ServerConfig {
         BODYCAM_RELAY_MAX_BYTES = builder
                 .comment("Maximum compressed byte size allowed for a cross-dimension SIGNAL RELAY frame packet")
                 .defineInRange("bodycamRelayMaxBytes", 32768, 4096, 32768);
+        RELAY_MAX_FPS = builder
+                .comment("Maximum server-enforced Signal Relay live stream frame rate in FPS (1-20)")
+                .defineInRange("relayMaxFps", 10, 1, 20);
+        RELAY_MAX_PACKET_BYTES = builder
+                .comment("Maximum compressed byte size allowed for a Signal Relay stream frame packet (default 32768 = 32 KB)")
+                .defineInRange("relayMaxPacketBytes", 32768, 4096, 32768);
         TACTICAL_TABLE_MAX_GRID_STREAMS = builder
                 .comment("Maximum simultaneous live PiP streams allowed per AIO Tactical Table 2x2 grid (1-4)")
                 .defineInRange("tacticalTableMaxGridStreams", 4, 1, 4);
@@ -1241,6 +1249,20 @@ public class ServerConfig {
     public static int getBodycamRelayMaxBytes() {
         try {
             if (SPEC.isLoaded()) return BODYCAM_RELAY_MAX_BYTES.get();
+        } catch (Exception ignored) {}
+        return 32768;
+    }
+
+    public static int getRelayMaxFps() {
+        try {
+            if (SPEC.isLoaded()) return Math.max(1, Math.min(20, RELAY_MAX_FPS.get()));
+        } catch (Exception ignored) {}
+        return 10;
+    }
+
+    public static int getRelayMaxPacketBytes() {
+        try {
+            if (SPEC.isLoaded()) return Math.max(4096, Math.min(32768, RELAY_MAX_PACKET_BYTES.get()));
         } catch (Exception ignored) {}
         return 32768;
     }

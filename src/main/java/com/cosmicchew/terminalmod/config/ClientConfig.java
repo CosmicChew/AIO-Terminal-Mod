@@ -53,6 +53,8 @@ public class ClientConfig {
     private static final ModConfigSpec.BooleanValue BODYCAM_SHOW_TARGET_CALLOUTS;
     private static final ModConfigSpec.BooleanValue BODYCAM_SHOW_NEUTRAL_CALLOUTS;
     private static final ModConfigSpec.BooleanValue BODYCAM_MOTION_ALERT_SOUND;
+    private static final ModConfigSpec.IntValue RELAY_CAPTURE_FPS;
+    private static final ModConfigSpec.DoubleValue RELAY_RESOLUTION_SCALE;
 
     // [mek_hud]
     private static final ModConfigSpec.EnumValue<CalloutVerbosity> MEK_HUD_CALLOUT_VERBOSITY;
@@ -118,6 +120,12 @@ public class ClientConfig {
         BODYCAM_MOTION_ALERT_SOUND = builder
                 .comment("Play a subtle client audio chime when an armed Bodycam/Drone motion detector triggers")
                 .define("bodycamMotionAlertSound", true);
+        RELAY_CAPTURE_FPS = builder
+                .comment("Preferred Signal Relay offscreen capture rate in FPS (1-20, capped by server relayMaxFps)")
+                .defineInRange("relayCaptureFps", 10, 1, 20);
+        RELAY_RESOLUTION_SCALE = builder
+                .comment("Resolution scale multiplier for outgoing Signal Relay capture frames (0.5 - 1.0 of 160x90 base)")
+                .defineInRange("relayResolutionScale", 1.0, 0.5, 1.0);
         builder.pop();
 
         SPEC = builder.build();
@@ -233,5 +241,19 @@ public class ClientConfig {
             if (SPEC.isLoaded()) return BODYCAM_MOTION_ALERT_SOUND.get();
         } catch (Exception ignored) {}
         return true;
+    }
+
+    public static int getRelayCaptureFps() {
+        try {
+            if (SPEC.isLoaded()) return Math.max(1, Math.min(20, RELAY_CAPTURE_FPS.get()));
+        } catch (Exception ignored) {}
+        return 10;
+    }
+
+    public static double getRelayResolutionScale() {
+        try {
+            if (SPEC.isLoaded()) return Math.max(0.5, Math.min(1.0, RELAY_RESOLUTION_SCALE.get()));
+        } catch (Exception ignored) {}
+        return 1.0;
     }
 }

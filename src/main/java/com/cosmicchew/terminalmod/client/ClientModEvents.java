@@ -101,6 +101,8 @@ public class ClientModEvents {
                 com.cosmicchew.terminalmod.client.render.BodycamPipClientRenderer::onFeedSync;
         com.cosmicchew.terminalmod.network.BodycamRelayRequestPayload.clientHandler =
                 com.cosmicchew.terminalmod.client.render.BodycamPipClientRenderer::onRelayRequest;
+        com.cosmicchew.terminalmod.network.SyncBodycamRelayDemandPayload.clientHandler =
+                com.cosmicchew.terminalmod.client.render.BodycamPipClientRenderer::onRelayDemandSync;
         com.cosmicchew.terminalmod.network.BodycamRelayFramePayload.clientHandler =
                 com.cosmicchew.terminalmod.client.render.BodycamPipClientRenderer::onRelayFrameReceived;
         com.cosmicchew.terminalmod.network.TacticalTableSyncPayload.clientHandler =
