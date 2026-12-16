@@ -13,14 +13,19 @@ import com.cosmicchew.terminalmod.network.BodycamFeedSyncPayload;
 import com.cosmicchew.terminalmod.network.BodycamRelayFramePayload;
 import com.cosmicchew.terminalmod.network.PipBandwidthGovernor;
 import com.cosmicchew.terminalmod.network.SyncBodycamRelayDemandPayload;
+import com.cosmicchew.terminalmod.security.BodycamConsentSavedData;
 import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -129,6 +134,22 @@ public final class BodycamServerManager {
     private static final Map<UUID, RelayStatus> RELAY_CACHE = new ConcurrentHashMap<>();
     private static final Map<UUID, MotionChannelState> MOTION_STATES = new ConcurrentHashMap<>();
     private static final Map<UUID, PlayerAlertMemory> PLAYER_ALERTS = new ConcurrentHashMap<>();
+
+    public enum ConsentRequestResult {
+        ALREADY_AUTHORIZED,
+        REQUEST_SENT,
+        BLOCKED_PVP,
+        COOLDOWN,
+        INVALID
+    }
+
+    private record PendingConsentRequest(UUID viewerUuid, String viewerName, UUID targetUuid, long expiresAtMs) {}
+
+    private static final long PVP_COMBAT_WINDOW_MS = 15_000L;
+    private static final long REQUEST_COOLDOWN_MS = 10_000L;
+    private static final Map<UUID, Map<UUID, PendingConsentRequest>> PENDING_CONSENT_REQUESTS = new ConcurrentHashMap<>();
+    private static final Map<String, Long> CONSENT_REQUEST_COOLDOWNS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> LAST_PVP_DAMAGE_MS = new ConcurrentHashMap<>();
 
     private BodycamServerManager() {}
 
@@ -313,6 +334,15 @@ public final class BodycamServerManager {
     public static void handleClientAction(ServerPlayer player, BodycamActionPayload payload) {
         if (player == null || player.level().isClientSide()) return;
         if (!PipBandwidthGovernor.allowC2SAction(player.getUUID())) return;
+
+        if (payload.action() == BodycamActionPayload.ACTION_REVOKE_ALL) {
+            int count = revokeBodycamConsent(player, null);
+            if (count == 0) {
+                player.sendOverlayMessage(Component.translatable("message.aioterminalmod.bodycam.revoke_none")
+                        .withStyle(ChatFormatting.GRAY));
+            }
+            return;
+        }
 
         if (!ServerConfig.isBodycamEnabled()) {
             shutOffFeed(player, "DISABLED BY SERVER", true);
@@ -1369,5 +1399,230 @@ public final class BodycamServerManager {
         MOTION_STATES.clear();
         PLAYER_ALERTS.clear();
         PipBandwidthGovernor.clearAll();
+        PENDING_CONSENT_REQUESTS.clear();
+        CONSENT_REQUEST_COOLDOWNS.clear();
+        LAST_PVP_DAMAGE_MS.clear();
+    }
+
+    // --- Bodycam Consent Handshake, PvP Safeguard & Instant Revocation ---
+
+    public static void recordPvpDamage(ServerPlayer victim, @Nullable net.minecraft.world.entity.Entity attacker) {
+        if (victim == null || attacker == null) return;
+        if (attacker instanceof Player p && !p.getUUID().equals(victim.getUUID())) {
+            LAST_PVP_DAMAGE_MS.put(victim.getUUID(), System.currentTimeMillis());
+        }
+    }
+
+    public static boolean isInPvpCombat(UUID playerUuid) {
+        if (playerUuid == null || !ServerConfig.isBlockBodycamRequestsInPvp()) return false;
+        Long last = LAST_PVP_DAMAGE_MS.get(playerUuid);
+        return last != null && (System.currentTimeMillis() - last) < PVP_COMBAT_WINDOW_MS;
+    }
+
+    public static ConsentRequestResult requestBodycamConsent(ServerPlayer viewer, ServerPlayer target) {
+        if (viewer == null || target == null || viewer.getUUID().equals(target.getUUID())) {
+            return ConsentRequestResult.INVALID;
+        }
+        MinecraftServer server = viewer.level().getServer();
+        if (server == null) return ConsentRequestResult.INVALID;
+
+        if (BodycamConsentSavedData.isAuthorized(server, target.getUUID(), viewer.getUUID())) {
+            return ConsentRequestResult.ALREADY_AUTHORIZED;
+        }
+        if (isInPvpCombat(target.getUUID())) {
+            viewer.sendOverlayMessage(Component.translatable("message.aioterminalmod.bodycam.pvp_blocked")
+                    .withStyle(ChatFormatting.RED));
+            return ConsentRequestResult.BLOCKED_PVP;
+        }
+
+        long nowMs = System.currentTimeMillis();
+        String cdKey = viewer.getUUID() + ":" + target.getUUID();
+        Long lastReq = CONSENT_REQUEST_COOLDOWNS.get(cdKey);
+        if (lastReq != null && (nowMs - lastReq) < REQUEST_COOLDOWN_MS) {
+            viewer.sendOverlayMessage(Component.translatable("message.aioterminalmod.bodycam.request_cooldown")
+                    .withStyle(ChatFormatting.YELLOW));
+            return ConsentRequestResult.COOLDOWN;
+        }
+        CONSENT_REQUEST_COOLDOWNS.put(cdKey, nowMs);
+
+        long timeoutSec = ServerConfig.getBodycamRequestTimeoutSeconds();
+        long expiresAt = nowMs + timeoutSec * 1000L;
+        String viewerName = viewer.getScoreboardName();
+        PENDING_CONSENT_REQUESTS
+                .computeIfAbsent(target.getUUID(), k -> new ConcurrentHashMap<>())
+                .put(viewer.getUUID(), new PendingConsentRequest(viewer.getUUID(), viewerName, target.getUUID(), expiresAt));
+
+        viewer.sendOverlayMessage(Component.translatable("message.aioterminalmod.bodycam.request_sent",
+                target.getDisplayName().getString()).withStyle(ChatFormatting.AQUA));
+
+        Component acceptBtn = Component.translatable("message.aioterminalmod.bodycam.btn_accept")
+                .withStyle(style -> style
+                        .withColor(ChatFormatting.GREEN)
+                        .withBold(true)
+                        .withClickEvent(new ClickEvent.RunCommand("/aioterminalmod bodycam accept " + viewerName))
+                        .withHoverEvent(new HoverEvent.ShowText(
+                                Component.translatable("message.aioterminalmod.bodycam.btn_accept_hover", viewerName))));
+        Component denyBtn = Component.translatable("message.aioterminalmod.bodycam.btn_deny")
+                .withStyle(style -> style
+                        .withColor(ChatFormatting.RED)
+                        .withBold(true)
+                        .withClickEvent(new ClickEvent.RunCommand("/aioterminalmod bodycam deny " + viewerName))
+                        .withHoverEvent(new HoverEvent.ShowText(
+                                Component.translatable("message.aioterminalmod.bodycam.btn_deny_hover", viewerName))));
+
+        Component prompt = Component.translatable("message.aioterminalmod.bodycam.consent_prompt",
+                viewer.getDisplayName().getString(), timeoutSec)
+                .withStyle(ChatFormatting.AQUA)
+                .append(Component.literal(" "))
+                .append(acceptBtn)
+                .append(Component.literal(" "))
+                .append(denyBtn);
+        target.sendSystemMessage(prompt);
+        target.level().playSound(null, target.blockPosition(), SoundEvents.NOTE_BLOCK_PLING.value(),
+                SoundSource.PLAYERS, 0.8F, 1.35F);
+        return ConsentRequestResult.REQUEST_SENT;
+    }
+
+    public static boolean acceptBodycamConsent(ServerPlayer target, String viewerName) {
+        if (target == null || viewerName == null || viewerName.isBlank()) return false;
+        MinecraftServer server = target.level().getServer();
+        if (server == null) return false;
+
+        Map<UUID, PendingConsentRequest> map = PENDING_CONSENT_REQUESTS.get(target.getUUID());
+        if (map == null || map.isEmpty()) {
+            target.sendSystemMessage(Component.translatable("message.aioterminalmod.bodycam.no_pending_request", viewerName)
+                    .withStyle(ChatFormatting.RED));
+            return false;
+        }
+
+        long now = System.currentTimeMillis();
+        PendingConsentRequest matched = null;
+        for (var it = map.entrySet().iterator(); it.hasNext(); ) {
+            PendingConsentRequest req = it.next().getValue();
+            if (now > req.expiresAtMs()) {
+                it.remove();
+                continue;
+            }
+            if (req.viewerName().equalsIgnoreCase(viewerName)) {
+                matched = req;
+                it.remove();
+                break;
+            }
+        }
+        if (matched == null) {
+            target.sendSystemMessage(Component.translatable("message.aioterminalmod.bodycam.no_pending_request", viewerName)
+                    .withStyle(ChatFormatting.RED));
+            return false;
+        }
+
+        BodycamConsentSavedData.get(server).authorize(server, target.getUUID(), matched.viewerUuid());
+        target.sendSystemMessage(Component.translatable("message.aioterminalmod.bodycam.consent_accepted_target", matched.viewerName())
+                .withStyle(ChatFormatting.GREEN));
+
+        ServerPlayer viewer = server.getPlayerList().getPlayer(matched.viewerUuid());
+        if (viewer != null) {
+            viewer.sendOverlayMessage(Component.translatable("message.aioterminalmod.bodycam.consent_accepted_viewer",
+                    target.getDisplayName().getString()).withStyle(ChatFormatting.GREEN));
+            viewer.level().playSound(null, viewer.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP,
+                    SoundSource.PLAYERS, 0.7F, 1.4F);
+        }
+        return true;
+    }
+
+    public static boolean denyBodycamConsent(ServerPlayer target, String viewerName) {
+        if (target == null || viewerName == null || viewerName.isBlank()) return false;
+        MinecraftServer server = target.level().getServer();
+        Map<UUID, PendingConsentRequest> map = PENDING_CONSENT_REQUESTS.get(target.getUUID());
+        if (map == null || map.isEmpty()) {
+            target.sendSystemMessage(Component.translatable("message.aioterminalmod.bodycam.no_pending_request", viewerName)
+                    .withStyle(ChatFormatting.RED));
+            return false;
+        }
+
+        PendingConsentRequest matched = null;
+        for (var it = map.entrySet().iterator(); it.hasNext(); ) {
+            PendingConsentRequest req = it.next().getValue();
+            if (req.viewerName().equalsIgnoreCase(viewerName)) {
+                matched = req;
+                it.remove();
+                break;
+            }
+        }
+        if (matched == null) {
+            target.sendSystemMessage(Component.translatable("message.aioterminalmod.bodycam.no_pending_request", viewerName)
+                    .withStyle(ChatFormatting.RED));
+            return false;
+        }
+
+        target.sendSystemMessage(Component.translatable("message.aioterminalmod.bodycam.consent_denied_target", matched.viewerName())
+                .withStyle(ChatFormatting.YELLOW));
+        if (server != null) {
+            ServerPlayer viewer = server.getPlayerList().getPlayer(matched.viewerUuid());
+            if (viewer != null) {
+                viewer.sendOverlayMessage(Component.translatable("message.aioterminalmod.bodycam.consent_denied_viewer",
+                        target.getDisplayName().getString()).withStyle(ChatFormatting.RED));
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Revokes one viewer (by username) or all viewers (if {@code viewerNameOrAll} is null or "all").
+     * Immediately shuts down active PiP sessions, clears Tactical Table relay subscriptions, and cancels
+     * Signal Relay demand if no authorized viewers remain.
+     */
+    public static int revokeBodycamConsent(ServerPlayer target, @Nullable String viewerNameOrAll) {
+        if (target == null) return 0;
+        MinecraftServer server = target.level().getServer();
+        if (server == null) return 0;
+
+        BodycamConsentSavedData data = BodycamConsentSavedData.get(server);
+        java.util.Set<UUID> revoked = new java.util.HashSet<>();
+        if (viewerNameOrAll == null || viewerNameOrAll.isBlank() || viewerNameOrAll.equalsIgnoreCase("all")) {
+            revoked.addAll(data.revokeAll(server, target.getUUID()));
+        } else {
+            ServerPlayer online = server.getPlayerList().getPlayerByName(viewerNameOrAll);
+            if (online != null && data.revoke(server, target.getUUID(), online.getUUID())) {
+                revoked.add(online.getUUID());
+            } else {
+                // Fallback: resolve offline player UUID from cached profile if present
+                var profileOpt = server.services().nameToIdCache().get(viewerNameOrAll);
+                if (profileOpt.isPresent() && data.revoke(server, target.getUUID(), profileOpt.get().id())) {
+                    revoked.add(profileOpt.get().id());
+                }
+            }
+        }
+
+        if (revoked.isEmpty()) {
+            return 0;
+        }
+
+        String targetName = target.getDisplayName().getString();
+        for (UUID viewerUuid : revoked) {
+            BodycamSession session = ACTIVE_SESSIONS.get(viewerUuid);
+            ServerPlayer viewer = server.getPlayerList().getPlayer(viewerUuid);
+            if (session != null && session.targetUuid.equals(target.getUUID()) && viewer != null) {
+                shutOffFeed(viewer, "ACCESS REVOKED", false);
+            }
+            java.util.Set<UUID> tableTargets = TABLE_RELAY_SUBSCRIPTIONS.get(viewerUuid);
+            if (tableTargets != null && tableTargets.contains(target.getUUID())) {
+                java.util.Set<UUID> updated = new java.util.HashSet<>(tableTargets);
+                updated.remove(target.getUUID());
+                if (updated.isEmpty()) {
+                    TABLE_RELAY_SUBSCRIPTIONS.remove(viewerUuid);
+                } else {
+                    TABLE_RELAY_SUBSCRIPTIONS.put(viewerUuid, java.util.Set.copyOf(updated));
+                }
+            }
+            if (viewer != null) {
+                viewer.sendOverlayMessage(Component.translatable("message.aioterminalmod.bodycam.revoked_viewer", targetName)
+                        .withStyle(ChatFormatting.RED));
+            }
+        }
+
+        updateRelayDemand(server, target.getUUID());
+        target.sendOverlayMessage(Component.translatable("message.aioterminalmod.bodycam.revoked_target", revoked.size())
+                .withStyle(ChatFormatting.AQUA));
+        return revoked.size();
     }
 }

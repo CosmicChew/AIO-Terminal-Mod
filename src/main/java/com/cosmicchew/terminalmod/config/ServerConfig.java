@@ -131,6 +131,10 @@ public class ServerConfig {
     private static final ModConfigSpec.IntValue BODYCAM_RELAY_MAX_BYTES;
     private static final ModConfigSpec.IntValue RELAY_MAX_FPS;
     private static final ModConfigSpec.IntValue RELAY_MAX_PACKET_BYTES;
+    private static final ModConfigSpec.BooleanValue REQUIRE_BODYCAM_CONSENT;
+    private static final ModConfigSpec.IntValue BODYCAM_REQUEST_TIMEOUT_SECONDS;
+    private static final ModConfigSpec.BooleanValue ALLOW_FTB_TEAMS_AUTO_CONSENT;
+    private static final ModConfigSpec.BooleanValue BLOCK_BODYCAM_REQUESTS_IN_PVP;
     private static final ModConfigSpec.IntValue TACTICAL_TABLE_MAX_GRID_STREAMS;
     private static final ModConfigSpec.IntValue TACTICAL_TABLE_FE_PER_STREAM;
     private static final ModConfigSpec.IntValue TACTICAL_TABLE_PILOT_EXTRA_FE;
@@ -500,6 +504,18 @@ public class ServerConfig {
         RELAY_MAX_PACKET_BYTES = builder
                 .comment("Maximum compressed byte size allowed for a Signal Relay stream frame packet (default 32768 = 32 KB)")
                 .defineInRange("relayMaxPacketBytes", 32768, 4096, 32768);
+        REQUIRE_BODYCAM_CONSENT = builder
+                .comment("Require explicit target player consent before another player can link or view their bodycam feed")
+                .define("requireBodycamConsent", true);
+        BODYCAM_REQUEST_TIMEOUT_SECONDS = builder
+                .comment("Expiration timeout in seconds for pending bodycam link consent requests (10-120)")
+                .defineInRange("bodycamRequestTimeoutSeconds", 30, 10, 120);
+        ALLOW_FTB_TEAMS_AUTO_CONSENT = builder
+                .comment("Allow FTB Teams teammates/allies to bypass explicit bodycam consent prompts (default false)")
+                .define("allowFtbTeamsAutoConsent", false);
+        BLOCK_BODYCAM_REQUESTS_IN_PVP = builder
+                .comment("Block new bodycam link requests while the target player recently took PvP player damage")
+                .define("blockBodycamRequestsInPvp", true);
         TACTICAL_TABLE_MAX_GRID_STREAMS = builder
                 .comment("Maximum simultaneous live PiP streams allowed per AIO Tactical Table 2x2 grid (1-4)")
                 .defineInRange("tacticalTableMaxGridStreams", 4, 1, 4);
@@ -1265,6 +1281,34 @@ public class ServerConfig {
             if (SPEC.isLoaded()) return Math.max(4096, Math.min(32768, RELAY_MAX_PACKET_BYTES.get()));
         } catch (Exception ignored) {}
         return 32768;
+    }
+
+    public static boolean isRequireBodycamConsent() {
+        try {
+            if (SPEC.isLoaded()) return REQUIRE_BODYCAM_CONSENT.get();
+        } catch (Exception ignored) {}
+        return true;
+    }
+
+    public static int getBodycamRequestTimeoutSeconds() {
+        try {
+            if (SPEC.isLoaded()) return Math.max(10, Math.min(120, BODYCAM_REQUEST_TIMEOUT_SECONDS.get()));
+        } catch (Exception ignored) {}
+        return 30;
+    }
+
+    public static boolean isAllowFtbTeamsAutoConsent() {
+        try {
+            if (SPEC.isLoaded()) return ALLOW_FTB_TEAMS_AUTO_CONSENT.get();
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    public static boolean isBlockBodycamRequestsInPvp() {
+        try {
+            if (SPEC.isLoaded()) return BLOCK_BODYCAM_REQUESTS_IN_PVP.get();
+        } catch (Exception ignored) {}
+        return true;
     }
 
     public static int getTacticalTableMaxGridStreams() {

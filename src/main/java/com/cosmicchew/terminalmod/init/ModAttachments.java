@@ -4,6 +4,7 @@ import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.entity.DeployedUnitTracker;
 import com.cosmicchew.terminalmod.entity.MekSquadManager;
 import com.cosmicchew.terminalmod.radiation.ChunkRadiationSavedData;
+import com.cosmicchew.terminalmod.security.BodycamConsentSavedData;
 import com.mojang.serialization.Codec;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -41,6 +42,13 @@ public final class ModAttachments {
             "deployed_unit_tracker",
             () -> AttachmentType.builder(DeployedUnitTracker::new)
                     .serialize(DeployedUnitTracker.CODEC.fieldOf("tracker"))
+                    .build()
+    );
+
+    public static final Supplier<AttachmentType<BodycamConsentSavedData>> BODYCAM_CONSENT = ATTACHMENTS.register(
+            "bodycam_consent",
+            () -> AttachmentType.builder(BodycamConsentSavedData::new)
+                    .serialize(BodycamConsentSavedData.CODEC.fieldOf("consent"))
                     .build()
     );
 }

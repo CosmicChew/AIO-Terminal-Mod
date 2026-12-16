@@ -161,6 +161,12 @@ public class TerminalMod {
         NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, event -> {
             com.cosmicchew.terminalmod.item.BodycamServerManager.onServerStopping();
         });
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post.class, event -> {
+            if (event.getEntity() instanceof ServerPlayer victim && !victim.level().isClientSide()) {
+                com.cosmicchew.terminalmod.item.BodycamServerManager.recordPvpDamage(
+                        victim, event.getSource().getEntity());
+            }
+        });
         NeoForge.EVENT_BUS.addListener(com.cosmicchew.terminalmod.entity.DeployedUnitTracker::onEntityJoinLevel);
         NeoForge.EVENT_BUS.addListener(com.cosmicchew.terminalmod.entity.DeployedUnitTracker::onEntityLeaveLevel);
         NeoForge.EVENT_BUS.addListener(com.cosmicchew.terminalmod.entity.DeployedUnitTracker::onPlayerLoggedIn);

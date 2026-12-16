@@ -84,7 +84,12 @@ public class SquadLinkCardItem extends Item {
                         .withStyle(ChatFormatting.RED));
                 return InteractionResult.FAIL;
             }
-            if (!NetworkSecurityHelper.canLinkBodycamTarget(sp, target)) {
+            if (target instanceof ServerPlayer targetSp) {
+                var consent = BodycamServerManager.requestBodycamConsent(sp, targetSp);
+                if (consent != BodycamServerManager.ConsentRequestResult.ALREADY_AUTHORIZED) {
+                    return InteractionResult.SUCCESS;
+                }
+            } else if (!NetworkSecurityHelper.canLinkBodycamTarget(sp, target)) {
                 sp.sendOverlayMessage(Component.translatable("message.aioterminalmod.bodycam.link_denied")
                         .withStyle(ChatFormatting.RED));
                 return InteractionResult.FAIL;

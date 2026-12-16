@@ -18,6 +18,7 @@ import com.cosmicchew.terminalmod.item.MindChipType;
 import com.cosmicchew.terminalmod.item.RobotPowerCellItem;
 import com.cosmicchew.terminalmod.item.SuitChargeModule;
 import com.cosmicchew.terminalmod.menu.MekFollowerMenu;
+import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
 import com.cosmicchew.terminalmod.network.MekCalloutPayload;
 import com.cosmicchew.terminalmod.network.SonarPulseResultPayload;
 import net.minecraft.ChatFormatting;
@@ -617,6 +618,11 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        if (NetworkSecurityHelper.isEntityBindingOrCommandTool(held)
+                || (hand == InteractionHand.MAIN_HAND && NetworkSecurityHelper.isEntityBindingOrCommandTool(player.getOffhandItem()))) {
+            return InteractionResult.PASS;
+        }
         if (level().isClientSide()) return InteractionResult.SUCCESS;
         if (ownerUUID != null && !ownerUUID.equals(player.getUUID()) && !isAlliedEntity(player)) {
             player.sendOverlayMessage(Component.translatable("message.aioterminalmod.mek_follower.not_owner")
@@ -624,8 +630,10 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
             return InteractionResult.FAIL;
         }
 
-        if (player.isShiftKeyDown()) {
-            // Sneak-right-click picks up the Mek Follower into item form with all data preserved
+        if (player.isShiftKeyDown()
+                && !NetworkSecurityHelper.hasEntityBindingOrCommandTool(player)
+                && (held.isEmpty() || NetworkSecurityHelper.isWrench(held))) {
+            // Sneak-right-click with empty hand or Wrench picks up the Mek Follower into item form with all data preserved
             ItemStack dropped = createDroppedChassisItem();
             if (!player.getInventory().add(dropped)) {
                 player.drop(dropped, false);

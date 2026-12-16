@@ -1308,6 +1308,9 @@ public class AioConstructorRobotEntity extends PathfinderMob implements MenuProv
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         ItemStack held = player.getItemInHand(hand);
+        if (NetworkSecurityHelper.hasEntityBindingOrCommandTool(player)) {
+            return InteractionResult.PASS;
+        }
 
         if (held.getItem() instanceof com.cosmicchew.terminalmod.item.AioBlueprintScannerItem) {
             var bp = com.cosmicchew.terminalmod.item.AioBlueprintScannerItem.getBlueprint(held);
@@ -1339,7 +1342,9 @@ public class AioConstructorRobotEntity extends PathfinderMob implements MenuProv
             return InteractionResult.SUCCESS;
         }
 
-        if (player.isShiftKeyDown() && (held.isEmpty() || NetworkSecurityHelper.isWrench(held))) {
+        if (player.isShiftKeyDown()
+                && !NetworkSecurityHelper.hasEntityBindingOrCommandTool(player)
+                && (held.isEmpty() || NetworkSecurityHelper.isWrench(held))) {
             if (!level().isClientSide()) {
                 ItemStack drop = new ItemStack(ModItems.AIO_CONSTRUCTOR_ROBOT.get());
                 AioConstructorRobotItem.setRobotData(drop, saveToData());

@@ -5,6 +5,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -132,14 +133,19 @@ public class AccessCardItem extends Item {
             bind(stack, targetPlayer.getUUID(), targetPlayer.getName().getString());
             AccessRole role = getRole(stack);
 
-            if (!player.level().isClientSide()) {
-                player.sendOverlayMessage(
+            if (!player.level().isClientSide() && player instanceof ServerPlayer sp) {
+                sp.sendOverlayMessage(
                         Component.literal("Access Card bound to: ").withStyle(ChatFormatting.GREEN)
                                 .append(Component.literal(targetPlayer.getName().getString()).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
                                 .append(Component.literal(" [").withStyle(ChatFormatting.GRAY))
                                 .append(role.getFormattedComponent())
                                 .append(Component.literal("]").withStyle(ChatFormatting.GRAY))
                 );
+                if (targetPlayer instanceof ServerPlayer targetSp && !sp.getUUID().equals(targetSp.getUUID())
+                        && !com.cosmicchew.terminalmod.security.BodycamConsentSavedData.isAuthorized(
+                        sp.level().getServer(), targetSp.getUUID(), sp.getUUID())) {
+                    BodycamServerManager.requestBodycamConsent(sp, targetSp);
+                }
             }
             player.level().playSound(player, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8F, 1.5F);

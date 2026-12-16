@@ -211,10 +211,17 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
     private void updatePiPTextures(TacticalTableSyncPayload sync, float partialTick) {
         if (minecraft == null || minecraft.level == null || sync == null) return;
 
-        // Cache any remote server-sampled frames
+        // Cache any remote server-sampled frames; clear stale relay frames for inactive/unauthorized slots
         for (var f : sync.gridStreams()) {
             int s = Mth.clamp(f.slotIndex(), 0, 3);
-            if (f.remotePixels() != null && f.remotePixels().length > 0 && f.remoteW() > 0 && f.remoteH() > 0) {
+            if (!f.active()) {
+                cachedRemotePixels[s] = new int[0];
+                cachedRemoteW[s] = 0;
+                cachedRemoteH[s] = 0;
+                if (f.targetUuid() != null && !isZero(f.targetUuid())) {
+                    BodycamPipClientRenderer.clearCachedRelayFrame(f.targetUuid());
+                }
+            } else if (f.remotePixels() != null && f.remotePixels().length > 0 && f.remoteW() > 0 && f.remoteH() > 0) {
                 cachedRemotePixels[s] = f.remotePixels();
                 cachedRemoteW[s] = f.remoteW();
                 cachedRemoteH[s] = f.remoteH();

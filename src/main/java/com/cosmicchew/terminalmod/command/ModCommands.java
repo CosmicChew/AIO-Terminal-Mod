@@ -8,9 +8,11 @@ import com.cosmicchew.terminalmod.block.entity.TerminalBlockEntity;
 import com.cosmicchew.terminalmod.block.entity.UniversalCableBlockEntity;
 import com.cosmicchew.terminalmod.block.multiblock.FluidTankMultiblock;
 import com.cosmicchew.terminalmod.config.ServerConfig;
+import com.cosmicchew.terminalmod.item.BodycamServerManager;
 import com.cosmicchew.terminalmod.item.WirelessCardItem;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
@@ -18,6 +20,7 @@ import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
@@ -67,10 +70,66 @@ public class ModCommands {
 
     private static LiteralArgumentBuilder<CommandSourceStack> buildCommandTree(String rootName, CommandBuildContext buildContext) {
         return Commands.literal(rootName)
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                // bodycam (available to all players)
+                .then(Commands.literal("bodycam")
+                        .then(Commands.literal("request")
+                                .then(Commands.argument("target", EntityArgument.player())
+                                        .executes(ctx -> {
+                                            ServerPlayer viewer = ctx.getSource().getPlayerOrException();
+                                            ServerPlayer target = EntityArgument.getPlayer(ctx, "target");
+                                            if (viewer.getUUID().equals(target.getUUID())) {
+                                                ctx.getSource().sendFailure(Component.translatable("message.aioterminalmod.bodycam.cannot_request_self"));
+                                                return 0;
+                                            }
+                                            var res = BodycamServerManager.requestBodycamConsent(viewer, target);
+                                            if (res == BodycamServerManager.ConsentRequestResult.ALREADY_AUTHORIZED) {
+                                                ctx.getSource().sendSuccess(() -> Component.translatable(
+                                                        "message.aioterminalmod.bodycam.already_authorized",
+                                                        target.getDisplayName().getString()), false);
+                                                return 1;
+                                            }
+                                            return res == BodycamServerManager.ConsentRequestResult.REQUEST_SENT ? 1 : 0;
+                                        })))
+                        .then(Commands.literal("accept")
+                                .then(Commands.argument("viewer", StringArgumentType.word())
+                                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                                ctx.getSource().getServer().getPlayerNames(), builder))
+                                        .executes(ctx -> {
+                                            ServerPlayer target = ctx.getSource().getPlayerOrException();
+                                            String viewerName = StringArgumentType.getString(ctx, "viewer");
+                                            return BodycamServerManager.acceptBodycamConsent(target, viewerName) ? 1 : 0;
+                                        })))
+                        .then(Commands.literal("deny")
+                                .then(Commands.argument("viewer", StringArgumentType.word())
+                                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                                ctx.getSource().getServer().getPlayerNames(), builder))
+                                        .executes(ctx -> {
+                                            ServerPlayer target = ctx.getSource().getPlayerOrException();
+                                            String viewerName = StringArgumentType.getString(ctx, "viewer");
+                                            return BodycamServerManager.denyBodycamConsent(target, viewerName) ? 1 : 0;
+                                        })))
+                        .then(Commands.literal("revoke")
+                                .then(Commands.argument("viewer", StringArgumentType.word())
+                                        .suggests((ctx, builder) -> {
+                                            java.util.List<String> opts = new java.util.ArrayList<>();
+                                            opts.add("all");
+                                            java.util.Collections.addAll(opts, ctx.getSource().getServer().getPlayerNames());
+                                            return SharedSuggestionProvider.suggest(opts, builder);
+                                        })
+                                        .executes(ctx -> {
+                                            ServerPlayer target = ctx.getSource().getPlayerOrException();
+                                            String viewerOrAll = StringArgumentType.getString(ctx, "viewer");
+                                            int count = BodycamServerManager.revokeBodycamConsent(target, viewerOrAll);
+                                            if (count == 0) {
+                                                ctx.getSource().sendFailure(Component.translatable("message.aioterminalmod.bodycam.revoke_none"));
+                                                return 0;
+                                            }
+                                            return count;
+                                        }))))
 
                 // power
                 .then(Commands.literal("power")
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("fill")
                                 .executes(ctx -> executePowerFill(ctx.getSource(), null))
                                 .then(Commands.argument("pos", BlockPosArgument.blockPos())
@@ -87,6 +146,7 @@ public class ModCommands {
 
                 // tank
                 .then(Commands.literal("tank")
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("rebuild")
                                 .executes(ctx -> executeTankRebuild(ctx.getSource(), null))
                                 .then(Commands.argument("pos", BlockPosArgument.blockPos())
@@ -104,16 +164,19 @@ public class ModCommands {
 
                 // inspect
                 .then(Commands.literal("inspect")
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .executes(ctx -> executeInspect(ctx.getSource(), null))
                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                 .executes(ctx -> executeInspect(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "pos")))))
 
                 // config
                 .then(Commands.literal("config")
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .executes(ctx -> executeConfig(ctx.getSource())))
 
                 // filltank
                 .then(Commands.literal("filltank")
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.argument("fluid", IdentifierArgument.id())
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggestResource(BuiltInRegistries.FLUID.keySet(), builder))
                                 .executes(ctx -> executeFillTank(ctx.getSource(), IdentifierArgument.getId(ctx, "fluid")))));

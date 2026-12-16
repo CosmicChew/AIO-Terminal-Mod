@@ -9,6 +9,7 @@ import com.cosmicchew.terminalmod.item.AioSecurityDroneItem;
 import com.cosmicchew.terminalmod.item.RobotPowerCellItem;
 import com.cosmicchew.terminalmod.item.RobotPowerCellTier;
 import com.cosmicchew.terminalmod.item.SecurityDroneData;
+import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
 import com.cosmicchew.terminalmod.menu.SecurityDroneMenu;
 import com.cosmicchew.terminalmod.network.MekCalloutPayload;
 import com.cosmicchew.terminalmod.network.SonarPulseResultPayload;
@@ -1375,12 +1376,19 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        if (NetworkSecurityHelper.isEntityBindingOrCommandTool(held)
+                || (hand == InteractionHand.MAIN_HAND && NetworkSecurityHelper.isEntityBindingOrCommandTool(player.getOffhandItem()))) {
+            return InteractionResult.PASS;
+        }
         if (!level().isClientSide() && player instanceof ServerPlayer sp) {
             if (!canAccess(sp)) {
                 sp.sendOverlayMessage(Component.literal("Access Denied: Drone locked to owner/team.").withStyle(net.minecraft.ChatFormatting.RED));
                 return InteractionResult.FAIL;
             }
-            if (player.isShiftKeyDown() && player.getItemInHand(hand).isEmpty()) {
+            if (player.isShiftKeyDown()
+                    && !NetworkSecurityHelper.hasEntityBindingOrCommandTool(player)
+                    && (held.isEmpty() || NetworkSecurityHelper.isWrench(held))) {
                 ItemStack drop = new ItemStack(ModItems.AIO_SECURITY_DRONE.get());
                 AioSecurityDroneItem.setDroneData(drop, saveToData());
                 if (this.hasCustomName()) {

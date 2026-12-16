@@ -217,6 +217,24 @@ public final class NetworkSecurityHelper {
     }
 
     /**
+     * Returns true if the stack is a Squad Link Card, Biometric Access Card, or Command Tablet
+     * that must bind/interact with Drones or Mek Followers rather than picking them up.
+     */
+    public static boolean isEntityBindingOrCommandTool(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        var item = stack.getItem();
+        return item instanceof com.cosmicchew.terminalmod.item.SquadLinkCardItem
+                || item instanceof com.cosmicchew.terminalmod.item.AccessCardItem
+                || item instanceof com.cosmicchew.terminalmod.item.AioCommandTabletItem;
+    }
+
+    public static boolean hasEntityBindingOrCommandTool(Player player) {
+        if (player == null) return false;
+        return isEntityBindingOrCommandTool(player.getMainHandItem())
+                || isEntityBindingOrCommandTool(player.getOffhandItem());
+    }
+
+    /**
      * Strict entity-type whitelist for Squad Link Cards and Tactical Bodycam / Tactical Table feeds:
      * ONLY Players, AIO Mek Followers, and Scout/Security Drones are valid squad targets.
      */
@@ -253,19 +271,10 @@ public final class NetworkSecurityHelper {
         // Strict entity whitelist FIRST (even OPs/singleplayer cannot link/stream passive or hostile mobs)
         if (!isValidSquadLinkEntityType(target)) return false;
 
-        // Players: allow self by default; otherwise allow OP, same scoreboard team, FTB Team, or bound Biometric Access Card
+        // Players: self allowed for server-side validation; other players strictly require BodycamConsentSavedData authorization
         if (target instanceof net.minecraft.world.entity.player.Player targetPlayer) {
             if (viewer.getUUID().equals(targetPlayer.getUUID())) return true;
-            if (isOp(viewer)) return true;
-            if (viewer.isAlliedTo(targetPlayer)) return true;
-            if (hasBiometricAccessCardFor(viewer, targetPlayer.getUUID())) return true;
-            if (targetPlayer instanceof net.minecraft.server.level.ServerPlayer targetSp) {
-                java.util.UUID viewerTeam = com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat.getPlayerTeamId(viewer);
-                java.util.UUID targetTeam = com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat.getPlayerTeamId(targetSp);
-                return viewerTeam != null && targetTeam != null
-                        && com.cosmicchew.terminalmod.compat.ftb.FtbSecurityCompat.areTeamsAlliedOrSame(viewerTeam, targetTeam);
-            }
-            return false;
+            return BodycamConsentSavedData.isAuthorized(viewer.level().getServer(), targetPlayer.getUUID(), viewer.getUUID());
         }
 
         // AIO Mek Followers: owner, allied/same team, or OP

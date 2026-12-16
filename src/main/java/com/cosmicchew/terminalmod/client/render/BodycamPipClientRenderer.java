@@ -97,6 +97,14 @@ public final class BodycamPipClientRenderer {
         return targetUuid != null ? RELAY_FRAME_CACHE.get(targetUuid) : null;
     }
 
+    public static void clearCachedRelayFrame(@Nullable UUID targetUuid) {
+        if (targetUuid != null) {
+            RELAY_FRAME_CACHE.remove(targetUuid);
+            RELAY_FRAME_TIMESTAMPS.remove(targetUuid);
+            LAST_RELAY_FRAME_MS.remove(targetUuid);
+        }
+    }
+
     public static int getRelayFps(@Nullable UUID targetUuid) {
         if (targetUuid == null) return 0;
         long now = System.currentTimeMillis();
@@ -143,6 +151,12 @@ public final class BodycamPipClientRenderer {
                 || (mc != null && mc.player != null && payload.targetUuid() != null
                 && payload.targetUuid().equals(mc.player.getUUID())
                 && !ClientConfig.ALLOW_SELF_BODYCAM_PREVIEW.get())) {
+            if (lastRelayTargetUuid != null) {
+                clearCachedRelayFrame(lastRelayTargetUuid);
+            }
+            if (latestSync != null && latestSync.targetUuid() != null) {
+                clearCachedRelayFrame(latestSync.targetUuid());
+            }
             latestSync = (payload != null && !payload.active()) ? payload : null;
             releasePoolHandle();
             latestRenderResult = PipRenderEngine.RenderResult.EMPTY;
