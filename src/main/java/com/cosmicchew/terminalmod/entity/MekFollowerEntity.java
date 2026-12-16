@@ -126,6 +126,8 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
             SynchedEntityData.defineId(MekFollowerEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_PVP_GUARD =
             SynchedEntityData.defineId(MekFollowerEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_CHIP_COMPLETED =
+            SynchedEntityData.defineId(MekFollowerEntity.class, EntityDataSerializers.BOOLEAN);
 
     private final SimpleContainer inventory = new SimpleContainer(INVENTORY_SIZE) {
         @Override
@@ -278,6 +280,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         builder.define(DATA_COMMAND_MODE, 0);
         builder.define(DATA_MIND_CHIP_TYPE, -1);
         builder.define(DATA_PVP_GUARD, false);
+        builder.define(DATA_CHIP_COMPLETED, false);
     }
 
     // --- Accessors ---
@@ -336,6 +339,9 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
      * is installed in {@link #SLOT_MIND_CHIP}.
      */
     public boolean hasCompletedMindChip() {
+        if (level().isClientSide()) {
+            return entityData.get(DATA_CHIP_COMPLETED);
+        }
         ItemStack chip = inventory.getItem(SLOT_MIND_CHIP);
         if (chip.isEmpty() || !(chip.getItem() instanceof MindChipItem)) return false;
         return MindChipItem.getChipData(chip).knowledge() >= MindChipData.MAX_KNOWLEDGE;
@@ -499,6 +505,7 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         entityData.set(DATA_COMMAND_MODE, commandMode.getIndex());
         entityData.set(DATA_MIND_CHIP_TYPE, getInstalledChipOrdinal());
         entityData.set(DATA_PVP_GUARD, pvpGuard);
+        entityData.set(DATA_CHIP_COMPLETED, hasCompletedMindChip());
     }
 
     // --- Item Serialization & Pickup ---

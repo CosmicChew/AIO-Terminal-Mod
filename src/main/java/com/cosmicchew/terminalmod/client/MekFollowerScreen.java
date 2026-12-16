@@ -108,8 +108,8 @@ public class MekFollowerScreen extends AbstractContainerScreen<MekFollowerMenu> 
             pvpGuardBtn.setMessage(Component.literal(pvp ? "PvP: ON" : "PvP: OFF"));
         }
 
-        // FE Bar & Status
-        int bx = x + 8, by = y + 100, bw = 224, bh = 8;
+        // FE Bar, Status & Mind-Chip Scan Progress Readout
+        int bx = x + 8, by = y + 98, bw = 224, bh = 5;
         drawOutline(graphics, bx - 1, by - 1, bw + 2, bh + 2, 0xFF2A3548);
         graphics.fill(bx, by, bx + bw, by + bh, 0xFF0A0D12);
         float ratio = Mth.clamp((float) energy / (float) maxE, 0.0F, 1.0F);
@@ -121,7 +121,61 @@ public class MekFollowerScreen extends AbstractContainerScreen<MekFollowerMenu> 
         if (this.font.width(info) > bw) {
             info = this.font.plainSubstrByWidth(info, bw - 8) + "...";
         }
-        graphics.text(this.font, info, x + 8, y + 112, 0xFF93C5FD, false);
+        graphics.text(this.font, info, x + 8, y + 105, 0xFF93C5FD, false);
+
+        // Mind-Chip Scan Progress Readout & Mini Progress Bar (y + 115..124)
+        var chipStack = (MekFollowerEntity.SLOT_MIND_CHIP < this.menu.slots.size())
+                ? this.menu.slots.get(MekFollowerEntity.SLOT_MIND_CHIP).getItem()
+                : net.minecraft.world.item.ItemStack.EMPTY;
+        boolean hasChip = !chipStack.isEmpty() && chipStack.getItem() instanceof MindChipItem;
+        int scans = hasChip ? MindChipItem.getChipData(chipStack).knowledge() : 0;
+        int maxScans = MindChipData.MAX_KNOWLEDGE;
+        int scanPct = Mth.clamp(Math.round((scans * 100.0F) / maxScans), 0, 100);
+        boolean fullChip = hasChip && scans >= maxScans;
+
+        Component scanText;
+        int scanColor;
+        if (!hasChip) {
+            scanText = Component.translatable("gui.aioterminalmod.mek_follower.chip_none");
+            scanColor = 0xFFEF4444;
+        } else if (!fullChip) {
+            scanText = Component.translatable("gui.aioterminalmod.mek_follower.chip_scanning", scans, maxScans, scanPct);
+            scanColor = 0xFFF59E0B;
+        } else {
+            scanText = Component.translatable("gui.aioterminalmod.mek_follower.chip_online", scans, maxScans);
+            scanColor = 0xFF2ECC71;
+        }
+        String scanStr = scanText.getString();
+        int barW = 58;
+        int maxScanTextW = bw - barW - 6;
+        if (this.font.width(scanStr) > maxScanTextW) {
+            scanStr = this.font.plainSubstrByWidth(scanStr, Math.max(16, maxScanTextW - 8)) + "...";
+        }
+        graphics.text(this.font, scanStr, x + 8, y + 115, scanColor, false);
+
+        int barX = x + 8 + bw - barW;
+        int barY = y + 117;
+        drawOutline(graphics, barX - 1, barY - 1, barW + 2, 7, 0xFF2A3548);
+        graphics.fill(barX, barY, barX + barW, barY + 5, 0xFF0A0D12);
+        int barFill = Math.round(barW * (scanPct / 100.0F));
+        if (barFill > 0) {
+            graphics.fill(barX, barY, barX + barFill, barY + 5, scanColor);
+        }
+
+        if (mouseX >= x + 8 && mouseX < x + 8 + bw && mouseY >= y + 114 && mouseY < y + 125) {
+            graphics.setComponentTooltipForNextFrame(
+                    this.font,
+                    java.util.List.of(
+                            Component.translatable("tooltip.aioterminalmod.mek_follower.chip_progress", scans, maxScans, scanPct)
+                                    .withStyle(fullChip ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.GOLD),
+                            Component.translatable(fullChip
+                                            ? "tooltip.aioterminalmod.mek_follower.chip_unlocked"
+                                            : "tooltip.aioterminalmod.mek_follower.chip_locked")
+                                    .withStyle(fullChip ? net.minecraft.ChatFormatting.AQUA : net.minecraft.ChatFormatting.GRAY)
+                    ),
+                    mouseX, mouseY
+            );
+        }
 
         // Slot Frames
         for (int i = 0; i < this.menu.slots.size(); i++) {

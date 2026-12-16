@@ -3,38 +3,56 @@ package com.cosmicchew.terminalmod.client.render;
 import com.cosmicchew.terminalmod.TerminalMod;
 import com.cosmicchew.terminalmod.entity.AioSecurityDroneEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 
 /**
  * Client-only 3D renderer ({@code Dist.CLIENT}) for {@link AioSecurityDroneEntity}.
- * Renders the armored titanium Security & Repair Scout Drone with gold antenna fin,
- * 4 animated quad-rotors, dynamic status visor (Cyan Patrol / Red Combat / Amber Repair),
- * and underside repair claw directly via {@code textures/entity/aio_security_drone.png}.
+ * Selects between {@link SecurityDroneModel}, {@link RepairDroneModel}, and {@link ScoutDroneModel}
+ * based on the drone's active mode/role, with dedicated {@code textures/entity/*.png} + {@code RenderTypes.eyes} emissives.
  */
 public class AioSecurityDroneRenderer extends EntityRenderer<AioSecurityDroneEntity, AioSecurityDroneRenderer.DroneRenderState> {
-    private static final Identifier TEXTURE =
+    private static final Identifier SECURITY_TEX =
             Identifier.fromNamespaceAndPath(TerminalMod.MODID, "textures/entity/aio_security_drone.png");
+    private static final Identifier SECURITY_EMI =
+            Identifier.fromNamespaceAndPath(TerminalMod.MODID, "textures/entity/aio_security_drone_emissive.png");
+    private static final Identifier REPAIR_TEX =
+            Identifier.fromNamespaceAndPath(TerminalMod.MODID, "textures/entity/aio_repair_drone.png");
+    private static final Identifier REPAIR_EMI =
+            Identifier.fromNamespaceAndPath(TerminalMod.MODID, "textures/entity/aio_repair_drone_emissive.png");
+    private static final Identifier SCOUT_TEX =
+            Identifier.fromNamespaceAndPath(TerminalMod.MODID, "textures/entity/aio_scout_drone.png");
+    private static final Identifier SCOUT_EMI =
+            Identifier.fromNamespaceAndPath(TerminalMod.MODID, "textures/entity/aio_scout_drone_emissive.png");
+
+    private final SecurityDroneModel securityModel;
+    private final RepairDroneModel repairModel;
+    private final ScoutDroneModel scoutModel;
 
     public static class DroneRenderState extends EntityRenderState {
         public float yRot = 0.0F;
         public float xRot = 0.0F;
         public int status = 0;
+        public int mode = 0;
+        public int patrolMode = 0;
     }
 
     public AioSecurityDroneRenderer(EntityRendererProvider.Context context) {
         super(context);
         this.shadowRadius = 0.30F;
+        this.securityModel = new SecurityDroneModel(context.bakeLayer(SecurityDroneModel.LAYER_LOCATION));
+        this.repairModel = new RepairDroneModel(context.bakeLayer(RepairDroneModel.LAYER_LOCATION));
+        this.scoutModel = new ScoutDroneModel(context.bakeLayer(ScoutDroneModel.LAYER_LOCATION));
     }
 
     @Override
@@ -53,59 +71,63 @@ public class AioSecurityDroneRenderer extends EntityRenderer<AioSecurityDroneEnt
         state.yRot = entity.getViewYRot(partialTick);
         state.xRot = entity.getViewXRot(partialTick);
         state.status = entity.getStatus();
+        state.mode = entity.getMode();
+        state.patrolMode = entity.getCustomPatrolMode();
     }
 
     @Override
     public void submit(DroneRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
-        float age = state.ageInTicks;
-        float bob = Mth.sin(age * 0.16F) * 0.05F;
-        float rotorSpin = (age * 36.0F) % 360.0F;
-        int light = state.lightCoords;
-        int full = LightCoordsUtil.FULL_BRIGHT;
+        EntityModel<DroneRenderState> activeModel;
+        Identifier tex;
+        Identifier emi;
+        if (state.mode == AioSecurityDroneEntity.MODE_REPAIR_ONLY
+                || (state.mode == AioSecurityDroneEntity.MODE_SENTRY_AND_REPAIR && state.status == AioSecurityDroneEntity.STATUS_REPAIRING)) {
+            activeModel = this.repairModel;
+            tex = REPAIR_TEX;
+            emi = REPAIR_EMI;
+        } else if (state.mode == AioSecurityDroneEntity.MODE_SENTRY_AND_REPAIR
+                && state.patrolMode != AioSecurityDroneEntity.PATROL_ROUTE_NONE
+                && state.status != AioSecurityDroneEntity.STATUS_COMBAT) {
+            activeModel = this.scoutModel;
+            tex = SCOUT_TEX;
+            emi = SCOUT_EMI;
+        } else {
+            activeModel = this.securityModel;
+            tex = SECURITY_TEX;
+            emi = SECURITY_EMI;
+        }
 
         int visorColor = switch (state.status) {
             case AioSecurityDroneEntity.STATUS_COMBAT -> ARGB.color(255, 239, 68, 68);
-            case AioSecurityDroneEntity.STATUS_REPAIRING -> ARGB.color(255, 245, 158, 11);
-            case AioSecurityDroneEntity.STATUS_LOW_BATTERY, AioSecurityDroneEntity.STATUS_DEPLETED -> ARGB.color(255, 160, 75, 45);
-            default -> ARGB.color(255, 0, 229, 255);
+            case AioSecurityDroneEntity.STATUS_REPAIRING -> ARGB.color(255, 46, 204, 113);
+            case AioSecurityDroneEntity.STATUS_LOW_BATTERY, AioSecurityDroneEntity.STATUS_DEPLETED -> ARGB.color(255, 245, 158, 11);
+            default -> 0xFFFFFFFF;
         };
 
         poseStack.pushPose();
-        poseStack.translate(0.0F, 0.32F + bob, 0.0F);
-        poseStack.mulPose(Axis.YP.rotationDegrees(-state.yRot));
-        poseStack.mulPose(Axis.XP.rotationDegrees(Mth.clamp(state.xRot * 0.35F, -20.0F, 20.0F)));
+        poseStack.scale(-1.0F, -1.0F, 1.0F);
+        poseStack.translate(0.0F, -1.45F, 0.0F);
 
-        // Armored Titanium Chassis, Antenna Fin, Rotor Struts & Repair Claw
-        collector.submitCustomGeometry(poseStack, RenderTypes.entityCutout(TEXTURE), (pose, vc) -> {
-            EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, 0.0F, 0.0F, 0.44F, 0.24F, 0.48F, 0xFFFFFFFF, light);
-            // Gold top telemetry antenna fin
-            EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, 0.18F, -0.06F, 0.06F, 0.14F, 0.14F, ARGB.color(255, 245, 185, 45), light);
-            // 4 Rotor boom struts
-            EntityMeshHelper.emitCenteredBox(pose, vc, -0.24F, 0.08F, -0.20F, 0.16F, 0.05F, 0.14F, ARGB.color(255, 95, 110, 130), light);
-            EntityMeshHelper.emitCenteredBox(pose, vc, 0.24F, 0.08F, -0.20F, 0.16F, 0.05F, 0.14F, ARGB.color(255, 95, 110, 130), light);
-            EntityMeshHelper.emitCenteredBox(pose, vc, -0.24F, 0.08F, 0.20F, 0.16F, 0.05F, 0.14F, ARGB.color(255, 95, 110, 130), light);
-            EntityMeshHelper.emitCenteredBox(pose, vc, 0.24F, 0.08F, 0.20F, 0.16F, 0.05F, 0.14F, ARGB.color(255, 95, 110, 130), light);
-            // Underside repair/stun emitter assembly
-            EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, -0.16F, 0.04F, 0.14F, 0.10F, 0.16F, ARGB.color(255, 115, 130, 150), light);
-        });
-
-        // Emissive Optical Status Visor & Arc Emitter Lens
-        collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(TEXTURE), (pose, vc) -> {
-            EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, 0.02F, 0.25F, 0.30F, 0.11F, 0.06F, visorColor, full);
-            EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, -0.21F, 0.08F, 0.07F, 0.05F, 0.07F, visorColor, full);
-        });
-
-        // 4 Animated Quad-Rotor Thrusters
-        for (float[] rPos : new float[][]{{-0.30F, -0.26F}, {0.30F, -0.26F}, {-0.30F, 0.26F}, {0.30F, 0.26F}}) {
-            poseStack.pushPose();
-            poseStack.translate(rPos[0], 0.14F, rPos[1]);
-            poseStack.mulPose(Axis.YP.rotationDegrees(rotorSpin));
-            collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(TEXTURE), (pose, vc) -> {
-                EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, 0.0F, 0.0F, 0.24F, 0.03F, 0.05F, ARGB.color(235, 56, 189, 248), full);
-                EntityMeshHelper.emitCenteredBox(pose, vc, 0.0F, 0.0F, 0.0F, 0.05F, 0.03F, 0.24F, ARGB.color(235, 56, 189, 248), full);
-            });
-            poseStack.popPose();
-        }
+        collector.submitModel(
+                activeModel,
+                state,
+                poseStack,
+                RenderTypes.entityCutout(tex),
+                state.lightCoords,
+                OverlayTexture.NO_OVERLAY,
+                0xFFFFFFFF,
+                null
+        );
+        collector.submitModel(
+                activeModel,
+                state,
+                poseStack,
+                RenderTypes.eyes(emi),
+                LightCoordsUtil.FULL_BRIGHT,
+                OverlayTexture.NO_OVERLAY,
+                visorColor,
+                null
+        );
 
         poseStack.popPose();
         super.submit(state, poseStack, collector, camera);

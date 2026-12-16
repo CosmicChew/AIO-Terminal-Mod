@@ -145,6 +145,20 @@ public class ClientModEvents {
     }
 
     @SubscribeEvent
+    public static void registerLayerDefinitions(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(com.cosmicchew.terminalmod.client.render.MekFollowerModel.LAYER_LOCATION,
+                com.cosmicchew.terminalmod.client.render.MekFollowerModel::createBodyLayer);
+        event.registerLayerDefinition(com.cosmicchew.terminalmod.client.render.SecurityDroneModel.LAYER_LOCATION,
+                com.cosmicchew.terminalmod.client.render.SecurityDroneModel::createBodyLayer);
+        event.registerLayerDefinition(com.cosmicchew.terminalmod.client.render.RepairDroneModel.LAYER_LOCATION,
+                com.cosmicchew.terminalmod.client.render.RepairDroneModel::createBodyLayer);
+        event.registerLayerDefinition(com.cosmicchew.terminalmod.client.render.ScoutDroneModel.LAYER_LOCATION,
+                com.cosmicchew.terminalmod.client.render.ScoutDroneModel::createBodyLayer);
+        event.registerLayerDefinition(com.cosmicchew.terminalmod.client.render.ConstructorRobotModel.LAYER_LOCATION,
+                com.cosmicchew.terminalmod.client.render.ConstructorRobotModel::createBodyLayer);
+    }
+
+    @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ModBlockEntities.FLUID_TANK_BLOCK_ENTITY.get(), FluidTankRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.FLUID_GENERATOR_BLOCK_ENTITY.get(), FluidGeneratorRenderer::new);
