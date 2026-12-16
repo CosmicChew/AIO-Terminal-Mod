@@ -1,17 +1,23 @@
 modLoader="javafml"
 loaderVersion="[1,)"
 license="MIT"
+issueTrackerURL="https://github.com/CosmicChew/AIO-Terminal-Mod/issues"
 
 [[mods]]
 modId="aioterminalmod"
 version="${version}"
 displayName="AIO Terminal"
+displayURL="https://www.curseforge.com/minecraft/mc-mods/aio-terminal-tech-demo"
 iconFile="aioterminalmod_icon.png"
 iconBlur=false
 bannerFile="aioterminalmod_banner.png"
 bannerBlur=true
 authors="CosmicChew"
-description="A powerful NeoForge mod introducing a handheld storage terminal, 3x3 integrated crafting grid, tiered infinite item & fluid disk drives with NBT preservation, scrollable interface, and real-time metadata sanity synchronization."
+description='''
+AIO Terminal is an all-in-one Minecraft 26.1.2 NeoForge tech mod featuring digital item, fluid, and energy storage, real-world metallurgy and chemical processing, multiblock Nuclear Reactors and Steam Turbines, autonomous Constructor Robots, Mind-Chip programmable Mek Followers, and PiP surveillance cameras with Tactical Tables.
+
+Free, non-monetized playable tech demo built with AI-assisted code and 2D/3D voxel assets.
+'''
 
 [[dependencies.aioterminalmod]]
 modId="neoforge"
