@@ -109,6 +109,8 @@ public class ClientModEvents {
                 com.cosmicchew.terminalmod.client.render.BodycamPipClientRenderer::onRelayFrameReceived;
         com.cosmicchew.terminalmod.network.TacticalTableSyncPayload.clientHandler =
                 AioTacticalTableScreen::onSyncReceived;
+        com.cosmicchew.terminalmod.network.SecurityDroneFirePayload.clientHandler =
+                com.cosmicchew.terminalmod.client.render.AioSecurityDroneRenderer::onDroneFire;
         com.cosmicchew.terminalmod.item.StructureBlueprintItem.clientHandler =
                 new com.cosmicchew.terminalmod.item.StructureBlueprintItem.ClientPreviewHandler() {
                     @Override

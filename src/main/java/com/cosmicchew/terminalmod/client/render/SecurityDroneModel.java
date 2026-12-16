@@ -24,6 +24,8 @@ public class SecurityDroneModel extends EntityModel<AioSecurityDroneRenderer.Dro
     private final ModelPart leftRotor;
     private final ModelPart rightRotor;
     private final ModelPart turret;
+    private final ModelPart leftBarrel;
+    private final ModelPart rightBarrel;
 
     public SecurityDroneModel(ModelPart root) {
         super(root);
@@ -31,6 +33,8 @@ public class SecurityDroneModel extends EntityModel<AioSecurityDroneRenderer.Dro
         this.leftRotor = this.root.getChild("left_rotor");
         this.rightRotor = this.root.getChild("right_rotor");
         this.turret = this.root.getChild("turret");
+        this.leftBarrel = this.turret.getChild("left_barrel");
+        this.rightBarrel = this.turret.getChild("right_barrel");
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -65,12 +69,18 @@ public class SecurityDroneModel extends EntityModel<AioSecurityDroneRenderer.Dro
                 PartPose.offset(-6.8F, -2.2F, 0.0F));
 
         // Underslung articulated dual-barrel plasma turret
-        chassis.addOrReplaceChild("turret",
+        PartDefinition turret = chassis.addOrReplaceChild("turret",
                 CubeListBuilder.create()
-                        .texOffs(0, 20).addBox(-2.0F, 0.0F, -2.0F, 4.0F, 2.4F, 4.0F)
-                        .texOffs(8, 48).addBox(-1.6F, 0.8F, -5.2F, 1.0F, 1.0F, 3.6F)
-                        .texOffs(8, 48).addBox(0.6F, 0.8F, -5.2F, 1.0F, 1.0F, 3.6F),
+                        .texOffs(0, 20).addBox(-2.0F, 0.0F, -2.0F, 4.0F, 2.4F, 4.0F),
                 PartPose.offset(0.0F, 2.0F, -1.0F));
+        turret.addOrReplaceChild("left_barrel",
+                CubeListBuilder.create()
+                        .texOffs(8, 48).addBox(-1.6F, 0.8F, -5.2F, 1.0F, 1.0F, 3.6F),
+                PartPose.ZERO);
+        turret.addOrReplaceChild("right_barrel",
+                CubeListBuilder.create()
+                        .texOffs(8, 48).addBox(0.6F, 0.8F, -5.2F, 1.0F, 1.0F, 3.6F),
+                PartPose.ZERO);
 
         return LayerDefinition.create(mesh, 64, 64);
     }
@@ -90,8 +100,12 @@ public class SecurityDroneModel extends EntityModel<AioSecurityDroneRenderer.Dro
         this.rightRotor.yRot = -spin;
 
         this.turret.xRot = Mth.clamp(state.xRot * 0.5F, -25.0F, 35.0F) * Mth.DEG_TO_RAD;
-        this.turret.z = state.status == AioSecurityDroneEntity.STATUS_COMBAT
-                ? -1.0F + Math.abs(Mth.sin(age * 0.75F)) * 0.9F
-                : -1.0F;
+        this.turret.z = -1.0F;
+
+        float recoil = (state.recoilTicks >= 0.0F && state.recoilTicks < 5.0F)
+                ? (1.0F - (state.recoilTicks / 5.0F)) * 1.35F
+                : 0.0F;
+        this.leftBarrel.z = (state.fireSide == 0 || state.fireSide == 2) ? recoil : 0.0F;
+        this.rightBarrel.z = (state.fireSide == 1 || state.fireSide == 2) ? recoil : 0.0F;
     }
 }

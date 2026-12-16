@@ -12,7 +12,9 @@ import com.cosmicchew.terminalmod.item.SecurityDroneData;
 import com.cosmicchew.terminalmod.security.NetworkSecurityHelper;
 import com.cosmicchew.terminalmod.menu.SecurityDroneMenu;
 import com.cosmicchew.terminalmod.network.MekCalloutPayload;
+import com.cosmicchew.terminalmod.network.SecurityDroneFirePayload;
 import com.cosmicchew.terminalmod.network.SonarPulseResultPayload;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponents;
@@ -156,6 +158,12 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
             SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_STRICT_OVERWRITE =
             SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Long> DATA_LAST_FIRE_TICK =
+            SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Integer> DATA_FIRE_BARREL_SIDE =
+            SynchedEntityData.defineId(AioSecurityDroneEntity.class, EntityDataSerializers.INT);
+
+    private int fireShotCounter = 0;
 
     private record RepairTarget(BlockPos pos, BlockState state) {
         static final com.mojang.serialization.Codec<RepairTarget> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.create(inst -> inst.group(
@@ -298,7 +306,12 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         builder.define(DATA_SHOW_ZONE_WIREFRAME, false);
         builder.define(DATA_SHOW_GHOST_PREVIEW, true);
         builder.define(DATA_STRICT_OVERWRITE, false);
+        builder.define(DATA_LAST_FIRE_TICK, -100L);
+        builder.define(DATA_FIRE_BARREL_SIDE, 0);
     }
+
+    public long getLastFireTick() { return entityData.get(DATA_LAST_FIRE_TICK); }
+    public int getFireBarrelSide() { return entityData.get(DATA_FIRE_BARREL_SIDE); }
 
     public SimpleContainer getPowerCellContainer() { return powerCellContainer; }
     public ContainerData getMenuData() { return menuData; }
@@ -1318,17 +1331,32 @@ public class AioSecurityDroneEntity extends PathfinderMob implements MenuProvide
         setCellEnergy(Math.max(0, energy - ARC_SHOT_COST));
         target.hurtServer(level, level.damageSources().magic(), 8.0F);
         target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 1));
-        Vec3 start = position().add(0, 0.35, 0);
-        Vec3 end = target.position().add(0, target.getBbHeight() * 0.5, 0);
-        for (int i = 0; i <= 8; i++) {
-            double t = i / 8.0;
-            level.sendParticles(ARC_CYAN,
-                    start.x + (end.x - start.x) * t,
-                    start.y + (end.y - start.y) * t,
-                    start.z + (end.z - start.z) * t,
-                    1, 0.04, 0.04, 0.04, 0.01);
-        }
-        level.playSound(null, blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.NEUTRAL, 0.45F, 1.7F);
+
+        fireShotCounter++;
+        // Alternate left cyan (0) and right crimson (1), with twin synchronized burst (2) every 4th shot
+        int fireMode = (fireShotCounter % 4 == 0) ? 2 : (fireShotCounter & 1);
+
+        Vec3 targetPos = target.position().add(0.0, target.getBbHeight() * 0.5, 0.0);
+        Vec3 droneCenter = position().add(0.0, 0.32, 0.0);
+        Vec3 toTarget = targetPos.subtract(droneCenter);
+        Vec3 forward = toTarget.lengthSqr() > 1.0E-4
+                ? toTarget.normalize()
+                : Vec3.directionFromRotation(getXRot(), getYRot());
+        Vec3 right = forward.cross(new Vec3(0.0, 1.0, 0.0));
+        right = right.lengthSqr() > 1.0E-4 ? right.normalize() : new Vec3(1.0, 0.0, 0.0);
+
+        Vec3 muzzleBase = droneCenter.add(forward.scale(0.38));
+        Vec3 leftMuzzle = muzzleBase.subtract(right.scale(0.08));
+        Vec3 rightMuzzle = muzzleBase.add(right.scale(0.08));
+
+        entityData.set(DATA_LAST_FIRE_TICK, (long) this.tickCount);
+        entityData.set(DATA_FIRE_BARREL_SIDE, fireMode);
+
+        PacketDistributor.sendToPlayersTrackingEntity(
+                this,
+                new SecurityDroneFirePayload(getId(), leftMuzzle, rightMuzzle, targetPos, fireMode));
+
+        level.playSound(null, blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.NEUTRAL, 0.35F, 1.85F);
     }
 
     private boolean extractBlockFromTerminal(ServerLevel level, net.minecraft.world.item.Item item) {
