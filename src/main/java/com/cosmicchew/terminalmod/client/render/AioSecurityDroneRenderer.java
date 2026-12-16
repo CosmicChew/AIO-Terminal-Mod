@@ -116,6 +116,8 @@ public class AioSecurityDroneRenderer extends EntityRenderer<AioSecurityDroneEnt
                 state.lightCoords,
                 OverlayTexture.NO_OVERLAY,
                 0xFFFFFFFF,
+                null,
+                0,
                 null
         );
         collector.submitModel(
@@ -126,6 +128,8 @@ public class AioSecurityDroneRenderer extends EntityRenderer<AioSecurityDroneEnt
                 LightCoordsUtil.FULL_BRIGHT,
                 OverlayTexture.NO_OVERLAY,
                 visorColor,
+                null,
+                0,
                 null
         );
 

@@ -9,6 +9,8 @@ import com.cosmicchew.terminalmod.block.entity.UniversalCableBlockEntity;
 import com.cosmicchew.terminalmod.block.multiblock.FluidTankMultiblock;
 import com.cosmicchew.terminalmod.config.ServerConfig;
 import com.cosmicchew.terminalmod.item.BodycamServerManager;
+import com.cosmicchew.terminalmod.item.MindChipData;
+import com.cosmicchew.terminalmod.item.MindChipItem;
 import com.cosmicchew.terminalmod.item.WirelessCardItem;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -127,6 +129,24 @@ public class ModCommands {
                                             return count;
                                         }))))
 
+                // mindchip (OP level 2)
+                .then(Commands.literal("mindchip")
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .then(Commands.literal("max")
+                                .executes(ctx -> executeMindChipSet(ctx.getSource(), MindChipData.MAX_KNOWLEDGE, true)))
+                        .then(Commands.literal("fill")
+                                .executes(ctx -> executeMindChipSet(ctx.getSource(), MindChipData.MAX_KNOWLEDGE, true)))
+                        .then(Commands.literal("complete")
+                                .executes(ctx -> executeMindChipSet(ctx.getSource(), MindChipData.MAX_KNOWLEDGE, true)))
+                        .then(Commands.literal("set")
+                                .then(Commands.argument("count", IntegerArgumentType.integer(0, MindChipData.MAX_KNOWLEDGE))
+                                        .executes(ctx -> executeMindChipSet(ctx.getSource(),
+                                                IntegerArgumentType.getInteger(ctx, "count"), false))))
+                        .then(Commands.literal("reset")
+                                .executes(ctx -> executeMindChipSet(ctx.getSource(), 0, false)))
+                        .then(Commands.literal("inspect")
+                                .executes(ctx -> executeMindChipInspect(ctx.getSource()))))
+
                 // power
                 .then(Commands.literal("power")
                         .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
@@ -191,6 +211,63 @@ public class ModCommands {
             }
         }
         throw new SimpleCommandExceptionType(Component.literal("§c[TerminalMod] No target block within 10 blocks. Look at a block or specify coordinates [x y z].")).create();
+    }
+
+    private static final SimpleCommandExceptionType ERR_NO_MIND_CHIP =
+            new SimpleCommandExceptionType(Component.translatable("command.aioterminalmod.mindchip.no_chip"));
+
+    private static ItemStack findHeldMindChip(ServerPlayer player) {
+        ItemStack main = player.getMainHandItem();
+        if (!main.isEmpty() && main.getItem() instanceof MindChipItem) {
+            return main;
+        }
+        ItemStack off = player.getOffhandItem();
+        if (!off.isEmpty() && off.getItem() instanceof MindChipItem) {
+            return off;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    private static int executeMindChipSet(CommandSourceStack source, int count, boolean maxedMessage) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        ItemStack chip = findHeldMindChip(player);
+        if (chip.isEmpty()) {
+            throw ERR_NO_MIND_CHIP.create();
+        }
+        int clamped = Math.max(0, Math.min(MindChipData.MAX_KNOWLEDGE, count));
+        MindChipData updated = MindChipItem.getChipData(chip).withKnowledge(clamped);
+        MindChipItem.setChipData(chip, updated);
+        player.getInventory().setChanged();
+        player.containerMenu.broadcastChanges();
+
+        int pct = Math.round((clamped * 100.0F) / MindChipData.MAX_KNOWLEDGE);
+        if (maxedMessage) {
+            source.sendSuccess(() -> Component.translatable(
+                    "command.aioterminalmod.mindchip.maxed", clamped, MindChipData.MAX_KNOWLEDGE), true);
+        } else if (clamped == 0) {
+            source.sendSuccess(() -> Component.translatable(
+                    "command.aioterminalmod.mindchip.reset", MindChipData.MAX_KNOWLEDGE), true);
+        } else {
+            source.sendSuccess(() -> Component.translatable(
+                    "command.aioterminalmod.mindchip.set", clamped, MindChipData.MAX_KNOWLEDGE, pct), true);
+        }
+        return 1;
+    }
+
+    private static int executeMindChipInspect(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        ItemStack chip = findHeldMindChip(player);
+        if (chip.isEmpty()) {
+            throw ERR_NO_MIND_CHIP.create();
+        }
+        MindChipData data = MindChipItem.getChipData(chip);
+        int scans = data.knowledge();
+        int pct = Math.round((scans * 100.0F) / MindChipData.MAX_KNOWLEDGE);
+        boolean ready = scans >= MindChipData.MAX_KNOWLEDGE;
+        source.sendSuccess(() -> Component.translatable(
+                ready ? "command.aioterminalmod.mindchip.inspect_ready" : "command.aioterminalmod.mindchip.inspect_incomplete",
+                scans, MindChipData.MAX_KNOWLEDGE, pct), false);
+        return 1;
     }
 
     private static int executePowerFill(CommandSourceStack source, @Nullable BlockPos specifiedPos) throws CommandSyntaxException {

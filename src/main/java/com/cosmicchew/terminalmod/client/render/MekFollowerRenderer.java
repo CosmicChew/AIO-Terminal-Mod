@@ -121,6 +121,8 @@ public class MekFollowerRenderer extends HumanoidMobRenderer<MekFollowerEntity, 
                     LightCoordsUtil.FULL_BRIGHT,
                     OverlayTexture.NO_OVERLAY,
                     accent,
+                    null,
+                    0,
                     null
             );
         }

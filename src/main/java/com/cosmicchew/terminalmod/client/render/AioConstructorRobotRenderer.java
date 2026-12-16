@@ -71,6 +71,8 @@ public class AioConstructorRobotRenderer extends EntityRenderer<AioConstructorRo
                 state.lightCoords,
                 OverlayTexture.NO_OVERLAY,
                 0xFFFFFFFF,
+                null,
+                0,
                 null
         );
         collector.submitModel(
@@ -81,6 +83,8 @@ public class AioConstructorRobotRenderer extends EntityRenderer<AioConstructorRo
                 LightCoordsUtil.FULL_BRIGHT,
                 OverlayTexture.NO_OVERLAY,
                 visorTint,
+                null,
+                0,
                 null
         );
 
