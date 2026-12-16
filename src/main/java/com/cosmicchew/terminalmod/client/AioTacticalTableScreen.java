@@ -266,8 +266,6 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
         try {
             if (activeTab == TAB_GRID) {
                 int allowed = Math.min(ClientConfig.getBodycamMaxGridStreams(), sync.maxGridStreams());
-                int tileW = 96;
-                int tileH = 54;
                 for (int i = 0; i < 4; i++) {
                     boolean validTile = i < allowed && i < sync.gridStreams().size() && sync.gridStreams().get(i).active();
                     if (!validTile) {
@@ -279,14 +277,21 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
                         continue;
                     }
                     var f = sync.gridStreams().get(i);
+                    boolean liveCam = f.sameDimension() && minecraft.level != null
+                            && f.entityId() >= 0 && minecraft.level.getEntity(f.entityId()) != null;
+                    int tileW = liveCam
+                            ? Math.min(320, Math.max(160, ClientConfig.getLiveCamWidth() / 2))
+                            : ClientConfig.getRelayCaptureWidth();
+                    int tileH = liveCam
+                            ? Math.min(180, Math.max(90, ClientConfig.getLiveCamHeight() / 2))
+                            : ClientConfig.getRelayCaptureHeight();
                     if (gridHandles[i] == null) {
                         gridHandles[i] = PipStreamPool.acquire("tactical_grid_" + i, tileW, tileH);
                     } else {
                         gridHandles[i] = PipStreamPool.ensureResolution(gridHandles[i], tileW, tileH);
                     }
                     if (gridHandles[i] != null) {
-                        boolean liveCam = f.sameDimension() && minecraft.level != null
-                                && f.entityId() >= 0 && minecraft.level.getEntity(f.entityId()) != null;
+                        gridHandles[i].setLinearFiltering(liveCam && ClientConfig.isLiveCamSmoothFiltering());
                         var relay = !liveCam ? BodycamPipClientRenderer.getCachedRelayFrame(f.targetUuid()) : null;
                         int rw = relay != null ? relay.width() : cachedRemoteW[i];
                         int rh = relay != null ? relay.height() : cachedRemoteH[i];
@@ -306,16 +311,18 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
             } else if (activeTab == TAB_FOCUS) {
                 var foc = findFocusedFrame(sync);
                 if (foc != null && foc.active()) {
-                    ClientConfig.PipResolution res = ClientConfig.getBodycamPipResolution();
+                    boolean liveCam = foc.sameDimension() && minecraft.level != null
+                            && foc.entityId() >= 0 && minecraft.level.getEntity(foc.entityId()) != null;
+                    int focW = liveCam ? ClientConfig.getLiveCamWidth() : ClientConfig.getRelayCaptureWidth();
+                    int focH = liveCam ? ClientConfig.getLiveCamHeight() : ClientConfig.getRelayCaptureHeight();
                     if (focusHandle == null) {
-                        focusHandle = PipStreamPool.acquire("tactical_focus", res.getWidth(), res.getHeight());
+                        focusHandle = PipStreamPool.acquire("tactical_focus", focW, focH);
                     } else {
-                        focusHandle = PipStreamPool.ensureResolution(focusHandle, res.getWidth(), res.getHeight());
+                        focusHandle = PipStreamPool.ensureResolution(focusHandle, focW, focH);
                     }
                     if (focusHandle != null) {
+                        focusHandle.setLinearFiltering(liveCam && ClientConfig.isLiveCamSmoothFiltering());
                         int s = Mth.clamp(foc.slotIndex(), 0, 3);
-                        boolean liveCam = foc.sameDimension() && minecraft.level != null
-                                && foc.entityId() >= 0 && minecraft.level.getEntity(foc.entityId()) != null;
                         var relay = !liveCam ? BodycamPipClientRenderer.getCachedRelayFrame(foc.targetUuid()) : null;
                         int rw = relay != null ? relay.width() : cachedRemoteW[s];
                         int rh = relay != null ? relay.height() : cachedRemoteH[s];
@@ -549,7 +556,8 @@ public class AioTacticalTableScreen extends AbstractContainerScreen<AioTacticalT
             g.fill(vx + 2, vy + 2, vx + vw - 2, vy + 13, 0xB0080E16);
             String titleStr = isBodycam
                     ? (liveCam
-                            ? ("LIVE CAM | " + PipRenderEngine.truncateToWidth(minecraft, foc.targetName(), 96))
+                            ? ("LIVE CAM | " + PipRenderEngine.truncateToWidth(minecraft, foc.targetName(), 68)
+                                    + " [" + focusHandle.getWidth() + "x" + focusHandle.getHeight() + "]")
                             : net.minecraft.client.resources.language.I18n.get(
                                     "hud.aioterminalmod.bodycam.signal_relay_fps",
                                     PipRenderEngine.truncateToWidth(minecraft, foc.targetName(), 68),

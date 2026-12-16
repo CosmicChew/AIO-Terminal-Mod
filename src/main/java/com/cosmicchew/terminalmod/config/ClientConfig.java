@@ -45,6 +45,11 @@ public class ClientConfig {
 
     // [bodycam]
     public static final ModConfigSpec.BooleanValue ALLOW_SELF_BODYCAM_PREVIEW;
+    private static final ModConfigSpec.IntValue LIVE_CAM_WIDTH;
+    private static final ModConfigSpec.IntValue LIVE_CAM_HEIGHT;
+    private static final ModConfigSpec.BooleanValue LIVE_CAM_SMOOTH_FILTERING;
+    private static final ModConfigSpec.IntValue RELAY_CAPTURE_WIDTH;
+    private static final ModConfigSpec.IntValue RELAY_CAPTURE_HEIGHT;
 
     // [bodycam_pip]
     private static final ModConfigSpec.EnumValue<PipResolution> BODYCAM_PIP_RESOLUTION;
@@ -99,6 +104,21 @@ public class ClientConfig {
         ALLOW_SELF_BODYCAM_PREVIEW = builder
                 .comment("Optional solo-testing toggle: allow viewing your own camera in the personal bodycam HUD pane (default false)")
                 .define("allowSelfBodycamPreview", false);
+        LIVE_CAM_WIDTH = builder
+                .comment("Offscreen render width in pixels for local HD LIVE CAM mode (default 640, range 256-1280)")
+                .defineInRange("liveCamWidth", 640, 256, 1280);
+        LIVE_CAM_HEIGHT = builder
+                .comment("Offscreen render height in pixels for local HD LIVE CAM mode (default 360, range 144-720)")
+                .defineInRange("liveCamHeight", 360, 144, 720);
+        LIVE_CAM_SMOOTH_FILTERING = builder
+                .comment("Enable linear texture filtering (GL_LINEAR) when scaling the HD LIVE CAM framebuffer into the HUD viewport")
+                .define("liveCamSmoothFiltering", true);
+        RELAY_CAPTURE_WIDTH = builder
+                .comment("Outgoing capture width in pixels for cross-dimension/long-range SIGNAL RELAY frames (default 256, range 128-426)")
+                .defineInRange("relayCaptureWidth", 256, 128, 426);
+        RELAY_CAPTURE_HEIGHT = builder
+                .comment("Outgoing capture height in pixels for cross-dimension/long-range SIGNAL RELAY frames (default 144, range 72-240)")
+                .defineInRange("relayCaptureHeight", 144, 72, 240);
         builder.pop();
 
         builder.comment("AIO Mek Suit Helmet Tactical Bodycam offscreen PiP HUD preferences").push("bodycam_pip");
@@ -194,6 +214,41 @@ public class ClientConfig {
             if (SPEC.isLoaded()) return ALLOW_SELF_BODYCAM_PREVIEW.get();
         } catch (Exception ignored) {}
         return false;
+    }
+
+    public static int getLiveCamWidth() {
+        try {
+            if (SPEC.isLoaded()) return Math.max(256, Math.min(1280, LIVE_CAM_WIDTH.get()));
+        } catch (Exception ignored) {}
+        return 640;
+    }
+
+    public static int getLiveCamHeight() {
+        try {
+            if (SPEC.isLoaded()) return Math.max(144, Math.min(720, LIVE_CAM_HEIGHT.get()));
+        } catch (Exception ignored) {}
+        return 360;
+    }
+
+    public static boolean isLiveCamSmoothFiltering() {
+        try {
+            if (SPEC.isLoaded()) return LIVE_CAM_SMOOTH_FILTERING.get();
+        } catch (Exception ignored) {}
+        return true;
+    }
+
+    public static int getRelayCaptureWidth() {
+        try {
+            if (SPEC.isLoaded()) return Math.max(128, Math.min(426, RELAY_CAPTURE_WIDTH.get()));
+        } catch (Exception ignored) {}
+        return 256;
+    }
+
+    public static int getRelayCaptureHeight() {
+        try {
+            if (SPEC.isLoaded()) return Math.max(72, Math.min(240, RELAY_CAPTURE_HEIGHT.get()));
+        } catch (Exception ignored) {}
+        return 144;
     }
 
     public static PipResolution getBodycamPipResolution() {

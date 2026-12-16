@@ -309,9 +309,10 @@ public final class BodycamPipClientRenderer {
             return;
         }
 
-        ClientConfig.PipResolution res = ClientConfig.getBodycamPipResolution();
-        int texW = res.getWidth();
-        int texH = res.getHeight();
+        boolean liveCamMode = sync.sameDimension() && mc.level != null
+                && sync.targetEntityId() >= 0 && mc.level.getEntity(sync.targetEntityId()) != null;
+        int texW = liveCamMode ? ClientConfig.getLiveCamWidth() : ClientConfig.getRelayCaptureWidth();
+        int texH = liveCamMode ? ClientConfig.getLiveCamHeight() : ClientConfig.getRelayCaptureHeight();
 
         if (streamHandle == null) {
             streamHandle = PipStreamPool.acquire(POOL_KEY, texW, texH);
@@ -319,6 +320,7 @@ public final class BodycamPipClientRenderer {
             streamHandle = PipStreamPool.ensureResolution(streamHandle, texW, texH);
         }
         if (streamHandle == null) return;
+        streamHandle.setLinearFiltering(liveCamMode && ClientConfig.isLiveCamSmoothFiltering());
 
         int fpsCap = Math.max(5, ClientConfig.getBodycamPipFps());
         long frameIntervalMs = Math.max(33L, 1000L / fpsCap);
@@ -388,8 +390,10 @@ public final class BodycamPipClientRenderer {
         lastRelayCaptureMs = nowMs;
 
         double scale = Mth.clamp(ClientConfig.getRelayResolutionScale(), 0.5, 1.0);
-        int capW = Math.max(64, Math.min(384, (int) Math.round(relayBaseW * scale)));
-        int capH = Math.max(36, Math.min(216, (int) Math.round(relayBaseH * scale)));
+        int baseW = ClientConfig.getRelayCaptureWidth();
+        int baseH = ClientConfig.getRelayCaptureHeight();
+        int capW = Math.max(96, Math.min(426, (int) Math.round(baseW * scale)));
+        int capH = Math.max(54, Math.min(240, (int) Math.round(baseH * scale)));
 
         if (relayCaptureHandle == null) {
             relayCaptureHandle = PipStreamPool.acquire("relay_capture", capW, capH);

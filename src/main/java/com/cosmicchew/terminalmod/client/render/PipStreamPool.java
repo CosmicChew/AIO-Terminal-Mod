@@ -2,6 +2,8 @@ package com.cosmicchew.terminalmod.client.render;
 
 import com.cosmicchew.terminalmod.TerminalMod;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
@@ -18,6 +20,28 @@ import java.util.Map;
  * isolated {@link NativeImage} buffers registered on {@code TextureManager}.
  */
 public final class PipStreamPool {
+    public static final int MAX_STREAM_WIDTH = 1280;
+    public static final int MAX_STREAM_HEIGHT = 720;
+
+    private static final class FilteredDynamicTexture extends DynamicTexture {
+        private boolean linearFiltering = false;
+
+        private FilteredDynamicTexture(String label, int width, int height) {
+            super(label, width, height, true);
+        }
+
+        private void setLinearFiltering(boolean linear) {
+            if (this.linearFiltering == linear && this.sampler != null) return;
+            this.linearFiltering = linear;
+            try {
+                var cache = RenderSystem.getSamplerCache();
+                if (cache != null) {
+                    this.sampler = cache.getClampToEdge(linear ? FilterMode.LINEAR : FilterMode.NEAREST);
+                }
+            } catch (Exception ignored) {}
+        }
+    }
+
     public static final class StreamHandle {
         private final String key;
         private final Identifier textureId;
@@ -64,6 +88,12 @@ public final class PipStreamPool {
             return refCount;
         }
 
+        public void setLinearFiltering(boolean linear) {
+            if (texture instanceof FilteredDynamicTexture filtered) {
+                filtered.setLinearFiltering(linear);
+            }
+        }
+
         public void upload() {
             if (texture != null) {
                 texture.upload();
@@ -80,8 +110,8 @@ public final class PipStreamPool {
      * Automatically recreates and re-registers the texture if the configured resolution changed.
      */
     public static synchronized StreamHandle acquire(String key, int width, int height) {
-        int safeW = Math.max(16, Math.min(width, 384));
-        int safeH = Math.max(16, Math.min(height, 216));
+        int safeW = Math.max(16, Math.min(width, MAX_STREAM_WIDTH));
+        int safeH = Math.max(16, Math.min(height, MAX_STREAM_HEIGHT));
         String normKey = key.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_\\-]", "_");
 
         StreamHandle existing = POOL.get(normKey);
@@ -113,8 +143,8 @@ public final class PipStreamPool {
      */
     public static synchronized StreamHandle ensureResolution(StreamHandle handle, int width, int height) {
         if (handle == null) return null;
-        int safeW = Math.max(16, Math.min(width, 384));
-        int safeH = Math.max(16, Math.min(height, 216));
+        int safeW = Math.max(16, Math.min(width, MAX_STREAM_WIDTH));
+        int safeH = Math.max(16, Math.min(height, MAX_STREAM_HEIGHT));
         if (handle.width == safeW && handle.height == safeH && handle.texture != null) {
             return handle;
         }
@@ -150,7 +180,7 @@ public final class PipStreamPool {
     }
 
     private static DynamicTexture createAndRegister(String key, Identifier texId, int w, int h) {
-        DynamicTexture tex = new DynamicTexture("aioterminalmod_pip_" + key, w, h, true);
+        FilteredDynamicTexture tex = new FilteredDynamicTexture("aioterminalmod_pip_" + key, w, h);
         NativeImage img = tex.getPixels();
         if (img != null) {
             for (int y = 0; y < h; y++) {

@@ -67,8 +67,8 @@ public final class BodycamServerManager {
     private static final int RELAY_CACHE_TICKS = 20;
     public static final int REMOTE_FRAME_W = 24;
     public static final int REMOTE_FRAME_H = 14;
-    public static final int DEFAULT_RELAY_CAPTURE_W = 160;
-    public static final int DEFAULT_RELAY_CAPTURE_H = 90;
+    public static final int DEFAULT_RELAY_CAPTURE_W = 256;
+    public static final int DEFAULT_RELAY_CAPTURE_H = 144;
     private static final long MOTION_ALERT_BANNER_TICKS = 100L; // 5s active banner
 
     /** Wired on Dist.CLIENT for optional singleplayer solo-testing self-preview. */
@@ -1252,7 +1252,7 @@ public final class BodycamServerManager {
         byte[] bytes = payload.imageBytes();
         int maxBytes = Math.min(BodycamRelayFramePayload.MAX_RELAY_BYTES, ServerConfig.getRelayMaxPacketBytes());
         if (bytes == null || bytes.length == 0 || bytes.length > maxBytes) return;
-        if (payload.width() <= 0 || payload.width() > 384 || payload.height() <= 0 || payload.height() > 216) return;
+        if (payload.width() <= 0 || payload.width() > 426 || payload.height() <= 0 || payload.height() > 240) return;
 
         MinecraftServer server = sender.level().getServer();
         if (server == null) return;
