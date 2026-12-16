@@ -66,7 +66,7 @@ Or on Windows:
 
 
 3. Built release artifact:
-   - Output JAR: `build/libs/AIOTerminalMod-1.1.0.jar`
+   - Output JAR: `build/libs/AIOTerminalMod-1.1.1.jar`
 
 ---
 
@@ -74,4 +74,4 @@ Or on Windows:
 
 Detailed release notes and version history are documented in [CHANGELOG.md](CHANGELOG.md). Technical build metadata and checksums can be found in [BUILD_HISTORY.md](BUILD_HISTORY.md).
 
-Output JAR: `build/libs/terminalmod-1.1.0.jar`
+Output JAR: `build/libs/terminalmod-1.1.1.jar`
