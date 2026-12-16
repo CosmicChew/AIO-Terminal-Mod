@@ -45,8 +45,10 @@ public class ClientConfig {
 
     // [bodycam]
     public static final ModConfigSpec.BooleanValue ALLOW_SELF_BODYCAM_PREVIEW;
-    private static final ModConfigSpec.IntValue LIVE_CAM_WIDTH;
-    private static final ModConfigSpec.IntValue LIVE_CAM_HEIGHT;
+    private static final ModConfigSpec.IntValue LIVE_CAM_RENDER_WIDTH;
+    private static final ModConfigSpec.IntValue LIVE_CAM_RENDER_HEIGHT;
+    private static final ModConfigSpec.IntValue LIVE_CAM_RANGE;
+    private static final ModConfigSpec.IntValue LIVE_CAM_FPS_CAP;
     private static final ModConfigSpec.BooleanValue LIVE_CAM_SMOOTH_FILTERING;
     private static final ModConfigSpec.IntValue RELAY_CAPTURE_WIDTH;
     private static final ModConfigSpec.IntValue RELAY_CAPTURE_HEIGHT;
@@ -104,14 +106,20 @@ public class ClientConfig {
         ALLOW_SELF_BODYCAM_PREVIEW = builder
                 .comment("Optional solo-testing toggle: allow viewing your own camera in the personal bodycam HUD pane (default false)")
                 .define("allowSelfBodycamPreview", false);
-        LIVE_CAM_WIDTH = builder
-                .comment("Offscreen render width in pixels for local HD LIVE CAM mode (default 640, range 256-1280)")
-                .defineInRange("liveCamWidth", 640, 256, 1280);
-        LIVE_CAM_HEIGHT = builder
-                .comment("Offscreen render height in pixels for local HD LIVE CAM mode (default 360, range 144-720)")
-                .defineInRange("liveCamHeight", 360, 144, 720);
+        LIVE_CAM_RENDER_WIDTH = builder
+                .comment("Internal sampling width in pixels for local textured LIVE CAM mode (default 240, range 160-480)")
+                .defineInRange("liveCamRenderWidth", 240, 160, 480);
+        LIVE_CAM_RENDER_HEIGHT = builder
+                .comment("Internal sampling height in pixels for local textured LIVE CAM mode (default 135, range 90-270)")
+                .defineInRange("liveCamRenderHeight", 135, 90, 270);
+        LIVE_CAM_RANGE = builder
+                .comment("Maximum block raycast distance for local LIVE CAM mode (default 40, range 24-64)")
+                .defineInRange("liveCamRange", 40, 24, 64);
+        LIVE_CAM_FPS_CAP = builder
+                .comment("Frame rate cap in FPS for local LIVE CAM rendering (default 24, range 10-60)")
+                .defineInRange("liveCamFpsCap", 24, 10, 60);
         LIVE_CAM_SMOOTH_FILTERING = builder
-                .comment("Enable linear texture filtering (GL_LINEAR) when scaling the HD LIVE CAM framebuffer into the HUD viewport")
+                .comment("Enable linear texture filtering (GL_LINEAR) when scaling the LIVE CAM buffer into the 200x112 HUD viewport")
                 .define("liveCamSmoothFiltering", true);
         RELAY_CAPTURE_WIDTH = builder
                 .comment("Outgoing capture width in pixels for cross-dimension/long-range SIGNAL RELAY frames (default 256, range 128-426)")
@@ -216,18 +224,32 @@ public class ClientConfig {
         return false;
     }
 
-    public static int getLiveCamWidth() {
+    public static int getLiveCamRenderWidth() {
         try {
-            if (SPEC.isLoaded()) return Math.max(256, Math.min(1280, LIVE_CAM_WIDTH.get()));
+            if (SPEC.isLoaded()) return Math.max(160, Math.min(480, LIVE_CAM_RENDER_WIDTH.get()));
         } catch (Exception ignored) {}
-        return 640;
+        return 240;
     }
 
-    public static int getLiveCamHeight() {
+    public static int getLiveCamRenderHeight() {
         try {
-            if (SPEC.isLoaded()) return Math.max(144, Math.min(720, LIVE_CAM_HEIGHT.get()));
+            if (SPEC.isLoaded()) return Math.max(90, Math.min(270, LIVE_CAM_RENDER_HEIGHT.get()));
         } catch (Exception ignored) {}
-        return 360;
+        return 135;
+    }
+
+    public static int getLiveCamRange() {
+        try {
+            if (SPEC.isLoaded()) return Math.max(24, Math.min(64, LIVE_CAM_RANGE.get()));
+        } catch (Exception ignored) {}
+        return 40;
+    }
+
+    public static int getLiveCamFpsCap() {
+        try {
+            if (SPEC.isLoaded()) return Math.max(10, Math.min(60, LIVE_CAM_FPS_CAP.get()));
+        } catch (Exception ignored) {}
+        return 24;
     }
 
     public static boolean isLiveCamSmoothFiltering() {

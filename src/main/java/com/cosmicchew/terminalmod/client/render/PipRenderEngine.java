@@ -10,8 +10,15 @@ import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
@@ -94,12 +101,30 @@ public final class PipRenderEngine {
             int[] remotePixels
     ) {}
 
+    private record CachedSprite(int[] argb, int width, int frameHeight) {
+        int sample(float u, float v) {
+            if (width <= 0 || frameHeight <= 0 || argb.length == 0) return 0;
+            int tx = Mth.clamp((int) (u * width), 0, width - 1);
+            int ty = Mth.clamp((int) (v * frameHeight), 0, frameHeight - 1);
+            return argb[ty * width + tx];
+        }
+    }
+
+    private record CachedFace(@Nullable CachedSprite sprite, int tintIndex, boolean translucent) {
+        static final CachedFace MISSING = new CachedFace(null, -1, false);
+    }
+
     private static final Map<String, Float> SMOOTH_NEAR_PLANES = new ConcurrentHashMap<>();
+    private static final Map<Identifier, CachedSprite> SPRITE_CACHE = new ConcurrentHashMap<>();
+    private static final Map<BlockState, CachedFace[]> FACE_CACHE = new ConcurrentHashMap<>();
+    private static final CachedSprite MISSING_SPRITE = new CachedSprite(new int[0], 0, 0);
 
     private PipRenderEngine() {}
 
     public static void clearState() {
         SMOOTH_NEAR_PLANES.clear();
+        SPRITE_CACHE.clear();
+        FACE_CACHE.clear();
     }
 
     public static RenderResult renderFeed(
@@ -221,7 +246,8 @@ public final class PipRenderEngine {
         SMOOTH_NEAR_PLANES.put(spec.poolKey(), smoothNear);
 
         Vec3 camOrigin = baseEye.add(forward.scale(smoothNear));
-        double maxDist = zoom >= 4 ? 64.0 : (zoom >= 2 ? 48.0 : 34.0);
+        double baseRange = ClientConfig.getLiveCamRange();
+        double maxDist = zoom >= 4 ? baseRange * 1.6 : (zoom >= 2 ? baseRange * 1.25 : baseRange);
         double tanHalfFov = Math.tan(Math.toRadians(36.0 / zoom));
         double aspect = (double) w / (double) h;
 
@@ -239,8 +265,10 @@ public final class PipRenderEngine {
             hitCandidates.add(new EntityHitCandidate(e, bb, hostile, squad));
         }
 
+        Minecraft mc = Minecraft.getInstance();
         float skyDayFactor = computeDayLightFactor(level);
         BlockPos.MutableBlockPos mPos = new BlockPos.MutableBlockPos();
+        BlockPos.MutableBlockPos lightPos = new BlockPos.MutableBlockPos();
 
         for (int py = 0; py < h; py++) {
             double ny = (1.0 - 2.0 * (py + 0.5) / h) * tanHalfFov;
@@ -250,8 +278,8 @@ public final class PipRenderEngine {
                 Vec3 dir = forward.add(right.scale(nx)).add(up.scale(ny)).normalize();
 
                 int argb = traceClientRay(
-                        level, camOrigin, dir, maxDist,
-                        selfExcludedBox, hitCandidates, mPos, vision, skyDayFactor
+                        mc, level, camOrigin, dir, maxDist,
+                        selfExcludedBox, hitCandidates, mPos, lightPos, vision, skyDayFactor
                 );
                 if (scanDim) argb = darkenScanline(argb);
                 img.setPixel(px, py, argb);
@@ -560,7 +588,106 @@ public final class PipRenderEngine {
         return maxProbe;
     }
 
+    private static CachedFace getFaceTexture(Minecraft mc, BlockState state, Direction face) {
+        CachedFace[] faces = FACE_CACHE.get(state);
+        if (faces == null) {
+            faces = new CachedFace[6];
+            FACE_CACHE.put(state, faces);
+        }
+        int idx = face.ordinal();
+        if (faces[idx] != null) {
+            return faces[idx];
+        }
+        CachedFace resolved = resolveFaceTexture(mc, state, face);
+        faces[idx] = resolved;
+        return resolved;
+    }
+
+    private static CachedFace resolveFaceTexture(Minecraft mc, BlockState state, Direction face) {
+        if (mc == null || mc.getModelManager() == null) return CachedFace.MISSING;
+        try {
+            var modelSet = mc.getModelManager().getBlockStateModelSet();
+            BlockStateModel model = modelSet.get(state);
+            List<BlockStateModelPart> parts = new ArrayList<>(2);
+            model.collectParts(RandomSource.create(42L), parts);
+
+            BakedQuad chosen = null;
+            for (BlockStateModelPart part : parts) {
+                List<BakedQuad> quads = part.getQuads(face);
+                if (!quads.isEmpty()) {
+                    chosen = quads.get(0);
+                    break;
+                }
+            }
+            if (chosen == null) {
+                for (BlockStateModelPart part : parts) {
+                    List<BakedQuad> quads = part.getQuads(null);
+                    if (!quads.isEmpty()) {
+                        chosen = quads.get(0);
+                        break;
+                    }
+                }
+            }
+
+            Identifier spriteId;
+            int tintIndex = -1;
+            boolean translucent = false;
+            if (chosen != null) {
+                var mat = chosen.materialInfo();
+                spriteId = mat.sprite().contents().name();
+                tintIndex = mat.tintIndex();
+                translucent = mat.layer() == ChunkSectionLayer.TRANSLUCENT;
+            } else {
+                var particle = modelSet.getParticleMaterial(state);
+                spriteId = particle.sprite().contents().name();
+            }
+
+            CachedSprite sprite = loadSprite(mc, spriteId);
+            if (sprite == MISSING_SPRITE) {
+                return CachedFace.MISSING;
+            }
+            return new CachedFace(sprite, tintIndex, translucent);
+        } catch (Exception e) {
+            return CachedFace.MISSING;
+        }
+    }
+
+    private static CachedSprite loadSprite(Minecraft mc, Identifier spriteId) {
+        if (spriteId == null) return MISSING_SPRITE;
+        CachedSprite cached = SPRITE_CACHE.get(spriteId);
+        if (cached != null) return cached;
+
+        Identifier pngLoc = Identifier.fromNamespaceAndPath(
+                spriteId.getNamespace(),
+                "textures/" + spriteId.getPath() + ".png"
+        );
+        try {
+            var resOpt = mc.getResourceManager().getResource(pngLoc);
+            if (resOpt.isPresent()) {
+                try (var is = resOpt.get().open(); NativeImage img = NativeImage.read(is)) {
+                    int w = img.getWidth();
+                    int h = img.getHeight();
+                    if (w > 0 && h > 0) {
+                        int frameH = (h > w && h % w == 0) ? w : h;
+                        int[] pixels = new int[w * frameH];
+                        for (int y = 0; y < frameH; y++) {
+                            for (int x = 0; x < w; x++) {
+                                pixels[y * w + x] = img.getPixel(x, y);
+                            }
+                        }
+                        CachedSprite loaded = new CachedSprite(pixels, w, frameH);
+                        SPRITE_CACHE.put(spriteId, loaded);
+                        return loaded;
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        SPRITE_CACHE.put(spriteId, MISSING_SPRITE);
+        return MISSING_SPRITE;
+    }
+
     private static int traceClientRay(
+            Minecraft mc,
             ClientLevel level,
             Vec3 origin,
             Vec3 dir,
@@ -568,20 +695,25 @@ public final class PipRenderEngine {
             AABB selfExcludedBox,
             List<EntityHitCandidate> entities,
             BlockPos.MutableBlockPos mPos,
+            BlockPos.MutableBlockPos lightPos,
             BodycamVisionMode vision,
             float skyDayFactor
     ) {
         double hitDist = maxDist;
         EntityHitCandidate hitEntity = null;
+        double entityHitY = 0.5;
         Vec3 rayEnd = origin.add(dir.scale(maxDist));
 
         for (EntityHitCandidate cand : entities) {
             var clip = cand.box.clip(origin, rayEnd);
             if (clip.isPresent()) {
-                double d = clip.get().distanceTo(origin);
+                Vec3 hitPos = clip.get();
+                double d = hitPos.distanceTo(origin);
                 if (d > 0.25 && d < hitDist) {
                     hitDist = d;
                     hitEntity = cand;
+                    double hSpan = Math.max(0.1, cand.box.maxY - cand.box.minY);
+                    entityHitY = Mth.clamp((hitPos.y - cand.box.minY) / hSpan, 0.0, 1.0);
                 }
             }
         }
@@ -605,9 +737,13 @@ public final class PipRenderEngine {
 
         double t = 0.0;
         int hitFaceAxis = 1;
-        boolean passedWater = false;
+        float transR = 0.0F;
+        float transG = 0.0F;
+        float transB = 0.0F;
+        float transA = 0.0F;
+        int translucentHits = 0;
 
-        for (int iter = 0; iter < 96 && t < hitDist; iter++) {
+        for (int iter = 0; iter < 112 && t < hitDist; iter++) {
             if (tMaxX < tMaxY) {
                 if (tMaxX < tMaxZ) {
                     bx += stepX;
@@ -647,38 +783,131 @@ public final class PipRenderEngine {
             BlockState st = level.getBlockState(mPos);
             if (st.isAir()) continue;
 
-            if (st.getFluidState().is(Fluids.WATER) || st.getFluidState().is(Fluids.FLOWING_WATER)) {
-                passedWater = true;
+            boolean isWater = st.getFluidState().is(Fluids.WATER) || st.getFluidState().is(Fluids.FLOWING_WATER);
+            Direction hitFace = switch (hitFaceAxis) {
+                case 1 -> (stepY < 0 ? Direction.UP : Direction.DOWN);
+                case 0 -> (stepX < 0 ? Direction.EAST : Direction.WEST);
+                default -> (stepZ < 0 ? Direction.SOUTH : Direction.NORTH);
+            };
+
+            float faceShade = switch (hitFace) {
+                case UP -> 1.00F;
+                case NORTH, SOUTH -> 0.85F;
+                case EAST, WEST -> 0.75F;
+                case DOWN -> 0.60F;
+            };
+
+            int lx = bx + hitFace.getStepX();
+            int ly = Mth.clamp(by + hitFace.getStepY(), level.getMinY(), level.getMaxY() - 1);
+            int lz = bz + hitFace.getStepZ();
+            lightPos.set(lx, ly, lz);
+            int light = Math.max(level.getBrightness(LightLayer.BLOCK, lightPos), level.getBrightness(LightLayer.SKY, lightPos));
+            float lightShade = (0.30F + 0.70F * (light / 15.0F)) * faceShade;
+            float fog = (float) Mth.clamp(t / maxDist, 0.0, 1.0);
+            boolean hotBlock = st.is(Blocks.LAVA) || st.is(Blocks.FIRE) || st.is(Blocks.MAGMA_BLOCK) || st.is(Blocks.TORCH) || st.is(Blocks.GLOWSTONE);
+
+            if (isWater) {
+                if (translucentHits < 2) {
+                    int waterTint = resolveBlockTint(mc, level, st, mPos, 0, 0x3F76E4);
+                    int wr = (waterTint >> 16) & 0xFF;
+                    int wg = (waterTint >> 8) & 0xFF;
+                    int wb = waterTint & 0xFF;
+                    float a = 0.38F * (1.0F - transA);
+                    transR += wr * lightShade * a;
+                    transG += wg * lightShade * a;
+                    transB += wb * lightShade * a;
+                    transA = Math.min(0.85F, transA + a);
+                    translucentHits++;
+                }
                 continue;
             }
 
-            boolean hotBlock = st.is(Blocks.LAVA) || st.is(Blocks.FIRE) || st.is(Blocks.MAGMA_BLOCK) || st.is(Blocks.TORCH) || st.is(Blocks.GLOWSTONE);
-            MapColor mc = st.getMapColor(level, mPos);
-            int rgb = mc != null ? mc.col : 0x5E6B78;
-            if (rgb == 0 && !st.is(Blocks.OBSIDIAN) && !st.is(Blocks.COAL_BLOCK)) {
-                rgb = 0x3D4C5C;
+            int baseRgb;
+            int texAlpha = 255;
+            CachedFace faceTex = getFaceTexture(mc, st, hitFace);
+            boolean isTranslucent = faceTex.translucent;
+
+            if (faceTex.sprite != null) {
+                float fx = Mth.clamp((float) (wx - bx), 0.0F, 0.9999F);
+                float fy = Mth.clamp((float) (wy - by), 0.0F, 0.9999F);
+                float fz = Mth.clamp((float) (wz - bz), 0.0F, 0.9999F);
+                float u;
+                float v;
+                switch (hitFace) {
+                    case UP, DOWN -> { u = fx; v = fz; }
+                    case NORTH, SOUTH -> { u = fx; v = 1.0F - fy; }
+                    default -> { u = fz; v = 1.0F - fy; }
+                }
+                int texel = faceTex.sprite.sample(u, v);
+                texAlpha = (texel >>> 24) & 0xFF;
+                if (texAlpha < 16) {
+                    continue;
+                }
+                int r = (texel >> 16) & 0xFF;
+                int g = (texel >> 8) & 0xFF;
+                int b = texel & 0xFF;
+                if (faceTex.tintIndex >= 0 && mc != null) {
+                    int tint = resolveBlockTint(mc, level, st, mPos, faceTex.tintIndex, -1);
+                    if (tint != -1) {
+                        r = (r * ((tint >> 16) & 0xFF)) / 255;
+                        g = (g * ((tint >> 8) & 0xFF)) / 255;
+                        b = (b * (tint & 0xFF)) / 255;
+                    }
+                }
+                baseRgb = (r << 16) | (g << 8) | b;
+            } else {
+                MapColor mapCol = st.getMapColor(level, mPos);
+                baseRgb = mapCol != null ? mapCol.col : 0x5E6B78;
+                if (baseRgb == 0 && !st.is(Blocks.OBSIDIAN) && !st.is(Blocks.COAL_BLOCK)) {
+                    baseRgb = 0x3D4C5C;
+                }
             }
 
-            float faceShade = switch (hitFaceAxis) {
-                case 1 -> (stepY < 0 ? 1.00F : 0.62F);
-                case 0 -> 0.80F;
-                default -> 0.88F;
-            };
-            int light = Math.max(level.getBrightness(LightLayer.BLOCK, mPos), level.getBrightness(LightLayer.SKY, mPos));
-            float lightShade = (0.30F + 0.70F * (light / 15.0F)) * faceShade;
-            float fog = (float) Mth.clamp(t / maxDist, 0.0, 1.0);
-            int pxCol = shadeBlockPixel(rgb, lightShade, fog, hotBlock, vision);
-            return passedWater ? blendWaterTint(pxCol, vision) : pxCol;
+            int pxCol = shadeBlockPixel(baseRgb, lightShade, fog, hotBlock, vision);
+            if ((isTranslucent || texAlpha < 245) && translucentHits < 3) {
+                float a = (texAlpha / 255.0F) * (1.0F - transA);
+                transR += ((pxCol >> 16) & 0xFF) * a;
+                transG += ((pxCol >> 8) & 0xFF) * a;
+                transB += (pxCol & 0xFF) * a;
+                transA = Math.min(0.92F, transA + a);
+                translucentHits++;
+                continue;
+            }
+
+            return compositeTranslucent(pxCol, transR, transG, transB, transA);
         }
 
         if (hitEntity != null) {
             float fog = (float) Mth.clamp(hitDist / maxDist, 0.0, 1.0);
-            int entityCol = shadeEntityPixel(hitEntity.hostile, hitEntity.squad, fog, vision);
-            return passedWater ? blendWaterTint(entityCol, vision) : entityCol;
+            int entityCol = shadeEntityPixel(hitEntity.hostile, hitEntity.squad, fog, entityHitY, vision);
+            return compositeTranslucent(entityCol, transR, transG, transB, transA);
         }
 
         int skyCol = sampleClientSky(dir.y, level, vision, skyDayFactor);
-        return passedWater ? blendWaterTint(skyCol, vision) : skyCol;
+        return compositeTranslucent(skyCol, transR, transG, transB, transA);
+    }
+
+    private static int resolveBlockTint(
+            @Nullable Minecraft mc,
+            ClientLevel level,
+            BlockState st,
+            BlockPos pos,
+            int tintIndex,
+            int fallback
+    ) {
+        if (mc == null || mc.getBlockColors() == null) return fallback;
+        var src = mc.getBlockColors().getTintSource(st, tintIndex);
+        if (src == null) return fallback;
+        return src.colorInWorld(st, level, pos);
+    }
+
+    private static int compositeTranslucent(int bgArgb, float transR, float transG, float transB, float transA) {
+        if (transA <= 0.001F) return bgArgb;
+        float inv = 1.0F - transA;
+        int r = Mth.clamp((int) (transR + ((bgArgb >> 16) & 0xFF) * inv), 0, 255);
+        int g = Mth.clamp((int) (transG + ((bgArgb >> 8) & 0xFF) * inv), 0, 255);
+        int b = Mth.clamp((int) (transB + (bgArgb & 0xFF) * inv), 0, 255);
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
     private static float computeDayLightFactor(ClientLevel level) {
@@ -715,7 +944,8 @@ public final class PipRenderEngine {
         return 0xFF000000 | (nr << 16) | (ng << 8) | nb;
     }
 
-    private static int shadeEntityPixel(boolean hostile, boolean squad, float fog, BodycamVisionMode vision) {
+    private static int shadeEntityPixel(boolean hostile, boolean squad, float fog, double normY, BodycamVisionMode vision) {
+        float headHighlight = normY > 0.72 ? 1.15F : (0.78F + 0.22F * (float) normY);
         if (vision == BodycamVisionMode.THERMAL) {
             return hostile ? 0xFFFF381E : (squad ? 0xFFFFE04A : 0xFFFFA826);
         }
@@ -723,7 +953,7 @@ public final class PipRenderEngine {
             return hostile ? 0xFFA7FF7A : (squad ? 0xFF5CFFD6 : 0xFF8CFF9B);
         }
         int base = hostile ? 0xEF4444 : (squad ? 0x22D3EE : 0xF59E0B);
-        float keep = 1.0F - fog * 0.35F;
+        float keep = (1.0F - fog * 0.35F) * headHighlight;
         int r = Mth.clamp((int) (((base >> 16) & 0xFF) * keep), 0, 255);
         int g = Mth.clamp((int) (((base >> 8) & 0xFF) * keep), 0, 255);
         int b = Mth.clamp((int) ((base & 0xFF) * keep), 0, 255);

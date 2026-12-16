@@ -311,8 +311,8 @@ public final class BodycamPipClientRenderer {
 
         boolean liveCamMode = sync.sameDimension() && mc.level != null
                 && sync.targetEntityId() >= 0 && mc.level.getEntity(sync.targetEntityId()) != null;
-        int texW = liveCamMode ? ClientConfig.getLiveCamWidth() : ClientConfig.getRelayCaptureWidth();
-        int texH = liveCamMode ? ClientConfig.getLiveCamHeight() : ClientConfig.getRelayCaptureHeight();
+        int texW = liveCamMode ? ClientConfig.getLiveCamRenderWidth() : ClientConfig.getRelayCaptureWidth();
+        int texH = liveCamMode ? ClientConfig.getLiveCamRenderHeight() : ClientConfig.getRelayCaptureHeight();
 
         if (streamHandle == null) {
             streamHandle = PipStreamPool.acquire(POOL_KEY, texW, texH);
@@ -322,8 +322,8 @@ public final class BodycamPipClientRenderer {
         if (streamHandle == null) return;
         streamHandle.setLinearFiltering(liveCamMode && ClientConfig.isLiveCamSmoothFiltering());
 
-        int fpsCap = Math.max(5, ClientConfig.getBodycamPipFps());
-        long frameIntervalMs = Math.max(33L, 1000L / fpsCap);
+        int fpsCap = liveCamMode ? ClientConfig.getLiveCamFpsCap() : Math.max(5, ClientConfig.getBodycamPipFps());
+        long frameIntervalMs = Math.max(16L, 1000L / fpsCap);
         if (nowMs - lastRenderTimeMs >= frameIntervalMs && !isRenderingBodycam) {
             lastRenderTimeMs = nowMs;
             float partialTick = deltaTracker.getGameTimeDeltaPartialTick(false);
@@ -680,7 +680,7 @@ public final class BodycamPipClientRenderer {
 
         int relayFps = liveCamMode ? 0 : getRelayFps(sync.targetUuid());
         String headerTitle = liveCamMode
-                ? ("LIVE CAM | " + sync.targetName() + " [" + texW + "x" + texH + "]")
+                ? ("LIVE CAM | " + sync.targetName() + " [200x112]")
                 : I18n.get("hud.aioterminalmod.bodycam.signal_relay_fps", sync.targetName(), relayFps);
         int barsW = 14;
         int maxHeaderW = Math.max(40, viewW - 7 - barsW - 4);
