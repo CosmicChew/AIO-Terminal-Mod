@@ -293,6 +293,8 @@ public class TerminalScreen<T extends TerminalMenu> extends AbstractContainerScr
     private int farmModulesScrollRow = 0;
     private int agricultureListScrollRow = 0;
     private boolean isDraggingFarmScrollbar = false;
+    private int mekSuitRailScrollOffset = 0;
+    private boolean mekSuitRailScrolling = false;
 
     public record DefaultStallInfo(String professionName, Item defaultStationItem, boolean isPiglin) {}
 
@@ -327,26 +329,49 @@ public class TerminalScreen<T extends TerminalMenu> extends AbstractContainerScr
                 && this.minecraft.player != null;
     }
 
+    private int getMekSuitRailContentHeight(com.cosmicchew.terminalmod.item.MekSuitUpgradeData data) {
+        if (data == null || data.isEmpty()) {
+            return 38;
+        }
+        int count = data.installedCount();
+        return count * 20
+                + (data.isInstalled(com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED) ? 15 : 0)
+                + (data.isInstalled(com.cosmicchew.terminalmod.item.MekSuitUpgrade.CREATIVE_FLIGHT) ? 15 : 0)
+                + (data.isInstalled(com.cosmicchew.terminalmod.item.MekSuitUpgrade.TELEMETRY_VISOR) ? 15 : 0)
+                + 4;
+    }
+
     public Rect2i getMekSuitRailBounds() {
         int railX = this.leftPos - SIDE_TAB_WIDTH - MEK_RAIL_WIDTH - 2;
         int railY = this.topPos + 2;
+        int maxPanelH = Math.max(60, Math.min(getCurrentScreenHeight() - 4, this.height - railY - 4));
         if (this.minecraft == null || this.minecraft.player == null) {
-            return new Rect2i(railX, railY, MEK_RAIL_WIDTH, 60);
+            return new Rect2i(railX, railY, MEK_RAIL_WIDTH, Math.min(60, maxPanelH));
         }
         com.cosmicchew.terminalmod.item.MekSuitUpgradeData data =
                 com.cosmicchew.terminalmod.item.AioMekArmorItem.getAggregatedSuitUpgrades(this.minecraft.player);
-        int count = data.installedCount();
-        int h;
-        if (count == 0) {
-            h = 56;
-        } else {
-            h = 18 + count * 20
-                    + (data.isInstalled(com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED) ? 15 : 0)
-                    + (data.isInstalled(com.cosmicchew.terminalmod.item.MekSuitUpgrade.CREATIVE_FLIGHT) ? 15 : 0)
-                    + (data.isInstalled(com.cosmicchew.terminalmod.item.MekSuitUpgrade.TELEMETRY_VISOR) ? 15 : 0)
-                    + 5;
+        int desiredH = data.isEmpty() ? 56 : (18 + getMekSuitRailContentHeight(data));
+        return new Rect2i(railX, railY, MEK_RAIL_WIDTH, Math.min(desiredH, maxPanelH));
+    }
+
+    private int getMekSuitRailMaxScroll(Rect2i bounds, com.cosmicchew.terminalmod.item.MekSuitUpgradeData data) {
+        int viewportH = Math.max(1, bounds.getHeight() - 20);
+        return Math.max(0, getMekSuitRailContentHeight(data) - viewportH);
+    }
+
+    private void updateMekSuitRailScrollFromDrag(double mouseY, Rect2i bounds, com.cosmicchew.terminalmod.item.MekSuitUpgradeData data) {
+        int totalContentH = getMekSuitRailContentHeight(data);
+        int viewportTop = bounds.getY() + 17;
+        int viewportH = Math.max(1, bounds.getHeight() - 20);
+        int maxScroll = Math.max(0, totalContentH - viewportH);
+        if (maxScroll <= 0) {
+            this.mekSuitRailScrollOffset = 0;
+            return;
         }
-        return new Rect2i(railX, railY, MEK_RAIL_WIDTH, h);
+        int thumbH = Math.max(14, (int) ((viewportH * (float) viewportH) / totalContentH));
+        int scrollableTrackH = Math.max(1, viewportH - thumbH);
+        float pct = Mth.clamp(((float) mouseY - viewportTop - (thumbH / 2.0F)) / (float) scrollableTrackH, 0.0F, 1.0F);
+        this.mekSuitRailScrollOffset = Math.round(pct * maxScroll);
     }
 
     public int getLeftPanelX() {
@@ -615,6 +640,24 @@ public class TerminalScreen<T extends TerminalMenu> extends AbstractContainerScr
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        // Priority: SUIT MODS left rail hover-to-scroll
+        if (isMekSuitRailVisible() && this.minecraft != null && this.minecraft.player != null) {
+            Rect2i railBounds = getMekSuitRailBounds();
+            if (insideRect(mouseX, mouseY, railBounds.getX(), railBounds.getY(), railBounds.getWidth(), railBounds.getHeight())) {
+                com.cosmicchew.terminalmod.item.MekSuitUpgradeData data =
+                        com.cosmicchew.terminalmod.item.AioMekArmorItem.getAggregatedSuitUpgrades(this.minecraft.player);
+                int maxScroll = getMekSuitRailMaxScroll(railBounds, data);
+                if (maxScroll > 0) {
+                    this.mekSuitRailScrollOffset = Mth.clamp(
+                            this.mekSuitRailScrollOffset - (int) Math.round(scrollY * 20.0),
+                            0,
+                            maxScroll
+                    );
+                }
+                return true;
+            }
+        }
+
         // Trading Hall scroll
         if (this.menu.getActiveLeftPanel() == LeftPanel.TRADING_HALL) {
             int panelX = getLeftPanelX();
@@ -1871,12 +1914,20 @@ public class TerminalScreen<T extends TerminalMenu> extends AbstractContainerScr
             this.scrolling = false;
             this.stonecutterScrolling = false;
             this.isDraggingFarmScrollbar = false;
+            this.mekSuitRailScrolling = false;
         }
         return super.mouseReleased(event);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (this.mekSuitRailScrolling && isMekSuitRailVisible() && this.minecraft != null && this.minecraft.player != null) {
+            Rect2i railBounds = getMekSuitRailBounds();
+            com.cosmicchew.terminalmod.item.MekSuitUpgradeData data =
+                    com.cosmicchew.terminalmod.item.AioMekArmorItem.getAggregatedSuitUpgrades(this.minecraft.player);
+            updateMekSuitRailScrollFromDrag(event.y(), railBounds, data);
+            return true;
+        }
         if (this.isDraggingFarmScrollbar) {
             int trackY = this.topPos + 40;
             int totalStations = FarmType.values().length;
@@ -6562,20 +6613,37 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
                 com.cosmicchew.terminalmod.item.AioMekArmorItem.getAggregatedSuitUpgrades(this.minecraft.player);
 
         if (data.isEmpty()) {
+            this.mekSuitRailScrollOffset = 0;
             drawFlatCenteredText(graphics, "No Chips", rx + rw / 2, ry + 24, 0xFF7F8C8D);
             drawFlatCenteredText(graphics, "Use AIO", rx + rw / 2, ry + 35, 0xFF5A6674);
             drawFlatCenteredText(graphics, "Workbench", rx + rw / 2, ry + 44, 0xFF5A6674);
             return;
         }
 
-        int curY = ry + 18;
+        int viewportLeft = rx + 2;
+        int viewportTop = ry + 17;
+        int viewportBottom = ry + rh - 3;
+        int viewportH = Math.max(1, viewportBottom - viewportTop);
+        int totalContentH = getMekSuitRailContentHeight(data);
+        int maxScroll = Math.max(0, totalContentH - viewportH);
+        this.mekSuitRailScrollOffset = Mth.clamp(this.mekSuitRailScrollOffset, 0, maxScroll);
+
+        boolean hasScrollbar = maxScroll > 0;
+        int trackX = rx + rw - 8;
+        int viewportRight = hasScrollbar ? (trackX - 1) : (rx + rw - 2);
+        int contentRight = hasScrollbar ? (rx + rw - 10) : (rx + rw - 3);
+        int contentW = contentRight - (rx + 3);
+        boolean inViewport = insideRect(mouseX, mouseY, viewportLeft, viewportTop, viewportRight - viewportLeft, viewportH);
+
+        graphics.enableScissor(viewportLeft, viewportTop, viewportRight, viewportBottom);
+        int curY = viewportTop + 1 - this.mekSuitRailScrollOffset;
         for (com.cosmicchew.terminalmod.item.MekSuitUpgrade upgrade : com.cosmicchew.terminalmod.item.MekSuitUpgrade.values()) {
             if (!data.isInstalled(upgrade)) continue;
 
             boolean enabled = data.isEnabled(upgrade);
             // Row slot background
-            graphics.fill(rx + 3, curY, rx + rw - 3, curY + 18, 0xFF0E141B);
-            drawBoxOutline(graphics, rx + 3, curY, rw - 6, 18, 0xFF25303D);
+            graphics.fill(rx + 3, curY, contentRight, curY + 18, 0xFF0E141B);
+            drawBoxOutline(graphics, rx + 3, curY, contentW, 18, 0xFF25303D);
 
             // Upgrade card 16x16 sprite
             graphics.item(upgrade.createStack(), rx + 5, curY + 1);
@@ -6583,9 +6651,9 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             // Clickable ON / OFF toggle button (or 5-mode cycle for Sonar Pulse Card)
             int btnX = rx + 24;
             int btnY = curY + 2;
-            int btnW = rw - 29;
+            int btnW = contentRight - btnX - 2;
             int btnH = 14;
-            boolean btnHover = insideRect(mouseX, mouseY, btnX, btnY, btnW, btnH);
+            boolean btnHover = inViewport && insideRect(mouseX, mouseY, btnX, btnY, btnW, btnH);
 
             if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SONAR_PULSE) {
                 com.cosmicchew.terminalmod.item.SonarPulseMode mode = data.getSonarPulseMode();
@@ -6625,15 +6693,15 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
                 int subY = curY - 1;
                 int minusX = rx + 4;
                 int minusW = 15;
-                int valX = rx + 21;
-                int valW = rw - 42;
-                int plusX = rx + rw - 19;
                 int plusW = 15;
+                int plusX = contentRight - 1 - plusW;
+                int valX = rx + 21;
+                int valW = plusX - valX - 2;
                 int subH = 13;
 
-                boolean minusHover = insideRect(mouseX, mouseY, minusX, subY, minusW, subH);
-                boolean valHover = insideRect(mouseX, mouseY, valX, subY, valW, subH);
-                boolean plusHover = insideRect(mouseX, mouseY, plusX, subY, plusW, subH);
+                boolean minusHover = inViewport && insideRect(mouseX, mouseY, minusX, subY, minusW, subH);
+                boolean valHover = inViewport && insideRect(mouseX, mouseY, valX, subY, valW, subH);
+                boolean plusHover = inViewport && insideRect(mouseX, mouseY, plusX, subY, plusW, subH);
 
                 graphics.fill(minusX, subY, minusX + minusW, subY + subH, minusHover ? 0xFF2C3E50 : 0xFF18222C);
                 drawBoxOutline(graphics, minusX, subY, minusW, subH, minusHover ? 0xFFFFD700 : 0xFF3A4856);
@@ -6655,9 +6723,9 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
                 com.cosmicchew.terminalmod.item.TelemetryTargetMode tMode = data.getTelemetryTargetMode();
                 int subY = curY - 1;
                 int subX = rx + 4;
-                int subW = rw - 8;
+                int subW = contentRight - subX - 1;
                 int subH = 13;
-                boolean subHover = insideRect(mouseX, mouseY, subX, subY, subW, subH);
+                boolean subHover = inViewport && insideRect(mouseX, mouseY, subX, subY, subW, subH);
 
                 int subBg = subHover ? 0xFF162A38 : 0xFF0E1822;
                 int subBorder = enabled ? tMode.getColor() : 0xFF3A4856;
@@ -6682,6 +6750,19 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
                 curY += 15;
             }
         }
+        graphics.disableScissor();
+
+        if (hasScrollbar) {
+            int trackW = 5;
+            graphics.fill(trackX, viewportTop, trackX + trackW, viewportBottom, 0xFF0C1118);
+            drawBoxOutline(graphics, trackX, viewportTop, trackW, viewportH, 0xFF25303D);
+
+            int thumbH = Math.max(14, (int) ((viewportH * (float) viewportH) / totalContentH));
+            int scrollableTrackH = Math.max(1, viewportH - thumbH);
+            int thumbY = viewportTop + (int) (scrollableTrackH * (this.mekSuitRailScrollOffset / (float) maxScroll));
+            boolean trackHovered = this.mekSuitRailScrolling || insideRect(mouseX, mouseY, trackX - 1, viewportTop, trackW + 2, viewportH);
+            graphics.fill(trackX + 1, thumbY + 1, trackX + trackW - 1, thumbY + thumbH - 1, trackHovered ? 0xFF00E5FF : 0xFF2B6F82);
+        }
     }
 
     private boolean handleMekSuitRailClick(double mouseX, double mouseY, int button) {
@@ -6701,11 +6782,33 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             return true;
         }
 
-        int curY = ry + 18;
+        int viewportLeft = rx + 2;
+        int viewportTop = ry + 17;
+        int viewportBottom = ry + rh - 3;
+        int viewportH = Math.max(1, viewportBottom - viewportTop);
+        int maxScroll = getMekSuitRailMaxScroll(bounds, data);
+        this.mekSuitRailScrollOffset = Mth.clamp(this.mekSuitRailScrollOffset, 0, maxScroll);
+
+        boolean hasScrollbar = maxScroll > 0;
+        int trackX = rx + rw - 8;
+        if (hasScrollbar && button == 0 && insideRect(mouseX, mouseY, trackX - 1, viewportTop, 7, viewportH)) {
+            this.mekSuitRailScrolling = true;
+            updateMekSuitRailScrollFromDrag(mouseY, bounds, data);
+            return true;
+        }
+
+        int viewportRight = hasScrollbar ? (trackX - 1) : (rx + rw - 2);
+        if (!insideRect(mouseX, mouseY, viewportLeft, viewportTop, viewportRight - viewportLeft, viewportH)) {
+            return true;
+        }
+
+        int contentRight = hasScrollbar ? (rx + rw - 10) : (rx + rw - 3);
+        int contentW = contentRight - (rx + 3);
+        int curY = viewportTop + 1 - this.mekSuitRailScrollOffset;
         for (com.cosmicchew.terminalmod.item.MekSuitUpgrade upgrade : com.cosmicchew.terminalmod.item.MekSuitUpgrade.values()) {
             if (!data.isInstalled(upgrade)) continue;
 
-            if (insideRect(mouseX, mouseY, rx + 3, curY, rw - 6, 18) && (button == 0 || button == 1)) {
+            if (insideRect(mouseX, mouseY, rx + 3, curY, contentW, 18) && (button == 0 || button == 1)) {
                 if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SONAR_PULSE) {
                     com.cosmicchew.terminalmod.item.SonarPulseMode currentMode = data.getSonarPulseMode();
                     com.cosmicchew.terminalmod.item.SonarPulseMode nextMode =
@@ -6734,10 +6837,10 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
                 int subY = curY - 1;
                 int minusX = rx + 4;
                 int minusW = 15;
-                int valX = rx + 21;
-                int valW = rw - 42;
-                int plusX = rx + rw - 19;
                 int plusW = 15;
+                int plusX = contentRight - 1 - plusW;
+                int valX = rx + 21;
+                int valW = plusX - valX - 2;
                 int subH = 13;
 
                 int nextSpeed = -1;
@@ -6776,7 +6879,7 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.TELEMETRY_VISOR) {
                 int subY = curY - 1;
                 int subX = rx + 4;
-                int subW = rw - 8;
+                int subW = contentRight - subX - 1;
                 int subH = 13;
                 if (insideRect(mouseX, mouseY, subX, subY, subW, subH) && (button == 0 || button == 1)) {
                     com.cosmicchew.terminalmod.item.TelemetryTargetMode currentMode = data.getTelemetryTargetMode();
@@ -6822,7 +6925,22 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             return true;
         }
 
-        int curY = ry + 18;
+        int viewportLeft = rx + 2;
+        int viewportTop = ry + 17;
+        int viewportBottom = ry + rh - 3;
+        int viewportH = Math.max(1, viewportBottom - viewportTop);
+        int maxScroll = getMekSuitRailMaxScroll(bounds, data);
+        int clampedScroll = Mth.clamp(this.mekSuitRailScrollOffset, 0, maxScroll);
+        boolean hasScrollbar = maxScroll > 0;
+        int trackX = rx + rw - 8;
+        int viewportRight = hasScrollbar ? (trackX - 1) : (rx + rw - 2);
+        if (!insideRect(mouseX, mouseY, viewportLeft, viewportTop, viewportRight - viewportLeft, viewportH)) {
+            return false;
+        }
+
+        int contentRight = hasScrollbar ? (rx + rw - 10) : (rx + rw - 3);
+        int contentW = contentRight - (rx + 3);
+        int curY = viewportTop + 1 - clampedScroll;
         for (com.cosmicchew.terminalmod.item.MekSuitUpgrade upgrade : com.cosmicchew.terminalmod.item.MekSuitUpgrade.values()) {
             if (!data.isInstalled(upgrade)) continue;
 
@@ -6830,7 +6948,7 @@ private void drawSmallCustomButton(GuiGraphicsExtractor graphics, int x, int y, 
             int rowH = (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SPEED
                     || upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.CREATIVE_FLIGHT
                     || upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.TELEMETRY_VISOR) ? 35 : 20;
-            if (insideRect(mouseX, mouseY, rx + 3, curY, rw - 6, rowH)) {
+            if (insideRect(mouseX, mouseY, rx + 3, curY, contentW, rowH)) {
                 List<Component> tip = new ArrayList<>();
                 if (upgrade == com.cosmicchew.terminalmod.item.MekSuitUpgrade.SONAR_PULSE) {
                     com.cosmicchew.terminalmod.item.SonarPulseMode sm = data.getSonarPulseMode();
