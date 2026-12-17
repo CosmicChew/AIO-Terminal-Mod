@@ -225,7 +225,8 @@ public final class NetworkSecurityHelper {
         var item = stack.getItem();
         return item instanceof com.cosmicchew.terminalmod.item.SquadLinkCardItem
                 || item instanceof com.cosmicchew.terminalmod.item.AccessCardItem
-                || item instanceof com.cosmicchew.terminalmod.item.AioCommandTabletItem;
+                || item instanceof com.cosmicchew.terminalmod.item.AioCommandTabletItem
+                || item instanceof com.cosmicchew.terminalmod.item.TacticalTabletItem;
     }
 
     public static boolean hasEntityBindingOrCommandTool(Player player) {

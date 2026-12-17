@@ -263,6 +263,8 @@ public class TerminalMod {
             registrar.playToServer(TacticalTablePilotInputPayload.TYPE, TacticalTablePilotInputPayload.STREAM_CODEC, TacticalTablePilotInputPayload::handle);
             registrar.playToServer(TacticalTableSnapshotCapturePayload.TYPE, TacticalTableSnapshotCapturePayload.STREAM_CODEC, TacticalTableSnapshotCapturePayload::handle);
             registrar.playToClient(TacticalTableSyncPayload.TYPE, TacticalTableSyncPayload.STREAM_CODEC, TacticalTableSyncPayload::handle);
+            registrar.playToServer(TacticalTabletActionPayload.TYPE, TacticalTabletActionPayload.STREAM_CODEC, TacticalTabletActionPayload::handle);
+            registrar.playToClient(TacticalTabletSyncPayload.TYPE, TacticalTabletSyncPayload.STREAM_CODEC, TacticalTabletSyncPayload::handle);
         });
 
         // Register capabilities
@@ -340,6 +342,11 @@ public class TerminalMod {
                     Capabilities.Energy.ITEM,
                     (stack, ctx) -> ModItems.AIO_MEK_SWORD.get().getEnergyHandler(ctx),
                     ModItems.AIO_MEK_SWORD.get()
+            );
+            event.registerItem(
+                    Capabilities.Energy.ITEM,
+                    (stack, ctx) -> ModItems.TACTICAL_TABLET.get().getEnergyHandler(ctx),
+                    ModItems.TACTICAL_TABLET.get()
             );
 
             // Robot Power Cells Energy Capability

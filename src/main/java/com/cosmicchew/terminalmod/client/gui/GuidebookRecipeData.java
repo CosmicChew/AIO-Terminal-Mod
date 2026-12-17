@@ -257,6 +257,8 @@ public class GuidebookRecipeData {
         addRecipe("aioterminalmod:gold_fluid_tank", 1, false, new String[]{"minecraft:gold_block", "minecraft:tinted_glass", "minecraft:gold_block", "aioterminalmod:tin_block", "aioterminalmod:iron_fluid_tank", "aioterminalmod:tin_block", "minecraft:gold_block", "minecraft:tinted_glass", "minecraft:gold_block"});
         addRecipe("aioterminalmod:emerald_fluid_tank", 1, false, new String[]{"minecraft:emerald_block", "minecraft:tinted_glass", "minecraft:emerald_block", "minecraft:ender_pearl", "aioterminalmod:gold_fluid_tank", "minecraft:ender_pearl", "minecraft:emerald_block", "minecraft:tinted_glass", "minecraft:emerald_block"});
         addRecipe("aioterminalmod:diamond_fluid_tank", 1, false, new String[]{"minecraft:diamond_block", "minecraft:tinted_glass", "minecraft:diamond_block", "minecraft:obsidian", "aioterminalmod:emerald_fluid_tank", "minecraft:obsidian", "minecraft:diamond_block", "minecraft:tinted_glass", "minecraft:diamond_block"});
+        // AIO Tactical Command Tablet
+        addRecipe("aioterminalmod:tactical_tablet", 1, false, new String[]{"aioterminalmod:titanium_plate", "aioterminalmod:tactical_bodycam_chip", "aioterminalmod:titanium_plate", "aioterminalmod:optical_lidar_sensor", "aioterminalmod:security_repair_drone_tablet", "aioterminalmod:optical_lidar_sensor", "minecraft:tinted_glass", "aioterminalmod:high_density_fe_cell", "aioterminalmod:positronic_logic_core"});
     }
 
     private static void init() {

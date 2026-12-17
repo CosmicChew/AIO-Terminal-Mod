@@ -462,4 +462,62 @@ public class DeployedUnitTracker {
         syncToPlayer(sp);
         return total;
     }
+
+    /**
+     * Server-authoritative recall of a single owned deployed unit (Mek Follower, Security/Scout/Repair Drone,
+     * or Constructor Robot) cleanly packaged into {@code sp}'s inventory (or dropped at feet if full).
+     *
+     * @return {@code true} if the unit was recalled and removed
+     */
+    public static boolean recallSingleUnit(ServerPlayer sp, Entity target) {
+        if (sp == null || !sp.isAlive() || target == null || !target.isAlive()
+                || !(sp.level() instanceof ServerLevel sl)) {
+            return false;
+        }
+        UUID ownerUuid = sp.getUUID();
+        boolean isOp = com.cosmicchew.terminalmod.security.NetworkSecurityHelper.isOp(sp);
+
+        if (target instanceof MekFollowerEntity f) {
+            if (!isOp && !ownerUuid.equals(f.getOwnerUUID())) return false;
+            if (sp.containerMenu instanceof com.cosmicchew.terminalmod.menu.MekFollowerMenu) {
+                sp.closeContainer();
+            }
+            ItemStack dropped = f.createDroppedChassisItem();
+            if (!sp.getInventory().add(dropped)) {
+                sp.drop(dropped, false);
+            }
+            f.discard();
+        } else if (target instanceof AioSecurityDroneEntity d) {
+            if (!isOp && !ownerUuid.equals(d.getOwnerUUID()) && !d.canAccess(sp)) return false;
+            if (sp.containerMenu instanceof com.cosmicchew.terminalmod.menu.SecurityDroneMenu) {
+                sp.closeContainer();
+            }
+            ItemStack drop = new ItemStack(ModItems.AIO_SECURITY_DRONE.get());
+            AioSecurityDroneItem.setDroneData(drop, d.saveToData());
+            if (d.hasCustomName()) {
+                drop.set(DataComponents.CUSTOM_NAME, d.getCustomName());
+            }
+            if (!sp.getInventory().add(drop)) {
+                sp.drop(drop, false);
+            }
+            ItemStack bp = d.getPowerCellContainer().getItem(1);
+            if (!bp.isEmpty()) {
+                ItemStack bpCopy = bp.copy();
+                d.getPowerCellContainer().setItem(1, ItemStack.EMPTY);
+                if (!sp.getInventory().add(bpCopy)) {
+                    sp.drop(bpCopy, false);
+                }
+            }
+            d.discard();
+        } else if (target instanceof AioConstructorRobotEntity r) {
+            if (!isOp && !ownerUuid.equals(r.getOwnerUUID())) return false;
+            r.recallToPlayer(sp);
+        } else {
+            return false;
+        }
+
+        sl.playSound(null, sp.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.85F, 1.15F);
+        syncToPlayer(sp);
+        return true;
+    }
 }

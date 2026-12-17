@@ -141,4 +141,9 @@ public class ModDataComponents {
                     builder.persistent(com.cosmicchew.terminalmod.item.SurveillanceSnapshotData.CODEC)
                             .networkSynchronized(com.cosmicchew.terminalmod.item.SurveillanceSnapshotData.STREAM_CODEC)
             );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> TACTICAL_TABLET_OWNER =
+            DATA_COMPONENTS.registerComponentType("tactical_tablet_owner", builder ->
+                    builder.persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8)
+            );
 }

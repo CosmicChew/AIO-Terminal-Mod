@@ -1473,4 +1473,9 @@ public class ModItems {
     );
     public static final DeferredItem<BlockItem> TURBINE_COPPER_COIL_ITEM = ITEMS.registerSimpleBlockItem("turbine_copper_coil", ModBlocks.TURBINE_COPPER_COIL);
     public static final DeferredItem<BlockItem> AIO_TACTICAL_TABLE_ITEM = ITEMS.registerSimpleBlockItem("aio_tactical_table", ModBlocks.AIO_TACTICAL_TABLE);
+    public static final DeferredItem<com.cosmicchew.terminalmod.item.TacticalTabletItem> TACTICAL_TABLET = ITEMS.registerItem(
+            "tactical_tablet",
+            com.cosmicchew.terminalmod.item.TacticalTabletItem::new,
+            p -> p.stacksTo(1)
+    );
 }

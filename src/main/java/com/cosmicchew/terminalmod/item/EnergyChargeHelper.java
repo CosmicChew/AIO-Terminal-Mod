@@ -41,6 +41,9 @@ public final class EnergyChargeHelper {
         if (stack.getItem() instanceof AioMekArmorItem) {
             return AioMekArmorItem.addEnergy(stack, Math.min(maxTransfer, AioMekArmorItem.MAX_CHARGE_RATE));
         }
+        if (stack.getItem() instanceof TacticalTabletItem) {
+            return TacticalTabletItem.receiveEnergy(stack, maxTransfer);
+        }
 
         // Generic NeoForge FE capability. ItemAccess.forStack mutates this exact stack instance on commit.
         try {
@@ -68,6 +71,7 @@ public final class EnergyChargeHelper {
     public static boolean isValidChargeItem(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
         if (stack.getItem() instanceof TerminalItem) return true;
+        if (stack.getItem() instanceof TacticalTabletItem) return true;
         if (stack.getItem() instanceof PowerBankDriveItem pb) {
             return !pb.getTier().isCreative();
         }

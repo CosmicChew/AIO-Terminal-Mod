@@ -443,6 +443,17 @@ public record GuidebookChapter(
                         "guidebook.aioterminalmod.chapter.tactical_bodycam.p4",
                         "guidebook.aioterminalmod.chapter.tactical_bodycam.p5"
                 )
+        ),
+        new GuidebookChapter(
+                "tactical_tablet",
+                "guidebook.aioterminalmod.chapter.tactical_tablet.title",
+                () -> new ItemStack(ModItems.TACTICAL_TABLET.get()),
+                List.of(
+                        "guidebook.aioterminalmod.chapter.tactical_tablet.p1",
+                        "guidebook.aioterminalmod.chapter.tactical_tablet.p2",
+                        "guidebook.aioterminalmod.chapter.tactical_tablet.p3",
+                        "guidebook.aioterminalmod.chapter.tactical_tablet.p4"
+                )
         )
     );
 }

@@ -70,6 +70,7 @@ public class ClientModEvents {
         event.register(ModMenuTypes.SPACE_ELEVATOR_MENU.get(), AioOrbitalSpaceElevatorScreen::new);
         event.register(ModMenuTypes.AIO_BLUEPRINT_TABLE_MENU.get(), AioBlueprintTableScreen::new);
         event.register(ModMenuTypes.AIO_TACTICAL_TABLE_MENU.get(), AioTacticalTableScreen::new);
+        event.register(ModMenuTypes.TACTICAL_TABLET_MENU.get(), TacticalTabletScreen::new);
 
         // Guidebook opener connection, Mek Suit live keybind tooltip supplier & Sonar Pulse client handler
         com.cosmicchew.terminalmod.item.GuidebookItem.clientOpener = com.cosmicchew.terminalmod.client.gui.GuidebookScreen::open;
@@ -111,6 +112,8 @@ public class ClientModEvents {
                 com.cosmicchew.terminalmod.client.render.BodycamPipClientRenderer::onRelayFrameReceived;
         com.cosmicchew.terminalmod.network.TacticalTableSyncPayload.clientHandler =
                 AioTacticalTableScreen::onSyncReceived;
+        com.cosmicchew.terminalmod.network.TacticalTabletSyncPayload.clientHandler =
+                TacticalTabletScreen::onSyncReceived;
         com.cosmicchew.terminalmod.network.SecurityDroneFirePayload.clientHandler =
                 com.cosmicchew.terminalmod.client.render.AioSecurityDroneRenderer::onDroneFire;
         com.cosmicchew.terminalmod.item.StructureBlueprintItem.clientHandler =

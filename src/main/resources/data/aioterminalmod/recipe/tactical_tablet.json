@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "T": "#c:plates/titanium",
+    "G": "minecraft:tinted_glass",
+    "B": "aioterminalmod:tactical_bodycam_chip",
+    "L": "aioterminalmod:optical_lidar_sensor",
+    "D": "aioterminalmod:security_repair_drone_tablet",
+    "C": "aioterminalmod:positronic_logic_core",
+    "E": "aioterminalmod:high_density_fe_cell"
+  },
+  "pattern": [
+    "TBT",
+    "LDL",
+    "GEC"
+  ],
+  "result": {
+    "id": "aioterminalmod:tactical_tablet",
+    "count": 1
+  }
+}

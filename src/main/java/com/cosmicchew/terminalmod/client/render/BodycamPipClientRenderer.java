@@ -223,6 +223,7 @@ public final class BodycamPipClientRenderer {
         java.util.Arrays.fill(LAST_CLIENT_ARMOR, null);
         releasePoolHandle();
         com.cosmicchew.terminalmod.client.AioTacticalTableScreen.clearClientCache();
+        com.cosmicchew.terminalmod.client.TacticalTabletScreen.clearClientCache();
         PipRenderEngine.clearState();
         PipStreamPool.releaseAll();
     }

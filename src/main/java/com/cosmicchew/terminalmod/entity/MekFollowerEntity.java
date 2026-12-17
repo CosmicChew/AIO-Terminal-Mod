@@ -1060,6 +1060,31 @@ public class MekFollowerEntity extends PathfinderMob implements MenuProvider {
         return bestPowered != null ? bestPowered : bestAny;
     }
 
+    /**
+     * Orders this Mek Follower to navigate to its bound or nearest Charge Station Plate in range.
+     * Requires a completed Mind Chip (100%).
+     *
+     * @return {@code true} if a Charge Station Plate was found in range and the order was applied
+     */
+    public boolean tryReturnToChargePad(ServerLevel level) {
+        if (!hasCompletedMindChip()) {
+            return false;
+        }
+        BlockPos pad = null;
+        if (boundChargerPos != null && level.isLoaded(boundChargerPos)
+                && level.getBlockEntity(boundChargerPos) instanceof ChargeStationPlateBlockEntity) {
+            pad = boundChargerPos;
+        } else {
+            pad = findNearestChargePad(level);
+        }
+        if (pad == null) {
+            return false;
+        }
+        this.targetChargerPos = pad.immutable();
+        setCommandMode(MekFollowerCommandMode.CHARGE);
+        return true;
+    }
+
     private void handleMovementPosture(ServerLevel level) {
         if (commandMode == MekFollowerCommandMode.HOLD) {
             if (guardAnchor.equals(BlockPos.ZERO)) guardAnchor = blockPosition();
